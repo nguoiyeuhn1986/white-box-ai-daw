@@ -4,7 +4,7 @@ export type DocumentValidationResult =
   | { valid: true }
   | { valid: false; errors: string[] };
 
-export function validateOrchestralDocument(
+export function validateOrchestralDocumentStructure(
   document: OrchestralScoreDocument
 ): DocumentValidationResult {
   const errors: string[] = [];
@@ -29,9 +29,23 @@ export function validateOrchestralDocument(
     }
   }
 
-  if (document.layoutSettings.useOrchestralScoreRenderer !== false) {
-    errors.push("Phase 1 requires useOrchestralScoreRenderer=false");
+  return errors.length === 0 ? { valid: true } : { valid: false, errors };
+}
+
+export function validateOrchestralDocument(
+  document: OrchestralScoreDocument
+): DocumentValidationResult {
+  const structural = validateOrchestralDocumentStructure(document);
+  if (!structural.valid) {
+    return structural;
   }
 
-  return errors.length === 0 ? { valid: true } : { valid: false, errors };
+  if (document.layoutSettings.useOrchestralScoreRenderer !== false) {
+    return {
+      valid: false,
+      errors: ["Phase 1 persistence requires useOrchestralScoreRenderer=false"],
+    };
+  }
+
+  return { valid: true };
 }

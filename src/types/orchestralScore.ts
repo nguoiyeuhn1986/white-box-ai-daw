@@ -86,7 +86,7 @@ export type ScoreLayoutSettings = {
   scrollMode: "page" | "continuous";
   pitchDisplay: "concert" | "transposed";
   activeTemplateId: "symphonyStandard" | "cinematicExpanded";
-  useOrchestralScoreRenderer: false;
+  useOrchestralScoreRenderer: boolean;
 };
 
 export type OrchestralScoreDocument = {
