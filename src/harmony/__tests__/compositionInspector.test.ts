@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultProjectTree } from "@/types/projectExplorer";
 import { createNote, emptyTracks } from "@/types/music";
-import { buildCompositionInspector } from "@/lib/compositionInspector";
+import { buildCompositionInspector, buildInspectorActionCapabilities } from "@/lib/compositionInspector";
 
 const baseInput = {
   projectTree: createDefaultProjectTree(),
@@ -54,10 +54,12 @@ describe("compositionInspector", () => {
     });
     expect(snap.contextKind).toBe("note");
     expect(snap.fields.find((f) => f.label === "Pitch")?.value).toBe("C4");
-    expect(snap.fields.find((f) => f.label === "Velocity")?.value).toBe("80");
+    expect(snap.fields.find((f) => f.label === "Octave")?.value).toBe("4");
+    expect(snap.fields.find((f) => f.label === "Playback Velocity")?.value).toBe("80");
+    expect(snap.selection.type).toBe("note");
   });
 
-  it("shows chord analysis when a measure is active", () => {
+  it("shows chord analysis when a measure with a chord is active", () => {
     const snap = buildCompositionInspector({
       ...baseInput,
       selectedProjectNodeId: null,
@@ -66,6 +68,19 @@ describe("compositionInspector", () => {
     expect(snap.contextKind).toBe("chord");
     expect(snap.fields.find((f) => f.label === "Roman Numeral")?.value).toBe("V");
     expect(snap.fields.find((f) => f.label === "Harmonic Function")?.value).toBe("D");
+    expect(snap.fields.find((f) => f.label === "Parallel Motion")).toBeTruthy();
+  });
+
+  it("shows measure context when a measure without chord is active", () => {
+    const snap = buildCompositionInspector({
+      ...baseInput,
+      selectedProjectNodeId: null,
+      activeMeasure: 4,
+      measureChords: {},
+    });
+    expect(snap.contextKind).toBe("measure");
+    expect(snap.fields.find((f) => f.label === "Effective Tempo")).toBeTruthy();
+    expect(snap.fields.find((f) => f.label === "AI Validation Summary")).toBeTruthy();
   });
 
   it("shows phrase fields for phrase nodes", () => {
@@ -99,7 +114,7 @@ describe("compositionInspector", () => {
       ...baseInput,
       selectedNoteIds: [note.id],
     });
-    expect(noteSnap.fields.find((f) => f.label === "MIDI Playback Settings")).toBeTruthy();
+    expect(noteSnap.fields.find((f) => f.label === "MIDI Playback")).toBeTruthy();
     expect(noteSnap.aiSuggestions.length).toBeGreaterThan(0);
 
     const chordSnap = buildCompositionInspector({
@@ -110,5 +125,38 @@ describe("compositionInspector", () => {
     expect(chordSnap.fields.find((f) => f.label === "Extensions")).toBeTruthy();
     expect(chordSnap.fields.find((f) => f.label === "Voice-leading Score")).toBeTruthy();
     expect(chordSnap.fields.find((f) => f.label === "Expected Resolution")).toBeTruthy();
+  });
+
+  it("updates inspector capabilities when selection changes", () => {
+    const note = baseInput.tracks.strings[0]!;
+    const noteActions = buildInspectorActionCapabilities("note", {
+      historyPastLength: 1,
+      editableFieldCount: 3,
+    });
+    expect(noteActions.edit.enabled).toBe(true);
+    expect(noteActions.undo.enabled).toBe(true);
+
+    const noneActions = buildInspectorActionCapabilities("none", {
+      historyPastLength: 0,
+      editableFieldCount: 0,
+    });
+    expect(noneActions.edit.enabled).toBe(false);
+    expect(noneActions.explain.enabled).toBe(false);
+    expect(noneActions.edit.reason).toContain("editable");
+
+    const noteSnap = buildCompositionInspector({
+      ...baseInput,
+      selectedNoteIds: [note.id],
+    });
+    const measureSnap = buildCompositionInspector({
+      ...baseInput,
+      selectedProjectNodeId: null,
+      selectedNoteIds: [],
+      activeMeasure: 4,
+      measureChords: {},
+    });
+    expect(noteSnap.contextKind).toBe("note");
+    expect(measureSnap.contextKind).toBe("measure");
+    expect(noteSnap.selection.type).not.toBe(measureSnap.selection.type);
   });
 });

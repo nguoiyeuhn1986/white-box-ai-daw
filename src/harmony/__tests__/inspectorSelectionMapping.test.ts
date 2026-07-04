@@ -17,6 +17,15 @@ describe("inspectorSelectionMapping", () => {
         selectedProjectNodeId: "theme-a",
         selectedNoteIds: ["n1"],
         activeMeasure: 4,
+        activeTrack: "strings",
+        tracks: {
+          strings: [],
+          woodwinds: [],
+          brass: [],
+          percussion: [],
+        },
+        measureChords: {},
+        timeSignature: "4/4",
       },
       node
     );
@@ -40,7 +49,7 @@ describe("inspectorSelectionMapping", () => {
     expect(mapping.contextKind).toBe("phrase");
   });
 
-  it("falls back to chord context when measure is active without explicit node type", () => {
+  it("falls back to measure context when measure is active without explicit node type", () => {
     const node = findProjectNode(tree, "symphony-1")!;
     const mapping = mapSelectionToInspectorContext(
       {
@@ -48,10 +57,19 @@ describe("inspectorSelectionMapping", () => {
         selectedProjectNodeId: null,
         selectedNoteIds: [],
         activeMeasure: 2,
+        activeTrack: "strings",
+        tracks: {
+          strings: [],
+          woodwinds: [],
+          brass: [],
+          percussion: [],
+        },
+        measureChords: {},
+        timeSignature: "4/4",
       },
       node
     );
-    expect(mapping.contextKind).toBe("chord");
-    expect(mapping.nodeType).toBe("chord");
+    expect(mapping.contextKind).toBe("measure");
+    expect(mapping.nodeType).toBe("measure");
   });
 });

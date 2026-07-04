@@ -14,6 +14,7 @@ import {
   noteMidiLabel,
   notePlaybackLabel,
   analyzePhraseIntelligence,
+  parallelMotionLabel,
   tensionCurveLabel,
   themeLibraryMatch,
   themeTypeLabel,
@@ -30,28 +31,36 @@ import {
 } from "@/lib/scoreEvents";
 import { findProjectNode, findProjectParent, collectMovements } from "@/lib/projectExplorerTree";
 import { measureEndForNode } from "@/lib/projectExplorerMeasure";
-import { mapSelectionToInspectorContext } from "@/lib/inspectorSelectionMapping";
+import { mapSelectionToInspectorContext, deriveScoreSelection } from "@/lib/inspectorSelectionMapping";
+import { selectionTypeToContextKind, parseMeasureId } from "@/lib/scoreSelection";
 import { buildSymphonyDashboard, formatScoreDuration } from "@/lib/symphonyDashboard";
 import { ACCENT, scoreColor } from "@/lib/designTokens";
 import { stageCompletion } from "@/lib/workflowProgress";
 import type {
   CompositionInspectorInput,
   CompositionInspectorSnapshot,
+  InspectorActionCapabilities,
   InspectorContextKind,
   InspectorFieldDef,
   InstrumentationStatus,
 } from "@/types/compositionInspector";
 import type { Note, TrackFamily } from "@/types/music";
 import type { ProjectNode } from "@/types/projectExplorer";
+import type { ScoreSelection } from "@/types/scoreSelection";
 
 const rn = new RomanNumeralEngine();
 
 const CONTEXT_LABELS: Record<InspectorContextKind, string> = {
+  none: "None",
   note: "Note",
+  rest: "Rest",
   chord: "Chord",
+  measure: "Measure",
   phrase: "Phrase",
   theme: "Theme",
   movement: "Movement",
+  track: "Track",
+  range: "Range",
   section: "Section",
   symphony: "Symphony",
 };
@@ -201,11 +210,47 @@ function motifFromRange(
   return pitches.slice(0, 6).join(" · ");
 }
 
+function noteOctaveLabel(pitch: string): string {
+  const match = pitch.match(/(\d+)$/);
+  return match ? match[1]! : "—";
+}
+
+function noteVoiceLabel(note: Note, track: TrackFamily): string {
+  if (note.staffClef === "bass") return "Bass staff";
+  if (note.staffClef === "treble") return "Treble staff";
+  return track.charAt(0).toUpperCase() + track.slice(1);
+}
+
+function microtonalLabel(pitch: string): string {
+  if (/quarter|\+|-\d+\/\d+/.test(pitch)) return pitch;
+  if (pitch.includes("#") || pitch.includes("b")) return "—";
+  return "—";
+}
+
+function measureValidationSummary(
+  input: CompositionInspectorInput,
+  measure: number,
+  measureBeats: number
+): string {
+  const issues = input.validationIssues.filter((issue) => {
+    const note = input.tracks[issue.track]?.find((n) => n.id === issue.noteId);
+    if (!note) return false;
+    return Math.floor(note.time / measureBeats) === measure;
+  });
+  if (issues.length === 0) return "No validation issues";
+  const preview = issues
+    .slice(0, 2)
+    .map((i) => i.message)
+    .join(" · ");
+  return `${issues.length} issue${issues.length === 1 ? "" : "s"}: ${preview}`;
+}
+
 function resolveInspectorContext(
   input: CompositionInspectorInput,
-  node: ProjectNode
+  _node: ProjectNode
 ): InspectorContextKind {
-  return mapSelectionToInspectorContext(input, node).contextKind;
+  const selection = deriveScoreSelection(input);
+  return selectionTypeToContextKind(selection.type);
 }
 
 function buildNoteFields(input: CompositionInspectorInput): InspectorFieldDef[] {
@@ -213,7 +258,7 @@ function buildNoteFields(input: CompositionInspectorInput): InspectorFieldDef[] 
   if (ids.length === 1) {
     const hit = findNoteById(input.tracks, input.activeTrack, ids[0]!);
     if (!hit) return [field("selection", "Selection", "—")];
-    const { note } = hit;
+    const { note, track } = hit;
     return [
       field("pitch", "Pitch", note.pitch, {
         accent: ACCENT.control,
@@ -221,10 +266,21 @@ function buildNoteFields(input: CompositionInspectorInput): InspectorFieldDef[] 
         editKind: "text",
         editTarget: { type: "note", property: "pitch" },
       }),
-      field("duration", "Duration", note.writtenDuration
-        ? `${note.writtenDuration}${note.dotted ? "." : ""}`
-        : `${note.duration} beats`),
-      field("velocity", "Velocity", String(note.velocity), {
+      field("octave", "Octave", noteOctaveLabel(note.pitch)),
+      field(
+        "duration",
+        "Duration",
+        note.writtenDuration
+          ? `${note.writtenDuration}${note.dotted ? "." : ""}`
+          : `${note.duration} beats`,
+        {
+          editable: true,
+          editKind: "text",
+          editTarget: { type: "note", property: "duration" },
+        }
+      ),
+      field("voice", "Voice", noteVoiceLabel(note, track)),
+      field("velocity", "Playback Velocity", String(note.velocity), {
         editable: true,
         editKind: "number",
         editTarget: { type: "note", property: "velocity" },
@@ -240,7 +296,13 @@ function buildNoteFields(input: CompositionInspectorInput): InspectorFieldDef[] 
         editKind: "toggle",
         editTarget: { type: "note", property: "accent" },
       }),
-      field("midi-playback", "MIDI Playback Settings", `${noteMidiLabel(note.pitch)} · ${notePlaybackLabel(note, input.globalSettings.tempo)}`),
+      field("microtonal", "Microtonal Alteration", microtonalLabel(note.pitch)),
+      field("enharmonic", "Enharmonic Spelling", enharmonicLabel(note.pitch)),
+      field(
+        "midi-playback",
+        "MIDI Playback",
+        `${noteMidiLabel(note.pitch)} · ${notePlaybackLabel(note, input.globalSettings.tempo)}`
+      ),
     ];
   }
 
@@ -250,8 +312,37 @@ function buildNoteFields(input: CompositionInspectorInput): InspectorFieldDef[] 
   ];
 }
 
-function buildMeasureScoreContextFields(
-  input: CompositionInspectorInput
+function buildRestFields(input: CompositionInspectorInput): InspectorFieldDef[] {
+  const ids = input.selectedNoteIds;
+  if (ids.length === 1) {
+    const hit = findNoteById(input.tracks, input.activeTrack, ids[0]!);
+    if (!hit) return [field("selection", "Selection", "—")];
+    const { note, track } = hit;
+    const { measureBeats } = parseTimeSignature(input.timeSignature);
+    const measure = Math.floor(note.time / measureBeats);
+    return [
+      field("type", "Type", "Rest"),
+      field(
+        "duration",
+        "Duration",
+        note.writtenDuration
+          ? `${note.writtenDuration}${note.dotted ? "." : ""}`
+          : `${note.duration} beats`
+      ),
+      field("voice", "Voice", noteVoiceLabel(note, track)),
+      field("measure", "Measure", `m${measure + 1}`),
+      field("position", "Beat", String((note.time % measureBeats).toFixed(2))),
+    ];
+  }
+  return [
+    field("selection", "Selection", `${ids.length} rests`),
+    field("track", "Track", input.activeTrack),
+  ];
+}
+
+function buildMeasureFields(
+  input: CompositionInspectorInput,
+  measureBeats: number
 ): InspectorFieldDef[] {
   const measure = input.activeMeasure ?? 0;
   const effective = input.scoreEvents
@@ -262,35 +353,62 @@ function buildMeasureScoreContextFields(
       })
     : null;
   const chord = input.measureChords[measure]?.trim() ?? "—";
-  const fields: InspectorFieldDef[] = [
-    field("measure", "Measure", `m${measure + 1}`),
-  ];
-  if (effective) {
-    fields.push(
-      field(
-        "tempo",
-        "Tempo",
-        `${effective.tempo.bpm} BPM${effective.tempo.text ? ` · ${effective.tempo.text}` : ""}`
-      ),
-      field("key", "Key Signature", formatKeyLabel(effective.keySignature.key)),
-      field(
-        "meter",
-        "Time Signature",
-        formatTimeSignatureParts(
-          effective.timeSignature.numerator,
-          effective.timeSignature.denominator
-        )
-      ),
-      field("clef", "Clef", effective.clef.clef),
-      field("harmony", "Harmony", chord)
-    );
-    if (effective.rehearsalMark) {
-      fields.push(
-        field("rehearsal", "Rehearsal Mark", effective.rehearsalMark.label)
-      );
-    }
+  const fields: InspectorFieldDef[] = [field("measure", "Measure", `m${measure + 1}`)];
+
+  fields.push(
+    field(
+      "tempo",
+      "Effective Tempo",
+      effective
+        ? `${effective.tempo.bpm} BPM${effective.tempo.text ? ` · ${effective.tempo.text}` : ""}`
+        : `${input.globalSettings.tempo} BPM`
+    ),
+    field(
+      "key",
+      "Effective Key",
+      effective
+        ? formatKeyLabel(effective.keySignature.key)
+        : formatKeyLabel(input.globalSettings.key)
+    ),
+    field(
+      "meter",
+      "Effective Meter",
+      effective
+        ? formatTimeSignatureParts(
+            effective.timeSignature.numerator,
+            effective.timeSignature.denominator
+          )
+        : input.timeSignature
+    ),
+    field("clef", "Clef", effective?.clef.clef ?? "treble"),
+    field("barline", "Barline", measure === 0 ? "Double (start)" : "Single"),
+    field("harmony", "Local Harmony", chord, {
+      editable: true,
+      editKind: "text",
+      editTarget: { type: "chord", property: "symbol" },
+    })
+  );
+
+  if (effective?.rehearsalMark) {
+    fields.push(field("rehearsal", "Rehearsal Mark", effective.rehearsalMark.label));
   }
+
+  fields.push(
+    field(
+      "validation",
+      "AI Validation Summary",
+      measureValidationSummary(input, measure, measureBeats)
+    )
+  );
+
   return fields;
+}
+
+function buildMeasureScoreContextFields(
+  input: CompositionInspectorInput
+): InspectorFieldDef[] {
+  const { measureBeats } = parseTimeSignature(input.timeSignature);
+  return buildMeasureFields(input, measureBeats);
 }
 
 function buildChordFields(input: CompositionInspectorInput, key: string): InspectorFieldDef[] {
@@ -298,27 +416,36 @@ function buildChordFields(input: CompositionInspectorInput, key: string): Inspec
   const effectiveKey = input.scoreEvents
     ? getEffectiveKeyAt(input.scoreEvents, measure, 0, key).key
     : key;
-  const contextFields = buildMeasureScoreContextFields(input);
   const chord = input.measureChords[measure]?.trim() ?? "";
+  const { measureBeats } = parseTimeSignature(input.timeSignature);
+
   if (!chord) {
-    const harmonyField = contextFields.find((f) => f.id === "harmony");
-    if (harmonyField) {
-      harmonyField.editable = true;
-      harmonyField.editKind = "text";
-      harmonyField.editTarget = { type: "chord", property: "symbol" };
-    }
-    return contextFields;
+    return [
+      field("measure", "Measure", `m${measure + 1}`),
+      field("chord", "Chord Name", "—", {
+        editable: true,
+        editKind: "text",
+        editTarget: { type: "chord", property: "symbol" },
+      }),
+    ];
   }
+
+  const parallelWarning = parallelMotionLabel(
+    input.tracks,
+    measure,
+    measure,
+    measureBeats
+  );
 
   try {
     const analysis = rn.analyzeChordSymbol(chord, effectiveKey);
     const vlScore = measureVoiceLeadingScore(
       input.tracks,
       measure,
-      parseTimeSignature(input.timeSignature).measureBeats,
+      measureBeats,
       effectiveKey
     );
-    const detailFields = [
+    return [
       field("chord", "Chord Name", chord, {
         accent: ACCENT.control,
         editable: true,
@@ -333,15 +460,14 @@ function buildChordFields(input: CompositionInspectorInput, key: string): Inspec
       field("voice-leading-score", "Voice-leading Score", String(vlScore), {
         accent: scoreColor(vlScore, "neutral"),
       }),
+      field("parallel-motion", "Parallel Motion", parallelWarning, {
+        accent: parallelWarning.includes("detected") ? ACCENT.warning : undefined,
+      }),
       field("resolution", "Expected Resolution", chordResolutionLabel(input.measureChords, measure, effectiveKey)),
       field("enharmonic", "Enharmonic analysis", enharmonicLabel(chord)),
     ];
-    return [
-      ...contextFields.filter((f) => f.id !== "harmony"),
-      ...detailFields,
-    ];
   } catch {
-    const fallbackFields = [
+    return [
       field("chord", "Chord Name", chord, {
         editable: true,
         editKind: "text",
@@ -353,12 +479,9 @@ function buildChordFields(input: CompositionInspectorInput, key: string): Inspec
       field("extensions", "Extensions", chordExtensionsLabel(chord)),
       field("cadence", "Cadence Role", cadenceAtMeasure(input.measureChords, measure, effectiveKey)),
       field("voice-leading-score", "Voice-leading Score", "—"),
+      field("parallel-motion", "Parallel Motion", parallelWarning),
       field("resolution", "Expected Resolution", chordResolutionLabel(input.measureChords, measure, effectiveKey)),
       field("enharmonic", "Enharmonic analysis", enharmonicLabel(chord)),
-    ];
-    return [
-      ...contextFields.filter((f) => f.id !== "harmony"),
-      ...fallbackFields,
     ];
   }
 }
@@ -408,6 +531,11 @@ function buildPhraseFields(
       }),
       field("tension-level", "Tension Level", `${analysis.tensionLevel}/100`),
       field("tension-curve", "Tension Curve", tensionCurve),
+      field(
+        "orchestration",
+        "Orchestration Coverage",
+        uniqueInstrumentsInRange(input.tracks, node.measureStart, measureEnd, measureBeats)
+      ),
     ],
     scores: {
       harmony: analysis.harmonyScore,
@@ -466,22 +594,44 @@ function buildMovementFields(
   const { measureBeats } = parseTimeSignature(input.timeSignature);
   const movEnd = measureEndForNode(input.projectTree, node, totalMeasures);
   const movBeats = Math.max(1, (movEnd - node.measureStart + 1) * measureBeats);
-
-  const tempoMap = sections
-    .map((sec, index) => {
-      const end = sectionEndMeasure(sections, index, totalMeasures, node);
-      return `m${sec.measureStart + 1}–${end + 1}: ${input.globalSettings.tempo} ${input.tempoWord}`;
-    })
-    .join(" · ");
-
   const key = input.globalSettings.key || "C";
-  const keyMap = sections
-    .map((sec, index) => {
-      const end = sectionEndMeasure(sections, index, totalMeasures, node);
-      const cadence = cadenceInRange(input.measureChords, sec.measureStart, end, key);
-      return `${sec.name}: ${formatKeyLabel(key)}${cadence !== "—" ? ` (${cadence})` : ""}`;
-    })
-    .join(" · ");
+
+  const tempoMap = input.scoreEvents?.tempoEvents.length
+    ? scoreEventRangeBlocks(
+        input.scoreEvents.tempoEvents,
+        totalMeasures,
+        (event) => `m${parseMeasureId(event.position.measureId) + 1}: ${event.bpm}`,
+        (event) => String(event.bpm),
+        "",
+        "Tempo"
+      )
+        .map((block) => block.label)
+        .join(" · ")
+    : sections
+        .map((sec, index) => {
+          const end = sectionEndMeasure(sections, index, totalMeasures, node);
+          return `m${sec.measureStart + 1}–${end + 1}: ${input.globalSettings.tempo} ${input.tempoWord}`;
+        })
+        .join(" · ");
+
+  const keyMap = input.scoreEvents?.keySignatureEvents.length
+    ? scoreEventRangeBlocks(
+        input.scoreEvents.keySignatureEvents,
+        totalMeasures,
+        (event) => `${event.key} @ m${parseMeasureId(event.position.measureId) + 1}`,
+        (event) => event.key,
+        "",
+        "Key"
+      )
+        .map((block) => block.label)
+        .join(" · ")
+    : sections
+        .map((sec, index) => {
+          const end = sectionEndMeasure(sections, index, totalMeasures, node);
+          const cadence = cadenceInRange(input.measureChords, sec.measureStart, end, key);
+          return `${sec.name}: ${formatKeyLabel(key)}${cadence !== "—" ? ` (${cadence})` : ""}`;
+        })
+        .join(" · ");
 
   return [
     field("tempo-map", "Tempo Map", tempoMap || `${input.globalSettings.tempo} ${input.tempoWord}`),
@@ -493,6 +643,53 @@ function buildMovementFields(
       accent: instrumentationAccent(instrumentation),
     }),
     field("progress", "Composition Progress", movementProgressLabel(input.step)),
+  ];
+}
+
+function buildRangeFields(input: CompositionInspectorInput): InspectorFieldDef[] {
+  const selection = deriveScoreSelection(input);
+  const { measureBeats } = parseTimeSignature(input.timeSignature);
+  const start = selection.range
+    ? parseMeasureId(selection.range.startMeasureId)
+    : 0;
+  const end = selection.range ? parseMeasureId(selection.range.endMeasureId) : start;
+  const length = Math.max(1, end - start + 1);
+  const key = input.globalSettings.key || "C";
+
+  return [
+    field("selection", "Selection", `${selection.ids.length} notes`),
+    field("range", "Measure Range", `m${start + 1}–${end + 1}`),
+    field("length", "Length", `${length} measure${length === 1 ? "" : "s"}`),
+    field(
+      "instrumentation",
+      "Instrumentation",
+      uniqueInstrumentsInRange(input.tracks, start, end, measureBeats)
+    ),
+    field("cadence", "Cadence", cadenceInRange(input.measureChords, start, end, key)),
+    field(
+      "parallel-motion",
+      "Parallel Motion",
+      parallelMotionLabel(input.tracks, start, end, measureBeats)
+    ),
+  ];
+}
+
+function buildTrackFields(input: CompositionInspectorInput): InspectorFieldDef[] {
+  const track = input.activeTrack;
+  const notes = input.tracks[track].filter((n) => n.velocity > 0);
+  const instruments = new Set(notes.map((n) => n.instrument));
+  return [
+    field("track", "Track", track),
+    field("notes", "Note Count", String(notes.length)),
+    field("instruments", "Instruments", instruments.size ? [...instruments].join(", ") : "—"),
+    field("family", "Orchestra Family", track.charAt(0).toUpperCase() + track.slice(1)),
+  ];
+}
+
+function buildNoneFields(): InspectorFieldDef[] {
+  return [
+    field("hint", "Selection", "Select a note, measure, or project item"),
+    field("tip", "Tip", "Click the score, Chord Timeline, or Project Explorer"),
   ];
 }
 
@@ -519,19 +716,76 @@ function contextTitle(
   node: ProjectNode,
   input: CompositionInspectorInput
 ): string {
-  if (contextKind === "note") {
+  if (contextKind === "note" || contextKind === "rest") {
     if (input.selectedNoteIds.length === 1) {
       const hit = findNoteById(input.tracks, input.activeTrack, input.selectedNoteIds[0]!);
+      if (contextKind === "rest") return `Rest · m${input.activeMeasure != null ? input.activeMeasure + 1 : "?"}`;
       return hit?.note.pitch ?? "Note";
     }
-    return `${input.selectedNoteIds.length} notes`;
+    return `${input.selectedNoteIds.length} ${contextKind === "rest" ? "rests" : "notes"}`;
   }
   if (contextKind === "chord") {
     const measure = input.activeMeasure ?? 0;
     const chord = input.measureChords[measure];
     return chord ? `${chord} · m${measure + 1}` : `Measure ${measure + 1}`;
   }
+  if (contextKind === "measure") {
+    const measure = input.activeMeasure ?? 0;
+    return `Measure ${measure + 1}`;
+  }
+  if (contextKind === "range") {
+    const selection = deriveScoreSelection(input);
+    if (selection.range) {
+      const start = parseMeasureId(selection.range.startMeasureId);
+      const end = parseMeasureId(selection.range.endMeasureId);
+      return `Range · m${start + 1}–${end + 1}`;
+    }
+    return `${input.selectedNoteIds.length} notes`;
+  }
+  if (contextKind === "track") {
+    return `${input.activeTrack.charAt(0).toUpperCase()}${input.activeTrack.slice(1)} track`;
+  }
+  if (contextKind === "none") {
+    return "No selection";
+  }
   return node.name;
+}
+
+export function buildInspectorActionCapabilities(
+  contextKind: InspectorContextKind,
+  options: { historyPastLength: number; editableFieldCount: number }
+): InspectorActionCapabilities {
+  const hasContext = contextKind !== "none";
+  const canEdit = options.editableFieldCount > 0;
+  const canUndo = options.historyPastLength > 0;
+  const canImprove = contextKind !== "none" && contextKind !== "track";
+
+  return {
+    edit: canEdit
+      ? { enabled: true }
+      : { enabled: false, reason: "No editable fields for this selection" },
+    copy: hasContext
+      ? { enabled: true }
+      : { enabled: false, reason: "Select an object to copy its properties" },
+    undo: canUndo
+      ? { enabled: true }
+      : { enabled: false, reason: "Nothing to undo" },
+    history: hasContext
+      ? { enabled: true }
+      : { enabled: false, reason: "Inspector history appears after edits" },
+    explain: hasContext
+      ? { enabled: true }
+      : { enabled: false, reason: "Select an object to explain" },
+    improve: canImprove
+      ? { enabled: true }
+      : {
+          enabled: false,
+          reason:
+            contextKind === "track"
+              ? "AI improve is not available for track overview"
+              : "Select a score object to improve",
+        },
+  };
 }
 
 export { mapSelectionToInspectorContext, selectionContextFromInput } from "@/lib/inspectorSelectionMapping";
@@ -586,6 +840,7 @@ export function buildCompositionInspector(
       ? dashboard.durationLabel
       : formatScoreDuration(sectionBeats, input.timeSignature);
 
+  const selection = deriveScoreSelection(input);
   const contextKind = resolveInspectorContext(input, node);
   let fields: InspectorFieldDef[] = [];
   let scores: CompositionInspectorSnapshot["scores"];
@@ -595,8 +850,23 @@ export function buildCompositionInspector(
     case "note":
       fields = buildNoteFields(input);
       break;
+    case "rest":
+      fields = buildRestFields(input);
+      break;
     case "chord":
       fields = buildChordFields(input, key);
+      break;
+    case "measure":
+      fields = buildMeasureFields(input, measureBeats);
+      break;
+    case "range":
+      fields = buildRangeFields(input);
+      break;
+    case "track":
+      fields = buildTrackFields(input);
+      break;
+    case "none":
+      fields = buildNoneFields();
       break;
     case "phrase": {
       const phrase = buildPhraseFields(input, node, measureEnd, key, measureBeats);
@@ -648,6 +918,7 @@ export function buildCompositionInspector(
     nodeId: node.id,
     contextKind,
     contextLabel: CONTEXT_LABELS[contextKind],
+    selection,
     fields,
     harmonyScore: harmonyMetric?.score ?? dashboard.qualityMetrics.overallScore,
     aiSuggestions,

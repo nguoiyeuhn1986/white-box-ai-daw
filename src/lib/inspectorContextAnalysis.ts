@@ -283,6 +283,19 @@ export function buildContextAiSuggestions(
       title: "Secondary dominant",
       detail: "Approach the next chord with a V/V or applied dominant.",
     });
+    suggestions.push({
+      id: "chord-improve-resolution",
+      title: "Improve resolution",
+      detail: "Voice-lead to the expected tonic or deceptive target.",
+    });
+  }
+
+  if (contextKind === "measure") {
+    suggestions.push({
+      id: "measure-validation",
+      title: "Validate measure",
+      detail: "Check harmony, voice leading, and orchestration for this bar.",
+    });
   }
 
   if (contextKind === "phrase" || contextKind === "theme") {

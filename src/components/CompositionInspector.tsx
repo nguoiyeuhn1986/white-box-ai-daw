@@ -4,31 +4,68 @@ import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "reac
 import { buildCompositionInspector } from "@/lib/compositionInspector";
 import { runInspectorExplain, runInspectorImprove } from "@/lib/inspectorAiActions";
 import { pushInspectorHistory } from "@/lib/inspectorHistoryStore";
+import { durationToBeats } from "@/lib/notationUtils";
 import { ACCENT } from "@/lib/designTokens";
+import { useCompositionInspectorSnapshot } from "@/hooks/useCompositionInspectorSnapshot";
 import { useInspectorHistory } from "@/hooks/useInspectorHistory";
 import { useMusicStore } from "@/store/useMusicStore";
 import type {
-  CompositionInspectorSnapshot,
   InspectorContextKind,
   InspectorFieldDef,
   InspectorAiSuggestion,
+  InspectorActionCapabilities,
 } from "@/types/compositionInspector";
-import type { TrackFamily } from "@/types/music";
+import type { NotationDuration, TrackFamily } from "@/types/music";
 
 const CONTEXT_HINTS: Partial<Record<InspectorContextKind, string>> = {
-  note: "Select a note on the score or piano roll",
-  chord: "Click a measure on the Chord Timeline",
+  none: "Select a note, measure, or project item",
+  note: "Single note selected on the score",
+  rest: "Rest selected on the score",
+  chord: "Harmonic analysis for the active measure chord",
+  measure: "Score metadata and harmony for the active measure",
   phrase: "Select a phrase or motif in Project Explorer",
   theme: "Select a theme in Project Explorer",
   movement: "Select a movement in Project Explorer",
+  track: "Active orchestra track overview",
+  range: "Multiple notes selected across measures",
 };
 
 const CONTEXT_SECTIONS: Partial<Record<InspectorContextKind, string>> = {
   note: "Note Properties",
+  rest: "Rest Properties",
   chord: "Harmonic Analysis",
+  measure: "Measure Context",
   phrase: "Phrase Analysis",
   movement: "Movement Overview",
+  range: "Range Analysis",
+  track: "Track Overview",
 };
+
+const VALID_DURATIONS = new Set(["w", "h", "q", "8", "16", "32"]);
+
+function parseDurationEdit(value: string): {
+  writtenDuration?: NotationDuration;
+  dotted?: boolean;
+  duration?: number;
+} | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const dotted = trimmed.endsWith(".");
+  const core = dotted ? trimmed.slice(0, -1) : trimmed;
+  if (VALID_DURATIONS.has(core)) {
+    const writtenDuration = core as NotationDuration;
+    return {
+      writtenDuration,
+      dotted,
+      duration: durationToBeats(writtenDuration, dotted),
+    };
+  }
+  const beats = Number(trimmed);
+  if (!Number.isNaN(beats) && beats > 0) {
+    return { duration: beats };
+  }
+  return null;
+}
 
 function findNoteTrack(
   tracks: ReturnType<typeof useMusicStore.getState>["tracks"],
@@ -145,8 +182,7 @@ function InspectorFieldRow({
 }
 
 function InspectorActionBar({
-  canUndo,
-  canEdit,
+  actions,
   historyCount,
   historyOpen,
   improving,
@@ -158,8 +194,7 @@ function InspectorActionBar({
   onExplain,
   onImprove,
 }: {
-  canUndo: boolean;
-  canEdit: boolean;
+  actions: InspectorActionCapabilities;
   historyCount: number;
   historyOpen: boolean;
   improving: boolean;
@@ -176,18 +211,29 @@ function InspectorActionBar({
 
   return (
     <div className="mt-3 flex flex-wrap gap-1">
-      {canEdit && (
-        <button type="button" onClick={onEdit} className={`${btn} text-[#5b9cf5] hover:border-[#555]`}>
-          Edit
-        </button>
-      )}
-      <button type="button" onClick={onCopy} className={`${btn} text-[#888] hover:border-[#555] hover:text-[#ccc]`}>
+      <button
+        type="button"
+        onClick={onEdit}
+        disabled={!actions.edit.enabled}
+        title={actions.edit.reason}
+        className={`${btn} text-[#5b9cf5] hover:border-[#555]`}
+      >
+        Edit
+      </button>
+      <button
+        type="button"
+        onClick={onCopy}
+        disabled={!actions.copy.enabled}
+        title={actions.copy.reason}
+        className={`${btn} text-[#888] hover:border-[#555] hover:text-[#ccc]`}
+      >
         Copy
       </button>
       <button
         type="button"
         onClick={onUndo}
-        disabled={!canUndo}
+        disabled={!actions.undo.enabled}
+        title={actions.undo.reason}
         className={`${btn} text-[#888] hover:border-[#555] hover:text-[#ccc]`}
       >
         Undo
@@ -195,16 +241,25 @@ function InspectorActionBar({
       <button
         type="button"
         onClick={onToggleHistory}
+        disabled={!actions.history.enabled}
+        title={actions.history.reason}
         className={`${btn} ${historyOpen ? "text-white" : "text-[#888]"} hover:border-[#555] hover:text-[#ccc]`}
       >
         View history{historyCount > 0 ? ` (${historyCount})` : ""}
       </button>
-      <button type="button" onClick={onExplain} className={`${btn} text-[#b794f6] hover:border-[#555]`}>
+      <button
+        type="button"
+        onClick={onExplain}
+        disabled={!actions.explain.enabled}
+        title={actions.explain.reason}
+        className={`${btn} text-[#b794f6] hover:border-[#555]`}
+      >
         AI Explain
       </button>
       <button
         type="button"
-        disabled={improving}
+        disabled={!actions.improve.enabled || improving}
+        title={actions.improve.reason}
         onClick={onImprove}
         className={`${btn} text-[#7ddf7d] hover:border-[#555]`}
       >
@@ -253,72 +308,17 @@ export function CompositionInspector() {
   const [editMode, setEditMode] = useState(false);
   const firstEditableRef = useRef<string | null>(null);
   const history = useInspectorHistory();
+  const { snapshot, actions } = useCompositionInspectorSnapshot();
 
-  const projectTree = useMusicStore((s) => s.projectTree);
-  const selectedProjectNodeId = useMusicStore((s) => s.selectedProjectNodeId);
   const selectedNoteIds = useMusicStore((s) => s.selectedNoteIds);
   const activeTrack = useMusicStore((s) => s.activeTrack);
   const activeMeasure = useMusicStore((s) => s.activeMeasure);
   const tracks = useMusicStore((s) => s.tracks);
-  const globalSettings = useMusicStore((s) => s.globalSettings);
-  const measureChords = useMusicStore((s) => s.measureChords);
-  const timeSignature = useMusicStore((s) => s.timeSignature);
-  const aiPrompt = useMusicStore((s) => s.aiPrompt);
-  const leitmotif = useMusicStore((s) => s.leitmotif);
-  const step = useMusicStore((s) => s.step);
-  const harmonySystemId = useMusicStore((s) => s.harmonySystemId);
-  const themeLibrary = useMusicStore((s) => s.themeLibrary);
-  const tempoWord = useMusicStore((s) => s.tempoWord);
-  const validationIssues = useMusicStore((s) => s.validationIssues);
-  const scoreEvents = useMusicStore((s) => s.scoreEvents);
-  const historyPast = useMusicStore((s) => s.historyPast);
 
   const updateNote = useMusicStore((s) => s.updateNote);
   const setMeasureChord = useMusicStore((s) => s.setMeasureChord);
   const setLeitmotif = useMusicStore((s) => s.setLeitmotif);
   const undoNotation = useMusicStore((s) => s.undoNotation);
-
-  const snapshot = useMemo(
-    () =>
-      buildCompositionInspector({
-        projectTree,
-        selectedProjectNodeId,
-        selectedNoteIds,
-        activeTrack,
-        activeMeasure,
-        tracks,
-        globalSettings,
-        measureChords,
-        timeSignature,
-        aiPrompt,
-        leitmotif,
-        step,
-        harmonySystemId,
-        themeLibrary,
-        tempoWord,
-        validationIssues,
-        scoreEvents,
-      }),
-    [
-      projectTree,
-      selectedProjectNodeId,
-      selectedNoteIds,
-      activeTrack,
-      activeMeasure,
-      tracks,
-      globalSettings,
-      measureChords,
-      timeSignature,
-      aiPrompt,
-      leitmotif,
-      step,
-      harmonySystemId,
-      themeLibrary,
-      tempoWord,
-      validationIssues,
-      scoreEvents,
-    ]
-  );
 
   const editableFields = useMemo(
     () => snapshot.fields.filter((f) => f.editable),
@@ -353,6 +353,9 @@ export function CompositionInspector() {
           updateNote(track, noteId, { dynamic: nextValue });
         } else if (target.property === "accent") {
           updateNote(track, noteId, { accent: nextValue === "Marcato" });
+        } else if (target.property === "duration") {
+          const parsed = parseDurationEdit(nextValue);
+          if (parsed) updateNote(track, noteId, parsed);
         }
         return;
       }
@@ -423,12 +426,11 @@ export function CompositionInspector() {
         {contextHint && <p className="mt-1 text-[9px] text-[#555]">{contextHint}</p>}
 
         <InspectorActionBar
-          canUndo={historyPast.length > 0}
-          canEdit={editableFields.length > 0}
+          actions={actions}
           historyCount={history.length}
           historyOpen={historyOpen}
           improving={improving}
-          showImproveWithAi={snapshot.contextKind === "chord"}
+          showImproveWithAi={snapshot.contextKind === "chord" || snapshot.contextKind === "measure"}
           onEdit={() => {
             firstEditableRef.current = editableFields[0]?.id ?? null;
             setEditMode(true);

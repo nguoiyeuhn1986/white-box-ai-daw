@@ -1,5 +1,9 @@
 import { findProjectNode } from "@/lib/projectExplorerTree";
 import { createDefaultProjectTree } from "@/types/projectExplorer";
+import {
+  deriveScoreSelection,
+  selectionTypeToContextKind,
+} from "@/lib/scoreSelection";
 import type {
   CompositionInspectorInput,
   InspectorContextKind,
@@ -17,45 +21,31 @@ export function mapSelectionToInspectorContext(
     | "selectedNoteIds"
     | "selectedProjectNodeId"
     | "activeMeasure"
+    | "activeTrack"
     | "projectTree"
+    | "tracks"
+    | "measureChords"
+    | "timeSignature"
   >,
   node: ProjectNode
 ): InspectorSelectionMapping {
-  if (input.selectedNoteIds.length > 0) {
-    return { contextKind: "note", nodeType: "note", nodeId: node.id };
-  }
-
-  const explicitId = input.selectedProjectNodeId;
-  const explicitNode = explicitId
-    ? findProjectNode(input.projectTree, explicitId)
-    : null;
-
-  let contextKind: InspectorContextKind = "section";
-  if (explicitNode?.type === "phrase" || explicitNode?.type === "motif") {
-    contextKind = "phrase";
-  } else if (explicitNode?.type === "movement") {
-    contextKind = "movement";
-  } else if (explicitNode?.type === "theme") {
-    contextKind = "theme";
-  } else if (explicitNode?.type === "section") {
-    contextKind = "section";
-  } else if (input.activeMeasure !== null) {
-    contextKind = "chord";
-  } else if (node.type === "symphony" || node.type === "project") {
-    contextKind = "symphony";
-  }
+  const selection = deriveScoreSelection(input);
+  const contextKind = selectionTypeToContextKind(selection.type);
 
   const nodeType =
-    contextKind === "chord"
-      ? "chord"
-      : contextKind === "note"
+    contextKind === "chord" || contextKind === "measure"
+      ? contextKind
+      : contextKind === "note" || contextKind === "rest" || contextKind === "range"
         ? "note"
-        : (explicitNode?.type ?? node.type);
+        : contextKind === "track"
+          ? "section"
+          : (findProjectNode(input.projectTree, input.selectedProjectNodeId ?? "")?.type ??
+            node.type);
 
   return {
     contextKind,
     nodeType,
-    nodeId: explicitId ?? node.id,
+    nodeId: selection.ids[0] ?? input.selectedProjectNodeId ?? node.id,
   };
 }
 
@@ -82,7 +72,18 @@ export function demoInspectorMappingForNodeId(
       selectedProjectNodeId: nodeId,
       selectedNoteIds: [],
       activeMeasure: node.measureStart,
+      activeTrack: "strings",
+      tracks: {
+        strings: [],
+        woodwinds: [],
+        brass: [],
+        percussion: [],
+      },
+      measureChords: {},
+      timeSignature: "4/4",
     },
     node
   );
 }
+
+export { deriveScoreSelection, selectionTypeToContextKind } from "@/lib/scoreSelection";

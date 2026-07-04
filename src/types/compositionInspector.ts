@@ -1,12 +1,18 @@
 import type { ProjectNode } from "@/types/projectExplorer";
 import type { Tracks } from "@/types/music";
+import type { ScoreSelection } from "@/types/scoreSelection";
 
 export type InspectorContextKind =
+  | "none"
   | "note"
+  | "rest"
   | "chord"
+  | "measure"
   | "phrase"
   | "theme"
   | "movement"
+  | "track"
+  | "range"
   | "section"
   | "symphony";
 
@@ -49,15 +55,25 @@ export interface InspectorScores {
 
 export interface CompositionInspectorSnapshot {
   title: string;
-  nodeType: ProjectNode["type"] | "motif" | "phrase";
+  nodeType: ProjectNode["type"] | "motif" | "phrase" | "note" | "chord" | "measure" | "rest" | "track" | "range";
   nodeId: string | null;
   contextKind: InspectorContextKind;
   contextLabel: string;
+  selection: ScoreSelection;
   fields: InspectorFieldDef[];
   harmonyScore: number;
   aiSuggestions: InspectorAiSuggestion[];
   scores?: InspectorScores;
   tensionCurve?: string;
+}
+
+export interface InspectorActionCapabilities {
+  edit: { enabled: boolean; reason?: string };
+  copy: { enabled: boolean; reason?: string };
+  undo: { enabled: boolean; reason?: string };
+  history: { enabled: boolean; reason?: string };
+  explain: { enabled: boolean; reason?: string };
+  improve: { enabled: boolean; reason?: string };
 }
 
 export interface CompositionInspectorInput {
