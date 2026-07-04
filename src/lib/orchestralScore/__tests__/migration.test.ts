@@ -12,6 +12,7 @@ import {
 } from "@/lib/scoreEvents";
 import { buildEffectiveMeterMap, frozenLegacyGrid } from "@/lib/orchestralScore/migration/effectiveMeterMap";
 import { loadPersistedProject } from "@/lib/orchestralScore/persistence/loadSave";
+import { hashLegacyScoreEvents } from "@/lib/orchestralScore/adapters/scoreEventsMaterialize";
 import { positionsDiverge } from "@/lib/orchestralScore/migration/detectTimelineConflict";
 
 const projectId = asProjectId("migration-test");
@@ -179,6 +180,13 @@ describe("persistence fallback", () => {
     const loaded = loadPersistedProject("{ this is not json");
     expect(loaded.tracks).toBeTruthy();
     expect(loaded.orchestralDocument).toBeTruthy();
+  });
+
+  it("preserves revision alignment after recovery fallback", () => {
+    const loaded = loadPersistedProject("{ this is not json");
+    expect(loaded.orchestralDocument?.scoreEventsRevision).toBe(
+      hashLegacyScoreEvents(loaded.scoreEvents)
+    );
   });
 
   it("round-trips tracks without note loss", () => {

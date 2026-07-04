@@ -12,8 +12,16 @@ import type {
 import { emptyIntegrityFlags } from "@/types/legacyTimelineMigration";
 import { ensureScoreEventsMigrated } from "@/lib/scoreEvents";
 import { migrateLegacyToPersistedProject } from "@/lib/orchestralScore/migration/migrateLegacyToDocument";
-import { regenerateDocumentScoreEventsIfNeeded } from "@/lib/orchestralScore/adapters/scoreEventsMaterialize";
+import { refreshDerivedOrchestralScoreEvents } from "@/lib/orchestralScore/sync/refreshDerivedOrchestralScoreEvents";
 import { validateOrchestralDocument } from "@/lib/orchestralScore/validation/validateDocument";
+import {
+  MigrationValidationError,
+  validatePersistedProject,
+} from "@/lib/orchestralScore/validation/validateMigration";
+import {
+  backupCorruptPersistedPayload,
+  logPersistedScoreRecoveryWarning,
+} from "@/lib/orchestralScore/persistence/corruptPayloadRecovery";
 import { emptyTracks } from "@/types/music";
 
 export type LoadedPersistedProject = {
@@ -56,17 +64,64 @@ export function isPhase1PersistedProject(
   );
 }
 
+function syncLoadedOrchestralDocument(
+  orchestralDocument: OrchestralScoreDocument | null,
+  scoreEvents: ScoreEventsState
+): OrchestralScoreDocument | null {
+  return refreshDerivedOrchestralScoreEvents({
+    orchestralDocument,
+    scoreEvents,
+  }).orchestralDocument;
+}
+
+function recoveryReason(error: unknown): string {
+  if (error instanceof MigrationValidationError) {
+    return error.errors.join("; ");
+  }
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return "Unknown persistence recovery failure";
+}
+
+function recoverFromCorruptRaw(
+  raw: string,
+  reason: string,
+  defaults?: Partial<GlobalSettings>
+): LoadedPersistedProject {
+  backupCorruptPersistedPayload(raw, reason);
+  logPersistedScoreRecoveryWarning(`Falling back to empty project: ${reason}`);
+  return fallbackLoadedProject(defaults);
+}
+
 export function loadPersistedProject(
   raw: string | LegacyPersistedScore | PersistedScoreProject,
   defaults?: Partial<GlobalSettings>
 ): LoadedPersistedProject {
-  const data =
-    typeof raw === "string" ? parsePersistedScoreRaw(raw) : raw;
+  if (typeof raw === "string") {
+    const parsed = parsePersistedScoreRaw(raw);
+    if (!parsed) {
+      return recoverFromCorruptRaw(raw, "JSON parse failed", defaults);
+    }
 
-  if (!data) {
-    return fallbackLoadedProject(defaults);
+    try {
+      return loadPersistedProjectFromData(parsed, defaults);
+    } catch (error) {
+      return recoverFromCorruptRaw(raw, recoveryReason(error), defaults);
+    }
   }
 
+  try {
+    return loadPersistedProjectFromData(raw, defaults);
+  } catch {
+    return fallbackLoadedProject(defaults);
+  }
+}
+
+function loadPersistedProjectFromData(
+  data: LegacyPersistedScore | PersistedScoreProject,
+  defaults?: Partial<GlobalSettings>
+): LoadedPersistedProject {
   const tracks = data.tracks ?? emptyTracks();
   const globalSettings = { ...DEFAULT_SETTINGS, ...defaults, ...data.globalSettings };
   const timeSignature = data.timeSignature ?? "4/4";
@@ -76,56 +131,56 @@ export function loadPersistedProject(
     timeSignature,
   });
 
-  try {
-    if (isPhase1PersistedProject(data) && data.orchestralDocument) {
-      const validation = validateOrchestralDocument(data.orchestralDocument);
-      if (!validation.valid) {
-        return migrateFromLegacyPayload({
-          tracks,
-          globalSettings,
-          measureChords: data.measureChords ?? {},
-          timeSignature,
-          tempoWord: data.tempoWord,
-          scoreEvents,
-        });
-      }
-
-      const migrated = migrateLegacyToPersistedProject(
-        { tracks, scoreEvents, timeSignature, title: data.orchestralDocument.title },
-        data
-      );
-
-      const document = regenerateDocumentScoreEventsIfNeeded(
-        migrated.project.orchestralDocument!,
-        scoreEvents,
-        migrated.project.orchestralDocument!.timeline
-      );
-
-      return {
-        tracks: migrated.tracks,
+  if (isPhase1PersistedProject(data) && data.orchestralDocument) {
+    const validation = validateOrchestralDocument(data.orchestralDocument);
+    if (!validation.valid) {
+      return migrateFromLegacyPayload({
+        tracks,
         globalSettings,
         measureChords: data.measureChords ?? {},
         timeSignature,
         tempoWord: data.tempoWord,
         scoreEvents,
-        orchestralDocument: document,
-        derivedScorePositions: migrated.derivedScorePositions,
-        integrityFlags: migrated.integrityFlags,
-        timelineMigrationAudit: migrated.project.timelineMigrationAudit,
-      };
+      });
     }
 
-    return migrateFromLegacyPayload({
-      tracks,
+    const migrated = migrateLegacyToPersistedProject(
+      { tracks, scoreEvents, timeSignature, title: data.orchestralDocument.title },
+      data
+    );
+
+    const project = validatePersistedProject(migrated.project);
+    if (!project.valid) {
+      throw new MigrationValidationError(project.errors);
+    }
+
+    const orchestralDocument = syncLoadedOrchestralDocument(
+      migrated.project.orchestralDocument ?? null,
+      scoreEvents
+    );
+
+    return {
+      tracks: migrated.tracks,
       globalSettings,
       measureChords: data.measureChords ?? {},
       timeSignature,
       tempoWord: data.tempoWord,
       scoreEvents,
-    });
-  } catch {
-    return fallbackLoadedProject(defaults);
+      orchestralDocument,
+      derivedScorePositions: migrated.derivedScorePositions,
+      integrityFlags: migrated.integrityFlags,
+      timelineMigrationAudit: migrated.project.timelineMigrationAudit,
+    };
   }
+
+  return migrateFromLegacyPayload({
+    tracks,
+    globalSettings,
+    measureChords: data.measureChords ?? {},
+    timeSignature,
+    tempoWord: data.tempoWord,
+    scoreEvents,
+  });
 }
 
 function migrateFromLegacyPayload(input: {
@@ -142,6 +197,11 @@ function migrateFromLegacyPayload(input: {
     timeSignature: input.timeSignature,
   });
 
+  const projectValidation = validatePersistedProject(migrated.project);
+  if (!projectValidation.valid) {
+    throw new MigrationValidationError(projectValidation.errors);
+  }
+
   return {
     tracks: migrated.tracks,
     globalSettings: input.globalSettings,
@@ -149,7 +209,10 @@ function migrateFromLegacyPayload(input: {
     timeSignature: input.timeSignature,
     tempoWord: input.tempoWord,
     scoreEvents: input.scoreEvents,
-    orchestralDocument: migrated.project.orchestralDocument ?? null,
+    orchestralDocument: syncLoadedOrchestralDocument(
+      migrated.project.orchestralDocument ?? null,
+      input.scoreEvents
+    ),
     derivedScorePositions: migrated.derivedScorePositions,
     integrityFlags: migrated.integrityFlags,
     timelineMigrationAudit: migrated.project.timelineMigrationAudit,
@@ -166,23 +229,14 @@ function fallbackLoadedProject(
     key: globalSettings.key,
     timeSignature: "4/4",
   });
-  const migrated = migrateLegacyToPersistedProject({
-    tracks,
-    scoreEvents,
-    timeSignature: "4/4",
-  });
 
-  return {
-    tracks: migrated.tracks,
+  return migrateFromLegacyPayload({
+    tracks,
     globalSettings,
     measureChords: {},
     timeSignature: "4/4",
     scoreEvents,
-    orchestralDocument: migrated.project.orchestralDocument ?? null,
-    derivedScorePositions: migrated.derivedScorePositions,
-    integrityFlags: migrated.integrityFlags,
-    timelineMigrationAudit: migrated.project.timelineMigrationAudit,
-  };
+  });
 }
 
 export function serializePersistedProject(input: {
@@ -220,16 +274,12 @@ export function serializePersistedProject(input: {
   );
 
   const document = input.orchestralDocument
-    ? regenerateDocumentScoreEventsIfNeeded(
-        input.orchestralDocument,
-        input.scoreEvents,
-        input.orchestralDocument.timeline
-      )
-    : migrated.project.orchestralDocument;
+    ? syncLoadedOrchestralDocument(input.orchestralDocument, input.scoreEvents)
+    : migrated.project.orchestralDocument ?? null;
 
-  return {
+  const project: PersistedScoreProject = {
     schemaVersion: 1,
-    orchestralDocument: document,
+    orchestralDocument: document ?? undefined,
     tracks: input.tracks,
     scoreEvents: input.scoreEvents,
     measureChords: input.measureChords,
@@ -242,6 +292,13 @@ export function serializePersistedProject(input: {
       input.derivedScorePositions ?? migrated.derivedScorePositions,
     integrityFlags: input.integrityFlags ?? migrated.integrityFlags,
   };
+
+  const validation = validatePersistedProject(project);
+  if (!validation.valid) {
+    throw new MigrationValidationError(validation.errors);
+  }
+
+  return project;
 }
 
 export function safeQuickSavePayload(state: {
@@ -270,7 +327,10 @@ export function safeQuickSavePayload(state: {
       timelineMigrationAudit: state.timelineMigrationAudit,
     });
     return JSON.stringify(payload);
-  } catch {
+  } catch (error) {
+    logPersistedScoreRecoveryWarning(
+      `Quick save fell back to legacy payload: ${recoveryReason(error)}`
+    );
     return JSON.stringify({
       tracks: state.tracks,
       globalSettings: state.globalSettings,

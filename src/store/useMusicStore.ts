@@ -174,6 +174,7 @@ import {
   safeQuickSavePayload,
 } from "@/lib/orchestralScore/persistence/loadSave";
 import { migrateLegacyToPersistedProject } from "@/lib/orchestralScore/migration/migrateLegacyToDocument";
+import { refreshDerivedOrchestralScoreEvents } from "@/lib/orchestralScore/sync/refreshDerivedOrchestralScoreEvents";
 
 export const DEFAULT_VISIBLE_INSTRUMENTS = [
   "Violin",
@@ -444,6 +445,16 @@ function buildInitialOrchestralMetadata() {
 
 const INITIAL_ORCHESTRAL = buildInitialOrchestralMetadata();
 
+function syncOrchestralDerivedScoreEvents(
+  orchestralDocument: OrchestralScoreDocument | null,
+  scoreEvents: ScoreEventsState
+): OrchestralScoreDocument | null {
+  return refreshDerivedOrchestralScoreEvents({
+    orchestralDocument,
+    scoreEvents,
+  }).orchestralDocument;
+}
+
 export const useMusicStore = create<MusicStore>((set, get) => ({
   tracks: emptyTracks(),
   globalSettings: DEFAULT_SETTINGS,
@@ -702,6 +713,10 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         tempoWord: legacy.tempoText
           ? (legacy.tempoText as TempoWord)
           : tempoWordFromBpm(legacy.tempo),
+        orchestralDocument: syncOrchestralDerivedScoreEvents(
+          state.orchestralDocument,
+          scoreEvents
+        ),
       };
     });
     get().runValidation();
@@ -723,6 +738,10 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         tempoWord: legacy.tempoText
           ? (legacy.tempoText as TempoWord)
           : tempoWordFromBpm(legacy.tempo),
+        orchestralDocument: syncOrchestralDerivedScoreEvents(
+          state.orchestralDocument,
+          scoreEvents
+        ),
       };
     });
     get().runValidation();
@@ -747,6 +766,10 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         tempoWord: legacy.tempoText
           ? (legacy.tempoText as TempoWord)
           : tempoWordFromBpm(legacy.tempo),
+        orchestralDocument: syncOrchestralDerivedScoreEvents(
+          state.orchestralDocument,
+          scoreEvents
+        ),
       };
     });
     get().runValidation();
@@ -1311,50 +1334,65 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     })),
 
   undoNotation: () => {
-    const { historyPast, tracks, scoreEvents } = get();
-    if (historyPast.length === 0) return;
-    const prev = historyPast[historyPast.length - 1]!;
-    const legacy = legacyGlobalsFromScoreEvents(prev.scoreEvents);
-    set({
-      tracks: prev.tracks,
-      scoreEvents: cloneScoreEvents(prev.scoreEvents),
-      historyPast: historyPast.slice(0, -1),
-      historyFuture: [{ tracks, scoreEvents: cloneScoreEvents(scoreEvents) }, ...get().historyFuture],
-      globalSettings: {
-        ...get().globalSettings,
-        tempo: legacy.tempo,
-        key: legacy.key,
-      },
-      timeSignature: legacy.timeSignature,
-      tempoWord: legacy.tempoText
-        ? (legacy.tempoText as TempoWord)
-        : tempoWordFromBpm(legacy.tempo),
+    set((state) => {
+      if (state.historyPast.length === 0) return state;
+      const prev = state.historyPast[state.historyPast.length - 1]!;
+      const scoreEvents = cloneScoreEvents(prev.scoreEvents);
+      const legacy = legacyGlobalsFromScoreEvents(scoreEvents);
+      return {
+        tracks: prev.tracks,
+        scoreEvents,
+        historyPast: state.historyPast.slice(0, -1),
+        historyFuture: [
+          { tracks: state.tracks, scoreEvents: cloneScoreEvents(state.scoreEvents) },
+          ...state.historyFuture,
+        ],
+        globalSettings: {
+          ...state.globalSettings,
+          tempo: legacy.tempo,
+          key: legacy.key,
+        },
+        timeSignature: legacy.timeSignature,
+        tempoWord: legacy.tempoText
+          ? (legacy.tempoText as TempoWord)
+          : tempoWordFromBpm(legacy.tempo),
+        orchestralDocument: syncOrchestralDerivedScoreEvents(
+          state.orchestralDocument,
+          scoreEvents
+        ),
+      };
     });
     get().runValidation();
   },
 
   redoNotation: () => {
-    const { historyFuture, tracks, scoreEvents } = get();
-    if (historyFuture.length === 0) return;
-    const next = historyFuture[0]!;
-    const legacy = legacyGlobalsFromScoreEvents(next.scoreEvents);
-    set({
-      tracks: next.tracks,
-      scoreEvents: cloneScoreEvents(next.scoreEvents),
-      historyFuture: historyFuture.slice(1),
-      historyPast: [
-        ...get().historyPast,
-        { tracks, scoreEvents: cloneScoreEvents(scoreEvents) },
-      ],
-      globalSettings: {
-        ...get().globalSettings,
-        tempo: legacy.tempo,
-        key: legacy.key,
-      },
-      timeSignature: legacy.timeSignature,
-      tempoWord: legacy.tempoText
-        ? (legacy.tempoText as TempoWord)
-        : tempoWordFromBpm(legacy.tempo),
+    set((state) => {
+      if (state.historyFuture.length === 0) return state;
+      const next = state.historyFuture[0]!;
+      const scoreEvents = cloneScoreEvents(next.scoreEvents);
+      const legacy = legacyGlobalsFromScoreEvents(scoreEvents);
+      return {
+        tracks: next.tracks,
+        scoreEvents,
+        historyFuture: state.historyFuture.slice(1),
+        historyPast: [
+          ...state.historyPast,
+          { tracks: state.tracks, scoreEvents: cloneScoreEvents(state.scoreEvents) },
+        ],
+        globalSettings: {
+          ...state.globalSettings,
+          tempo: legacy.tempo,
+          key: legacy.key,
+        },
+        timeSignature: legacy.timeSignature,
+        tempoWord: legacy.tempoText
+          ? (legacy.tempoText as TempoWord)
+          : tempoWordFromBpm(legacy.tempo),
+        orchestralDocument: syncOrchestralDerivedScoreEvents(
+          state.orchestralDocument,
+          scoreEvents
+        ),
+      };
     });
     get().runValidation();
   },
@@ -1460,25 +1498,24 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   quickLoadScore: () => {
     const raw = localStorage.getItem("white-box-score");
     if (!raw) return;
-    try {
-      const loaded = loadPersistedProject(raw, get().globalSettings);
-      get().pushHistory();
-      set({
-        tracks: loaded.tracks,
-        globalSettings: loaded.globalSettings,
-        measureChords: loaded.measureChords,
-        timeSignature: loaded.timeSignature,
-        tempoWord: (loaded.tempoWord ?? tempoWordFromBpm(loaded.globalSettings.tempo)) as TempoWord,
-        scoreEvents: loaded.scoreEvents,
-        orchestralDocument: loaded.orchestralDocument,
-        derivedScorePositions: loaded.derivedScorePositions,
-        integrityFlags: loaded.integrityFlags,
-        timelineMigrationAudit: loaded.timelineMigrationAudit ?? null,
-      });
-      get().runValidation();
-    } catch {
-      /* ignore malformed persisted data */
-    }
+    const loaded = loadPersistedProject(raw, get().globalSettings);
+    get().pushHistory();
+    set({
+      tracks: loaded.tracks,
+      globalSettings: loaded.globalSettings,
+      measureChords: loaded.measureChords,
+      timeSignature: loaded.timeSignature,
+      tempoWord: (loaded.tempoWord ?? tempoWordFromBpm(loaded.globalSettings.tempo)) as TempoWord,
+      scoreEvents: loaded.scoreEvents,
+      orchestralDocument: syncOrchestralDerivedScoreEvents(
+        loaded.orchestralDocument,
+        loaded.scoreEvents
+      ),
+      derivedScorePositions: loaded.derivedScorePositions,
+      integrityFlags: loaded.integrityFlags,
+      timelineMigrationAudit: loaded.timelineMigrationAudit ?? null,
+    });
+    get().runValidation();
   },
 
   addNotationAt: (measure, pitch, isRest = false, staffClef, preferredBeatInMeasure) => {
@@ -1751,6 +1788,10 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           settings.tempo !== undefined
             ? tempoWordFromBpm(settings.tempo)
             : state.tempoWord,
+        orchestralDocument: syncOrchestralDerivedScoreEvents(
+          state.orchestralDocument,
+          scoreEvents
+        ),
       };
     }),
 

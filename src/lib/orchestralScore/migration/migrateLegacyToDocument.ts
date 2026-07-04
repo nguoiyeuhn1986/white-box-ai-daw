@@ -38,6 +38,7 @@ import {
   derivedPositionsFromAudit,
 } from "@/lib/orchestralScore/validation/integrityCheck";
 import { defaultLayoutFeatureFlags } from "@/lib/orchestralScore/featureFlags";
+import { assertValidMigrationOutput } from "@/lib/orchestralScore/validation/validateMigration";
 
 export type MigrationInput = {
   tracks: Tracks;
@@ -92,7 +93,7 @@ export function migrateLegacyToPersistedProject(
           };
 
     const noteIdResult = backfillNoteIds(input.tracks, projectId);
-    return {
+    return assertValidMigrationOutput({
       project: {
         schemaVersion: 1,
         orchestralDocument: document,
@@ -112,7 +113,7 @@ export function migrateLegacyToPersistedProject(
         document,
         tracks: noteIdResult.tracks,
       }),
-    };
+    });
   }
 
   const noteIdResult = backfillNoteIds(input.tracks, projectId);
@@ -236,10 +237,10 @@ export function migrateLegacyToPersistedProject(
     integrityFlags,
   };
 
-  return {
+  return assertValidMigrationOutput({
     project,
     tracks,
     derivedScorePositions,
     integrityFlags,
-  };
+  });
 }
