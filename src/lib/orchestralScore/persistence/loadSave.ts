@@ -1,4 +1,5 @@
 import type { GlobalSettings, Tracks } from "@/types/music";
+import { emptyTracks } from "@/types/music";
 import type { ScoreEventsState } from "@/types/scoreEvents";
 import type {
   LegacyPersistedScore,
@@ -22,7 +23,7 @@ import {
   backupCorruptPersistedPayload,
   logPersistedScoreRecoveryWarning,
 } from "@/lib/orchestralScore/persistence/corruptPayloadRecovery";
-import { emptyTracks } from "@/types/music";
+import { cloneDocumentWithMaterializedScoreGroups } from "@/lib/orchestralScore/groups/scoreGroupAdapter";
 
 export type LoadedPersistedProject = {
   tracks: Tracks;
@@ -68,10 +69,12 @@ function syncLoadedOrchestralDocument(
   orchestralDocument: OrchestralScoreDocument | null,
   scoreEvents: ScoreEventsState
 ): OrchestralScoreDocument | null {
-  return refreshDerivedOrchestralScoreEvents({
+  const synced = refreshDerivedOrchestralScoreEvents({
     orchestralDocument,
     scoreEvents,
   }).orchestralDocument;
+
+  return synced ? cloneDocumentWithMaterializedScoreGroups(synced) : null;
 }
 
 function recoveryReason(error: unknown): string {

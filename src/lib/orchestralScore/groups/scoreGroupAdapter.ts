@@ -1,4 +1,5 @@
 import type {
+  OrchestralScoreDocument,
   ScoreGroup,
   ScoreGroupBarlinePolicy,
   ScoreGroupConnector,
@@ -64,6 +65,52 @@ export function scoreGroupHasBarlinePolicy(
   policy: ScoreGroupBarlinePolicy
 ): boolean {
   return normalizeScoreGroup(group).barlinePolicy === policy;
+}
+
+export function materializeLegacyScoreGroup(group: ScoreGroup): ScoreGroup {
+  if (
+    group.connector !== undefined &&
+    group.barlinePolicy !== undefined &&
+    (group.name !== undefined || group.label !== undefined)
+  ) {
+    return {
+      ...group,
+      name: group.name ?? group.label ?? group.id,
+    };
+  }
+
+  if (group.kind) {
+    return {
+      ...adaptLegacyScoreGroup({
+        id: group.id,
+        staffIds: group.staffIds,
+        kind: group.kind,
+        label: group.label,
+        name: group.name,
+      }),
+      family: group.family,
+    };
+  }
+
+  return {
+    ...group,
+    name: group.name ?? group.label ?? group.id,
+    connector: group.connector ?? "none",
+    barlinePolicy: group.barlinePolicy ?? "none",
+  };
+}
+
+export function materializeLegacyScoreGroups(groups: ScoreGroup[]): ScoreGroup[] {
+  return groups.map(materializeLegacyScoreGroup);
+}
+
+export function cloneDocumentWithMaterializedScoreGroups(
+  document: OrchestralScoreDocument
+): OrchestralScoreDocument {
+  return {
+    ...document,
+    groups: materializeLegacyScoreGroups(document.groups),
+  };
 }
 
 export function adaptLegacyScoreGroup(
