@@ -1,0 +1,2010 @@
+import { create } from "zustand";
+import { analyzeTheme } from "@/lib/analyzeTheme";
+import { generateHarmonization } from "@/lib/generateHarmonization";
+import { validateOrchestration } from "@/lib/instrumentConstraints";
+import { mockCallAndResponse } from "@/lib/mockAI";
+import { modulateToMinor } from "@/lib/pitchUtils";
+import {
+  applyAccidental,
+  durationToBeats,
+  findSlotForNote,
+  notesEqualForNotation,
+  repairSequentialGrandStaff,
+  repairTracksNotation,
+  trackNeedsNotationRepair,
+  noteStaffClef,
+  notesInMeasure,
+  parseTimeSignature,
+  quantizeBeat,
+} from "@/lib/notationUtils";
+import {
+  advanceCaretAfterEntry,
+  moveCaretHorizontally,
+  stepCaretPitch,
+} from "@/lib/scoreInputCaret";
+import {
+  allowsNoteEntry,
+  allowsRestEntry,
+  createDefaultCaret,
+  syncNotationToolForMode,
+} from "@/lib/scoreEditMode";
+import {
+  dynamicToVelocity,
+  tempoWordFromBpm,
+  TEMPO_WORD_BPM,
+  type TempoWord,
+  tupletDurationFactor,
+} from "@/lib/tempoOptions";
+import {
+  advanceWorkflowStep,
+  canNavigateToStep,
+  evaluateWorkflow,
+} from "@/lib/workflowProgress";
+import {
+  createNote,
+  emptyTracks,
+  type GlobalSettings,
+  type MixerLevels,
+  type Note,
+  type NotationAccidental,
+  type NotationDuration,
+  type NotationTool,
+  type TrackFamily,
+  type Tracks,
+  type TupletMode,
+  type ValidationIssue,
+  type WorkflowStep,
+} from "@/types/music";
+import {
+  DEFAULT_INPUT_CARET,
+  type ScoreEditMode,
+  type ScoreInputCaret,
+} from "@/types/scoreEditMode";
+import {
+  getDefaultInstrumentForFamily,
+  getOrchestraInstrument,
+} from "@/lib/orchestraInstruments";
+import {
+  createDefaultProjectTree,
+  getSymphonyRoot,
+  type ProjectNode,
+} from "@/types/projectExplorer";
+import {
+  deleteProjectNode as deleteNodeFromTree,
+  duplicateProjectNodeInTree,
+  findProjectNode,
+  insertProjectNode,
+  patchProjectNodeMeta as patchNodeMeta,
+  patchProjectNodeTiming as patchNodeTiming,
+  renameProjectNode as renameNodeInTree,
+  saveProjectNodeVersion as saveNodeVersion,
+  type DropPosition,
+} from "@/lib/projectExplorerTree";
+import { collectExpandedForSearch } from "@/lib/projectExplorerFilterSearch";
+import { computeExplorerExpandedIds } from "@/lib/projectExplorerMeasure";
+import {
+  DEFAULT_AI_COMPOSER_SETTINGS,
+  type AiComposerGoal,
+  type AiComposerSettings,
+} from "@/types/aiComposer";
+import {
+  executeAiComposer,
+  effectiveDensity,
+  explainCurrentScore,
+} from "@/lib/aiComposerEngine";
+import {
+  captureThemeEntry,
+  cloneTracks,
+  deleteThemeEntry,
+  duplicateThemeEntry,
+  loadThemeLibraryFromStorage,
+  persistThemeLibrary,
+  renameThemeEntry,
+  toggleThemeFavorite,
+} from "@/lib/themeLibrary";
+import type { ThemeLibraryEntry, ThemeVersionKind } from "@/types/themeLibrary";
+import {
+  approveThemeEntry,
+  captureVersionFromTracks,
+  mergeVersionTracks,
+} from "@/lib/versionManager";
+import { applyAiSuggestion as applySuggestionPatch } from "@/lib/aiSuggestions";
+import { applyConductorFix as applyConductorPatch } from "@/lib/aiConductor";
+import type { AiSuggestionKind } from "@/types/aiSuggestions";
+import type { ConductorFixKind } from "@/types/aiConductor";
+import {
+  ModulationEngine,
+  UniversalTranspositionEngine,
+  VoiceLeadingAfterTranspositionEngine,
+} from "@/harmony";
+import type { HarmonySystemId } from "@/harmony/types";
+import {
+  createDefaultTrackChannels,
+  resolveTrackChannel,
+} from "@/lib/trackMixerDefaults";
+import type { TrackChannelState, TrackChannels } from "@/types/trackChannel";
+import { buildMusicalModelFromStore } from "@/lib/buildMusicalModel";
+import { applyHarmonicRecommendation as applyHarmonicRecPatch } from "@/lib/applyHarmonicRecommendation";
+import {
+  buildTensionCurve,
+  regenerateWeakTensionChords,
+} from "@/lib/tensionCurve";
+import type { HarmonicRecommendation } from "@/harmony/harmonicRecommendation/types";
+import {
+  buildCompositionTimeline,
+  getCompositionLevelNavigation,
+} from "@/lib/compositionTimeline";
+import {
+  buildCompositionMap,
+  getCompositionMapNavigation,
+} from "@/lib/compositionMap";
+import { setWorkspaceView } from "@/lib/workspaceViewStore";
+import type { CompositionTimelineLevelId } from "@/types/compositionTimeline";
+import {
+  AI_PIPELINE_STAGES,
+  executePipelineStage,
+  type AiPipelineInput,
+} from "@/lib/aiPipeline";
+import type { AiPipelineStage } from "@/types/aiPipeline";
+import { notifyGenerateComplete } from "@/lib/notifyGenerateComplete";
+
+export const DEFAULT_VISIBLE_INSTRUMENTS = [
+  "Violin",
+  "Viola",
+  "Cello",
+  "Flute",
+  "Oboe",
+  "Trumpet",
+  "Timpani",
+] as const;
+
+export interface MusicStore {
+  tracks: Tracks;
+  globalSettings: GlobalSettings;
+  step: WorkflowStep;
+  setTracks: (tracks: Tracks) => void;
+  addNote: (track: TrackFamily, note: Omit<Note, "id">) => void;
+  updateDensity: (density: number) => void;
+  nextWorkflowStep: () => void;
+  setGlobalSettings: (settings: Partial<GlobalSettings>) => void;
+  setStep: (step: WorkflowStep) => void;
+  updateNote: (track: TrackFamily, noteId: string, updates: Partial<Note>) => void;
+  removeNote: (track: TrackFamily, noteId: string) => void;
+  deleteNote: (track: TrackFamily, noteId: string) => void;
+  getAllNotes: () => Note[];
+
+  activeTrack: TrackFamily;
+  activeInstrument: string;
+  activeInstrumentsByFamily: Record<TrackFamily, string>;
+  aiConductor: boolean;
+  isPlaying: boolean;
+  playbackPosition: number;
+  mixerLevels: MixerLevels;
+  trackChannels: TrackChannels;
+  mixerModeOpen: boolean;
+  formTimelineOpen: boolean;
+  explorerRailOpen: boolean;
+  selectedNoteIds: string[];
+  pianoRollZoom: number;
+  notationZoom: number;
+  notationSnapGrid: number;
+  aiPrompt: string;
+  leitmotif: string | null;
+  isGenerating: boolean;
+  aiGoal: AiComposerGoal;
+  aiComposerSettings: AiComposerSettings;
+  aiLastExplanation: string | null;
+  aiLastSummary: string | null;
+  validationIssues: ValidationIssue[];
+  visibleInstruments: string[];
+  instrumentInspectorOpen: boolean;
+
+  setActiveTrack: (track: TrackFamily) => void;
+  setActiveInstrument: (instrumentId: string) => void;
+  setInstrumentInspectorOpen: (open: boolean) => void;
+  setAiConductor: (on: boolean) => void;
+  setPlaying: (playing: boolean) => void;
+  setPlaybackPosition: (pos: number) => void;
+  setMixerLevel: (family: TrackFamily, level: number) => void;
+  patchTrackChannel: (instrumentId: string, patch: Partial<TrackChannelState>) => void;
+  getTrackChannel: (instrumentId: string) => TrackChannelState;
+  setMixerModeOpen: (open: boolean) => void;
+  toggleMixerMode: () => void;
+  setFormTimelineOpen: (open: boolean) => void;
+  toggleFormTimeline: () => void;
+  setExplorerRailOpen: (open: boolean) => void;
+  toggleExplorerRail: () => void;
+  setSelectedNoteIds: (ids: string[]) => void;
+  setPianoRollZoom: (zoom: number) => void;
+  setNotationZoom: (zoom: number) => void;
+  setNotationSnapGrid: (grid: number) => void;
+  setAiPrompt: (prompt: string) => void;
+  setLeitmotif: (tag: string | null) => void;
+  setAiGoal: (goal: AiComposerGoal) => void;
+  setAiComposerSettings: (settings: Partial<AiComposerSettings>) => void;
+  toggleInstrumentVisibility: (instrumentName: string) => void;
+  selectOnlyInstruments: (instrumentNames: string[]) => void;
+
+  runAiComposer: (options?: { regenerate?: boolean }) => Promise<void>;
+  continueAiComposer: () => Promise<void>;
+  explainAiResult: () => void;
+  generateFromPrompt: () => Promise<void>;
+  aiPipelineCompletedStages: AiPipelineStage[];
+  aiPipelineRunningStage: AiPipelineStage | null;
+  runAiPipelineStage: (stage: AiPipelineStage) => Promise<void>;
+  runFullAiPipeline: () => Promise<void>;
+  callAndResponse: () => Promise<void>;
+  modulateSelection: () => void;
+  fixNote: (issue: ValidationIssue) => void;
+  runValidation: () => void;
+
+  notationTool: NotationTool;
+  scoreEditMode: ScoreEditMode;
+  inputCaret: ScoreInputCaret;
+  notationDuration: NotationDuration;
+  notationAccidental: NotationAccidental;
+  tupletMode: TupletMode;
+  dynamicMarking: string | null;
+  notationDotted: boolean;
+  tieEnabled: boolean;
+  articulationAccent: boolean;
+  articulationStaccato: boolean;
+  tempoWord: TempoWord;
+  showMeasureNumbers: boolean;
+  timeSignature: string;
+  measureChords: Record<number, string>;
+  activeMeasure: number | null;
+  projectTree: ProjectNode;
+  expandedProjectIds: string[];
+  selectedProjectNodeId: string | null;
+  explorerSearch: string;
+  explorerFilter: import("@/types/projectExplorer").ExplorerFilter;
+  editorFocusNonce: number;
+  themeLibrary: ThemeLibraryEntry[];
+  themeLibraryHydrated: boolean;
+  selectedThemeLibraryId: string | null;
+  harmonySystemId: HarmonySystemId;
+  clipboard: Note[];
+  historyPast: Tracks[];
+  historyFuture: Tracks[];
+
+  setNotationTool: (tool: NotationTool) => void;
+  setScoreEditMode: (mode: ScoreEditMode) => void;
+  setInputCaret: (caret: ScoreInputCaret) => void;
+  moveInputCaret: (direction: "left" | "right" | "up" | "down") => void;
+  insertAtInputCaret: () => void;
+  insertRestAtInputCaret: () => void;
+  deleteSelectedMaterial: () => void;
+  navigateScoreSelection: (delta: number, extend: boolean) => void;
+  setNotationDuration: (duration: NotationDuration) => void;
+  setNotationAccidental: (acc: NotationAccidental) => void;
+  setTupletMode: (mode: TupletMode) => void;
+  setDynamicMarking: (mark: string | null) => void;
+  setNotationDotted: (dotted: boolean) => void;
+  setTieEnabled: (enabled: boolean) => void;
+  setArticulationAccent: (enabled: boolean) => void;
+  setArticulationStaccato: (enabled: boolean) => void;
+  setTempoWord: (word: TempoWord) => void;
+  setShowMeasureNumbers: (show: boolean) => void;
+  setTimeSignature: (sig: string) => void;
+  setMeasureChord: (measure: number, chord: string) => void;
+  setActiveMeasure: (measure: number | null) => void;
+  jumpToMeasure: (measure: number) => void;
+  navigateCompositionLevel: (levelId: CompositionTimelineLevelId) => void;
+  navigateCompositionMapNode: (nodeId: string) => void;
+  toggleProjectExpand: (id: string) => void;
+  selectProjectNode: (id: string) => void;
+  renameProjectNode: (id: string, name: string) => void;
+  duplicateProjectNode: (id: string) => void;
+  deleteProjectNode: (id: string) => void;
+  moveProjectNode: (
+    dragId: string,
+    targetId: string,
+    position: DropPosition
+  ) => void;
+  setExplorerSearch: (query: string) => void;
+  setExplorerFilter: (filter: import("@/types/projectExplorer").ExplorerFilter) => void;
+  patchProjectNodeMeta: (
+    id: string,
+    patch: import("@/types/projectExplorer").ProjectNodeMeta
+  ) => void;
+  setProjectNodeTiming: (
+    id: string,
+    patch: { measureStart?: number; measureEnd?: number }
+  ) => void;
+  toggleProjectNodeBookmark: (id: string) => void;
+  toggleProjectNodeFavorite: (id: string) => void;
+  toggleProjectNodePin: (id: string) => void;
+  setProjectNodeColorTag: (id: string, color: string | null) => void;
+  saveProjectNodeVersion: (id: string) => void;
+  renameThemeLibraryEntry: (id: string, name: string) => void;
+  duplicateThemeLibraryEntry: (id: string) => void;
+  deleteThemeLibraryEntry: (id: string) => void;
+  toggleThemeLibraryFavorite: (id: string) => void;
+  reuseThemeLibraryEntry: (id: string) => void;
+  restoreThemeVersion: (id: string) => void;
+  approveThemeVersion: (id: string) => void;
+  mergeThemeVersions: (baseId: string, sourceId: string, saveAsNew?: boolean) => void;
+  saveCurrentAsThemeVersion: (input: {
+    themeLineName: string;
+    versionKind: ThemeVersionKind;
+    projectNodeId?: string;
+  }) => void;
+  selectThemeLibraryEntry: (id: string | null) => void;
+  hydrateThemeLibrary: () => void;
+  setHarmonySystemId: (id: HarmonySystemId) => void;
+  /** H7 — transpose toàn score sang key mới. */
+  changeScoreKey: (newKey: string) => void;
+  /** H8 + H9 — modulation có kế hoạch + sửa voice leading. */
+  modulateScoreTo: (newKey: string) => void;
+  applyHarmonicRecommendation: (rec: HarmonicRecommendation) => void;
+  regenerateWeakTensionSections: () => void;
+  regenerateTensionMeasure: (measure: number) => void;
+  applyAiSuggestion: (kind: AiSuggestionKind) => void;
+  applyConductorFix: (kind: ConductorFixKind) => void;
+  pushHistory: () => void;
+  undoNotation: () => void;
+  redoNotation: () => void;
+  copySelection: () => void;
+  pasteClipboard: (measure?: number) => void;
+  duplicateMeasure: (measure: number) => void;
+  clearActiveTrack: () => void;
+  quickSaveScore: () => void;
+  quickLoadScore: () => void;
+  addNotationAt: (
+    measure: number,
+    pitch: string,
+    isRest?: boolean,
+    staffClef?: "treble" | "bass",
+    preferredBeatInMeasure?: number
+  ) => void;
+  addPianoInputNote: (pitch: string, staffClef: "treble" | "bass") => void;
+  repairActiveTrackNotation: () => void;
+}
+
+const DEFAULT_SETTINGS: GlobalSettings = {
+  tempo: 120,
+  key: "C",
+  density: 80,
+  year: 2024,
+  style: "symphonic",
+};
+
+const DEFAULT_MIXER: MixerLevels = {
+  strings: 80,
+  woodwinds: 70,
+  brass: 65,
+  percussion: 60,
+};
+
+export const useMusicStore = create<MusicStore>((set, get) => ({
+  tracks: emptyTracks(),
+  globalSettings: DEFAULT_SETTINGS,
+  step: "INSPIRATION",
+
+  activeTrack: "strings",
+  activeInstrument: "violin1",
+  activeInstrumentsByFamily: {
+    strings: "violin1",
+    woodwinds: "flute",
+    brass: "trumpet",
+    percussion: "timpani",
+  },
+  aiConductor: true,
+  isPlaying: false,
+  playbackPosition: 0,
+  mixerLevels: DEFAULT_MIXER,
+  trackChannels: createDefaultTrackChannels(),
+  mixerModeOpen: false,
+  formTimelineOpen: false,
+  explorerRailOpen: true,
+  selectedNoteIds: [],
+  pianoRollZoom: 1,
+  notationZoom: 1,
+  notationSnapGrid: 0.125,
+  aiPrompt: "",
+  leitmotif: null,
+  isGenerating: false,
+  aiPipelineCompletedStages: [],
+  aiPipelineRunningStage: null,
+  aiGoal: "COMPOSE",
+  aiComposerSettings: { ...DEFAULT_AI_COMPOSER_SETTINGS },
+  aiLastExplanation: null,
+  aiLastSummary: null,
+  validationIssues: [],
+  visibleInstruments: [...DEFAULT_VISIBLE_INSTRUMENTS],
+  instrumentInspectorOpen: false,
+
+  notationTool: "select",
+  scoreEditMode: "select",
+  inputCaret: { ...DEFAULT_INPUT_CARET },
+  notationDuration: "q",
+  notationAccidental: null,
+  tupletMode: "normal",
+  dynamicMarking: null,
+  notationDotted: false,
+  tieEnabled: false,
+  articulationAccent: false,
+  articulationStaccato: false,
+  tempoWord: "Allegro",
+  showMeasureNumbers: true,
+  timeSignature: "4/4",
+  measureChords: { 0: "C", 1: "F", 2: "G", 3: "C" },
+  activeMeasure: null,
+  projectTree: createDefaultProjectTree(),
+  expandedProjectIds: computeExplorerExpandedIds(
+    createDefaultProjectTree(),
+    "symphony-1"
+  ),
+  selectedProjectNodeId: "symphony-1",
+  explorerSearch: "",
+  explorerFilter: "structure",
+  editorFocusNonce: 0,
+  themeLibrary: [],
+  themeLibraryHydrated: false,
+  selectedThemeLibraryId: null,
+  harmonySystemId: "classical_common_practice",
+  clipboard: [],
+  historyPast: [],
+  historyFuture: [],
+
+  setNotationTool: (tool) => {
+    if (tool === "eraser") {
+      set({ notationTool: tool, scoreEditMode: "select" });
+      return;
+    }
+    if (tool === "pen") {
+      get().setScoreEditMode("noteInput");
+      return;
+    }
+    if (tool === "select") {
+      get().setScoreEditMode("select");
+      return;
+    }
+    if (tool === "rest") {
+      set({ scoreEditMode: "noteInput", notationTool: "rest" });
+      return;
+    }
+    set({ notationTool: tool });
+  },
+
+  setScoreEditMode: (mode) => {
+    const state = get();
+    const notationTool = syncNotationToolForMode(mode);
+    const measure = state.activeMeasure ?? state.inputCaret.measure;
+    const inputCaret = { ...state.inputCaret, measure };
+    set({
+      scoreEditMode: mode,
+      notationTool: state.notationTool === "eraser" && mode === "select" ? "eraser" : notationTool,
+      inputCaret,
+      activeMeasure: measure,
+    });
+  },
+
+  setInputCaret: (caret) => set({ inputCaret: caret, activeMeasure: caret.measure }),
+
+  moveInputCaret: (direction) => {
+    const state = get();
+    const { measureBeats } = parseTimeSignature(state.timeSignature);
+    let next = state.inputCaret;
+    if (direction === "left" || direction === "right") {
+      next = moveCaretHorizontally(
+        next,
+        direction,
+        measureBeats,
+        state.notationSnapGrid,
+        state.notationDuration,
+        state.notationDotted
+      );
+    } else {
+      next = stepCaretPitch(next, direction);
+    }
+    set({ inputCaret: next, activeMeasure: next.measure });
+  },
+
+  insertAtInputCaret: () => {
+    const state = get();
+    if (!allowsNoteEntry(state.scoreEditMode)) return;
+    const beforeCount = state.tracks[state.activeTrack].length;
+    get().addNotationAt(
+      state.inputCaret.measure,
+      state.inputCaret.pitch,
+      false,
+      state.inputCaret.clef,
+      state.inputCaret.beatInMeasure
+    );
+    const after = get();
+    if (after.tracks[after.activeTrack].length > beforeCount) {
+      const { measureBeats } = parseTimeSignature(after.timeSignature);
+      set({
+        inputCaret: advanceCaretAfterEntry(
+          after.inputCaret,
+          after.notationDuration,
+          measureBeats,
+          after.notationDotted,
+          after.notationSnapGrid
+        ),
+      });
+    }
+  },
+
+  insertRestAtInputCaret: () => {
+    const state = get();
+    if (!allowsRestEntry(state.scoreEditMode)) return;
+    get().addNotationAt(
+      state.inputCaret.measure,
+      state.inputCaret.pitch,
+      true,
+      state.inputCaret.clef,
+      state.inputCaret.beatInMeasure
+    );
+    const after = get();
+    const { measureBeats } = parseTimeSignature(after.timeSignature);
+    set({
+      inputCaret: advanceCaretAfterEntry(
+        after.inputCaret,
+        after.notationDuration,
+        measureBeats,
+        after.notationDotted,
+        after.notationSnapGrid
+      ),
+    });
+  },
+
+  deleteSelectedMaterial: () => {
+    const { selectedNoteIds, activeTrack, tracks } = get();
+    if (selectedNoteIds.length === 0) return;
+    get().pushHistory();
+    set({
+      tracks: {
+        ...tracks,
+        [activeTrack]: tracks[activeTrack].filter((n) => !selectedNoteIds.includes(n.id)),
+      },
+      selectedNoteIds: [],
+    });
+    get().runValidation();
+  },
+
+  navigateScoreSelection: (delta, extend) => {
+    const state = get();
+    const nextMeasure = Math.max(0, (state.activeMeasure ?? 0) + delta);
+    const { measureBeats } = parseTimeSignature(state.timeSignature);
+    if (extend) {
+      const inMeasure = notesInMeasure(state.tracks[state.activeTrack], nextMeasure, measureBeats);
+      const ids = inMeasure.filter((n) => n.velocity > 0).map((n) => n.id);
+      set({
+        activeMeasure: nextMeasure,
+        selectedNoteIds: [...new Set([...state.selectedNoteIds, ...ids])],
+      });
+      return;
+    }
+    set({ activeMeasure: nextMeasure, selectedNoteIds: [] });
+  },
+
+  setNotationDuration: (duration) => set({ notationDuration: duration }),
+  setNotationAccidental: (acc) => set({ notationAccidental: acc }),
+  setTupletMode: (mode) => set({ tupletMode: mode }),
+  setDynamicMarking: (mark) => set({ dynamicMarking: mark }),
+  setNotationDotted: (dotted) => set({ notationDotted: dotted }),
+  setTieEnabled: (enabled) => set({ tieEnabled: enabled }),
+  setArticulationAccent: (enabled) => set({ articulationAccent: enabled }),
+  setArticulationStaccato: (enabled) => set({ articulationStaccato: enabled }),
+  setTempoWord: (word) =>
+    set({
+      tempoWord: word,
+      globalSettings: { ...get().globalSettings, tempo: TEMPO_WORD_BPM[word] },
+    }),
+  setShowMeasureNumbers: (show) => set({ showMeasureNumbers: show }),
+  setTimeSignature: (sig) => set({ timeSignature: sig }),
+  setMeasureChord: (measure, chord) =>
+    set((state) => ({
+      measureChords: { ...state.measureChords, [measure]: chord },
+    })),
+  setActiveMeasure: (measure) => set({ activeMeasure: measure }),
+
+  jumpToMeasure: (measure) => {
+    set({
+      activeMeasure: measure,
+      editorFocusNonce: Date.now(),
+    });
+    if (typeof document !== "undefined") {
+      requestAnimationFrame(() => {
+        document
+          .getElementById("notation-editor-root")
+          ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    }
+  },
+
+  navigateCompositionLevel: (levelId) => {
+    const state = get();
+    const snapshot = buildCompositionTimeline({
+      tracks: state.tracks,
+      projectTree: state.projectTree,
+      selectedProjectNodeId: state.selectedProjectNodeId,
+      activeMeasure: state.activeMeasure,
+      step: state.step,
+      timeSignature: state.timeSignature,
+      aiPrompt: state.aiPrompt,
+      leitmotif: state.leitmotif,
+      measureChords: state.measureChords,
+    });
+    const nav = getCompositionLevelNavigation(levelId, snapshot);
+    set({
+      step: nav.workflowStep,
+      ...(nav.projectNodeId
+        ? { selectedProjectNodeId: nav.projectNodeId }
+        : {}),
+    });
+    get().jumpToMeasure(nav.startMeasure);
+  },
+
+  navigateCompositionMapNode: (nodeId) => {
+    const state = get();
+    const snapshot = buildCompositionMap({
+      projectTree: state.projectTree,
+      tracks: state.tracks,
+      selectedProjectNodeId: state.selectedProjectNodeId,
+      activeMeasure: state.activeMeasure,
+      step: state.step,
+      timeSignature: state.timeSignature,
+      aiPrompt: state.aiPrompt,
+      leitmotif: state.leitmotif,
+      measureChords: state.measureChords,
+    });
+    const nav = getCompositionMapNavigation(snapshot, nodeId);
+    if (!nav) return;
+
+    setWorkspaceView("compose");
+
+    if (nav.projectNodeId) {
+      get().selectProjectNode(nav.projectNodeId);
+      return;
+    }
+
+    if (nav.workflowStep) {
+      set({ step: nav.workflowStep });
+    }
+    get().jumpToMeasure(nav.measureStart);
+  },
+
+  toggleProjectExpand: (id) =>
+    set((state) => {
+      const open = state.expandedProjectIds.includes(id);
+      return {
+        expandedProjectIds: open
+          ? state.expandedProjectIds.filter((x) => x !== id)
+          : [...state.expandedProjectIds, id],
+      };
+    }),
+
+  selectProjectNode: (id) => {
+    const state = get();
+
+    if (id.startsWith("draft-")) {
+      const draftId = id.slice("draft-".length);
+      const entry = state.themeLibrary.find((e) => e.id === draftId);
+      const expanded = computeExplorerExpandedIds(
+        state.projectTree,
+        id,
+        state.explorerSearch
+      );
+      set({
+        selectedProjectNodeId: id,
+        selectedThemeLibraryId: draftId,
+        activeMeasure: 0,
+        editorFocusNonce: Date.now(),
+        formTimelineOpen: true,
+        expandedProjectIds: expanded,
+      });
+      get().jumpToMeasure(entry?.measureCount ? 0 : 0);
+      return;
+    }
+
+    const node = findProjectNode(state.projectTree, id);
+    if (!node) return;
+
+    const expanded = computeExplorerExpandedIds(
+      state.projectTree,
+      id,
+      state.explorerSearch
+    );
+
+    set({
+      selectedProjectNodeId: id,
+      formTimelineOpen: true,
+      expandedProjectIds: expanded,
+    });
+    get().jumpToMeasure(node.measureStart);
+  },
+
+  renameProjectNode: (id, name) =>
+    set((state) => ({
+      projectTree: renameNodeInTree(state.projectTree, id, name),
+    })),
+
+  duplicateProjectNode: (id) => {
+    const state = get();
+    const { tree, newId } = duplicateProjectNodeInTree(state.projectTree, id);
+    if (!newId) {
+      set({ projectTree: tree });
+      return;
+    }
+    const node = findProjectNode(tree, newId);
+    set({
+      projectTree: tree,
+      selectedProjectNodeId: newId,
+      activeMeasure: node?.measureStart ?? state.activeMeasure,
+      editorFocusNonce: Date.now(),
+      expandedProjectIds: state.expandedProjectIds.includes(newId)
+        ? state.expandedProjectIds
+        : [...state.expandedProjectIds, newId],
+    });
+    if (typeof document !== "undefined") {
+      requestAnimationFrame(() => {
+        document
+          .getElementById("notation-editor-root")
+          ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    }
+  },
+
+  deleteProjectNode: (id) =>
+    set((state) => {
+      if (id === state.projectTree.id) return state;
+      const next = deleteNodeFromTree(state.projectTree, id);
+      const selected =
+        state.selectedProjectNodeId === id
+          ? state.projectTree.id
+          : state.selectedProjectNodeId;
+      return {
+        projectTree: next,
+        selectedProjectNodeId: selected,
+        expandedProjectIds: state.expandedProjectIds.filter((x) => x !== id),
+      };
+    }),
+
+  moveProjectNode: (dragId, targetId, position) =>
+    set((state) => ({
+      projectTree: insertProjectNode(
+        state.projectTree,
+        dragId,
+        targetId,
+        position
+      ),
+    })),
+
+  setExplorerSearch: (query) =>
+    set((state) => {
+      const selected = state.selectedProjectNodeId ?? getSymphonyRoot(state.projectTree).id;
+      const expanded = query.trim()
+        ? [
+            ...new Set([
+              ...computeExplorerExpandedIds(state.projectTree, selected, query),
+              ...collectExpandedForSearch(state.projectTree, query),
+            ]),
+          ]
+        : computeExplorerExpandedIds(state.projectTree, selected);
+      return { explorerSearch: query, expandedProjectIds: expanded };
+    }),
+
+  setExplorerFilter: (filter) => set({ explorerFilter: filter }),
+
+  patchProjectNodeMeta: (id, patch) =>
+    set((state) => ({
+      projectTree: patchNodeMeta(state.projectTree, id, patch),
+    })),
+
+  setProjectNodeTiming: (id, patch) =>
+    set((state) => ({
+      projectTree: patchNodeTiming(state.projectTree, id, patch),
+    })),
+
+  toggleProjectNodeBookmark: (id) => {
+    const node = findProjectNode(get().projectTree, id);
+    if (!node) return;
+    get().patchProjectNodeMeta(id, {
+      bookmarked: !node.meta?.bookmarked,
+    });
+  },
+
+  toggleProjectNodeFavorite: (id) => {
+    const node = findProjectNode(get().projectTree, id);
+    if (!node) return;
+    get().patchProjectNodeMeta(id, {
+      favorite: !node.meta?.favorite,
+    });
+  },
+
+  toggleProjectNodePin: (id) => {
+    const node = findProjectNode(get().projectTree, id);
+    if (!node) return;
+    get().patchProjectNodeMeta(id, {
+      pinned: !node.meta?.pinned,
+    });
+  },
+
+  setProjectNodeColorTag: (id, color) =>
+    get().patchProjectNodeMeta(id, { colorTag: color }),
+
+  saveProjectNodeVersion: (id) =>
+    set((state) => ({
+      projectTree: saveNodeVersion(state.projectTree, id),
+    })),
+
+  renameThemeLibraryEntry: (id, name) =>
+    set((state) => {
+      const themeLibrary = renameThemeEntry(state.themeLibrary, id, name);
+      persistThemeLibrary(themeLibrary);
+      return { themeLibrary };
+    }),
+
+  duplicateThemeLibraryEntry: (id) =>
+    set((state) => {
+      const { entries, newId } = duplicateThemeEntry(state.themeLibrary, id);
+      persistThemeLibrary(entries);
+      return {
+        themeLibrary: entries,
+        selectedThemeLibraryId: newId ?? state.selectedThemeLibraryId,
+      };
+    }),
+
+  deleteThemeLibraryEntry: (id) =>
+    set((state) => {
+      const themeLibrary = deleteThemeEntry(state.themeLibrary, id);
+      persistThemeLibrary(themeLibrary);
+      return {
+        themeLibrary,
+        selectedThemeLibraryId:
+          state.selectedThemeLibraryId === id
+            ? null
+            : state.selectedThemeLibraryId,
+      };
+    }),
+
+  toggleThemeLibraryFavorite: (id) =>
+    set((state) => {
+      const themeLibrary = toggleThemeFavorite(state.themeLibrary, id);
+      persistThemeLibrary(themeLibrary);
+      return { themeLibrary };
+    }),
+
+  reuseThemeLibraryEntry: (id) => {
+    const entry = get().themeLibrary.find((e) => e.id === id);
+    if (!entry) return;
+    get().pushHistory();
+    set({
+      tracks: cloneTracks(entry.tracks),
+      selectedThemeLibraryId: id,
+      globalSettings: {
+        ...get().globalSettings,
+        style: entry.style,
+      },
+      leitmotif: entry.leitmotif,
+      activeMeasure: 0,
+      editorFocusNonce: Date.now(),
+      selectedNoteIds: [],
+    });
+    get().runValidation();
+    if (typeof document !== "undefined") {
+      requestAnimationFrame(() => {
+        document
+          .getElementById("notation-editor-root")
+          ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    }
+  },
+
+  restoreThemeVersion: (id) => {
+    get().reuseThemeLibraryEntry(id);
+  },
+
+  approveThemeVersion: (id) =>
+    set((state) => {
+      const themeLibrary = approveThemeEntry(state.themeLibrary, id);
+      persistThemeLibrary(themeLibrary);
+      return { themeLibrary, selectedThemeLibraryId: id };
+    }),
+
+  mergeThemeVersions: (baseId, sourceId, saveAsNew = true) => {
+    const state = get();
+    const base = state.themeLibrary.find((e) => e.id === baseId);
+    const source = state.themeLibrary.find((e) => e.id === sourceId);
+    if (!base || !source) return;
+
+    const merged = mergeVersionTracks(base.tracks, source.tracks);
+    if (saveAsNew) {
+      const { entries, entryId } = captureVersionFromTracks(state.themeLibrary, {
+        tracks: merged,
+        themeLineName: base.themeLineName ?? base.name,
+        versionKind: "edited",
+        projectNodeId: base.projectNodeId,
+        style: base.style,
+        leitmotif: base.leitmotif,
+        aiGoal: "COMPOSE",
+        timeSignature: state.timeSignature,
+      });
+      persistThemeLibrary(entries);
+      set({ themeLibrary: entries, selectedThemeLibraryId: entryId });
+      return;
+    }
+
+    get().pushHistory();
+    set({
+      tracks: merged,
+      editorFocusNonce: Date.now(),
+    });
+    get().runValidation();
+  },
+
+  saveCurrentAsThemeVersion: (input) =>
+    set((state) => {
+      const { entries, entryId } = captureVersionFromTracks(state.themeLibrary, {
+        tracks: state.tracks,
+        themeLineName: input.themeLineName,
+        versionKind: input.versionKind,
+        projectNodeId: input.projectNodeId,
+        style: state.globalSettings.style,
+        leitmotif: state.leitmotif,
+        aiGoal: "COMPOSE",
+        timeSignature: state.timeSignature,
+      });
+      persistThemeLibrary(entries);
+      return { themeLibrary: entries, selectedThemeLibraryId: entryId };
+    }),
+
+  selectThemeLibraryEntry: (id) => set({ selectedThemeLibraryId: id }),
+
+  hydrateThemeLibrary: () => {
+    if (get().themeLibraryHydrated) return;
+    set({
+      themeLibrary: loadThemeLibraryFromStorage(),
+      themeLibraryHydrated: true,
+    });
+  },
+
+  setHarmonySystemId: (id) => set({ harmonySystemId: id }),
+
+  changeScoreKey: (newKey) => {
+    const state = get();
+    const oldKey = state.globalSettings.key;
+    if (oldKey === newKey) return;
+
+    const tx = new UniversalTranspositionEngine();
+    const normalizedNew = tx.normalizeKey(newKey);
+    const model = buildMusicalModelFromStore({
+      key: oldKey,
+      tracks: state.tracks,
+      measureChords: state.measureChords,
+      clipboard: state.clipboard,
+    });
+
+    const result = tx.changeKey(oldKey, normalizedNew, model);
+    get().pushHistory();
+    set({
+      tracks: result.model.tracks,
+      measureChords: result.model.measureChords ?? state.measureChords,
+      clipboard: result.model.clipboard ?? state.clipboard,
+      globalSettings: {
+        ...state.globalSettings,
+        key: normalizedNew,
+      },
+    });
+    get().runValidation();
+  },
+
+  modulateScoreTo: (newKey) => {
+    const state = get();
+    const oldKey = state.globalSettings.key;
+    const mod = new ModulationEngine();
+    const normalizedNew = mod.normalizeKey(newKey);
+    if (mod.normalizeKey(oldKey) === normalizedNew) return;
+
+    const model = buildMusicalModelFromStore({
+      key: oldKey,
+      tracks: state.tracks,
+      measureChords: state.measureChords,
+      clipboard: state.clipboard,
+    });
+
+    const melody = [...state.tracks.strings]
+      .filter((n) => n.velocity > 0)
+      .sort((a, b) => a.time - b.time);
+    if (melody.length >= 2) {
+      model.harmonization = generateHarmonization(melody, oldKey);
+    }
+
+    const modResult = mod.modulate(oldKey, normalizedNew, model);
+    const vl = new VoiceLeadingAfterTranspositionEngine();
+    const withVl = vl.applyToModel(oldKey, normalizedNew, modResult.model);
+
+    get().pushHistory();
+    set({
+      tracks: withVl.tracks,
+      measureChords: withVl.measureChords ?? state.measureChords,
+      clipboard: withVl.clipboard ?? state.clipboard,
+      globalSettings: {
+        ...state.globalSettings,
+        key: normalizedNew,
+      },
+    });
+    get().runValidation();
+  },
+
+  applyHarmonicRecommendation: (rec) => {
+    const state = get();
+    const result = applyHarmonicRecPatch(rec, {
+      tracks: state.tracks,
+      measureChords: state.measureChords,
+      globalSettings: state.globalSettings,
+    });
+
+    if (result.modulateToKey) {
+      get().modulateScoreTo(result.modulateToKey);
+      return;
+    }
+
+    if (rec.patch?.action === "info_only") {
+      set({
+        aiLastExplanation: result.messageEn ?? rec.reasonEn,
+        aiLastSummary: result.messageVi ?? rec.reasonVi,
+      });
+      return;
+    }
+
+    get().pushHistory();
+    set({
+      measureChords: result.measureChords,
+    });
+    get().runValidation();
+  },
+
+  regenerateWeakTensionSections: () => {
+    const state = get();
+    const curve = buildTensionCurve({
+      tracks: state.tracks,
+      measureChords: state.measureChords,
+      timeSignature: state.timeSignature,
+      homeKey: state.globalSettings.key,
+    });
+    if (curve.weakMeasures.length === 0) return;
+
+    get().pushHistory();
+    const measureChords = regenerateWeakTensionChords({
+      tracks: state.tracks,
+      measureChords: state.measureChords,
+      timeSignature: state.timeSignature,
+      homeKey: state.globalSettings.key,
+    });
+    set({ measureChords });
+    get().runValidation();
+  },
+
+  regenerateTensionMeasure: (measure) => {
+    const state = get();
+    const curve = buildTensionCurve({
+      tracks: state.tracks,
+      measureChords: state.measureChords,
+      timeSignature: state.timeSignature,
+      homeKey: state.globalSettings.key,
+    });
+    if (!curve.weakMeasures.includes(measure)) return;
+
+    get().pushHistory();
+    const measureChords = regenerateWeakTensionChords(
+      {
+        tracks: state.tracks,
+        measureChords: state.measureChords,
+        timeSignature: state.timeSignature,
+        homeKey: state.globalSettings.key,
+      },
+      [measure]
+    );
+    set({ measureChords });
+    get().runValidation();
+  },
+
+  applyAiSuggestion: (kind) => {
+    const state = get();
+    get().pushHistory();
+    const patched = applySuggestionPatch(kind, {
+      tracks: state.tracks,
+      measureChords: state.measureChords,
+      mixerLevels: state.mixerLevels,
+      globalSettings: state.globalSettings,
+      timeSignature: state.timeSignature,
+    });
+    set({
+      tracks: patched.tracks,
+      measureChords: patched.measureChords,
+      mixerLevels: patched.mixerLevels,
+      globalSettings: patched.globalSettings,
+    });
+    get().runValidation();
+  },
+
+  applyConductorFix: (kind) => {
+    const state = get();
+    get().pushHistory();
+    const patched = applyConductorPatch(kind, {
+      tracks: state.tracks,
+      measureChords: state.measureChords,
+      mixerLevels: state.mixerLevels,
+      globalSettings: state.globalSettings,
+      timeSignature: state.timeSignature,
+    });
+    set({
+      tracks: patched.tracks,
+      measureChords: patched.measureChords,
+      mixerLevels: patched.mixerLevels,
+      globalSettings: patched.globalSettings,
+    });
+    get().runValidation();
+  },
+
+  pushHistory: () =>
+    set((state) => ({
+      historyPast: [...state.historyPast.slice(-30), state.tracks],
+      historyFuture: [],
+    })),
+
+  undoNotation: () => {
+    const { historyPast, tracks } = get();
+    if (historyPast.length === 0) return;
+    const prev = historyPast[historyPast.length - 1];
+    set({
+      tracks: prev,
+      historyPast: historyPast.slice(0, -1),
+      historyFuture: [tracks, ...get().historyFuture],
+    });
+    get().runValidation();
+  },
+
+  redoNotation: () => {
+    const { historyFuture, tracks } = get();
+    if (historyFuture.length === 0) return;
+    const next = historyFuture[0];
+    set({
+      tracks: next,
+      historyFuture: historyFuture.slice(1),
+      historyPast: [...get().historyPast, tracks],
+    });
+    get().runValidation();
+  },
+
+  copySelection: () => {
+    const { selectedNoteIds, activeTrack, tracks, activeMeasure, timeSignature } = get();
+    let selected = tracks[activeTrack].filter((n) => selectedNoteIds.includes(n.id));
+    if (selected.length === 0 && activeMeasure !== null) {
+      const { measureBeats } = parseTimeSignature(timeSignature);
+      selected = notesInMeasure(tracks[activeTrack], activeMeasure, measureBeats);
+    }
+    set({ clipboard: selected.map((n) => ({ ...n })) });
+  },
+
+  pasteClipboard: (measure) => {
+    const { clipboard, activeTrack, tracks, timeSignature } = get();
+    if (clipboard.length === 0) return;
+    const { measureBeats } = parseTimeSignature(timeSignature);
+    get().pushHistory();
+    const offset = measure !== undefined ? measure * measureBeats : 0;
+    const minTime = Math.min(...clipboard.map((n) => n.time));
+    const pasted = clipboard.map((n) =>
+      createNote({
+        pitch: n.pitch,
+        duration: n.duration,
+        velocity: n.velocity,
+        time: n.time - minTime + offset,
+        instrument: n.instrument,
+        track: activeTrack,
+        staffClef: n.staffClef,
+        writtenDuration: n.writtenDuration,
+        dotted: n.dotted,
+        dynamic: n.dynamic,
+      })
+    );
+    set({
+      tracks: {
+        ...tracks,
+        [activeTrack]: [...tracks[activeTrack], ...pasted],
+      },
+    });
+    get().runValidation();
+  },
+
+  duplicateMeasure: (measure) => {
+    const { activeTrack, tracks, timeSignature } = get();
+    const { measureBeats } = parseTimeSignature(timeSignature);
+    const start = measure * measureBeats;
+    const slice = tracks[activeTrack].filter(
+      (n) => n.time >= start && n.time < start + measureBeats
+    );
+    if (slice.length === 0) return;
+    get().pushHistory();
+    const shift = measureBeats;
+    const duped = slice.map((n) =>
+      createNote({
+        ...n,
+        time: n.time + shift,
+        track: activeTrack,
+      })
+    );
+    const shifted = tracks[activeTrack].map((n) =>
+      n.time >= start + measureBeats ? { ...n, time: n.time + shift } : n
+    );
+    set({
+      tracks: {
+        ...tracks,
+        [activeTrack]: [...shifted, ...duped],
+      },
+    });
+    get().runValidation();
+  },
+
+  clearActiveTrack: () => {
+    get().pushHistory();
+    const { activeTrack, tracks } = get();
+    set({
+      tracks: { ...tracks, [activeTrack]: [] },
+      selectedNoteIds: [],
+    });
+    get().runValidation();
+  },
+
+  quickSaveScore: () => {
+    const state = get();
+    localStorage.setItem(
+      "white-box-score",
+      JSON.stringify({
+        tracks: state.tracks,
+        globalSettings: state.globalSettings,
+        measureChords: state.measureChords,
+        timeSignature: state.timeSignature,
+        tempoWord: state.tempoWord,
+      })
+    );
+  },
+
+  quickLoadScore: () => {
+    const raw = localStorage.getItem("white-box-score");
+    if (!raw) return;
+    try {
+      const data = JSON.parse(raw);
+      get().pushHistory();
+      set({
+        tracks: data.tracks ?? emptyTracks(),
+        globalSettings: { ...get().globalSettings, ...data.globalSettings },
+        measureChords: data.measureChords ?? get().measureChords,
+        timeSignature: data.timeSignature ?? get().timeSignature,
+        tempoWord: data.tempoWord ?? tempoWordFromBpm(data.globalSettings?.tempo ?? 120),
+      });
+      get().runValidation();
+    } catch {
+      /* ignore */
+    }
+  },
+
+  addNotationAt: (measure, pitch, isRest = false, staffClef, preferredBeatInMeasure) => {
+    const mode = get().scoreEditMode;
+    if (isRest && !allowsRestEntry(mode)) return;
+    if (!isRest && !allowsNoteEntry(mode)) return;
+
+    const {
+      activeTrack,
+      activeInstrument,
+      notationDuration,
+      notationAccidental,
+      notationDotted,
+      tieEnabled,
+      tupletMode,
+      dynamicMarking,
+      tracks,
+      timeSignature,
+      notationSnapGrid,
+    } = get();
+    const { measureBeats } = parseTimeSignature(timeSignature);
+    get().pushHistory();
+
+    let duration = durationToBeats(notationDuration, measureBeats);
+    duration *= tupletDurationFactor(tupletMode);
+    if (notationDotted) duration *= 1.5;
+
+    let snappedBeat = preferredBeatInMeasure;
+    if (snappedBeat !== undefined) {
+      snappedBeat = quantizeBeat(snappedBeat, notationSnapGrid);
+    }
+
+    const slot = findSlotForNote(
+      tracks[activeTrack],
+      measure,
+      duration,
+      measureBeats,
+      32,
+      isRest ? undefined : staffClef,
+      snappedBeat,
+      false,
+      isRest ? undefined : notationDuration,
+      notationDotted
+    );
+    if (!slot) return;
+
+    const time = slot.time;
+    let finalPitch = pitch;
+    if (!isRest && notationAccidental) {
+      finalPitch = applyAccidental(pitch, notationAccidental);
+    }
+
+    if (!isRest && tieEnabled && staffClef) {
+      const inMeasure = notesInMeasure(tracks[activeTrack], slot.measure, measureBeats);
+      const prev = [...inMeasure]
+        .filter(
+          (n) =>
+            n.velocity > 0 &&
+            noteStaffClef(n) === staffClef &&
+            n.time < time + 0.001
+        )
+        .sort((a, b) => b.time - a.time)[0];
+      if (prev && prev.pitch === finalPitch) {
+        get().updateNote(activeTrack, prev.id, { duration: prev.duration + duration });
+        set({ activeMeasure: slot.measure });
+        get().runValidation();
+        return;
+      }
+    }
+
+    const velocity = isRest ? 0 : dynamicToVelocity(dynamicMarking);
+
+    set((state) => {
+      const withNewNote = [
+        ...state.tracks[activeTrack],
+        createNote({
+          pitch: finalPitch,
+          duration,
+          velocity,
+          time,
+          instrument: isRest ? "piano" : activeInstrument,
+          track: activeTrack,
+          staffClef: isRest ? undefined : staffClef,
+          writtenDuration: notationDuration,
+          dotted: notationDotted,
+          dynamic: dynamicMarking ?? undefined,
+        }),
+      ];
+      const repaired = repairSequentialGrandStaff(withNewNote, measureBeats);
+      const clefNotes = isRest
+        ? []
+        : repaired.filter(
+            (n) => n.velocity > 0 && noteStaffClef(n) === staffClef
+          );
+      const lastClefNote = clefNotes[clefNotes.length - 1];
+
+      return {
+        tracks: {
+          ...state.tracks,
+          [activeTrack]: repaired,
+        },
+        activeMeasure: lastClefNote
+          ? Math.floor(lastClefNote.time / measureBeats)
+          : slot.measure,
+      };
+    });
+    get().runValidation();
+
+    const after = get();
+    if (allowsNoteEntry(after.scoreEditMode) || allowsRestEntry(after.scoreEditMode)) {
+      const { measureBeats } = parseTimeSignature(after.timeSignature);
+      set({
+        inputCaret: advanceCaretAfterEntry(
+          {
+            ...after.inputCaret,
+            measure: slot.measure,
+            beatInMeasure: slot.time - slot.measure * measureBeats,
+            clef: staffClef ?? after.inputCaret.clef,
+            pitch: isRest ? after.inputCaret.pitch : finalPitch,
+          },
+          after.notationDuration,
+          measureBeats,
+          after.notationDotted,
+          after.notationSnapGrid
+        ),
+      });
+    }
+  },
+
+  addPianoInputNote: (pitch, staffClef) => {
+    if (!allowsNoteEntry(get().scoreEditMode)) return;
+    get().pushHistory();
+
+    set((state) => {
+      const {
+        activeTrack,
+        activeInstrument,
+        notationDuration,
+        notationDotted,
+        tupletMode,
+        dynamicMarking,
+        timeSignature,
+        activeMeasure,
+      } = state;
+      const { measureBeats } = parseTimeSignature(timeSignature);
+
+      let duration = durationToBeats(notationDuration, measureBeats);
+      duration *= tupletDurationFactor(tupletMode);
+      if (notationDotted) duration *= 1.5;
+
+      const trackNotes = state.tracks[activeTrack];
+      const startMeasure = activeMeasure ?? 0;
+      const slot = findSlotForNote(
+        trackNotes,
+        startMeasure,
+        duration,
+        measureBeats,
+        32,
+        staffClef,
+        undefined,
+        false,
+        notationDuration,
+        notationDotted
+      );
+      if (!slot) return state;
+
+      const velocity = dynamicToVelocity(dynamicMarking);
+      const withNewNote = [
+        ...trackNotes,
+        createNote({
+          pitch,
+          duration,
+          velocity,
+          time: slot.time,
+          instrument: activeInstrument,
+          track: activeTrack,
+          staffClef,
+          writtenDuration: notationDuration,
+          dotted: notationDotted,
+          dynamic: dynamicMarking ?? undefined,
+        }),
+      ];
+      const repaired = repairSequentialGrandStaff(withNewNote, measureBeats);
+      const clefNotes = repaired.filter(
+        (n) => n.velocity > 0 && noteStaffClef(n) === staffClef
+      );
+      const lastClefNote = clefNotes[clefNotes.length - 1];
+
+      return {
+        tracks: {
+          ...state.tracks,
+          [activeTrack]: repaired,
+        },
+        activeMeasure: lastClefNote
+          ? Math.floor(lastClefNote.time / measureBeats)
+          : slot.measure,
+      };
+    });
+    get().runValidation();
+  },
+
+  repairActiveTrackNotation: () => {
+    const { activeTrack, tracks, timeSignature } = get();
+    const { measureBeats } = parseTimeSignature(timeSignature);
+    const notes = tracks[activeTrack];
+    if (notes.filter((n) => n.velocity > 0).length === 0) return;
+    if (!trackNeedsNotationRepair(notes, measureBeats)) return;
+
+    const repaired = repairSequentialGrandStaff(notes, measureBeats);
+    if (notesEqualForNotation(notes, repaired)) return;
+
+    set((state) => ({
+      tracks: {
+        ...state.tracks,
+        [activeTrack]: repaired,
+      },
+    }));
+    get().runValidation();
+  },
+
+  setTracks: (tracks) => {
+    const { timeSignature } = get();
+    const { measureBeats } = parseTimeSignature(timeSignature);
+    set({ tracks: repairTracksNotation(tracks, measureBeats) });
+    get().runValidation();
+  },
+
+  addNote: (track, note) => {
+    set((state) => ({
+      tracks: {
+        ...state.tracks,
+        [track]: [...state.tracks[track], createNote({ ...note, track })],
+      },
+    }));
+    get().runValidation();
+  },
+
+  updateDensity: (density) =>
+    set((state) => ({
+      globalSettings: { ...state.globalSettings, density },
+    })),
+
+  nextWorkflowStep: () => {
+    const next = advanceWorkflowStep(get().step);
+    if (next) get().setStep(next);
+  },
+
+  setGlobalSettings: (settings) =>
+    set((state) => {
+      const next = { ...state.globalSettings, ...settings };
+      const updates: Partial<MusicStore> = { globalSettings: next };
+      if (settings.tempo !== undefined) {
+        updates.tempoWord = tempoWordFromBpm(settings.tempo);
+      }
+      return updates;
+    }),
+
+  setStep: (step) => {
+    const state = get();
+    const snapshot = evaluateWorkflow({
+      tracks: state.tracks,
+      aiPrompt: state.aiPrompt,
+      leitmotif: state.leitmotif,
+      measureChords: state.measureChords,
+      activeStep: state.step,
+      timeSignature: state.timeSignature,
+    });
+    if (canNavigateToStep(snapshot, step)) {
+      set({ step });
+    }
+  },
+
+  updateNote: (track, noteId, updates) => {
+    set((state) => ({
+      tracks: {
+        ...state.tracks,
+        [track]: state.tracks[track].map((n) =>
+          n.id === noteId ? { ...n, ...updates } : n
+        ),
+      },
+    }));
+    get().runValidation();
+  },
+
+  removeNote: (track, noteId) => {
+    set((state) => ({
+      tracks: {
+        ...state.tracks,
+        [track]: state.tracks[track].filter((n) => n.id !== noteId),
+      },
+      selectedNoteIds: state.selectedNoteIds.filter((id) => id !== noteId),
+    }));
+    get().runValidation();
+  },
+
+  deleteNote: (track, noteId) => get().removeNote(track, noteId),
+
+  getAllNotes: () => {
+    const { tracks } = get();
+    return (Object.keys(tracks) as TrackFamily[]).flatMap((family) =>
+      tracks[family].map((n) => ({ ...n, track: n.track ?? family }))
+    );
+  },
+
+  setActiveTrack: (track) => {
+    const { activeInstrumentsByFamily } = get();
+    const instrument =
+      activeInstrumentsByFamily[track] ?? getDefaultInstrumentForFamily(track);
+    set({
+      activeTrack: track,
+      activeInstrument: instrument,
+    });
+  },
+
+  setActiveInstrument: (instrumentId) =>
+    set((state) => {
+      const inst = getOrchestraInstrument(instrumentId);
+      const family = inst?.family ?? state.activeTrack;
+      return {
+        activeInstrument: instrumentId,
+        activeTrack: family,
+        activeInstrumentsByFamily: {
+          ...state.activeInstrumentsByFamily,
+          [family]: instrumentId,
+        },
+      };
+    }),
+  setInstrumentInspectorOpen: (open) => set({ instrumentInspectorOpen: open }),
+  setAiConductor: (on) => set({ aiConductor: on }),
+  setPlaying: (playing) => set({ isPlaying: playing }),
+  setPlaybackPosition: (pos) => set({ playbackPosition: pos }),
+  setMixerLevel: (family, level) =>
+    set((state) => ({
+      mixerLevels: { ...state.mixerLevels, [family]: level },
+    })),
+  patchTrackChannel: (instrumentId, patch) =>
+    set((state) => ({
+      trackChannels: {
+        ...state.trackChannels,
+        [instrumentId]: {
+          ...resolveTrackChannel(state.trackChannels, instrumentId),
+          ...patch,
+        },
+      },
+    })),
+  getTrackChannel: (instrumentId) => resolveTrackChannel(get().trackChannels, instrumentId),
+  setMixerModeOpen: (open) => set({ mixerModeOpen: open }),
+  toggleMixerMode: () => set((state) => ({ mixerModeOpen: !state.mixerModeOpen })),
+  setFormTimelineOpen: (open) => set({ formTimelineOpen: open }),
+  toggleFormTimeline: () =>
+    set((state) => ({ formTimelineOpen: !state.formTimelineOpen })),
+  setExplorerRailOpen: (open) => set({ explorerRailOpen: open }),
+  toggleExplorerRail: () =>
+    set((state) => ({ explorerRailOpen: !state.explorerRailOpen })),
+  setSelectedNoteIds: (ids) => set({ selectedNoteIds: ids }),
+  setPianoRollZoom: (zoom) =>
+    set({ pianoRollZoom: Math.max(0.5, Math.min(3, zoom)) }),
+  setNotationZoom: (zoom) =>
+    set({ notationZoom: Math.max(0.5, Math.min(2, zoom)) }),
+  setNotationSnapGrid: (grid) => set({ notationSnapGrid: grid }),
+  setAiPrompt: (prompt) => set({ aiPrompt: prompt }),
+  setLeitmotif: (tag) => set({ leitmotif: tag }),
+
+  setAiGoal: (goal) => set({ aiGoal: goal }),
+
+  setAiComposerSettings: (settings) =>
+    set((state) => {
+      const next = { ...state.aiComposerSettings, ...settings };
+      const updates: Partial<MusicStore> = { aiComposerSettings: next };
+      if (settings.instrumentDensity !== undefined) {
+        updates.globalSettings = {
+          ...state.globalSettings,
+          density: settings.instrumentDensity,
+        };
+      }
+      if (settings.style !== undefined) {
+        updates.globalSettings = {
+          ...(updates.globalSettings ?? state.globalSettings),
+          style: settings.style,
+        };
+      }
+      if (settings.complexity !== undefined) {
+        updates.globalSettings = {
+          ...(updates.globalSettings ?? state.globalSettings),
+          density: Math.round(
+            next.instrumentDensity * 0.6 + next.complexity * 0.4
+          ),
+        };
+      }
+      return updates;
+    }),
+
+  runAiComposer: async (options) => {
+    const state = get();
+    if (!state.aiPrompt.trim() && state.aiGoal === "COMPOSE") return;
+
+    const tracksBefore = cloneTracks(state.tracks);
+    set({ isGenerating: true });
+    try {
+      const result = await executeAiComposer({
+        goal: state.aiGoal,
+        instruction: state.aiPrompt,
+        settings: state.aiComposerSettings,
+        tracks: state.tracks,
+        globalSettings: state.globalSettings,
+        leitmotif: state.leitmotif,
+        measureChords: state.measureChords,
+        regenerate: options?.regenerate,
+      });
+
+      const analysis = analyzeTheme([
+        ...result.tracks.strings,
+        ...result.tracks.woodwinds,
+      ]);
+
+      const pitchedCount = [
+        ...result.tracks.strings,
+        ...result.tracks.woodwinds,
+        ...result.tracks.brass,
+        ...result.tracks.percussion,
+      ].filter((n) => n.velocity > 0).length;
+
+      let themeLibrary = state.themeLibrary;
+      let selectedThemeLibraryId = state.selectedThemeLibraryId;
+      if (pitchedCount > 0) {
+        const entry = captureThemeEntry({
+          tracksAfter: result.tracks,
+          tracksBefore,
+          style: state.aiComposerSettings.style,
+          leitmotif: state.leitmotif,
+          aiGoal: state.aiGoal,
+          timeSignature: state.timeSignature,
+        });
+        themeLibrary = [entry, ...themeLibrary];
+        selectedThemeLibraryId = entry.id;
+        persistThemeLibrary(themeLibrary);
+      }
+
+      const { measureBeats } = parseTimeSignature(state.timeSignature);
+      set({
+        tracks: repairTracksNotation(result.tracks, measureBeats),
+        globalSettings: {
+          ...state.globalSettings,
+          key: analysis.suggestedKey,
+          tempo: analysis.suggestedTempo,
+          style: state.aiComposerSettings.style,
+          density: effectiveDensity(state.aiComposerSettings),
+        },
+        ...(result.measureChords ? { measureChords: result.measureChords } : {}),
+        aiLastExplanation: result.explanation,
+        aiLastSummary: result.summary,
+        themeLibrary,
+        selectedThemeLibraryId,
+        ...(result.suggestedStep ? { step: result.suggestedStep } : {}),
+      });
+      get().runValidation();
+      notifyGenerateComplete();
+    } finally {
+      set({ isGenerating: false });
+    }
+  },
+
+  continueAiComposer: async () => {
+    const prev = get().aiGoal;
+    set({ aiGoal: "CONTINUE" });
+    await get().runAiComposer();
+    set({ aiGoal: prev });
+  },
+
+  explainAiResult: () => {
+    const state = get();
+    set({
+      aiLastExplanation: explainCurrentScore(
+        state.tracks,
+        state.aiGoal,
+        state.aiLastSummary
+      ),
+    });
+  },
+
+  generateFromPrompt: async () => {
+    set({ aiGoal: "COMPOSE" });
+    await get().runAiComposer();
+  },
+
+  toggleInstrumentVisibility: (instrumentName) =>
+    set((state) => {
+      const visible = state.visibleInstruments;
+      const next = visible.includes(instrumentName)
+        ? visible.filter((name) => name !== instrumentName)
+        : [...visible, instrumentName];
+      return { visibleInstruments: next };
+    }),
+
+  selectOnlyInstruments: (instrumentNames) =>
+    set({ visibleInstruments: [...new Set(instrumentNames)] }),
+
+  runValidation: () => {
+    set({ validationIssues: validateOrchestration(get().tracks) });
+  },
+
+  runAiPipelineStage: async (stage) => {
+    const state = get();
+    const tracksBefore = cloneTracks(state.tracks);
+    const pipelineInput: AiPipelineInput = {
+      instruction: state.aiPrompt,
+      settings: state.aiComposerSettings,
+      tracks: state.tracks,
+      globalSettings: state.globalSettings,
+      leitmotif: state.leitmotif,
+      measureChords: state.measureChords,
+    };
+
+    set({
+      isGenerating: true,
+      aiPipelineRunningStage: stage,
+      step: stage,
+    });
+
+    try {
+      const result = await executePipelineStage(stage, pipelineInput);
+      const completed = [...new Set([...state.aiPipelineCompletedStages, stage])];
+
+      const pitchedCount = [
+        ...result.tracks.strings,
+        ...result.tracks.woodwinds,
+        ...result.tracks.brass,
+        ...result.tracks.percussion,
+      ].filter((n) => n.velocity > 0).length;
+
+      let themeLibrary = state.themeLibrary;
+      let selectedThemeLibraryId = state.selectedThemeLibraryId;
+      if (pitchedCount > 0 && stage === "SYMPHONY") {
+        const entry = captureThemeEntry({
+          tracksAfter: result.tracks,
+          tracksBefore,
+          style: state.aiComposerSettings.style,
+          leitmotif: state.leitmotif,
+          aiGoal: "AI_PIPELINE",
+          timeSignature: state.timeSignature,
+          name: "AI Pipeline theme",
+        });
+        themeLibrary = [entry, ...themeLibrary];
+        selectedThemeLibraryId = entry.id;
+        persistThemeLibrary(themeLibrary);
+      }
+
+      const { measureBeats } = parseTimeSignature(state.timeSignature);
+      set({
+        tracks: repairTracksNotation(result.tracks, measureBeats),
+        globalSettings: {
+          ...state.globalSettings,
+          key: result.key ?? state.globalSettings.key,
+          tempo: result.tempo ?? state.globalSettings.tempo,
+          density: effectiveDensity(state.aiComposerSettings),
+        },
+        ...(result.measureChords ? { measureChords: result.measureChords } : {}),
+        aiPipelineCompletedStages: completed,
+        aiLastSummary: result.summary,
+        themeLibrary,
+        selectedThemeLibraryId,
+        step: stage,
+      });
+      get().runValidation();
+      notifyGenerateComplete();
+    } finally {
+      set({ isGenerating: false, aiPipelineRunningStage: null });
+    }
+  },
+
+  runFullAiPipeline: async () => {
+    const state = get();
+    const tracksBefore = cloneTracks(state.tracks);
+    const pipelineInput: AiPipelineInput = {
+      instruction: state.aiPrompt,
+      settings: state.aiComposerSettings,
+      tracks: state.tracks,
+      globalSettings: state.globalSettings,
+      leitmotif: state.leitmotif,
+      measureChords: state.measureChords,
+    };
+
+    set({
+      isGenerating: true,
+      aiPipelineCompletedStages: [],
+      aiPipelineRunningStage: "MOTIF",
+      step: "MOTIF",
+    });
+
+    try {
+      let tracks = state.tracks;
+      let measureChords = state.measureChords;
+      let key = state.globalSettings.key;
+      let tempo = state.globalSettings.tempo;
+      const completed: AiPipelineStage[] = [];
+
+      for (const stage of AI_PIPELINE_STAGES) {
+        set({ aiPipelineRunningStage: stage, step: stage });
+        const result = await executePipelineStage(stage, {
+          ...pipelineInput,
+          tracks,
+          measureChords,
+          globalSettings: { ...pipelineInput.globalSettings, key, tempo },
+        });
+        tracks = result.tracks;
+        measureChords = result.measureChords ?? measureChords;
+        key = result.key ?? key;
+        tempo = result.tempo ?? tempo;
+        completed.push(stage);
+        set({
+          tracks,
+          measureChords,
+          globalSettings: {
+            ...state.globalSettings,
+            key,
+            tempo,
+            density: effectiveDensity(state.aiComposerSettings),
+          },
+          aiPipelineCompletedStages: [...completed],
+        });
+      }
+
+      const pitchedCount = [
+        ...tracks.strings,
+        ...tracks.woodwinds,
+        ...tracks.brass,
+        ...tracks.percussion,
+      ].filter((n) => n.velocity > 0).length;
+
+      let themeLibrary = state.themeLibrary;
+      let selectedThemeLibraryId = state.selectedThemeLibraryId;
+      if (pitchedCount > 0) {
+        const entry = captureThemeEntry({
+          tracksAfter: tracks,
+          tracksBefore,
+          style: state.aiComposerSettings.style,
+          leitmotif: state.leitmotif,
+          aiGoal: "AI_PIPELINE",
+          timeSignature: state.timeSignature,
+          name: "AI Pipeline theme",
+        });
+        themeLibrary = [entry, ...themeLibrary];
+        selectedThemeLibraryId = entry.id;
+        persistThemeLibrary(themeLibrary);
+      }
+
+      set({
+        tracks,
+        measureChords,
+        globalSettings: {
+          ...state.globalSettings,
+          key,
+          tempo,
+          density: effectiveDensity(state.aiComposerSettings),
+        },
+        aiPipelineCompletedStages: completed,
+        aiLastSummary: "Full AI Pipeline — Motif through Symphony",
+        themeLibrary,
+        selectedThemeLibraryId,
+        step: "EXPORT",
+      });
+      get().runValidation();
+      notifyGenerateComplete();
+    } finally {
+      set({ isGenerating: false, aiPipelineRunningStage: null });
+    }
+  },
+
+  callAndResponse: async () => {
+    const { selectedNoteIds } = get();
+    const selected = get()
+      .getAllNotes()
+      .filter((n) => selectedNoteIds.includes(n.id));
+    const response = await mockCallAndResponse(selected);
+
+    for (const note of response) {
+      const track = (note.track ?? "woodwinds") as TrackFamily;
+      get().addNote(track, {
+        pitch: note.pitch,
+        duration: note.duration,
+        velocity: note.velocity,
+        time: note.time,
+        instrument: note.instrument,
+      });
+    }
+    get().runValidation();
+  },
+
+  modulateSelection: () => {
+    const { selectedNoteIds, activeTrack, globalSettings, tracks } = get();
+    const selected = tracks[activeTrack].filter((n) =>
+      selectedNoteIds.includes(n.id)
+    );
+    if (selected.length === 0) return;
+
+    const modulated = modulateToMinor(selected, globalSettings.key);
+    const modulatedIds = new Set(selected.map((n) => n.id));
+
+    set({
+      tracks: {
+        ...tracks,
+        [activeTrack]: [
+          ...tracks[activeTrack].filter((n) => !modulatedIds.has(n.id)),
+          ...modulated.map((n) => createNote({ ...n, track: activeTrack })),
+        ],
+      },
+      globalSettings: {
+        ...globalSettings,
+        key: globalSettings.key.replace("m", "") + "m",
+      },
+      selectedNoteIds: [],
+    });
+    get().runValidation();
+  },
+
+  fixNote: (issue) => {
+    if (!issue.suggestion) return;
+    const { tracks } = get();
+    for (const family of Object.keys(tracks) as TrackFamily[]) {
+      if (tracks[family].some((n) => n.id === issue.noteId)) {
+        get().updateNote(family, issue.noteId, { pitch: issue.suggestion });
+        break;
+      }
+    }
+  },
+}));

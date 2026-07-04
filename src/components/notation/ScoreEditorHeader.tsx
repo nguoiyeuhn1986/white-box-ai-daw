@@ -1,0 +1,231 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useComposerFocus } from "@/hooks/useComposerFocus";
+import { useScoreEditorView } from "@/hooks/useScoreEditorView";
+import { resolveEditScope } from "@/lib/workstation/editScope";
+import { useMusicStore } from "@/store/useMusicStore";
+import {
+  SCORE_EDIT_MODE_LABELS,
+  type ScoreEditMode,
+} from "@/types/scoreEditMode";
+
+const MODE_STYLE: Record<
+  ScoreEditMode,
+  { border: string; bg: string; text: string }
+> = {
+  select: { border: "#444", bg: "#1a1a1a", text: "#ccc" },
+  noteInput: { border: "#2563eb", bg: "#172554", text: "#93c5fd" },
+  insert: { border: "#7c3aed", bg: "#2e1065", text: "#ddd6fe" },
+  repitch: { border: "#d97706", bg: "#451a03", text: "#fcd34d" },
+  chordInput: { border: "#059669", bg: "#064e3b", text: "#6ee7b7" },
+};
+
+function SegmentedControl<T extends string>({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+}: {
+  value: T;
+  options: { id: T; label: string }[];
+  onChange: (id: T) => void;
+  ariaLabel: string;
+}) {
+  return (
+    <div
+      className="flex shrink-0 items-center rounded border border-[#333] bg-[#111]"
+      role="group"
+      aria-label={ariaLabel}
+    >
+      {options.map((opt) => (
+        <button
+          key={opt.id}
+          type="button"
+          onClick={() => onChange(opt.id)}
+          className={`h-6 shrink-0 px-2 text-[9px] font-medium transition-colors first:rounded-l last:rounded-r ${
+            value === opt.id
+              ? "bg-[#333] text-white"
+              : "text-[#888] hover:bg-[#1a1a1a] hover:text-[#ccc]"
+          }`}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ViewOptionsMenu() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  const notationDotted = useMusicStore((s) => s.notationDotted);
+  const showMeasureNumbers = useMusicStore((s) => s.showMeasureNumbers);
+  const historyPast = useMusicStore((s) => s.historyPast);
+  const historyFuture = useMusicStore((s) => s.historyFuture);
+  const activeMeasure = useMusicStore((s) => s.activeMeasure);
+
+  const setNotationDotted = useMusicStore((s) => s.setNotationDotted);
+  const setShowMeasureNumbers = useMusicStore((s) => s.setShowMeasureNumbers);
+  const undoNotation = useMusicStore((s) => s.undoNotation);
+  const redoNotation = useMusicStore((s) => s.redoNotation);
+  const copySelection = useMusicStore((s) => s.copySelection);
+  const pasteClipboard = useMusicStore((s) => s.pasteClipboard);
+  const duplicateMeasure = useMusicStore((s) => s.duplicateMeasure);
+  const clearActiveTrack = useMusicStore((s) => s.clearActiveTrack);
+  const quickSaveScore = useMusicStore((s) => s.quickSaveScore);
+  const quickLoadScore = useMusicStore((s) => s.quickLoadScore);
+
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  const item = (label: string, action: () => void, checked?: boolean, disabled?: boolean) => (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => {
+        action();
+        setOpen(false);
+      }}
+      className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:opacity-40"
+    >
+      {label}
+      {checked !== undefined && (
+        <span className="text-[10px] text-[#888]">{checked ? "✓" : ""}</span>
+      )}
+    </button>
+  );
+
+  return (
+    <div ref={ref} className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="h-6 rounded border border-[#333] bg-[#111] px-2 text-[9px] font-medium text-[#aaa] hover:bg-[#1a1a1a] hover:text-[#ddd]"
+        title="View options"
+      >
+        View ▾
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-50 mt-1 w-[180px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-lg">
+          {item("Undo", undoNotation, undefined, historyPast.length === 0)}
+          {item("Redo", redoNotation, undefined, historyFuture.length === 0)}
+          <div className="my-1 border-t border-[#333]" />
+          {item("Copy", copySelection)}
+          {item("Paste", () => pasteClipboard(activeMeasure ?? 0))}
+          {item("Duplicate measure", () => duplicateMeasure(activeMeasure ?? 0))}
+          {item("Clear track", clearActiveTrack)}
+          <div className="my-1 border-t border-[#333]" />
+          {item("Dotted note", () => setNotationDotted(!notationDotted), notationDotted)}
+          {item("Measure numbers", () => setShowMeasureNumbers(!showMeasureNumbers), showMeasureNumbers)}
+          <div className="my-1 border-t border-[#333]" />
+          {item("Quick save", quickSaveScore)}
+          {item("Quick load", quickLoadScore)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ScoreEditorHeader() {
+  const { active: focusScore, toggle: toggleFocus } = useComposerFocus();
+  const { layoutMode, scrollMode, pitchMode, setLayoutMode, setScrollMode, setPitchMode } =
+    useScoreEditorView();
+
+  const scoreEditMode = useMusicStore((s) => s.scoreEditMode);
+  const projectTree = useMusicStore((s) => s.projectTree);
+  const selectedProjectNodeId = useMusicStore((s) => s.selectedProjectNodeId);
+  const activeInstrument = useMusicStore((s) => s.activeInstrument);
+
+  const scope = useMemo(
+    () =>
+      resolveEditScope({
+        projectTree,
+        selectedProjectNodeId,
+        activeInstrument,
+      }),
+    [projectTree, selectedProjectNodeId, activeInstrument]
+  );
+
+  const modeLabel = SCORE_EDIT_MODE_LABELS[scoreEditMode];
+  const modeStyle = MODE_STYLE[scoreEditMode];
+
+  return (
+    <header className="flex h-9 max-h-9 shrink-0 items-center gap-2 overflow-x-auto border-b border-[#2a2a2a] bg-[#0f0f0f] px-2">
+      <SegmentedControl
+        ariaLabel="Score layout"
+        value={layoutMode}
+        onChange={setLayoutMode}
+        options={[
+          { id: "full", label: "Full Score" },
+          { id: "part", label: "Current Part" },
+        ]}
+      />
+
+      <div className="h-4 w-px shrink-0 bg-[#333]" aria-hidden />
+
+      <span
+        className="shrink-0 rounded border px-2 py-0.5 text-[9px] font-bold tracking-wide"
+        style={{
+          borderColor: modeStyle.border,
+          backgroundColor: modeStyle.bg,
+          color: modeStyle.text,
+        }}
+        title="Current editing mode"
+      >
+        {modeLabel}
+      </span>
+
+      <div className="h-4 w-px shrink-0 bg-[#333]" aria-hidden />
+
+      <SegmentedControl
+        ariaLabel="Scroll mode"
+        value={scrollMode}
+        onChange={setScrollMode}
+        options={[
+          { id: "page", label: "Page" },
+          { id: "continuous", label: "Continuous" },
+        ]}
+      />
+
+      <SegmentedControl
+        ariaLabel="Pitch display"
+        value={pitchMode}
+        onChange={setPitchMode}
+        options={[
+          { id: "concert", label: "Concert" },
+          { id: "transposed", label: "Transposed" },
+        ]}
+      />
+
+      <div className="h-4 w-px shrink-0 bg-[#333]" aria-hidden />
+
+      <span className="hidden min-w-0 truncate text-[9px] text-[#666] sm:inline" title={scope.summary}>
+        {scope.summary}
+      </span>
+
+      <div className="flex-1" />
+
+      <button
+        type="button"
+        onClick={toggleFocus}
+        title={focusScore ? "Exit Focus Score (F)" : "Focus Score (F)"}
+        className={`shrink-0 rounded border px-2 py-0.5 text-[9px] font-semibold transition-colors ${
+          focusScore
+            ? "border-[#ffd166] bg-[#2a2418] text-[#ffd166] hover:bg-[#3d3520]"
+            : "border-[#444] bg-[#1a1a1a] text-[#ccc] hover:bg-[#252525]"
+        }`}
+      >
+        {focusScore ? "Exit Focus" : "Focus Score"}
+      </button>
+
+      <ViewOptionsMenu />
+    </header>
+  );
+}

@@ -1,0 +1,25 @@
+import { defineConfig } from "vitest/config";
+import path from "path";
+
+export default defineConfig({
+  test: {
+    environment: "node",
+    include: ["src/harmony/**/*.test.ts"],
+    coverage: {
+      provider: "v8",
+      include: ["src/harmony/transposition/**/*.ts"],
+      exclude: ["src/harmony/transposition/types.ts"],
+      thresholds: {
+        lines: 97,
+        functions: 100,
+        branches: 90,
+        statements: 97,
+      },
+    },
+  },
+  resolve: {
+    alias: {
+      "@": path.resolve(__dirname, "./src"),
+    },
+  },
+});

@@ -1,0 +1,31 @@
+"use client";
+
+import { NotationToolbar } from "./NotationToolbar";
+import { NotationScore } from "./NotationScore";
+import { ScoreEditorHeader } from "./ScoreEditorHeader";
+import { ComposeLiveHints } from "./ComposeLiveHints";
+import { useComposerFocus } from "@/hooks/useComposerFocus";
+import { useMixerModeKeyboard } from "@/hooks/useMixerModeKeyboard";
+import { useScoreEditorFocus } from "@/hooks/useScoreEditorFocus";
+import { useScoreEditorKeyboard } from "@/hooks/useScoreEditorKeyboard";
+
+export function NotationEditor() {
+  const { active: focusScore } = useComposerFocus();
+  useMixerModeKeyboard();
+  useScoreEditorFocus();
+  useScoreEditorKeyboard();
+
+  return (
+    <div
+      id="notation-editor-root"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden border-b border-[#333]"
+    >
+      <ScoreEditorHeader />
+      <NotationToolbar />
+      {!focusScore && <ComposeLiveHints />}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <NotationScore focusScore={focusScore} />
+      </div>
+    </div>
+  );
+}

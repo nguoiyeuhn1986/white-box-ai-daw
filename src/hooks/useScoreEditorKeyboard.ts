@@ -1,0 +1,114 @@
+"use client";
+
+import { useEffect } from "react";
+import { isScoreEditorFocused, shouldHandleScoreEditorShortcut } from "@/lib/scoreEditorFocus";
+import { matchScoreShortcut, toggleInsertMode } from "@/lib/scoreEditorShortcuts";
+import { useMusicStore } from "@/store/useMusicStore";
+
+function executeScoreShortcut(action: ReturnType<typeof matchScoreShortcut>): boolean {
+  if (!action) return false;
+  const store = useMusicStore.getState();
+
+  switch (action.action) {
+    case "selectMode":
+      store.setScoreEditMode("select");
+      return true;
+    case "noteInputMode":
+      store.setScoreEditMode("noteInput");
+      return true;
+    case "insertMode":
+      store.setScoreEditMode(toggleInsertMode(store.scoreEditMode));
+      return true;
+    case "repitchMode":
+      store.setScoreEditMode("repitch");
+      return true;
+    case "chordInputMode":
+      store.setScoreEditMode("chordInput");
+      return true;
+    case "rest":
+      store.insertRestAtInputCaret();
+      return true;
+    case "tie":
+      store.setTieEnabled(!store.tieEnabled);
+      return true;
+    case "dot":
+      store.setNotationDotted(!store.notationDotted);
+      return true;
+    case "delete":
+      store.deleteSelectedMaterial();
+      return true;
+    case "undo":
+      store.undoNotation();
+      return true;
+    case "redo":
+      store.redoNotation();
+      return true;
+    case "duration":
+      if (action.duration) store.setNotationDuration(action.duration);
+      return true;
+    case "insertAtCaret":
+      store.insertAtInputCaret();
+      return true;
+    case "paste":
+      store.pasteClipboard(store.activeMeasure ?? store.inputCaret.measure);
+      return true;
+    case "caretLeft":
+      if (store.scoreEditMode === "noteInput") store.moveInputCaret("left");
+      else store.navigateScoreSelection(-1, false);
+      return true;
+    case "caretRight":
+      if (store.scoreEditMode === "noteInput") store.moveInputCaret("right");
+      else store.navigateScoreSelection(1, false);
+      return true;
+    case "caretUp":
+      if (store.scoreEditMode === "noteInput") store.moveInputCaret("up");
+      return true;
+    case "caretDown":
+      if (store.scoreEditMode === "noteInput") store.moveInputCaret("down");
+      return true;
+    case "extendLeft":
+      store.navigateScoreSelection(-1, true);
+      return true;
+    case "extendRight":
+      store.navigateScoreSelection(1, true);
+      return true;
+    case "extendUp":
+    case "extendDown":
+      return true;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Centralized score-editor keyboard shortcuts.
+ * Takes priority over workspace panel keys when the score editor is focused.
+ */
+export function useScoreEditorKeyboard() {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!shouldHandleScoreEditorShortcut(event)) return;
+
+      const mode = useMusicStore.getState().scoreEditMode;
+      const match = matchScoreShortcut(event, mode);
+      if (!match) return;
+
+      const scorePriority =
+        isScoreEditorFocused() ||
+        event.key === "Escape" ||
+        match.action === "noteInputMode" ||
+        match.action === "undo" ||
+        match.action === "redo";
+
+      if (!scorePriority) return;
+
+      if (executeScoreShortcut(match)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, []);
+}

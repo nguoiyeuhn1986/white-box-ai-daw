@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+:root {
+  --background: #09090b;
+  --foreground: #fafafa;
+  --accent-ai: #7c3aed;
+  --accent-success: #7ddf7d;
+  --accent-harmony: #7ddf7d;
+  --accent-warning: #ff764d;
+  --accent-error: #ff6b6b;
+  --accent-control: #5b9cf5;
+  --spacing-section: 2rem;
+  --spacing-card: 1.25rem;
+  --spacing-card-gap: 1rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-accent-ai: var(--accent-ai);
+  --color-accent-success: var(--accent-success);
+  --color-accent-harmony: var(--accent-harmony);
+  --color-accent-warning: var(--accent-warning);
+  --color-accent-error: var(--accent-error);
+  --color-accent-control: var(--accent-control);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #18181b;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #3f3f46;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #52525b;
+}
+
+input[type="range"] {
+  height: 4px;
+  cursor: pointer;
+  accent-color: var(--accent-control);
+}
+
+.ui-section {
+  margin-bottom: var(--spacing-section);
+  padding-left: var(--spacing-card);
+  padding-right: var(--spacing-card);
+}
+
+.ui-section:last-child {
+  margin-bottom: 0;
+}
+
+.ui-card {
+  padding: var(--spacing-card);
+  border-radius: 0.5rem;
+  border: 1px solid #2a2a2a;
+  background: #141414;
+}
+
+.ui-card-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-card-gap);
+}
