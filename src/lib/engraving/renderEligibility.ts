@@ -1,6 +1,9 @@
 import type { OrchestralScoreDocument } from "@/types/orchestralScore";
 import { validateOrchestralDocumentStructure } from "@/lib/orchestralScore/validation/validateDocument";
-import { transpositionForTemplateKey } from "@/lib/orchestralScore/transposition/presets";
+import {
+  isValidTranspositionMetadata,
+  resolveInstrumentTransposition,
+} from "@/lib/orchestralScore/transposition/resolveInstrumentTransposition";
 import type {
   OrchestralRenderOptions,
   OrchestralRenderProject,
@@ -55,16 +58,15 @@ export function verifyPitchDisplayConvention(
     const instrument = document.instruments.find((i) => i.id === staff.instrumentId);
     if (!instrument) continue;
 
-    const expected = transpositionForTemplateKey(instrument.templateKey);
-    const transposing =
-      expected !== undefined &&
-      (expected.chromaticSemitones !== 0 || expected.diatonicSteps !== 0);
-
-    if (transposing && !instrument.transposition) {
-      details.push(
-        `Transposed display cannot verify written pitch for ${instrument.displayName}`
-      );
+    if (
+      instrument.transposition !== undefined &&
+      !isValidTranspositionMetadata(instrument.transposition)
+    ) {
+      details.push(`Malformed transposition metadata for ${instrument.displayName}`);
+      continue;
     }
+
+    resolveInstrumentTransposition(instrument);
   }
 
   return { supported: details.length === 0, details };

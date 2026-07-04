@@ -12,7 +12,9 @@ import type {
   PartId,
   StaffId,
   TrackId,
+  Transposition,
 } from "@/types/orchestralScore";
+import type { InstrumentTranspositionSource } from "@/lib/orchestralScore/transposition/resolveInstrumentTransposition";
 import { asNoteId } from "@/types/orchestralScore";
 import type { ScoreTimeline } from "@/types/scoreTimeline";
 import type { ScoreEvent } from "@/types/scoreEventsScoped";
@@ -66,6 +68,8 @@ export type RenderStaff = {
   visible: boolean;
   role: "main" | "upper" | "lower" | "percussion";
   noteIds: NoteId[];
+  transposition: Transposition;
+  transpositionSource: InstrumentTranspositionSource;
 };
 
 export type RenderGroup = {

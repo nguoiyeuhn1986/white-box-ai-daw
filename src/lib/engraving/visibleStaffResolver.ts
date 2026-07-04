@@ -10,6 +10,10 @@ import type {
   StaffId,
 } from "@/types/orchestralScore";
 import { asNoteId } from "@/types/orchestralScore";
+import {
+  resolveInstrumentTransposition,
+  resolveInstrumentTranspositionSource,
+} from "@/lib/orchestralScore/transposition/resolveInstrumentTransposition";
 import type {
   OrchestralRenderOptions,
   RenderStaff,
@@ -217,6 +221,8 @@ function toRenderStaff(
     visible: true,
     role: staffRole(candidate.instrument, candidate.staff),
     noteIds,
+    transposition: resolveInstrumentTransposition(candidate.instrument),
+    transpositionSource: resolveInstrumentTranspositionSource(candidate.instrument),
   };
 }
 
