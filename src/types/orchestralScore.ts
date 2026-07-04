@@ -1,0 +1,135 @@
+/** Branded stable IDs — never derived from display names */
+export type ProjectId = string & { readonly __brand: "ProjectId" };
+export type MeasureId = string & { readonly __brand: "MeasureId" };
+export type NoteId = string & { readonly __brand: "NoteId" };
+export type InstrumentId = string & { readonly __brand: "InstrumentId" };
+export type StaffId = string & { readonly __brand: "StaffId" };
+export type TrackId = string & { readonly __brand: "TrackId" };
+export type PartId = string & { readonly __brand: "PartId" };
+export type GroupId = string & { readonly __brand: "GroupId" };
+export type ScoreEventId = string & { readonly __brand: "ScoreEventId" };
+export type VoiceId = string & { readonly __brand: "VoiceId" };
+
+export type InstrumentFamily =
+  | "strings"
+  | "woodwinds"
+  | "brass"
+  | "percussion"
+  | "keyboard"
+  | "other";
+
+export type ClefType = "treble" | "bass" | "alto" | "tenor" | "percussion";
+
+export type Transposition = {
+  direction: "writtenToConcert";
+  chromaticSemitones: number;
+  diatonicSteps: number;
+  displayName: string;
+  keySignatureFifthsOffset: number;
+  displayOctaveShift?: -2 | -1 | 0 | 1 | 2;
+};
+
+export type InstrumentStaffTemplate = {
+  staffIndex: number;
+  defaultClef: ClefType;
+  role: "main" | "upper" | "lower" | "percussion";
+};
+
+export type InstrumentDefinition = {
+  id: InstrumentId;
+  templateKey: string;
+  displayName: string;
+  shortName: string;
+  family: InstrumentFamily;
+  scoreOrder: number;
+  staffTemplates: InstrumentStaffTemplate[];
+  transposition?: Transposition;
+  supportsDivisi: boolean;
+  supportsMultipleVoices: boolean;
+  visible: boolean;
+  legacyTrackId?: string;
+};
+
+export type StaffDefinition = {
+  id: StaffId;
+  instrumentId: InstrumentId;
+  staffIndex: number;
+  defaultClef: ClefType;
+  visible: boolean;
+  showEmptyStaff: boolean;
+};
+
+export type ScoreGroupKind = "brace" | "bracket" | "barline";
+
+export type ScoreGroup = {
+  id: GroupId;
+  kind: ScoreGroupKind;
+  staffIds: StaffId[];
+  label?: string;
+};
+
+export type StaffTrackMapping = {
+  staffId: StaffId;
+  instrumentId: InstrumentId;
+  trackId?: TrackId;
+  partId?: PartId;
+  legacyInstrumentId?: string;
+};
+
+export type ScoreLayoutSettings = {
+  hideEmptyStaves: boolean;
+  showAllStaves: boolean;
+  staffSpacing: number;
+  systemSpacing: number;
+  pageMargins: { top: number; right: number; bottom: number; left: number };
+  defaultView: "fullScore" | "currentPart" | "selectedFamily";
+  scrollMode: "page" | "continuous";
+  pitchDisplay: "concert" | "transposed";
+  activeTemplateId: "symphonyStandard" | "cinematicExpanded";
+  useOrchestralScoreRenderer: false;
+};
+
+export type OrchestralScoreDocument = {
+  schemaVersion: 1;
+  id: ProjectId;
+  title: string;
+  composer?: string;
+  timeline: import("@/types/scoreTimeline").ScoreTimeline;
+  instruments: InstrumentDefinition[];
+  staves: StaffDefinition[];
+  groups: ScoreGroup[];
+  staffTrackMappings: StaffTrackMapping[];
+  layoutSettings: ScoreLayoutSettings;
+  scoreEvents: import("@/types/scoreEventsScoped").ScoreEvent[];
+  scoreEventsRevision: string;
+  noteRouting: import("@/types/noteRouting").NoteRoutingState;
+  retiredMeasureIds: MeasureId[];
+};
+
+export function asProjectId(id: string): ProjectId {
+  return id as ProjectId;
+}
+
+export function asMeasureId(id: string): MeasureId {
+  return id as MeasureId;
+}
+
+export function asNoteId(id: string): NoteId {
+  return id as NoteId;
+}
+
+export function asInstrumentId(id: string): InstrumentId {
+  return id as InstrumentId;
+}
+
+export function asStaffId(id: string): StaffId {
+  return id as StaffId;
+}
+
+export function asScoreEventId(id: string): ScoreEventId {
+  return id as ScoreEventId;
+}
+
+export function asGroupId(id: string): GroupId {
+  return id as GroupId;
+}

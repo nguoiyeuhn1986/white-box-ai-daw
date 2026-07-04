@@ -163,6 +163,17 @@ import {
 } from "@/lib/aiPipeline";
 import type { AiPipelineStage } from "@/types/aiPipeline";
 import { notifyGenerateComplete } from "@/lib/notifyGenerateComplete";
+import type { OrchestralScoreDocument } from "@/types/orchestralScore";
+import type {
+  DerivedScorePosition,
+  IntegrityFlags,
+  TimelineMigrationAudit,
+} from "@/types/legacyTimelineMigration";
+import {
+  loadPersistedProject,
+  safeQuickSavePayload,
+} from "@/lib/orchestralScore/persistence/loadSave";
+import { migrateLegacyToPersistedProject } from "@/lib/orchestralScore/migration/migrateLegacyToDocument";
 
 export const DEFAULT_VISIBLE_INSTRUMENTS = [
   "Violin",
@@ -284,6 +295,10 @@ export interface MusicStore {
   scoreEvents: ScoreEventsState;
   historyPast: NotationHistorySnapshot[];
   historyFuture: NotationHistorySnapshot[];
+  orchestralDocument: OrchestralScoreDocument | null;
+  derivedScorePositions: Record<string, DerivedScorePosition>;
+  integrityFlags: IntegrityFlags;
+  timelineMigrationAudit: TimelineMigrationAudit | null;
 
   setNotationTool: (tool: NotationTool) => void;
   setScoreEditMode: (mode: ScoreEditMode) => void;
@@ -405,6 +420,30 @@ const DEFAULT_MIXER: MixerLevels = {
   percussion: 60,
 };
 
+function buildInitialOrchestralMetadata() {
+  const tracks = emptyTracks();
+  const scoreEvents = migrateDefaultsToScoreEvents({
+    tempo: DEFAULT_SETTINGS.tempo,
+    key: DEFAULT_SETTINGS.key,
+    timeSignature: "4/4",
+    tempoText: "Allegro",
+  });
+  const migrated = migrateLegacyToPersistedProject({
+    tracks,
+    scoreEvents,
+    timeSignature: "4/4",
+    title: "Untitled Score",
+  });
+  return {
+    orchestralDocument: migrated.project.orchestralDocument ?? null,
+    derivedScorePositions: migrated.derivedScorePositions,
+    integrityFlags: migrated.integrityFlags,
+    timelineMigrationAudit: migrated.project.timelineMigrationAudit ?? null,
+  };
+}
+
+const INITIAL_ORCHESTRAL = buildInitialOrchestralMetadata();
+
 export const useMusicStore = create<MusicStore>((set, get) => ({
   tracks: emptyTracks(),
   globalSettings: DEFAULT_SETTINGS,
@@ -481,6 +520,10 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   }),
   historyPast: [],
   historyFuture: [],
+  orchestralDocument: INITIAL_ORCHESTRAL.orchestralDocument,
+  derivedScorePositions: INITIAL_ORCHESTRAL.derivedScorePositions,
+  integrityFlags: INITIAL_ORCHESTRAL.integrityFlags,
+  timelineMigrationAudit: INITIAL_ORCHESTRAL.timelineMigrationAudit,
 
   setNotationTool: (tool) => {
     if (tool === "eraser") {
@@ -1399,13 +1442,17 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     const state = get();
     localStorage.setItem(
       "white-box-score",
-      JSON.stringify({
+      safeQuickSavePayload({
         tracks: state.tracks,
         globalSettings: state.globalSettings,
         measureChords: state.measureChords,
         timeSignature: state.timeSignature,
         tempoWord: state.tempoWord,
         scoreEvents: state.scoreEvents,
+        orchestralDocument: state.orchestralDocument,
+        derivedScorePositions: state.derivedScorePositions,
+        integrityFlags: state.integrityFlags,
+        timelineMigrationAudit: state.timelineMigrationAudit ?? undefined,
       })
     );
   },
@@ -1414,29 +1461,23 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     const raw = localStorage.getItem("white-box-score");
     if (!raw) return;
     try {
-      const data = JSON.parse(raw);
+      const loaded = loadPersistedProject(raw, get().globalSettings);
       get().pushHistory();
-      const globalSettings = { ...get().globalSettings, ...data.globalSettings };
-      const timeSignature = data.timeSignature ?? get().timeSignature;
-      const tempoWord =
-        data.tempoWord ?? tempoWordFromBpm(data.globalSettings?.tempo ?? 120);
-      const scoreEvents = ensureScoreEventsMigrated(data.scoreEvents, {
-        tempo: globalSettings.tempo,
-        key: globalSettings.key,
-        timeSignature,
-        tempoText: tempoWord,
-      });
       set({
-        tracks: data.tracks ?? emptyTracks(),
-        globalSettings,
-        measureChords: data.measureChords ?? get().measureChords,
-        timeSignature,
-        tempoWord,
-        scoreEvents,
+        tracks: loaded.tracks,
+        globalSettings: loaded.globalSettings,
+        measureChords: loaded.measureChords,
+        timeSignature: loaded.timeSignature,
+        tempoWord: (loaded.tempoWord ?? tempoWordFromBpm(loaded.globalSettings.tempo)) as TempoWord,
+        scoreEvents: loaded.scoreEvents,
+        orchestralDocument: loaded.orchestralDocument,
+        derivedScorePositions: loaded.derivedScorePositions,
+        integrityFlags: loaded.integrityFlags,
+        timelineMigrationAudit: loaded.timelineMigrationAudit ?? null,
       });
       get().runValidation();
     } catch {
-      /* ignore */
+      /* ignore malformed persisted data */
     }
   },
 

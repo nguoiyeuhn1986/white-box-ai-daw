@@ -4,7 +4,7 @@ import path from "path";
 export default defineConfig({
   test: {
     environment: "node",
-    include: ["src/harmony/**/*.test.ts"],
+    include: ["src/harmony/**/*.test.ts", "src/lib/orchestralScore/**/*.test.ts"],
     coverage: {
       provider: "v8",
       include: ["src/harmony/transposition/**/*.ts"],

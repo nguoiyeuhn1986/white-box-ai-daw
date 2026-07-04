@@ -1,0 +1,245 @@
+import type {
+  DerivedScorePosition,
+  IntegrityFlags,
+  LegacyGlobalGrid,
+  NoteTimelineMigrationAuditEntry,
+  TimelineMigrationAudit,
+} from "@/types/legacyTimelineMigration";
+import type {
+  OrchestralScoreDocument,
+  ProjectId,
+} from "@/types/orchestralScore";
+import { asNoteId, asProjectId } from "@/types/orchestralScore";
+import type { Tracks } from "@/types/music";
+import type { ScoreEventsState } from "@/types/scoreEvents";
+import type { PersistedScoreProject } from "@/types/persistedScoreProject";
+import {
+  hashLegacyScoreEvents,
+  materializeScopedScoreEvents,
+} from "@/lib/orchestralScore/adapters/scoreEventsMaterialize";
+import { contentHash, stableHash } from "@/lib/orchestralScore/id/hashIds";
+import {
+  backfillNoteIds,
+  collectAllNotes,
+  maxLegacyBeat,
+} from "@/lib/orchestralScore/migration/backfillNoteIds";
+import { migrateNoteTimelineEntry } from "@/lib/orchestralScore/migration/detectTimelineConflict";
+import {
+  buildEffectiveMeterMap,
+  frozenLegacyGrid,
+  maxEventMeasureIndex,
+  migrateScoreEventTimeline,
+} from "@/lib/orchestralScore/migration/effectiveMeterMap";
+import { buildSymphonyStandardTemplate } from "@/lib/orchestralScore/templates/symphonyStandard";
+import { buildMigrationTimeline, computeRequiredMeasureCount } from "@/lib/orchestralScore/timeline/buildTimeline";
+import { buildInitialNoteRouting } from "@/lib/orchestralScore/routing/noteStaffRouting";
+import {
+  buildIntegrityFlags,
+  derivedPositionsFromAudit,
+} from "@/lib/orchestralScore/validation/integrityCheck";
+import { defaultLayoutFeatureFlags } from "@/lib/orchestralScore/featureFlags";
+
+export type MigrationInput = {
+  tracks: Tracks;
+  scoreEvents: ScoreEventsState;
+  timeSignature: string;
+  title?: string;
+  composer?: string;
+  projectId?: ProjectId;
+};
+
+export type MigrationOutput = {
+  project: PersistedScoreProject;
+  tracks: Tracks;
+  derivedScorePositions: Record<string, DerivedScorePosition>;
+  integrityFlags: IntegrityFlags;
+};
+
+function resolveProjectId(input: MigrationInput): ProjectId {
+  if (input.projectId) return input.projectId;
+  return asProjectId(stableHash("white-box-default-project", input.title ?? "Untitled"));
+}
+
+export function migrateLegacyToPersistedProject(
+  input: MigrationInput,
+  existing?: Partial<PersistedScoreProject>
+): MigrationOutput {
+  const projectId = existing?.orchestralDocument?.id ?? resolveProjectId(input);
+
+  if (
+    existing?.orchestralDocument &&
+    existing.timelineMigrationAudit &&
+    existing.orchestralDocument.schemaVersion === 1 &&
+    existing.timelineMigrationAudit.contentHash ===
+      contentHash({
+        tracks: input.tracks,
+        scoreEvents: input.scoreEvents,
+        timeSignature: input.timeSignature,
+      })
+  ) {
+    const revision = hashLegacyScoreEvents(input.scoreEvents);
+    const document =
+      existing.orchestralDocument.scoreEventsRevision === revision
+        ? existing.orchestralDocument
+        : {
+            ...existing.orchestralDocument,
+            scoreEvents: materializeScopedScoreEvents(
+              input.scoreEvents,
+              existing.orchestralDocument.timeline,
+              existing.orchestralDocument.staves[0]!.id
+            ),
+            scoreEventsRevision: revision,
+          };
+
+    const noteIdResult = backfillNoteIds(input.tracks, projectId);
+    return {
+      project: {
+        schemaVersion: 1,
+        orchestralDocument: document,
+        tracks: noteIdResult.tracks,
+        scoreEvents: input.scoreEvents,
+        measureChords: existing.measureChords ?? {},
+        globalSettings: existing.globalSettings!,
+        timeSignature: input.timeSignature,
+        timelineMigrationAudit: existing.timelineMigrationAudit,
+        derivedScorePositions: existing.derivedScorePositions,
+        integrityFlags: existing.integrityFlags,
+      },
+      tracks: noteIdResult.tracks,
+      derivedScorePositions: existing.derivedScorePositions ?? {},
+      integrityFlags: existing.integrityFlags ?? buildIntegrityFlags({
+        noteEntries: existing.timelineMigrationAudit.noteEntries,
+        document,
+        tracks: noteIdResult.tracks,
+      }),
+    };
+  }
+
+  const noteIdResult = backfillNoteIds(input.tracks, projectId);
+  const tracks = noteIdResult.tracks;
+  const grid: LegacyGlobalGrid = frozenLegacyGrid(input.timeSignature);
+
+  const measureCount = computeRequiredMeasureCount({
+    maxNoteBeat: maxLegacyBeat(tracks),
+    measureBeats: grid.measureBeats,
+    maxEventMeasureIndex: maxEventMeasureIndex(input.scoreEvents),
+  });
+
+  const timeline = buildMigrationTimeline(projectId, measureCount);
+  const meterMap = buildEffectiveMeterMap(
+    timeline,
+    input.scoreEvents,
+    input.timeSignature
+  );
+
+  const template = buildSymphonyStandardTemplate(projectId);
+  const defaultStaff = template.staves[0]!.id;
+
+  const noteEntries: NoteTimelineMigrationAuditEntry[] = [];
+  for (const note of collectAllNotes(tracks)) {
+    const entry = migrateNoteTimelineEntry({
+      noteId: asNoteId(note.id),
+      legacyTime: note.time,
+      legacyDuration: note.duration,
+      grid,
+      timeline,
+      meterMap,
+    });
+    noteEntries.push({
+      noteId: asNoteId(note.id),
+      legacyTime: note.time,
+      legacyDuration: note.duration,
+      derived: entry.derived,
+      rhythmRationalization: entry.rhythmRationalization,
+      conflict: entry.conflict ?? undefined,
+    });
+  }
+
+  const eventEntries = migrateScoreEventTimeline(input.scoreEvents, timeline);
+  const scoreEventsRevision = hashLegacyScoreEvents(input.scoreEvents);
+
+  const draftDocument: OrchestralScoreDocument = {
+    schemaVersion: 1,
+    id: projectId,
+    title: input.title ?? "Untitled Score",
+    composer: input.composer,
+    timeline,
+    instruments: template.instruments,
+    staves: template.staves,
+    groups: template.groups,
+    staffTrackMappings: template.mappings,
+    layoutSettings: {
+      hideEmptyStaves: true,
+      showAllStaves: false,
+      staffSpacing: 8,
+      systemSpacing: 12,
+      pageMargins: { top: 40, right: 40, bottom: 40, left: 40 },
+      defaultView: "fullScore",
+      scrollMode: "page",
+      pitchDisplay: "concert",
+      activeTemplateId: "symphonyStandard",
+      ...defaultLayoutFeatureFlags(),
+    },
+    scoreEvents: materializeScopedScoreEvents(
+      input.scoreEvents,
+      timeline,
+      defaultStaff
+    ),
+    scoreEventsRevision,
+    noteRouting: buildInitialNoteRouting(tracks, {
+      instruments: template.instruments,
+      staves: template.staves,
+      staffTrackMappings: template.mappings,
+    }),
+    retiredMeasureIds: [],
+  };
+
+  const contentFingerprint = contentHash({
+    tracks,
+    scoreEvents: input.scoreEvents,
+    timeSignature: input.timeSignature,
+  });
+
+  const timelineMigrationAudit: TimelineMigrationAudit = {
+    migrationVersion: 1,
+    migratedAt: new Date().toISOString(),
+    legacyGrid: grid,
+    noteEntries,
+    eventEntries,
+    noteIdEntries: noteIdResult.audit,
+    contentHash: contentFingerprint,
+  };
+
+  const derivedScorePositions = derivedPositionsFromAudit(timelineMigrationAudit);
+  const integrityFlags = buildIntegrityFlags({
+    noteEntries,
+    document: draftDocument,
+    tracks,
+  });
+
+  const project: PersistedScoreProject = {
+    schemaVersion: 1,
+    orchestralDocument: draftDocument,
+    tracks,
+    scoreEvents: input.scoreEvents,
+    measureChords: existing?.measureChords ?? {},
+    globalSettings: existing?.globalSettings ?? {
+      tempo: 120,
+      key: "C",
+      density: 80,
+      year: 2024,
+      style: "symphonic",
+    },
+    timeSignature: input.timeSignature,
+    timelineMigrationAudit,
+    derivedScorePositions,
+    integrityFlags,
+  };
+
+  return {
+    project,
+    tracks,
+    derivedScorePositions,
+    integrityFlags,
+  };
+}
