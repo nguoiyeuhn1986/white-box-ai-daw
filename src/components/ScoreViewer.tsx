@@ -30,6 +30,7 @@ import {
 import { useMusicStore } from "@/store/useMusicStore";
 import type { Note } from "@/types/music";
 import { ScoreViewFilter } from "./ScoreViewFilter";
+import { OrchestralScoreRendererHost } from "@/components/notation/OrchestralScoreRendererHost";
 
 const BARS_PER_PAGE = 4;
 const STAVE_SPACING = 120;
@@ -150,6 +151,14 @@ interface ScoreViewerProps {
 }
 
 export function ScoreViewer({ onClose }: ScoreViewerProps) {
+  return (
+    <OrchestralScoreRendererHost
+      legacyFallback={<LegacyScoreViewer onClose={onClose} />}
+    />
+  );
+}
+
+function LegacyScoreViewer({ onClose }: ScoreViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(0);
   const [skippedCells, setSkippedCells] = useState<string[]>([]);
