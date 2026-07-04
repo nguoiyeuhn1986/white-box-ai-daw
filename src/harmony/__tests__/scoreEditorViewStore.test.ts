@@ -1,6 +1,9 @@
 import { describe, expect, it, beforeEach } from "vitest";
 import {
   getScoreEditorViewSnapshot,
+  resetScoreEditorViewForTests,
+  setHarmonyDisplayMode,
+  setHarmonyLaneExpanded,
   setScoreLayoutMode,
   setScorePitchMode,
   setScoreScrollMode,
@@ -8,9 +11,7 @@ import {
 
 describe("scoreEditorViewStore", () => {
   beforeEach(() => {
-    setScoreLayoutMode("full");
-    setScoreScrollMode("continuous");
-    setScorePitchMode("concert");
+    resetScoreEditorViewForTests();
   });
 
   it("defaults to full score, continuous view, concert pitch", () => {
@@ -31,5 +32,13 @@ describe("scoreEditorViewStore", () => {
     const snap = getScoreEditorViewSnapshot();
     expect(snap.scrollMode).toBe("page");
     expect(snap.pitchMode).toBe("transposed");
+  });
+
+  it("updates harmony lane display and collapse settings", () => {
+    setHarmonyDisplayMode("jazz");
+    setHarmonyLaneExpanded(false);
+    const snap = getScoreEditorViewSnapshot();
+    expect(snap.harmonyDisplayMode).toBe("jazz");
+    expect(snap.harmonyLaneExpanded).toBe(false);
   });
 });

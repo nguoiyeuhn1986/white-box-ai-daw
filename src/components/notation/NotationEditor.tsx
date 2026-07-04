@@ -3,7 +3,7 @@
 import { NotationToolbar } from "./NotationToolbar";
 import { NotationScore } from "./NotationScore";
 import { ScoreEditorHeader } from "./ScoreEditorHeader";
-import { ComposeLiveHints } from "./ComposeLiveHints";
+import { ScoreHarmonySuggestions } from "./ScoreHarmonySuggestions";
 import { useComposerFocus } from "@/hooks/useComposerFocus";
 import { useMixerModeKeyboard } from "@/hooks/useMixerModeKeyboard";
 import { useScoreEditorFocus } from "@/hooks/useScoreEditorFocus";
@@ -22,7 +22,7 @@ export function NotationEditor() {
     >
       <ScoreEditorHeader />
       <NotationToolbar />
-      {!focusScore && <ComposeLiveHints />}
+      {!focusScore && <ScoreHarmonySuggestions />}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <NotationScore focusScore={focusScore} />
       </div>

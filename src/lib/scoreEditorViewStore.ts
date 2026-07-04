@@ -1,3 +1,5 @@
+import type { HarmonyDisplayMode } from "@/types/harmonyTimeline";
+
 export type ScoreLayoutMode = "full" | "part";
 export type ScoreScrollMode = "page" | "continuous";
 export type ScorePitchMode = "concert" | "transposed";
@@ -6,13 +8,53 @@ export interface ScoreEditorViewState {
   layoutMode: ScoreLayoutMode;
   scrollMode: ScoreScrollMode;
   pitchMode: ScorePitchMode;
+  harmonyLaneExpanded: boolean;
+  harmonyDisplayMode: HarmonyDisplayMode;
+  harmonyAnalysisMode: boolean;
 }
 
-let state: ScoreEditorViewState = {
+const STORAGE_KEY = "white-box-score-editor-view";
+
+const DEFAULT_STATE: ScoreEditorViewState = {
   layoutMode: "full",
   scrollMode: "continuous",
   pitchMode: "concert",
+  harmonyLaneExpanded: true,
+  harmonyDisplayMode: "roman",
+  harmonyAnalysisMode: false,
 };
+
+function readPersistedState(): ScoreEditorViewState {
+  if (typeof localStorage === "undefined") return DEFAULT_STATE;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULT_STATE;
+    const parsed = JSON.parse(raw) as Partial<ScoreEditorViewState>;
+    return {
+      ...DEFAULT_STATE,
+      ...parsed,
+      harmonyDisplayMode:
+        parsed.harmonyDisplayMode === "functional" ||
+        parsed.harmonyDisplayMode === "jazz" ||
+        parsed.harmonyDisplayMode === "roman"
+          ? parsed.harmonyDisplayMode
+          : DEFAULT_STATE.harmonyDisplayMode,
+    };
+  } catch {
+    return DEFAULT_STATE;
+  }
+}
+
+function persistState(): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    /* ignore */
+  }
+}
+
+let state: ScoreEditorViewState = readPersistedState();
 
 const listeners = new Set<() => void>();
 
@@ -25,7 +67,7 @@ export function getScoreEditorViewSnapshot(): ScoreEditorViewState {
 }
 
 export function getScoreEditorViewServerSnapshot(): ScoreEditorViewState {
-  return state;
+  return DEFAULT_STATE;
 }
 
 export function subscribeScoreEditorView(listener: () => void): () => void {
@@ -33,20 +75,49 @@ export function subscribeScoreEditorView(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+export function resetScoreEditorViewForTests(): void {
+  state = { ...DEFAULT_STATE };
+  emit();
+}
+
 export function setScoreLayoutMode(mode: ScoreLayoutMode) {
   if (state.layoutMode === mode) return;
   state = { ...state, layoutMode: mode };
+  persistState();
   emit();
 }
 
 export function setScoreScrollMode(mode: ScoreScrollMode) {
   if (state.scrollMode === mode) return;
   state = { ...state, scrollMode: mode };
+  persistState();
   emit();
 }
 
 export function setScorePitchMode(mode: ScorePitchMode) {
   if (state.pitchMode === mode) return;
   state = { ...state, pitchMode: mode };
+  persistState();
+  emit();
+}
+
+export function setHarmonyLaneExpanded(expanded: boolean) {
+  if (state.harmonyLaneExpanded === expanded) return;
+  state = { ...state, harmonyLaneExpanded: expanded };
+  persistState();
+  emit();
+}
+
+export function setHarmonyDisplayMode(mode: HarmonyDisplayMode) {
+  if (state.harmonyDisplayMode === mode) return;
+  state = { ...state, harmonyDisplayMode: mode };
+  persistState();
+  emit();
+}
+
+export function setHarmonyAnalysisMode(enabled: boolean) {
+  if (state.harmonyAnalysisMode === enabled) return;
+  state = { ...state, harmonyAnalysisMode: enabled };
+  persistState();
   emit();
 }

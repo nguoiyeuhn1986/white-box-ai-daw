@@ -46,6 +46,7 @@ import {
 import { getOrchestraInstrument, ORCHESTRA_BY_FAMILY } from "@/lib/orchestraInstruments";
 import { useMusicStore } from "@/store/useMusicStore";
 import { CompactHarmonyTimeline } from "./CompactHarmonyTimeline";
+import { useScoreHarmonySuggestions } from "./ScoreHarmonySuggestions";
 import { TrackControlLane } from "./TrackControlLane";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { caretFromStaffHit } from "@/lib/scoreEditMode";
@@ -179,6 +180,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     [notes, measureBeats]
   );
   const scoreLayout = useCachedScoreLayout(displayNotes, measureBeats, 8);
+  const harmonySuggestions = useScoreHarmonySuggestions();
   const measureCount = scoreLayout.measureCount;
   const measureWidths = useMemo(
     () =>
@@ -691,7 +693,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         activeMeasure={activeMeasure}
         onMeasureClick={jumpToMeasure}
         onMeasureDoubleClick={handleMeasureDoubleClick}
-        compact={focusScore}
+        linkedSuggestions={harmonySuggestions}
       />
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">

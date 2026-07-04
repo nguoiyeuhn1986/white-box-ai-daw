@@ -4,6 +4,9 @@ import { useSyncExternalStore } from "react";
 import {
   getScoreEditorViewServerSnapshot,
   getScoreEditorViewSnapshot,
+  setHarmonyAnalysisMode,
+  setHarmonyDisplayMode,
+  setHarmonyLaneExpanded,
   setScoreLayoutMode,
   setScorePitchMode,
   setScoreScrollMode,
@@ -12,6 +15,7 @@ import {
   type ScorePitchMode,
   type ScoreScrollMode,
 } from "@/lib/scoreEditorViewStore";
+import type { HarmonyDisplayMode } from "@/types/harmonyTimeline";
 
 export function useScoreEditorView() {
   const view = useSyncExternalStore(
@@ -25,7 +29,10 @@ export function useScoreEditorView() {
     setLayoutMode: setScoreLayoutMode,
     setScrollMode: setScoreScrollMode,
     setPitchMode: setScorePitchMode,
+    setHarmonyLaneExpanded,
+    setHarmonyDisplayMode,
+    setHarmonyAnalysisMode,
   };
 }
 
-export type { ScoreLayoutMode, ScorePitchMode, ScoreScrollMode };
+export type { ScoreLayoutMode, ScorePitchMode, ScoreScrollMode, HarmonyDisplayMode };
