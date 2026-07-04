@@ -8,7 +8,15 @@ import {
   type StaffId,
 } from "@/types/orchestralScore";
 import { resolveVisibleStaves } from "@/lib/engraving/visibleStaffResolver";
-import { resolveEngravingStaffOrder, validateEngravingStaffOrder, validatePairedStaffVisibility } from "@/lib/engraving/staffOrderResolver";
+import {
+  resolveEngravingStaffOrder,
+  validateEngravingStaffOrder,
+  validatePairedStaffVisibility,
+} from "@/lib/engraving/staffOrderResolver";
+import {
+  adaptLegacyScoreGroup,
+  scoreGroupHasConnector,
+} from "@/lib/orchestralScore/groups/scoreGroupAdapter";
 import { resolveStaffLabels } from "@/lib/engraving/staffLabelResolver";
 import { resolveEngravingGroupConnectors } from "@/lib/engraving/groupConnectorResolver";
 import { resolveGroupBarlineSpans } from "@/lib/engraving/groupBarlineResolver";
@@ -176,7 +184,11 @@ describe("Phase 2B engraving layout metadata", () => {
   it("10. piano brace spans exactly its two staves", () => {
     const { document, staves } = visibleRenderStaves();
     const piano = staffByTemplateKey(staves, "piano", document);
-    const brace = document.groups.find((group) => group.kind === "brace" && group.staffIds.every((id) => piano.some((staff) => staff.staffId === id)));
+    const brace = document.groups.find(
+      (group) =>
+        scoreGroupHasConnector(group, "brace") &&
+        group.staffIds.every((id) => piano.some((staff) => staff.staffId === id))
+    );
     expect(brace).toBeTruthy();
     const connectors = resolveEngravingGroupConnectors(document.groups, staves);
     const pianoConnector = connectors.find((connector) => connector.groupId === brace!.id);
@@ -195,12 +207,12 @@ describe("Phase 2B engraving layout metadata", () => {
     const stringStaffIds = staves
       .filter((staff) => staff.family === "strings" && staff.role !== "upper" && staff.role !== "lower")
       .map((staff) => staff.staffId);
-    const bracketGroup = {
+    const bracketGroup = adaptLegacyScoreGroup({
       id: asGroupId("strings-bracket"),
-      kind: "bracket" as const,
+      kind: "bracket",
       staffIds: stringStaffIds,
       label: "Strings",
-    };
+    });
     const connectors = resolveEngravingGroupConnectors([bracketGroup, ...document.groups], staves);
     const bracket = connectors.find((connector) => connector.groupId === bracketGroup.id);
     expect(bracket?.kind).toBe("bracket");
@@ -224,9 +236,9 @@ describe("Phase 2B engraving layout metadata", () => {
       .filter((staff) => staff.family === "strings" && staff.role === "main")
       .map((staff) => staff.staffId);
     expect(stringStaffIds).toHaveLength(1);
-    const bracketGroup = {
+    const bracketGroup = adaptLegacyScoreGroup({
       id: asGroupId("strings-bracket-hidden"),
-      kind: "bracket" as const,
+      kind: "bracket",
       staffIds: document.staves
         .filter((staff) => {
           const instrument = document.instruments.find((entry) => entry.id === staff.instrumentId);
@@ -234,7 +246,7 @@ describe("Phase 2B engraving layout metadata", () => {
         })
         .map((staff) => staff.id),
       label: "Strings",
-    };
+    });
     const connectors = resolveEngravingGroupConnectors([bracketGroup], staves);
     expect(connectors.filter((connector) => connector.groupId === bracketGroup.id)).toHaveLength(0);
   });
@@ -243,12 +255,12 @@ describe("Phase 2B engraving layout metadata", () => {
     const { document, staves } = visibleRenderStaves();
     const violin1 = staffByTemplateKey(staves, "violin1", document)[0]!;
     const cello = staffByTemplateKey(staves, "cello", document)[0]!;
-    const bracketGroup = {
+    const bracketGroup = adaptLegacyScoreGroup({
       id: asGroupId("non-contiguous-bracket"),
-      kind: "bracket" as const,
+      kind: "bracket",
       staffIds: [violin1.staffId, cello.staffId],
       label: "Split",
-    };
+    });
     const connectors = resolveEngravingGroupConnectors([bracketGroup], staves);
     expect(connectors).toHaveLength(0);
   });
@@ -291,12 +303,12 @@ describe("Phase 2B engraving layout metadata", () => {
   it("17. group barline spans are separate from connector metadata", () => {
     const { document, staves } = visibleRenderStaves();
     const piano = staffByTemplateKey(staves, "piano", document);
-    const barlineGroup = {
+    const barlineGroup = adaptLegacyScoreGroup({
       id: asGroupId("keyboard-barline"),
-      kind: "barline" as const,
+      kind: "barline",
       staffIds: piano.map((staff) => staff.staffId),
       label: "Keyboard barline",
-    };
+    });
     const connectors = resolveEngravingGroupConnectors([barlineGroup, ...document.groups], staves);
     const barlineSpans = resolveGroupBarlineSpans([barlineGroup], staves);
     expect(connectors.some((connector) => connector.groupId === barlineGroup.id)).toBe(false);
@@ -340,12 +352,12 @@ describe("Phase 2B engraving layout metadata", () => {
   it("20. invalid group references return structured validation results", () => {
     const { staves } = visibleRenderStaves();
     const validation = validateEngravingStaffOrder(staves, [
-      {
+      adaptLegacyScoreGroup({
         id: asGroupId("missing-staff-group"),
         kind: "brace",
         staffIds: ["missing-staff-id" as StaffId],
         label: "Broken",
-      },
+      }),
     ]);
     expect(validation.valid).toBe(false);
     expect(

@@ -78,6 +78,26 @@ function str(
   };
 }
 
+function ch(
+  templateKey: string,
+  displayName: string,
+  shortName: string,
+  order: number,
+  clef: "treble" | "bass" = "treble",
+  visible = false
+): InstrumentTemplateSeed {
+  return {
+    templateKey,
+    displayName,
+    shortName,
+    family: "choir",
+    scoreOrder: order,
+    staves: singleStaff(clef),
+    visible,
+    legacyTrackId: templateKey,
+  };
+}
+
 export function symphonyStandardSeeds(): InstrumentTemplateSeed[] {
   let o = 10;
   const next = () => o++ * 10;
@@ -124,6 +144,10 @@ export function symphonyStandardSeeds(): InstrumentTemplateSeed[] {
       visible: true,
       legacyTrackId: "cymbal",
     },
+    ch("choir_soprano", "Soprano", "Sopr.", next(), "treble", false),
+    ch("choir_alto", "Alto", "A.", next(), "treble", false),
+    ch("choir_tenor", "Tenor", "T.", next(), "treble", false),
+    ch("choir_bass", "Bass", "B.", next(), "bass", false),
     {
       templateKey: "harp",
       displayName: "Harp",

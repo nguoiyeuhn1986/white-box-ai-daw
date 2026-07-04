@@ -1,5 +1,6 @@
 import type { ScoreGroup, StaffId } from "@/types/orchestralScore";
 import type { RenderStaff } from "@/lib/engraving/orchestralRenderModel";
+import { scoreGroupHasConnector } from "@/lib/orchestralScore/groups/scoreGroupAdapter";
 import type {
   EngravingLayoutValidationResult,
   EngravingLayoutWarning,
@@ -135,7 +136,7 @@ export function validateEngravingStaffOrder(
       }
     }
 
-    if (group.kind === "brace") {
+    if (scoreGroupHasConnector(group, "brace")) {
       const visibleMembers = group.staffIds.filter((id) => staffIds.has(id));
       if (visibleMembers.length === 1) {
         warnings.push(

@@ -41,7 +41,7 @@ describe("symphonyStandard template", () => {
     expect(piano.staffTemplates).toHaveLength(2);
     const pianoStaves = built.staves.filter((s) => s.instrumentId === piano.id);
     expect(pianoStaves).toHaveLength(2);
-    expect(built.groups.some((g) => g.kind === "brace" && g.staffIds.length === 2)).toBe(
+    expect(built.groups.some((g) => g.connector === "brace" && g.staffIds.length === 2)).toBe(
       true
     );
   });

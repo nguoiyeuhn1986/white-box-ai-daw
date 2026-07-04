@@ -1,3 +1,7 @@
+import {
+  asInstrumentId,
+  asStaffId,
+} from "@/types/orchestralScore";
 import type {
   ClefType,
   InstrumentDefinition,
@@ -8,16 +12,14 @@ import type {
   Transposition,
 } from "@/types/orchestralScore";
 import {
-  asGroupId,
-  asInstrumentId,
-  asStaffId,
-} from "@/types/orchestralScore";
-import {
-  migrationGroupId,
   migrationInstrumentId,
   migrationStaffId,
 } from "@/lib/orchestralScore/id/hashIds";
 import { transpositionForTemplateKey } from "@/lib/orchestralScore/transposition/presets";
+import {
+  buildStandardFamilyScoreGroups,
+  createInstrumentBraceGroup,
+} from "@/lib/orchestralScore/groups/orchestralGroupTopology";
 
 export type InstrumentTemplateSeed = {
   templateKey: string;
@@ -112,14 +114,19 @@ export function buildTemplateFromSeeds(
     }
 
     if (seed.staves.length === 2 && seed.staves[0]?.role === "upper") {
-      groups.push({
-        id: asGroupId(migrationGroupId(projectId, `brace-${seed.templateKey}-${count}`)),
-        kind: "brace",
-        staffIds,
-        label: seed.shortName,
-      });
+      groups.push(
+        createInstrumentBraceGroup(
+          projectId,
+          seed.templateKey,
+          count,
+          staffIds,
+          seed.shortName
+        )
+      );
     }
   }
+
+  groups.push(...buildStandardFamilyScoreGroups(projectId, instruments, staves));
 
   return { instruments, staves, groups, mappings };
 }

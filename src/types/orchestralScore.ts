@@ -16,6 +16,7 @@ export type InstrumentFamily =
   | "brass"
   | "percussion"
   | "keyboard"
+  | "choir"
   | "other";
 
 export type ClefType = "treble" | "bass" | "alto" | "tenor" | "percussion";
@@ -59,13 +60,24 @@ export type StaffDefinition = {
   showEmptyStaff: boolean;
 };
 
+export type ScoreGroupConnector = "bracket" | "brace" | "none";
+
+export type ScoreGroupBarlinePolicy = "none" | "group";
+
+/** @deprecated Legacy persisted shape — prefer connector + barlinePolicy */
 export type ScoreGroupKind = "brace" | "bracket" | "barline";
 
 export type ScoreGroup = {
   id: GroupId;
-  kind: ScoreGroupKind;
   staffIds: StaffId[];
+  name: string;
+  connector: ScoreGroupConnector;
+  barlinePolicy: ScoreGroupBarlinePolicy;
+  family?: InstrumentFamily;
+  /** @deprecated Legacy alias for name */
   label?: string;
+  /** @deprecated Legacy persisted shape — normalized via normalizeScoreGroup() */
+  kind?: ScoreGroupKind;
 };
 
 export type StaffTrackMapping = {
