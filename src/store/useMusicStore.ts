@@ -18,6 +18,21 @@ import {
   quantizeBeat,
 } from "@/lib/notationUtils";
 import {
+  applyAddScoreEventCommand,
+  applyDeleteScoreEventCommand,
+  applyUpdateScoreEventCommand,
+  type AddScoreEventPayload,
+  type NotationHistorySnapshot,
+} from "@/lib/scoreEventCommands";
+import {
+  cloneScoreEvents,
+  ensureScoreEventsMigrated,
+  formatTimeSignatureParts,
+  legacyGlobalsFromScoreEvents,
+  migrateDefaultsToScoreEvents,
+  parseTimeSignatureParts,
+} from "@/lib/scoreEvents";
+import {
   advanceCaretAfterEntry,
   moveCaretHorizontally,
   stepCaretPitch,
@@ -60,6 +75,7 @@ import {
   type ScoreEditMode,
   type ScoreInputCaret,
 } from "@/types/scoreEditMode";
+import type { ScoreEventKind, ScoreEventsState } from "@/types/scoreEvents";
 import {
   getDefaultInstrumentForFamily,
   getOrchestraInstrument,
@@ -265,8 +281,9 @@ export interface MusicStore {
   selectedThemeLibraryId: string | null;
   harmonySystemId: HarmonySystemId;
   clipboard: Note[];
-  historyPast: Tracks[];
-  historyFuture: Tracks[];
+  scoreEvents: ScoreEventsState;
+  historyPast: NotationHistorySnapshot[];
+  historyFuture: NotationHistorySnapshot[];
 
   setNotationTool: (tool: NotationTool) => void;
   setScoreEditMode: (mode: ScoreEditMode) => void;
@@ -287,6 +304,17 @@ export interface MusicStore {
   setTempoWord: (word: TempoWord) => void;
   setShowMeasureNumbers: (show: boolean) => void;
   setTimeSignature: (sig: string) => void;
+  addScoreEventAtMeasure: (
+    measure: number,
+    payload: AddScoreEventPayload,
+    beat?: number
+  ) => void;
+  updateScoreEvent: (
+    kind: ScoreEventKind,
+    id: string,
+    patch: Record<string, unknown>
+  ) => void;
+  deleteScoreEvent: (kind: ScoreEventKind, id: string) => void;
   setMeasureChord: (measure: number, chord: string) => void;
   setActiveMeasure: (measure: number | null) => void;
   jumpToMeasure: (measure: number) => void;
@@ -445,6 +473,12 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   selectedThemeLibraryId: null,
   harmonySystemId: "classical_common_practice",
   clipboard: [],
+  scoreEvents: migrateDefaultsToScoreEvents({
+    tempo: 120,
+    key: "C",
+    timeSignature: "4/4",
+    tempoText: "Allegro",
+  }),
   historyPast: [],
   historyFuture: [],
 
@@ -595,7 +629,86 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       globalSettings: { ...get().globalSettings, tempo: TEMPO_WORD_BPM[word] },
     }),
   setShowMeasureNumbers: (show) => set({ showMeasureNumbers: show }),
-  setTimeSignature: (sig) => set({ timeSignature: sig }),
+  setTimeSignature: (sig) => {
+    const { numerator, denominator } = parseTimeSignatureParts(sig);
+    get().addScoreEventAtMeasure(0, {
+      kind: "timeSignature",
+      numerator,
+      denominator,
+    });
+  },
+
+  addScoreEventAtMeasure: (measure, payload, beat = 0) => {
+    get().pushHistory();
+    set((state) => {
+      const scoreEvents = applyAddScoreEventCommand(
+        state.scoreEvents,
+        measure,
+        payload,
+        beat
+      );
+      const legacy = legacyGlobalsFromScoreEvents(scoreEvents);
+      return {
+        scoreEvents,
+        globalSettings: {
+          ...state.globalSettings,
+          tempo: legacy.tempo,
+          key: legacy.key,
+        },
+        timeSignature: legacy.timeSignature,
+        tempoWord: legacy.tempoText
+          ? (legacy.tempoText as TempoWord)
+          : tempoWordFromBpm(legacy.tempo),
+      };
+    });
+    get().runValidation();
+  },
+
+  updateScoreEvent: (kind, id, patch) => {
+    get().pushHistory();
+    set((state) => {
+      const scoreEvents = applyUpdateScoreEventCommand(state.scoreEvents, kind, id, patch);
+      const legacy = legacyGlobalsFromScoreEvents(scoreEvents);
+      return {
+        scoreEvents,
+        globalSettings: {
+          ...state.globalSettings,
+          tempo: legacy.tempo,
+          key: legacy.key,
+        },
+        timeSignature: legacy.timeSignature,
+        tempoWord: legacy.tempoText
+          ? (legacy.tempoText as TempoWord)
+          : tempoWordFromBpm(legacy.tempo),
+      };
+    });
+    get().runValidation();
+  },
+
+  deleteScoreEvent: (kind, id) => {
+    if (kind === "tempo" && id === "tempo-init") return;
+    if (kind === "keySignature" && id === "key-init") return;
+    if (kind === "timeSignature" && id === "meter-init") return;
+    get().pushHistory();
+    set((state) => {
+      const scoreEvents = applyDeleteScoreEventCommand(state.scoreEvents, kind, id);
+      const legacy = legacyGlobalsFromScoreEvents(scoreEvents);
+      return {
+        scoreEvents,
+        globalSettings: {
+          ...state.globalSettings,
+          tempo: legacy.tempo,
+          key: legacy.key,
+        },
+        timeSignature: legacy.timeSignature,
+        tempoWord: legacy.tempoText
+          ? (legacy.tempoText as TempoWord)
+          : tempoWordFromBpm(legacy.tempo),
+      };
+    });
+    get().runValidation();
+  },
+
   setMeasureChord: (measure, chord) =>
     set((state) => ({
       measureChords: { ...state.measureChords, [measure]: chord },
@@ -1144,30 +1257,61 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   pushHistory: () =>
     set((state) => ({
-      historyPast: [...state.historyPast.slice(-30), state.tracks],
+      historyPast: [
+        ...state.historyPast.slice(-30),
+        {
+          tracks: state.tracks,
+          scoreEvents: cloneScoreEvents(state.scoreEvents),
+        },
+      ],
       historyFuture: [],
     })),
 
   undoNotation: () => {
-    const { historyPast, tracks } = get();
+    const { historyPast, tracks, scoreEvents } = get();
     if (historyPast.length === 0) return;
-    const prev = historyPast[historyPast.length - 1];
+    const prev = historyPast[historyPast.length - 1]!;
+    const legacy = legacyGlobalsFromScoreEvents(prev.scoreEvents);
     set({
-      tracks: prev,
+      tracks: prev.tracks,
+      scoreEvents: cloneScoreEvents(prev.scoreEvents),
       historyPast: historyPast.slice(0, -1),
-      historyFuture: [tracks, ...get().historyFuture],
+      historyFuture: [{ tracks, scoreEvents: cloneScoreEvents(scoreEvents) }, ...get().historyFuture],
+      globalSettings: {
+        ...get().globalSettings,
+        tempo: legacy.tempo,
+        key: legacy.key,
+      },
+      timeSignature: legacy.timeSignature,
+      tempoWord: legacy.tempoText
+        ? (legacy.tempoText as TempoWord)
+        : tempoWordFromBpm(legacy.tempo),
     });
     get().runValidation();
   },
 
   redoNotation: () => {
-    const { historyFuture, tracks } = get();
+    const { historyFuture, tracks, scoreEvents } = get();
     if (historyFuture.length === 0) return;
-    const next = historyFuture[0];
+    const next = historyFuture[0]!;
+    const legacy = legacyGlobalsFromScoreEvents(next.scoreEvents);
     set({
-      tracks: next,
+      tracks: next.tracks,
+      scoreEvents: cloneScoreEvents(next.scoreEvents),
       historyFuture: historyFuture.slice(1),
-      historyPast: [...get().historyPast, tracks],
+      historyPast: [
+        ...get().historyPast,
+        { tracks, scoreEvents: cloneScoreEvents(scoreEvents) },
+      ],
+      globalSettings: {
+        ...get().globalSettings,
+        tempo: legacy.tempo,
+        key: legacy.key,
+      },
+      timeSignature: legacy.timeSignature,
+      tempoWord: legacy.tempoText
+        ? (legacy.tempoText as TempoWord)
+        : tempoWordFromBpm(legacy.tempo),
     });
     get().runValidation();
   },
@@ -1261,6 +1405,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         measureChords: state.measureChords,
         timeSignature: state.timeSignature,
         tempoWord: state.tempoWord,
+        scoreEvents: state.scoreEvents,
       })
     );
   },
@@ -1271,12 +1416,23 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     try {
       const data = JSON.parse(raw);
       get().pushHistory();
+      const globalSettings = { ...get().globalSettings, ...data.globalSettings };
+      const timeSignature = data.timeSignature ?? get().timeSignature;
+      const tempoWord =
+        data.tempoWord ?? tempoWordFromBpm(data.globalSettings?.tempo ?? 120);
+      const scoreEvents = ensureScoreEventsMigrated(data.scoreEvents, {
+        tempo: globalSettings.tempo,
+        key: globalSettings.key,
+        timeSignature,
+        tempoText: tempoWord,
+      });
       set({
         tracks: data.tracks ?? emptyTracks(),
-        globalSettings: { ...get().globalSettings, ...data.globalSettings },
+        globalSettings,
         measureChords: data.measureChords ?? get().measureChords,
-        timeSignature: data.timeSignature ?? get().timeSignature,
-        tempoWord: data.tempoWord ?? tempoWordFromBpm(data.globalSettings?.tempo ?? 120),
+        timeSignature,
+        tempoWord,
+        scoreEvents,
       });
       get().runValidation();
     } catch {
@@ -1532,11 +1688,29 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   setGlobalSettings: (settings) =>
     set((state) => {
       const next = { ...state.globalSettings, ...settings };
-      const updates: Partial<MusicStore> = { globalSettings: next };
+      let scoreEvents = state.scoreEvents;
       if (settings.tempo !== undefined) {
-        updates.tempoWord = tempoWordFromBpm(settings.tempo);
+        scoreEvents = applyAddScoreEventCommand(scoreEvents, 0, {
+          kind: "tempo",
+          bpm: settings.tempo,
+        });
       }
-      return updates;
+      if (settings.key !== undefined) {
+        scoreEvents = applyAddScoreEventCommand(scoreEvents, 0, {
+          kind: "keySignature",
+          key: settings.key,
+        });
+      }
+      const legacy = legacyGlobalsFromScoreEvents(scoreEvents);
+      return {
+        globalSettings: next,
+        scoreEvents,
+        timeSignature: legacy.timeSignature,
+        tempoWord:
+          settings.tempo !== undefined
+            ? tempoWordFromBpm(settings.tempo)
+            : state.tempoWord,
+      };
     }),
 
   setStep: (step) => {

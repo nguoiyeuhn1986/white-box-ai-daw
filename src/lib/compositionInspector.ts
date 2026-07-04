@@ -22,6 +22,12 @@ import {
 } from "@/lib/inspectorContextAnalysis";
 import { detectCadenceLabel } from "@/lib/harmonyTimelineFramework";
 import { parseTimeSignature, getMeasureCount } from "@/lib/notationUtils";
+import {
+  formatTimeSignatureParts,
+  getEffectiveKeyAt,
+  getEffectiveScoreValuesAt,
+  scoreEventRangeBlocks,
+} from "@/lib/scoreEvents";
 import { findProjectNode, findProjectParent, collectMovements } from "@/lib/projectExplorerTree";
 import { measureEndForNode } from "@/lib/projectExplorerMeasure";
 import { mapSelectionToInspectorContext } from "@/lib/inspectorSelectionMapping";
@@ -244,29 +250,75 @@ function buildNoteFields(input: CompositionInspectorInput): InspectorFieldDef[] 
   ];
 }
 
+function buildMeasureScoreContextFields(
+  input: CompositionInspectorInput
+): InspectorFieldDef[] {
+  const measure = input.activeMeasure ?? 0;
+  const effective = input.scoreEvents
+    ? getEffectiveScoreValuesAt(input.scoreEvents, measure, 0, {
+        tempo: input.globalSettings.tempo,
+        key: input.globalSettings.key,
+        timeSignature: input.timeSignature,
+      })
+    : null;
+  const chord = input.measureChords[measure]?.trim() ?? "—";
+  const fields: InspectorFieldDef[] = [
+    field("measure", "Measure", `m${measure + 1}`),
+  ];
+  if (effective) {
+    fields.push(
+      field(
+        "tempo",
+        "Tempo",
+        `${effective.tempo.bpm} BPM${effective.tempo.text ? ` · ${effective.tempo.text}` : ""}`
+      ),
+      field("key", "Key Signature", formatKeyLabel(effective.keySignature.key)),
+      field(
+        "meter",
+        "Time Signature",
+        formatTimeSignatureParts(
+          effective.timeSignature.numerator,
+          effective.timeSignature.denominator
+        )
+      ),
+      field("clef", "Clef", effective.clef.clef),
+      field("harmony", "Harmony", chord)
+    );
+    if (effective.rehearsalMark) {
+      fields.push(
+        field("rehearsal", "Rehearsal Mark", effective.rehearsalMark.label)
+      );
+    }
+  }
+  return fields;
+}
+
 function buildChordFields(input: CompositionInspectorInput, key: string): InspectorFieldDef[] {
   const measure = input.activeMeasure ?? 0;
+  const effectiveKey = input.scoreEvents
+    ? getEffectiveKeyAt(input.scoreEvents, measure, 0, key).key
+    : key;
+  const contextFields = buildMeasureScoreContextFields(input);
   const chord = input.measureChords[measure]?.trim() ?? "";
   if (!chord) {
-    return [
-      field("measure", "Measure", `m${measure + 1}`),
-      field("chord", "Chord Name", "—", {
-        editable: true,
-        editKind: "text",
-        editTarget: { type: "chord", property: "symbol" },
-      }),
-    ];
+    const harmonyField = contextFields.find((f) => f.id === "harmony");
+    if (harmonyField) {
+      harmonyField.editable = true;
+      harmonyField.editKind = "text";
+      harmonyField.editTarget = { type: "chord", property: "symbol" };
+    }
+    return contextFields;
   }
 
   try {
-    const analysis = rn.analyzeChordSymbol(chord, key);
+    const analysis = rn.analyzeChordSymbol(chord, effectiveKey);
     const vlScore = measureVoiceLeadingScore(
       input.tracks,
       measure,
       parseTimeSignature(input.timeSignature).measureBeats,
-      key
+      effectiveKey
     );
-    return [
+    const detailFields = [
       field("chord", "Chord Name", chord, {
         accent: ACCENT.control,
         editable: true,
@@ -277,15 +329,19 @@ function buildChordFields(input: CompositionInspectorInput, key: string): Inspec
       field("function", "Harmonic Function", formatFunctionCode(analysis.function)),
       field("inversion", "Inversion", chordInversionLabel(chord)),
       field("extensions", "Extensions", chordExtensionsLabel(chord)),
-      field("cadence", "Cadence Role", cadenceAtMeasure(input.measureChords, measure, key)),
+      field("cadence", "Cadence Role", cadenceAtMeasure(input.measureChords, measure, effectiveKey)),
       field("voice-leading-score", "Voice-leading Score", String(vlScore), {
         accent: scoreColor(vlScore, "neutral"),
       }),
-      field("resolution", "Expected Resolution", chordResolutionLabel(input.measureChords, measure, key)),
+      field("resolution", "Expected Resolution", chordResolutionLabel(input.measureChords, measure, effectiveKey)),
       field("enharmonic", "Enharmonic analysis", enharmonicLabel(chord)),
     ];
-  } catch {
     return [
+      ...contextFields.filter((f) => f.id !== "harmony"),
+      ...detailFields,
+    ];
+  } catch {
+    const fallbackFields = [
       field("chord", "Chord Name", chord, {
         editable: true,
         editKind: "text",
@@ -295,10 +351,14 @@ function buildChordFields(input: CompositionInspectorInput, key: string): Inspec
       field("function", "Harmonic Function", "—"),
       field("inversion", "Inversion", chordInversionLabel(chord)),
       field("extensions", "Extensions", chordExtensionsLabel(chord)),
-      field("cadence", "Cadence Role", cadenceAtMeasure(input.measureChords, measure, key)),
+      field("cadence", "Cadence Role", cadenceAtMeasure(input.measureChords, measure, effectiveKey)),
       field("voice-leading-score", "Voice-leading Score", "—"),
-      field("resolution", "Expected Resolution", chordResolutionLabel(input.measureChords, measure, key)),
+      field("resolution", "Expected Resolution", chordResolutionLabel(input.measureChords, measure, effectiveKey)),
       field("enharmonic", "Enharmonic analysis", enharmonicLabel(chord)),
+    ];
+    return [
+      ...contextFields.filter((f) => f.id !== "harmony"),
+      ...fallbackFields,
     ];
   }
 }
@@ -484,7 +544,15 @@ export function buildCompositionInspector(
     input.selectedProjectNodeId,
     input.themeLibrary
   );
-  const key = input.globalSettings.key || "C";
+  const key =
+    input.scoreEvents && input.activeMeasure != null
+      ? getEffectiveKeyAt(
+          input.scoreEvents,
+          input.activeMeasure,
+          0,
+          input.globalSettings.key || "C"
+        ).key
+      : input.globalSettings.key || "C";
   const strings = input.tracks.strings.filter((n) => n.velocity > 0);
   const { measureBeats } = parseTimeSignature(input.timeSignature);
   const totalMeasures = Math.max(1, getMeasureCount(strings, measureBeats, 8));

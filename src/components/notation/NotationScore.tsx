@@ -36,6 +36,13 @@ import {
   type StaffHit,
 } from "@/lib/notationUtils";
 import { vexKeyFromStore } from "@/lib/keyOptions";
+import {
+  findEventsStartingAtMeasure,
+  formatTimeSignatureParts,
+  getEffectiveKeyAt,
+  getEffectiveTimeSignatureAt,
+  measureIndexFromId,
+} from "@/lib/scoreEvents";
 import { getOrchestraInstrument, ORCHESTRA_BY_FAMILY } from "@/lib/orchestraInstruments";
 import { useMusicStore } from "@/store/useMusicStore";
 import { CompactHarmonyTimeline } from "./CompactHarmonyTimeline";
@@ -138,6 +145,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
   const inputCaret = useMusicStore((s) => s.inputCaret);
   const setInputCaret = useMusicStore((s) => s.setInputCaret);
   const timeSignature = useMusicStore((s) => s.timeSignature);
+  const scoreEvents = useMusicStore((s) => s.scoreEvents);
   const measureChords = useMusicStore((s) => s.measureChords);
   const activeMeasure = useMusicStore((s) => s.activeMeasure);
   const editorFocusNonce = useMusicStore((s) => s.editorFocusNonce);
@@ -184,6 +192,30 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
   const totalWidth =
     PADDING_LEFT + measureWidths.reduce((sum, w) => sum + w, 0) + 40;
 
+  const scoreEventOverlays = useMemo(() => {
+    const tempoMarks = scoreEvents.tempoEvents
+      .filter((event) => Math.abs(event.position.beat) < 1e-6)
+      .map((event) => {
+        const measure = measureIndexFromId(event.position.measureId);
+        return {
+          kind: "tempo" as const,
+          measure,
+          x: measureXContent(measure, measureWidths, PADDING_LEFT) + 8,
+          label: event.text ? `${event.text} (${event.bpm})` : `${event.bpm}`,
+        };
+      });
+    const rehearsalMarks = scoreEvents.rehearsalMarkEvents.map((event) => {
+      const measure = measureIndexFromId(event.position.measureId);
+      return {
+        kind: "rehearsal" as const,
+        measure,
+        x: measureXContent(measure, measureWidths, PADDING_LEFT) + 12,
+        label: event.label,
+      };
+    });
+    return [...tempoMarks, ...rehearsalMarks];
+  }, [scoreEvents, measureWidths]);
+
   useEffect(() => {
     if (activeMeasure == null || !scrollContainerRef.current) return;
     const x = measureXContent(activeMeasure, measureWidths, PADDING_LEFT) - 24;
@@ -211,16 +243,41 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       const bassNotes = scoreLayout.bass[m]?.filter((n) => n.velocity !== 0) ?? [];
 
       const measureStart = m * measureBeats;
+      const effectiveKey = getEffectiveKeyAt(scoreEvents, m, 0, globalSettings.key);
+      const effectiveMeter = getEffectiveTimeSignatureAt(scoreEvents, m, 0, timeSignature);
+      const measureMeter = formatTimeSignatureParts(
+        effectiveMeter.numerator,
+        effectiveMeter.denominator
+      );
+      const keyChanges = findEventsStartingAtMeasure(scoreEvents.keySignatureEvents, m);
+      const meterChanges = findEventsStartingAtMeasure(scoreEvents.timeSignatureEvents, m);
+      const clefChanges = findEventsStartingAtMeasure(scoreEvents.clefEvents, m);
 
       const treble = new Stave(x, TREBLE_Y, staveWidth);
       if (m === 0) {
-        treble.addClef("treble").addKeySignature(vexKeyFromStore(globalSettings.key));
-        treble.addTimeSignature(timeSignature);
+        treble.addClef("treble");
+      } else {
+        const trebleClefChange = clefChanges.find((event) => event.clef !== "bass");
+        if (trebleClefChange) treble.addClef(trebleClefChange.clef);
+      }
+      if (m === 0 || keyChanges.length > 0) {
+        treble.addKeySignature(vexKeyFromStore(effectiveKey.key));
+      }
+      if (m === 0 || meterChanges.length > 0) {
+        treble.addTimeSignature(measureMeter);
       }
       treble.setContext(ctx).draw();
 
       const bass = new Stave(x, BASS_Y, staveWidth);
-      if (m === 0) bass.addClef("bass");
+      if (m === 0) {
+        bass.addClef("bass");
+      } else {
+        const bassClefChange = clefChanges.find((event) => event.clef === "bass");
+        if (bassClefChange) bass.addClef("bass");
+      }
+      if (m === 0 || meterChanges.length > 0) {
+        bass.addTimeSignature(measureMeter);
+      }
       bass.setContext(ctx).draw();
 
       if (m === 0) {
@@ -243,7 +300,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         const voices: { voice: Voice; stave: Stave }[] = [];
 
         if (trebleStaveNotes.length > 0) {
-          const trebleVoice = new Voice(timeSignature);
+          const trebleVoice = new Voice(measureMeter);
           const trebleBeats = specsBeatTotalForMeasure(trebleSpecs, measureBeats);
           trebleVoice.setStrict(trebleBeats >= measureBeats - 0.05);
           trebleVoice.addTickables(trebleStaveNotes);
@@ -251,7 +308,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         }
 
         if (bassStaveNotes.length > 0) {
-          const bassVoice = new Voice(timeSignature);
+          const bassVoice = new Voice(measureMeter);
           const bassBeats = specsBeatTotalForMeasure(bassSpecs, measureBeats);
           bassVoice.setStrict(bassBeats >= measureBeats - 0.05);
           bassVoice.addTickables(bassStaveNotes);
@@ -283,6 +340,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     timeSignature,
     measureBeats,
     globalSettings.key,
+    scoreEvents,
     notationZoom,
   ]);
 
@@ -440,6 +498,51 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
             style={{ width: totalWidth, height: SCORE_CONTENT_HEIGHT }}
           >
             <div ref={containerRef} />
+            {scoreEventOverlays.length > 0 && (
+              <svg
+                className="pointer-events-none absolute left-0 top-0 z-[4]"
+                width={totalWidth}
+                height={SCORE_CONTENT_HEIGHT}
+              >
+                {scoreEventOverlays.map((mark) =>
+                  mark.kind === "tempo" ? (
+                    <text
+                      key={`tempo-${mark.measure}-${mark.label}`}
+                      x={mark.x}
+                      y={TREBLE_Y - 18}
+                      fill="#444"
+                      fontSize={11}
+                      fontStyle="italic"
+                      fontFamily="Georgia, serif"
+                    >
+                      {mark.label}
+                    </text>
+                  ) : (
+                    <g key={`rehearsal-${mark.measure}-${mark.label}`}>
+                      <rect
+                        x={mark.x - 4}
+                        y={TREBLE_Y - 42}
+                        width={Math.max(18, mark.label.length * 8 + 8)}
+                        height={16}
+                        fill="#faf6ef"
+                        stroke="#333"
+                        strokeWidth={1}
+                      />
+                      <text
+                        x={mark.x}
+                        y={TREBLE_Y - 30}
+                        fill="#222"
+                        fontSize={11}
+                        fontWeight="600"
+                        fontFamily="Arial, sans-serif"
+                      >
+                        {mark.label}
+                      </text>
+                    </g>
+                  )
+                )}
+              </svg>
+            )}
             <div
               ref={overlayRef}
               className={`absolute left-0 top-0 ${

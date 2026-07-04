@@ -1,0 +1,104 @@
+import type { KeySignatureMode, ScoreEventKind, ScoreEventsState } from "@/types/scoreEvents";
+import {
+  addClefEvent,
+  addKeySignatureEvent,
+  addRehearsalMarkEvent,
+  addTempoEvent,
+  addTimeSignatureEvent,
+  cloneScoreEvents,
+  deleteScoreEventById,
+  updateScoreEventById,
+} from "@/lib/scoreEvents";
+
+export interface NotationHistorySnapshot {
+  tracks: import("@/types/music").Tracks;
+  scoreEvents: ScoreEventsState;
+}
+
+export type AddScoreEventPayload =
+  | { kind: "tempo"; bpm: number; text?: string }
+  | { kind: "keySignature"; key: string; mode?: KeySignatureMode }
+  | { kind: "timeSignature"; numerator: number; denominator: number }
+  | { kind: "clef"; clef: string }
+  | { kind: "rehearsalMark"; label: string };
+
+export function applyAddScoreEventCommand(
+  state: ScoreEventsState,
+  measure: number,
+  payload: AddScoreEventPayload,
+  beat = 0
+): ScoreEventsState {
+  switch (payload.kind) {
+    case "tempo":
+      return addTempoEvent(state, measure, payload.bpm, payload.text, beat);
+    case "keySignature":
+      return addKeySignatureEvent(state, measure, payload.key, payload.mode, beat);
+    case "timeSignature":
+      return addTimeSignatureEvent(
+        state,
+        measure,
+        payload.numerator,
+        payload.denominator,
+        beat
+      );
+    case "clef":
+      return addClefEvent(state, measure, payload.clef, beat);
+    case "rehearsalMark":
+      return addRehearsalMarkEvent(state, measure, payload.label, beat);
+    default:
+      return state;
+  }
+}
+
+export function applyUpdateScoreEventCommand(
+  state: ScoreEventsState,
+  kind: ScoreEventKind,
+  id: string,
+  patch: Record<string, unknown>
+): ScoreEventsState {
+  const next = cloneScoreEvents(state);
+  switch (kind) {
+    case "tempo":
+      next.tempoEvents = updateScoreEventById(next.tempoEvents, id, patch);
+      break;
+    case "keySignature":
+      next.keySignatureEvents = updateScoreEventById(next.keySignatureEvents, id, patch);
+      break;
+    case "timeSignature":
+      next.timeSignatureEvents = updateScoreEventById(next.timeSignatureEvents, id, patch);
+      break;
+    case "clef":
+      next.clefEvents = updateScoreEventById(next.clefEvents, id, patch);
+      break;
+    case "rehearsalMark":
+      next.rehearsalMarkEvents = updateScoreEventById(next.rehearsalMarkEvents, id, patch);
+      break;
+  }
+  return next;
+}
+
+export function applyDeleteScoreEventCommand(
+  state: ScoreEventsState,
+  kind: ScoreEventKind,
+  id: string
+): ScoreEventsState {
+  const next = cloneScoreEvents(state);
+  switch (kind) {
+    case "tempo":
+      next.tempoEvents = deleteScoreEventById(next.tempoEvents, id);
+      break;
+    case "keySignature":
+      next.keySignatureEvents = deleteScoreEventById(next.keySignatureEvents, id);
+      break;
+    case "timeSignature":
+      next.timeSignatureEvents = deleteScoreEventById(next.timeSignatureEvents, id);
+      break;
+    case "clef":
+      next.clefEvents = deleteScoreEventById(next.clefEvents, id);
+      break;
+    case "rehearsalMark":
+      next.rehearsalMarkEvents = deleteScoreEventById(next.rehearsalMarkEvents, id);
+      break;
+  }
+  return next;
+}

@@ -151,4 +151,5 @@ export interface CompositionTimelineBuildInput {
   leitmotif: string | null;
   timeSignature: string;
   overview: boolean;
+  scoreEvents?: import("@/types/scoreEvents").ScoreEventsState;
 }

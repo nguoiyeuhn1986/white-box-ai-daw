@@ -1,5 +1,10 @@
 import { detectMeasureCadence } from "@/lib/chordTimelineDisplay";
 import { abbreviateSectionLabel, buildMiniTimelineRows, sectionEndMeasure } from "@/lib/miniTimeline";
+import {
+  formatTimeSignatureParts,
+  measureIndexFromId,
+  scoreEventRangeBlocks,
+} from "@/lib/scoreEvents";
 import { highlightedTimelineRegionIds } from "@/lib/projectExplorerTimeline";
 import { collectMovements } from "@/lib/projectExplorerTree";
 import { stageCompletion } from "@/lib/workflowProgress";
@@ -125,6 +130,16 @@ function cadenceBlocks(
 function tempoBlocks(
   input: CompositionTimelineBuildInput
 ): TimelineBlock[] {
+  if (input.scoreEvents?.tempoEvents.length) {
+    return scoreEventRangeBlocks(
+      input.scoreEvents.tempoEvents,
+      input.totalMeasures,
+      (event) => `${event.bpm}${event.text ? ` ${event.text}` : ""}`,
+      (event) => String(event.bpm),
+      LANE_COLORS.tempo,
+      "Tempo"
+    );
+  }
   const rows = buildMiniTimelineRows(input.projectTree, input.totalMeasures);
   return rows.map((row) => {
     const start = row.regions[0]?.startMeasure ?? 0;
@@ -142,6 +157,16 @@ function tempoBlocks(
 }
 
 function keyBlocks(input: CompositionTimelineBuildInput): TimelineBlock[] {
+  if (input.scoreEvents?.keySignatureEvents.length) {
+    return scoreEventRangeBlocks(
+      input.scoreEvents.keySignatureEvents,
+      input.totalMeasures,
+      (event) => event.key,
+      (event) => event.key,
+      LANE_COLORS.key,
+      "Key"
+    );
+  }
   const rows = buildMiniTimelineRows(input.projectTree, input.totalMeasures);
   const blocks: TimelineBlock[] = [];
   for (const row of rows) {
@@ -158,6 +183,39 @@ function keyBlocks(input: CompositionTimelineBuildInput): TimelineBlock[] {
     }
   }
   return blocks;
+}
+
+function meterChangeBlocks(input: CompositionTimelineBuildInput): TimelineBlock[] {
+  if (!input.scoreEvents?.timeSignatureEvents.length) return [];
+  return input.scoreEvents.timeSignatureEvents.map((event) => {
+    const measure = measureIndexFromId(event.position.measureId);
+    const label = formatTimeSignatureParts(event.numerator, event.denominator);
+    return {
+      id: event.id,
+      label,
+      shortLabel: label,
+      startMeasure: measure,
+      endMeasure: measure,
+      color: "#4a4a6a",
+      tooltip: `Time signature · m${measure + 1}: ${label}`,
+    };
+  });
+}
+
+function rehearsalMarkBlocks(input: CompositionTimelineBuildInput): TimelineBlock[] {
+  if (!input.scoreEvents?.rehearsalMarkEvents.length) return [];
+  return input.scoreEvents.rehearsalMarkEvents.map((event) => {
+    const measure = measureIndexFromId(event.position.measureId);
+    return {
+      id: event.id,
+      label: event.label,
+      shortLabel: event.label,
+      startMeasure: measure,
+      endMeasure: measure,
+      color: "#5c4a3a",
+      tooltip: `Rehearsal · m${measure + 1}: ${event.label}`,
+    };
+  });
 }
 
 function markerBlocks(root: ProjectNode, totalMeasures: number): TimelineBlock[] {
@@ -292,7 +350,11 @@ function laneBlocks(
         input.globalKey
       );
     case "markers":
-      return markerBlocks(input.projectTree, input.totalMeasures);
+      return [
+        ...markerBlocks(input.projectTree, input.totalMeasures),
+        ...meterChangeBlocks(input),
+        ...rehearsalMarkBlocks(input),
+      ];
     case "progress":
       return progressBlock(input);
     default:

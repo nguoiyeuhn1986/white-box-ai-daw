@@ -270,6 +270,7 @@ export function CompositionInspector() {
   const themeLibrary = useMusicStore((s) => s.themeLibrary);
   const tempoWord = useMusicStore((s) => s.tempoWord);
   const validationIssues = useMusicStore((s) => s.validationIssues);
+  const scoreEvents = useMusicStore((s) => s.scoreEvents);
   const historyPast = useMusicStore((s) => s.historyPast);
 
   const updateNote = useMusicStore((s) => s.updateNote);
@@ -296,6 +297,7 @@ export function CompositionInspector() {
         themeLibrary,
         tempoWord,
         validationIssues,
+        scoreEvents,
       }),
     [
       projectTree,
@@ -314,6 +316,7 @@ export function CompositionInspector() {
       themeLibrary,
       tempoWord,
       validationIssues,
+      scoreEvents,
     ]
   );
 

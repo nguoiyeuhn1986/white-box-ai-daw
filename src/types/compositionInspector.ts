@@ -77,6 +77,7 @@ export interface CompositionInspectorInput {
   themeLibrary: import("@/types/themeLibrary").ThemeLibraryEntry[];
   tempoWord: import("@/lib/tempoOptions").TempoWord;
   validationIssues: import("@/types/music").ValidationIssue[];
+  scoreEvents?: import("@/types/scoreEvents").ScoreEventsState;
 }
 
 export type InstrumentationStatus = "Complete" | "In progress" | "Pending";

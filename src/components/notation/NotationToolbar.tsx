@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useMusicStore } from "@/store/useMusicStore";
 import type { NotationDuration } from "@/types/music";
-import { KeySignatureSelect, TimeSignatureSelect } from "./KeySignatureSelect";
+import { ScoreEventActions } from "./ScoreEventActions";
 
 const DURATIONS: { id: NotationDuration; label: string; icon: string }[] = [
   { id: "w", label: "Whole", icon: "𝅝" },
@@ -323,39 +323,7 @@ export function NotationToolbar() {
 
         <ToolbarSep />
 
-        {/* Score Events */}
-        <div className="flex shrink-0 items-center gap-1" role="group" aria-label="Score events">
-          <input
-            type="number"
-            min={40}
-            max={240}
-            value={s.globalSettings.tempo}
-            onChange={(e) =>
-              s.setGlobalSettings({ tempo: Number(e.target.value) || 120 })
-            }
-            className="h-6 w-12 rounded border border-[#333] bg-[#111] px-1 text-center font-mono text-[9px] text-[#ddd]"
-            title="Tempo (BPM)"
-          />
-          <KeySignatureSelect
-            value={s.globalSettings.key}
-            onChange={(key) => s.setGlobalSettings({ key })}
-            compact
-          />
-          <TimeSignatureSelect
-            value={s.timeSignature}
-            onChange={s.setTimeSignature}
-            compact
-          />
-          <IconBtn title="Clef (Phase 2)" onClick={() => undefined}>
-            𝄞
-          </IconBtn>
-          <IconBtn
-            title="Rehearsal mark (Phase 2)"
-            onClick={() => undefined}
-          >
-            A
-          </IconBtn>
-        </div>
+        <ScoreEventActions />
 
         <ToolbarSep />
 

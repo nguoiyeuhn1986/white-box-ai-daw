@@ -240,6 +240,7 @@ export function CompositionTimeline({ embedded = false }: { embedded?: boolean }
   const step = useMusicStore((s) => s.step);
   const aiPrompt = useMusicStore((s) => s.aiPrompt);
   const leitmotif = useMusicStore((s) => s.leitmotif);
+  const scoreEvents = useMusicStore((s) => s.scoreEvents);
   const jumpToMeasure = useMusicStore((s) => s.jumpToMeasure);
   const selectProjectNode = useMusicStore((s) => s.selectProjectNode);
   const setProjectNodeTiming = useMusicStore((s) => s.setProjectNodeTiming);
@@ -270,6 +271,7 @@ export function CompositionTimeline({ embedded = false }: { embedded?: boolean }
         leitmotif,
         timeSignature,
         overview: viewport.overview,
+        scoreEvents,
       }),
     [
       projectTree,
@@ -287,6 +289,7 @@ export function CompositionTimeline({ embedded = false }: { embedded?: boolean }
       leitmotif,
       timeSignature,
       viewport.overview,
+      scoreEvents,
     ]
   );
 
