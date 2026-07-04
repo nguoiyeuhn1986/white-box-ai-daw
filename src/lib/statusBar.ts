@@ -1,5 +1,6 @@
 import { getOrchestraInstrument } from "@/lib/orchestraInstruments";
 import { parseTimeSignature } from "@/lib/notationUtils";
+import { SCORE_EDIT_MODE_LABELS, type ScoreEditMode } from "@/types/scoreEditMode";
 import type { TrackFamily, Tracks } from "@/types/music";
 
 export interface StatusBarSnapshot {
@@ -9,10 +10,12 @@ export interface StatusBarSnapshot {
   track: string;
   voice: string;
   selection: string;
+  editMode: string;
   snap: string;
   zoom: string;
-  cpuPercent: number;
-  memoryGb: number;
+  cpuPercent: number | null;
+  memoryGb: number | null;
+  memoryAvailable: boolean;
   playback: string;
   aiStatus: string;
 }
@@ -63,6 +66,10 @@ export function formatVoiceLabel(
   const inst = getOrchestraInstrument(activeInstrument);
   if (inst) return inst.label;
   return formatTrackLabel(activeTrack);
+}
+
+export function formatEditModeLabel(mode: ScoreEditMode): string {
+  return SCORE_EDIT_MODE_LABELS[mode];
 }
 
 export function formatPlaybackLabel(
@@ -125,13 +132,21 @@ export function formatSelectionLabel(
   return inst?.label ?? activeInstrument;
 }
 
-export function estimateCpuPercent(noteCount: number, isPlaying: boolean): number {
-  const base = 6 + Math.min(48, Math.round(noteCount / 45));
-  return Math.min(99, base + (isPlaying ? 8 : 0));
+interface PerformanceMemory {
+  usedJSHeapSize: number;
 }
 
-export function estimateMemoryGb(noteCount: number): number {
-  return Math.round((0.72 + noteCount * 0.0018) * 10) / 10;
+function readBrowserMemoryGb(): { value: number | null; available: boolean } {
+  if (typeof performance === "undefined") {
+    return { value: null, available: false };
+  }
+  const memory = (performance as Performance & { memory?: PerformanceMemory })
+    .memory;
+  if (!memory?.usedJSHeapSize) {
+    return { value: null, available: false };
+  }
+  const gb = Math.round((memory.usedJSHeapSize / 1024 ** 3) * 100) / 100;
+  return { value: gb, available: true };
 }
 
 export function buildStatusBarSnapshot(input: {
@@ -145,15 +160,12 @@ export function buildStatusBarSnapshot(input: {
   tracks: Tracks;
   notationSnapGrid: number;
   notationZoom?: number;
+  scoreEditMode?: ScoreEditMode;
   isGenerating?: boolean;
   aiPipelineRunningStage?: string | null;
 }): StatusBarSnapshot {
   const { measureBeats } = parseTimeSignature(input.timeSignature);
-  const noteCount =
-    input.tracks.strings.length +
-    input.tracks.woodwinds.length +
-    input.tracks.brass.length +
-    input.tracks.percussion.length;
+  const memory = readBrowserMemoryGb();
 
   const mb = formatMeasureBeat(
     input.activeMeasure,
@@ -179,10 +191,12 @@ export function buildStatusBarSnapshot(input: {
       input.selectedNoteIds,
       input.tracks
     ),
+    editMode: formatEditModeLabel(input.scoreEditMode ?? "select"),
     snap: snapGridLabel(input.notationSnapGrid),
     zoom: formatZoomLabel(input.notationZoom ?? 1),
-    cpuPercent: estimateCpuPercent(noteCount, input.isPlaying),
-    memoryGb: estimateMemoryGb(noteCount),
+    cpuPercent: null,
+    memoryGb: memory.value,
+    memoryAvailable: memory.available,
     playback: formatPlaybackLabel(
       input.isPlaying,
       input.playbackPosition,

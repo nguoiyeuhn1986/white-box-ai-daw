@@ -11,6 +11,9 @@ export interface ScoreEditorViewState {
   harmonyLaneExpanded: boolean;
   harmonyDisplayMode: HarmonyDisplayMode;
   harmonyAnalysisMode: boolean;
+  aiSuggestionsVisible: boolean;
+  trackControlLaneVisible: boolean;
+  focusInspectorVisible: boolean;
 }
 
 const STORAGE_KEY = "white-box-score-editor-view";
@@ -22,6 +25,9 @@ const DEFAULT_STATE: ScoreEditorViewState = {
   harmonyLaneExpanded: true,
   harmonyDisplayMode: "roman",
   harmonyAnalysisMode: false,
+  aiSuggestionsVisible: true,
+  trackControlLaneVisible: true,
+  focusInspectorVisible: true,
 };
 
 function readPersistedState(): ScoreEditorViewState {
@@ -39,6 +45,18 @@ function readPersistedState(): ScoreEditorViewState {
         parsed.harmonyDisplayMode === "roman"
           ? parsed.harmonyDisplayMode
           : DEFAULT_STATE.harmonyDisplayMode,
+      aiSuggestionsVisible:
+        typeof parsed.aiSuggestionsVisible === "boolean"
+          ? parsed.aiSuggestionsVisible
+          : DEFAULT_STATE.aiSuggestionsVisible,
+      trackControlLaneVisible:
+        typeof parsed.trackControlLaneVisible === "boolean"
+          ? parsed.trackControlLaneVisible
+          : DEFAULT_STATE.trackControlLaneVisible,
+      focusInspectorVisible:
+        typeof parsed.focusInspectorVisible === "boolean"
+          ? parsed.focusInspectorVisible
+          : DEFAULT_STATE.focusInspectorVisible,
     };
   } catch {
     return DEFAULT_STATE;
@@ -118,6 +136,27 @@ export function setHarmonyDisplayMode(mode: HarmonyDisplayMode) {
 export function setHarmonyAnalysisMode(enabled: boolean) {
   if (state.harmonyAnalysisMode === enabled) return;
   state = { ...state, harmonyAnalysisMode: enabled };
+  persistState();
+  emit();
+}
+
+export function setAiSuggestionsVisible(visible: boolean) {
+  if (state.aiSuggestionsVisible === visible) return;
+  state = { ...state, aiSuggestionsVisible: visible };
+  persistState();
+  emit();
+}
+
+export function setTrackControlLaneVisible(visible: boolean) {
+  if (state.trackControlLaneVisible === visible) return;
+  state = { ...state, trackControlLaneVisible: visible };
+  persistState();
+  emit();
+}
+
+export function setFocusInspectorVisible(visible: boolean) {
+  if (state.focusInspectorVisible === visible) return;
+  state = { ...state, focusInspectorVisible: visible };
   persistState();
   emit();
 }

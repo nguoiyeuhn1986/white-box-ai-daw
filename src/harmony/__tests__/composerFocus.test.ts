@@ -1,9 +1,10 @@
 import { describe, expect, it, beforeEach, vi } from "vitest";
 import {
+  getComposerFocusCapturedSnapshot,
   getComposerFocusSnapshot,
-  getComposerFocusSuggestionsExpanded,
+  resetComposerFocusForTests,
   setComposerFocus,
-  toggleComposerFocusSuggestions,
+  toggleFocusInspector,
 } from "@/lib/composerFocusStore";
 import { getPanelLayoutSnapshot, setPanelOpenState } from "@/lib/panelLayoutStore";
 import { getComposeMainTabSnapshot, setComposeMainTab } from "@/lib/composeMainTabStore";
@@ -12,6 +13,13 @@ import {
   getWorkspaceLayoutSnapshot,
   resetWorkspaceLayoutForTests,
 } from "@/lib/workspaceLayoutStore";
+import {
+  getScoreEditorViewSnapshot,
+  resetScoreEditorViewForTests,
+  setAiSuggestionsVisible,
+  setHarmonyLaneExpanded,
+  setTrackControlLaneVisible,
+} from "@/lib/scoreEditorViewStore";
 import { getWorkspaceViewSnapshot, setWorkspaceView } from "@/lib/workspaceViewStore";
 import { COMPOSER_FOCUS_LAYOUT } from "@/types/composerFocus";
 
@@ -34,6 +42,8 @@ describe("composerFocusStore", () => {
     vi.stubGlobal("localStorage", createStorage());
     vi.stubGlobal("sessionStorage", createStorage());
     resetWorkspaceLayoutForTests();
+    resetScoreEditorViewForTests();
+    resetComposerFocusForTests();
     setComposerFocus(false);
   });
 
@@ -55,6 +65,9 @@ describe("composerFocusStore", () => {
     setPanelOpenState("global_timeline", true);
     setWorkspaceView("harmony");
     setComposeMainTab("analyze");
+    setHarmonyLaneExpanded(true);
+    setAiSuggestionsVisible(true);
+    setTrackControlLaneVisible(true);
     applyWorkspaceLayoutState({
       ...getWorkspaceLayoutSnapshot(),
       panels: {
@@ -69,6 +82,9 @@ describe("composerFocusStore", () => {
     expect(getWorkspaceLayoutSnapshot().panels.timeline.visible).toBe(false);
     expect(getWorkspaceLayoutSnapshot().panels.inspectorContext.visible).toBe(true);
     expect(getComposeMainTabSnapshot()).toBe("compose");
+    expect(getComposerFocusCapturedSnapshot()?.scoreEditorView?.harmonyLaneExpanded).toBe(
+      true
+    );
 
     setComposerFocus(false);
 
@@ -78,13 +94,47 @@ describe("composerFocusStore", () => {
     expect(getWorkspaceLayoutSnapshot().panels.explorer.visible).toBe(true);
     expect(getWorkspaceLayoutSnapshot().panels.timeline.visible).toBe(true);
     expect(getComposeMainTabSnapshot()).toBe("analyze");
+    expect(getScoreEditorViewSnapshot().harmonyLaneExpanded).toBe(true);
   });
 
-  it("toggles suggestions rail expansion independently", () => {
+  it("does not persist focus layout to localStorage workspace key", () => {
+    applyWorkspaceLayoutState({
+      ...getWorkspaceLayoutSnapshot(),
+      explorerWidth: 320,
+      panels: {
+        ...getWorkspaceLayoutSnapshot().panels,
+        explorer: { visible: true, floating: false, rect: null },
+      },
+    });
+
+    const beforeFocus = JSON.parse(
+      localStorage.getItem("white-box-workspace-layout-v1") ?? "{}"
+    );
+    expect(beforeFocus.panels?.explorer?.visible).toBe(true);
+
     setComposerFocus(true);
-    expect(getComposerFocusSuggestionsExpanded()).toBe(false);
-    toggleComposerFocusSuggestions();
-    expect(getComposerFocusSuggestionsExpanded()).toBe(true);
+    expect(getWorkspaceLayoutSnapshot().panels.explorer.visible).toBe(false);
+
+    const afterFocus = JSON.parse(
+      localStorage.getItem("white-box-workspace-layout-v1") ?? "{}"
+    );
+    expect(afterFocus.panels?.explorer?.visible).toBe(true);
+  });
+
+  it("allows toggling inspector during focus without losing exit snapshot", () => {
+    applyWorkspaceLayoutState({
+      ...getWorkspaceLayoutSnapshot(),
+      panels: {
+        ...getWorkspaceLayoutSnapshot().panels,
+        inspectorContext: { visible: true, floating: false, rect: null },
+      },
+    });
+    setComposerFocus(true);
+    toggleFocusInspector();
+    expect(getWorkspaceLayoutSnapshot().panels.inspectorContext.visible).toBe(false);
+
+    setComposerFocus(false);
+    expect(getWorkspaceLayoutSnapshot().panels.inspectorContext.visible).toBe(true);
   });
 
   it("defines score-only layout without side rails", () => {

@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { buildStatusBarSnapshot } from "@/lib/statusBar";
 import { useMusicStore } from "@/store/useMusicStore";
-import type { StatusBarSnapshot } from "./types";
+import type { StatusBarSnapshot } from "../types";
 
 export function useStatusBar(): StatusBarSnapshot {
   const activeMeasure = useMusicStore((s) => s.activeMeasure);
@@ -16,6 +16,7 @@ export function useStatusBar(): StatusBarSnapshot {
   const tracks = useMusicStore((s) => s.tracks);
   const notationSnapGrid = useMusicStore((s) => s.notationSnapGrid);
   const notationZoom = useMusicStore((s) => s.notationZoom);
+  const scoreEditMode = useMusicStore((s) => s.scoreEditMode);
   const isGenerating = useMusicStore((s) => s.isGenerating);
   const aiPipelineRunningStage = useMusicStore((s) => s.aiPipelineRunningStage);
 
@@ -32,6 +33,7 @@ export function useStatusBar(): StatusBarSnapshot {
         tracks,
         notationSnapGrid,
         notationZoom,
+        scoreEditMode,
         isGenerating,
         aiPipelineRunningStage,
       }),
@@ -46,6 +48,7 @@ export function useStatusBar(): StatusBarSnapshot {
       tracks,
       notationSnapGrid,
       notationZoom,
+      scoreEditMode,
       isGenerating,
       aiPipelineRunningStage,
     ]

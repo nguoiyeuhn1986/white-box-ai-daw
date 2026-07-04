@@ -4,12 +4,15 @@ import { useSyncExternalStore } from "react";
 import {
   getScoreEditorViewServerSnapshot,
   getScoreEditorViewSnapshot,
+  setAiSuggestionsVisible,
+  setFocusInspectorVisible,
   setHarmonyAnalysisMode,
   setHarmonyDisplayMode,
   setHarmonyLaneExpanded,
   setScoreLayoutMode,
   setScorePitchMode,
   setScoreScrollMode,
+  setTrackControlLaneVisible,
   subscribeScoreEditorView,
   type ScoreLayoutMode,
   type ScorePitchMode,
@@ -32,6 +35,9 @@ export function useScoreEditorView() {
     setHarmonyLaneExpanded,
     setHarmonyDisplayMode,
     setHarmonyAnalysisMode,
+    setAiSuggestionsVisible,
+    setTrackControlLaneVisible,
+    setFocusInspectorVisible,
   };
 }
 

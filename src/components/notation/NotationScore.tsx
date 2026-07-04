@@ -45,9 +45,9 @@ import {
 } from "@/lib/scoreEvents";
 import { getOrchestraInstrument, ORCHESTRA_BY_FAMILY } from "@/lib/orchestraInstruments";
 import { useMusicStore } from "@/store/useMusicStore";
-import { CompactHarmonyTimeline } from "./CompactHarmonyTimeline";
-import { useScoreHarmonySuggestions } from "./ScoreHarmonySuggestions";
 import { TrackControlLane } from "./TrackControlLane";
+import { ScoreHarmonyLane } from "./ScoreHarmonyLane";
+import { useScoreSubPanelVisible } from "@/hooks/useWorkspaceMenuPanel";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { caretFromStaffHit } from "@/lib/scoreEditMode";
 import { ScoreInputCaretOverlay } from "./ScoreInputCaret";
@@ -180,7 +180,8 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     [notes, measureBeats]
   );
   const scoreLayout = useCachedScoreLayout(displayNotes, measureBeats, 8);
-  const harmonySuggestions = useScoreHarmonySuggestions();
+  const showHarmonyLane = useScoreSubPanelVisible("harmonyLane");
+  const showTrackControlLane = useScoreSubPanelVisible("trackControlLane");
   const measureCount = scoreLayout.measureCount;
   const measureWidths = useMemo(
     () =>
@@ -683,18 +684,19 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-[#ece8e0]">
-      <CompactHarmonyTimeline
-        measureCount={measureCount}
-        measureWidths={measureWidths}
-        measureBeats={measureBeats}
-        measureChords={measureChords}
-        notes={notes}
-        homeKey={globalSettings.key}
-        activeMeasure={activeMeasure}
-        onMeasureClick={jumpToMeasure}
-        onMeasureDoubleClick={handleMeasureDoubleClick}
-        linkedSuggestions={harmonySuggestions}
-      />
+      {showHarmonyLane && (
+        <ScoreHarmonyLane
+          measureCount={measureCount}
+          measureWidths={measureWidths}
+          measureBeats={measureBeats}
+          measureChords={measureChords}
+          notes={notes}
+          homeKey={globalSettings.key}
+          activeMeasure={activeMeasure}
+          onMeasureClick={jumpToMeasure}
+          onMeasureDoubleClick={handleMeasureDoubleClick}
+        />
+      )}
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
         {visibleInstruments.map((inst) => {
@@ -706,11 +708,15 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
                 isActive ? "min-h-0 flex-1" : "shrink-0"
               }`}
             >
-              <TrackControlLane
-                instrument={inst}
-                active={isActive}
-                onSelect={() => setActiveInstrument(inst.id)}
-              />
+              {showTrackControlLane ? (
+                <TrackControlLane
+                  instrument={inst}
+                  active={isActive}
+                  onSelect={() => setActiveInstrument(inst.id)}
+                />
+              ) : (
+                <StaffLabelMargin label={inst.label} />
+              )}
               {isActive ? (
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col">{staffPanel}</div>
               ) : (

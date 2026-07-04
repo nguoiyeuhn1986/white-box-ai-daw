@@ -2,13 +2,9 @@
 
 import { useEffect } from "react";
 import { toggleComposerFocus } from "@/lib/composerFocusStore";
+import { toggleWorkspaceMenuPanel } from "@/lib/workspacePanelStore";
 import { toggleAiSuggestionsTab } from "@/lib/composeMainTabStore";
 import { setWorkspaceView } from "@/lib/workspaceViewStore";
-import {
-  toggleTimelineDockTab,
-  toggleProductionDockTab,
-  toggleWorkspacePanel,
-} from "@/lib/workspaceLayoutStore";
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -20,7 +16,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
   );
 }
 
-/** Panel + focus shortcuts: F E I H M A */
+/** Panel + focus shortcuts: F E I Shift+H T M A */
 export function useWorkspacePanelKeyboard() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -31,32 +27,39 @@ export function useWorkspacePanelKeyboard() {
 
       switch (key) {
         case "f":
+          if (event.shiftKey) return;
           event.preventDefault();
           toggleComposerFocus();
           return;
         case "e":
           event.preventDefault();
-          toggleWorkspacePanel("explorer");
+          toggleWorkspaceMenuPanel("explorer");
           return;
         case "i":
           event.preventDefault();
-          toggleWorkspacePanel("inspectorContext");
+          toggleWorkspaceMenuPanel("inspector");
           return;
         case "h":
+          if (event.shiftKey) {
+            event.preventDefault();
+            toggleWorkspaceMenuPanel("harmonyLane");
+            return;
+          }
           event.preventDefault();
-          toggleTimelineDockTab("harmony");
+          toggleWorkspaceMenuPanel("timeline");
           return;
         case "t":
           event.preventDefault();
-          toggleProductionDockTab("tracks");
+          toggleWorkspaceMenuPanel("trackManager");
           return;
         case "m":
           event.preventDefault();
-          toggleProductionDockTab("mixer");
+          toggleWorkspaceMenuPanel("mixer");
           return;
         case "a":
           event.preventDefault();
           setWorkspaceView("compose");
+          toggleWorkspaceMenuPanel("aiSuggestions");
           toggleAiSuggestionsTab();
           return;
         default:

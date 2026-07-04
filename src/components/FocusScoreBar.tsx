@@ -4,6 +4,8 @@ import { useCallback, useRef } from "react";
 import { useMusicStore } from "@/store/useMusicStore";
 import { playTracks, stopPlayback } from "@/services/audioEngine";
 import { useComposerFocus } from "@/hooks/useComposerFocus";
+import { useFocusInspectorVisible } from "@/hooks/useWorkspaceMenuPanel";
+import { toggleFocusInspector } from "@/lib/composerFocusStore";
 import { ACCENT } from "@/lib/designTokens";
 import type { TrackFamily } from "@/types/music";
 
@@ -16,6 +18,7 @@ const TRACK_TABS: { id: TrackFamily; label: string }[] = [
 
 export function FocusScoreBar() {
   const { disable } = useComposerFocus();
+  const inspectorVisible = useFocusInspectorVisible();
   const activeTrack = useMusicStore((s) => s.activeTrack);
   const setActiveTrack = useMusicStore((s) => s.setActiveTrack);
   const isPlaying = useMusicStore((s) => s.isPlaying);
@@ -103,6 +106,22 @@ export function FocusScoreBar() {
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={inspectorVisible}
+          aria-label="Toggle inspector panel"
+          onClick={toggleFocusInspector}
+          title="Toggle Inspector (I)"
+          className={`flex items-center gap-1 rounded border px-2 py-1 text-[10px] font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd166] ${
+            inspectorVisible
+              ? "border-[#555] bg-[#222] text-white"
+              : "border-[#333] text-[#666] hover:text-[#aaa]"
+          }`}
+        >
+          Inspector
+        </button>
+
         <button
           type="button"
           onClick={handlePlay}

@@ -13,11 +13,17 @@ import {
 import {
   applyWorkspaceLayoutState,
   getWorkspaceLayoutSnapshot,
+  setWorkspacePanelVisible,
 } from "@/lib/workspaceLayoutStore";
 import {
   getWorkspaceViewSnapshot,
   setWorkspaceView,
 } from "@/lib/workspaceViewStore";
+import {
+  getScoreEditorViewSnapshot,
+  setFocusInspectorVisible,
+  type ScoreEditorViewState,
+} from "@/lib/scoreEditorViewStore";
 import { DEFAULT_COMPOSE_MAIN_TAB } from "@/types/composeMainTab";
 
 const STORAGE_KEY = "white-box-composer-focus";
@@ -90,19 +96,27 @@ function applyFocusPanels() {
 
 function applyFocusWorkspaceLayout(): void {
   const current = getWorkspaceLayoutSnapshot();
-  applyWorkspaceLayoutState({
-    ...current,
-    panels: {
-      ...current.panels,
-      explorer: { ...current.panels.explorer, visible: false, floating: false },
-      timeline: { ...current.panels.timeline, visible: false, floating: false },
-      score: { ...current.panels.score, visible: true, floating: false },
-      inspectorContext: { ...current.panels.inspectorContext, visible: true, floating: false },
-      inspectorAi: { ...current.panels.inspectorAi, visible: false, floating: false },
-      trackManager: { ...current.panels.trackManager, visible: false, floating: false },
-      mixer: { ...current.panels.mixer, visible: false, floating: false },
+  const inspectorVisible = getScoreEditorViewSnapshot().focusInspectorVisible;
+  applyWorkspaceLayoutState(
+    {
+      ...current,
+      panels: {
+        ...current.panels,
+        explorer: { ...current.panels.explorer, visible: false, floating: false },
+        timeline: { ...current.panels.timeline, visible: false, floating: false },
+        score: { ...current.panels.score, visible: true, floating: false },
+        inspectorContext: {
+          ...current.panels.inspectorContext,
+          visible: inspectorVisible,
+          floating: false,
+        },
+        inspectorAi: { ...current.panels.inspectorAi, visible: false, floating: false },
+        trackManager: { ...current.panels.trackManager, visible: false, floating: false },
+        mixer: { ...current.panels.mixer, visible: false, floating: false },
+      },
     },
-  });
+    { persist: false }
+  );
 }
 
 function enterFocus() {
@@ -111,6 +125,7 @@ function enterFocus() {
     panelLayout: { ...getPanelLayoutSnapshot() },
     workspaceLayout: structuredClone(getWorkspaceLayoutSnapshot()),
     composeMainTab: getComposeMainTabSnapshot(),
+    scoreEditorView: structuredClone(getScoreEditorViewSnapshot()),
   };
   persistSnapshot(snapshot);
   setWorkspaceView("compose");
@@ -191,3 +206,31 @@ export function setComposerFocusSuggestionsExpanded(expanded: boolean): void {
   suggestionsExpanded = expanded;
   emit();
 }
+
+/** Toggle contextual inspector while Focus Score Mode is active. */
+export function toggleFocusInspector(): void {
+  const next = !getScoreEditorViewSnapshot().focusInspectorVisible;
+  setFocusInspectorVisible(next);
+  if (!active) return;
+  setWorkspacePanelVisible("inspectorContext", next, { persist: false });
+  emit();
+}
+
+export function getFocusInspectorVisible(): boolean {
+  return getScoreEditorViewSnapshot().focusInspectorVisible;
+}
+
+/** Test-only: read captured snapshot for assertions. */
+export function getComposerFocusCapturedSnapshot(): ComposerFocusSnapshot | null {
+  return snapshot;
+}
+
+/** Test-only */
+export function resetComposerFocusForTests(): void {
+  active = false;
+  snapshot = null;
+  suggestionsExpanded = false;
+  emit();
+}
+
+export type { ScoreEditorViewState };

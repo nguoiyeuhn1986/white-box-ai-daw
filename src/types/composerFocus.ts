@@ -6,6 +6,7 @@ export interface ComposerFocusSnapshot {
   panelLayout: PanelLayoutState;
   workspaceLayout?: import("@/types/workspaceLayout").WorkspaceLayoutState;
   composeMainTab?: import("@/types/composeMainTab").ComposeMainTabId;
+  scoreEditorView?: import("@/lib/scoreEditorViewStore").ScoreEditorViewState;
 }
 
 /** Layout used while Focus Score Mode is active — score editor only, no chrome rails. */

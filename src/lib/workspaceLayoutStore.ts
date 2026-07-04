@@ -51,10 +51,12 @@ export function hydrateWorkspaceLayout(): void {
   emit();
 }
 
-function commit(next: WorkspaceLayoutState): void {
+function commit(next: WorkspaceLayoutState, persist = true): void {
   layout = clampWorkspaceLayout(next);
   cachedSnapshot = structuredClone(layout);
-  saveWorkspaceLayout(layout);
+  if (persist) {
+    saveWorkspaceLayout(layout);
+  }
   emit();
 }
 
@@ -128,15 +130,19 @@ export function toggleProductionDockTab(tab: ProductionDockTab): void {
 
 export function setWorkspacePanelVisible(
   panelId: WorkspacePanelId,
-  visible: boolean
+  visible: boolean,
+  options?: { persist?: boolean }
 ): void {
-  commit({
-    ...layout,
-    panels: {
-      ...layout.panels,
-      [panelId]: { ...layout.panels[panelId], visible },
+  commit(
+    {
+      ...layout,
+      panels: {
+        ...layout.panels,
+        [panelId]: { ...layout.panels[panelId], visible },
+      },
     },
-  });
+    options?.persist ?? true
+  );
 }
 
 export function floatWorkspacePanel(panelId: WorkspacePanelId): void {
@@ -205,8 +211,11 @@ export function resetWorkspaceLayout(): void {
   commit(structuredClone(DEFAULT_WORKSPACE_LAYOUT));
 }
 
-export function applyWorkspaceLayoutState(next: WorkspaceLayoutState): void {
-  commit(structuredClone(next));
+export function applyWorkspaceLayoutState(
+  next: WorkspaceLayoutState,
+  options?: { persist?: boolean }
+): void {
+  commit(structuredClone(next), options?.persist ?? true);
 }
 
 /** Test-only */

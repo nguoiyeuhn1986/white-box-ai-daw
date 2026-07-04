@@ -17,7 +17,7 @@ describe("statusBar", () => {
     expect(snapGridLabel(0.25)).toBe("1/4");
   });
 
-  it("builds status snapshot with selection and system stats", () => {
+  it("builds status snapshot with selection and edit mode", () => {
     const snap = buildStatusBarSnapshot({
       activeMeasure: 2,
       playbackPosition: 0,
@@ -29,6 +29,7 @@ describe("statusBar", () => {
       tracks: emptyTracks(),
       notationSnapGrid: 0.125,
       notationZoom: 1.25,
+      scoreEditMode: "noteInput",
       isGenerating: false,
       aiPipelineRunningStage: null,
     });
@@ -38,11 +39,12 @@ describe("statusBar", () => {
     expect(snap.track).toBe("Strings");
     expect(snap.voice).toBe("Violin I");
     expect(snap.selection).toBe("Violin I");
+    expect(snap.editMode).toBe("NOTE INPUT");
     expect(snap.snap).toBe("1/8");
     expect(snap.zoom).toBe("125%");
     expect(snap.playback).toBe("Stopped");
     expect(snap.aiStatus).toBe("Ready");
-    expect(snap.cpuPercent).toBeGreaterThan(0);
-    expect(snap.memoryGb).toBeGreaterThan(0);
+    expect(snap.cpuPercent).toBeNull();
+    expect(snap.memoryAvailable).toBe(false);
   });
 });
