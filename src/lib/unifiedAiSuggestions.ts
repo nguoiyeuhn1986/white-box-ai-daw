@@ -23,7 +23,7 @@ import type {
   AiSuggestionCompareSnapshot,
 } from "@/types/aiSuggestions";
 import type { HarmonicRecommendation } from "@/harmony/harmonicRecommendation/types";
-import type { Tracks } from "@/types/music";
+import type { Tracks, MixerLevels } from "@/types/music";
 
 const DISPLAY_TITLES: Partial<Record<AiSuggestionApplyKind, string>> = {
   improve_cadence: "Strong Cadence",
@@ -313,7 +313,7 @@ function chordProgressionLine(chords: Record<number, string>, max = 8): string {
   return entries.map((e) => e.chord).join(" ");
 }
 
-function mixerSummary(levels: Record<string, number>): string {
+function mixerSummary(levels: MixerLevels): string {
   return `str ${levels.strings ?? 0} · ww ${levels.woodwinds ?? 0} · br ${levels.brass ?? 0} · perc ${levels.percussion ?? 0}`;
 }
 

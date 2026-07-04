@@ -30,8 +30,8 @@ describe("symphonyDashboard", () => {
     expect(dash.projectName).toBe("Symphony No.1");
     expect(dash.movementCount).toBe(4);
     expect(dash.themeCount).toBe(4);
-    expect(dash.phraseCount).toBe(8);
-    expect(dash.motifCount).toBe(8);
+    expect(dash.phraseCount).toBe(10);
+    expect(dash.motifCount).toBe(5);
     expect(dash.overallProgress).toBe(0);
     expect(dash.harmonyStatus).toBe("pending");
   });
@@ -52,8 +52,8 @@ describe("symphonyDashboard", () => {
     };
 
     const dash = buildSymphonyDashboard({ ...baseInput, tracks });
-    expect(dash.motifCount).toBeGreaterThanOrEqual(9);
-    expect(dash.phraseCount).toBeGreaterThanOrEqual(9);
+    expect(dash.motifCount).toBeGreaterThanOrEqual(6);
+    expect(dash.phraseCount).toBeGreaterThanOrEqual(11);
     expect(dash.instrumentCount).toBe(3);
     expect(dash.durationBeats).toBeGreaterThan(0);
     expect(dash.currentKey).toBe("C");

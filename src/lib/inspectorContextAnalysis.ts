@@ -8,7 +8,7 @@ import {
 import { generateHarmonization } from "@/lib/generateHarmonization";
 import { analyzeMusicIntelligence } from "@/lib/musicIntelligence";
 import { parsePitch, pitchToMidi } from "@/lib/pitchUtils";
-import type { Note, TrackFamily, Tracks } from "@/types/music";
+import type { Note, TrackFamily, Tracks, GlobalSettings } from "@/types/music";
 import type { ProjectNode } from "@/types/projectExplorer";
 import type { ThemeLibraryEntry } from "@/types/themeLibrary";
 import type { InspectorAiSuggestion } from "@/types/compositionInspector";
@@ -144,8 +144,6 @@ export function tensionCurveLabel(
       const t = engine.analyze({
         key,
         measureChords: { [m]: chord },
-        tracks: { strings: [], woodwinds: [], brass: [], percussion: [] },
-        timeSignature: "4/4",
       });
       const level = t.instability > 60 ? "↑" : t.instability > 35 ? "→" : "↓";
       points.push(`m${m + 1}${level}`);
@@ -333,7 +331,7 @@ export function analyzePhraseIntelligence(
   themeLibrary: ThemeLibraryEntry[],
   leitmotif: string | null,
   harmonySystemId: import("@/harmony/types").HarmonySystemId | undefined,
-  globalSettings: { key: string; tempo: number },
+  globalSettings: GlobalSettings,
   tempoWord: import("@/lib/tempoOptions").TempoWord,
   start: number,
   end: number,
@@ -366,8 +364,7 @@ export function analyzePhraseIntelligence(
   const tension = new HarmonicTensionEngine().analyze({
     key: globalSettings.key,
     measureChords,
-    tracks,
-    timeSignature,
+    harmonySystemId,
   });
 
   return {

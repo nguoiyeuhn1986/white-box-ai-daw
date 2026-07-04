@@ -136,17 +136,37 @@ interface PerformanceMemory {
   usedJSHeapSize: number;
 }
 
-function readBrowserMemoryGb(): { value: number | null; available: boolean } {
+export interface StatusBarMemoryMetrics {
+  value: number | null;
+  available: boolean;
+}
+
+export const STATUS_BAR_MEMORY_UNAVAILABLE: StatusBarMemoryMetrics = {
+  value: null,
+  available: false,
+};
+
+let cachedMemoryMetrics: StatusBarMemoryMetrics = STATUS_BAR_MEMORY_UNAVAILABLE;
+
+/** Reads JS heap when available (Chrome/Edge). Safe for client-only hooks. */
+export function readBrowserMemoryMetrics(): StatusBarMemoryMetrics {
   if (typeof performance === "undefined") {
-    return { value: null, available: false };
+    return STATUS_BAR_MEMORY_UNAVAILABLE;
   }
   const memory = (performance as Performance & { memory?: PerformanceMemory })
     .memory;
   if (!memory?.usedJSHeapSize) {
-    return { value: null, available: false };
+    return STATUS_BAR_MEMORY_UNAVAILABLE;
   }
   const gb = Math.round((memory.usedJSHeapSize / 1024 ** 3) * 100) / 100;
-  return { value: gb, available: true };
+  if (
+    cachedMemoryMetrics.available &&
+    cachedMemoryMetrics.value === gb
+  ) {
+    return cachedMemoryMetrics;
+  }
+  cachedMemoryMetrics = { value: gb, available: true };
+  return cachedMemoryMetrics;
 }
 
 export function buildStatusBarSnapshot(input: {
@@ -165,7 +185,6 @@ export function buildStatusBarSnapshot(input: {
   aiPipelineRunningStage?: string | null;
 }): StatusBarSnapshot {
   const { measureBeats } = parseTimeSignature(input.timeSignature);
-  const memory = readBrowserMemoryGb();
 
   const mb = formatMeasureBeat(
     input.activeMeasure,
@@ -195,8 +214,8 @@ export function buildStatusBarSnapshot(input: {
     snap: snapGridLabel(input.notationSnapGrid),
     zoom: formatZoomLabel(input.notationZoom ?? 1),
     cpuPercent: null,
-    memoryGb: memory.value,
-    memoryAvailable: memory.available,
+    memoryGb: null,
+    memoryAvailable: false,
     playback: formatPlaybackLabel(
       input.isPlaying,
       input.playbackPosition,

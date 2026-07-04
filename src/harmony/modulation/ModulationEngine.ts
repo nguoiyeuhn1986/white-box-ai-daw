@@ -362,7 +362,7 @@ export class ModulationEngine {
     const measureCount = this.measureCount(model, measureBeats);
     const sectionSize = Math.max(1, Math.ceil(measureCount / (path.length - 1)));
 
-    let working = { ...model, tracks: this.cloneTracks(model.tracks) };
+    const working = { ...model, tracks: this.cloneTracks(model.tracks) };
     let cumulativeKey = fromKey;
 
     for (let i = 1; i < path.length; i++) {

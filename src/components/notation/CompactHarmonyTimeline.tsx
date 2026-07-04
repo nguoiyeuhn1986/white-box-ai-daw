@@ -125,10 +125,11 @@ export function CompactHarmonyTimeline({
       const chord = resolveMeasureChord(m, measureChords, derived) || "";
       const harmonyCell = model.cells[m];
       const ghostChord = previewOverlay?.ghostChords[m];
-      const inPreviewRange =
+      const inPreviewRange = Boolean(
         previewOverlay &&
-        m >= previewOverlay.measureRange[0] &&
-        m <= previewOverlay.measureRange[1];
+          m >= previewOverlay.measureRange[0] &&
+          m <= previewOverlay.measureRange[1]
+      );
       return {
         measure: m,
         chord,

@@ -18,6 +18,7 @@ describe("notation layout — tránh chồng nốt", () => {
         duration: 0.5,
         velocity: 80,
         time: 0,
+        instrument: "violin1",
         writtenDuration: "8",
       })
     );
@@ -31,6 +32,7 @@ describe("notation layout — tránh chồng nốt", () => {
         duration: 0.5,
         velocity: 80,
         time: 0,
+        instrument: "violin1",
         writtenDuration: "8",
       })
     );
@@ -62,6 +64,7 @@ describe("notation layout — tránh chồng nốt", () => {
         duration: 0.5,
         velocity: 80,
         time: i * 0.5,
+        instrument: "violin1",
         writtenDuration: "8",
       })
     );
@@ -73,28 +76,32 @@ describe("notation layout — tránh chồng nốt", () => {
             duration: n.duration,
             velocity: n.velocity,
             time: n.time,
-            writtenDuration: "8",
+            instrument: "violin1",
+        writtenDuration: "8",
           }),
           createNote({
             pitch: "G4",
             duration: n.duration,
             velocity: n.velocity,
             time: n.time,
-            writtenDuration: "8",
+            instrument: "violin1",
+        writtenDuration: "8",
           }),
           createNote({
             pitch: "C4",
             duration: n.duration,
             velocity: n.velocity,
             time: n.time,
-            writtenDuration: "8",
+            instrument: "violin1",
+        writtenDuration: "8",
           }),
           createNote({
             pitch: "G3",
             duration: n.duration,
             velocity: n.velocity,
             time: n.time,
-            writtenDuration: "8",
+            instrument: "violin1",
+        writtenDuration: "8",
           }),
         ]),
         woodwinds: [],

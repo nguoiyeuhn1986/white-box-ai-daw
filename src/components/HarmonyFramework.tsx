@@ -302,14 +302,12 @@ export function HarmonyFramework() {
                           ? "border-[#333] bg-[#1a1a1a] text-[#eee] hover:border-[#444]"
                           : "border-[#2a2a2a] bg-[#141414] text-[#555] hover:border-[#333]"
                   }`}
-                  style={
-                    selected
+                  style={{
+                    ...(selected
                       ? { borderColor: ACCENT.warning, color: "#eee" }
                       : point?.isWeak
                         ? { borderColor: "#333", color: ACCENT.warning }
-                        : undefined
-                  }
-                  style={{
+                        : {}),
                     width: TIMELINE_MEASURE_WIDTH,
                     height: 44,
                     marginRight: 2,

@@ -58,13 +58,7 @@ function countNodesByType(root: ProjectNode, type: ProjectNode["type"]): number 
 }
 
 function countThemeSections(root: ProjectNode): number {
-  let count = 0;
-  const walk = (node: ProjectNode) => {
-    if (node.type === "section" && /theme/i.test(node.name)) count++;
-    for (const child of node.children) walk(child);
-  };
-  walk(root);
-  return count;
+  return countNodesByType(root, "theme");
 }
 
 export function formatScoreDuration(beats: number, timeSignature: string): string {
@@ -547,7 +541,7 @@ export function buildSymphonyDashboard(
     projectName,
     movementCount: countNodesByType(input.projectTree, "movement"),
     motifCount:
-      countNodesByType(input.projectTree, "phrase") +
+      countNodesByType(input.projectTree, "motif") +
       libraryMotifs +
       scoreMotif,
     phraseCount:

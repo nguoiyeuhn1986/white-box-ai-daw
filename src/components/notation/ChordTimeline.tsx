@@ -57,7 +57,7 @@ export function ChordTimeline({
           : null;
       const prevChord =
         m > 0
-          ? resolveMeasureChord(m - 1, measureChords, prevDerived) || null
+          ? resolveMeasureChord(m - 1, measureChords, prevDerived ?? "") || null
           : null;
 
       return buildChordTimelineCardMeta(m, chord, prevChord, homeKey, mode);

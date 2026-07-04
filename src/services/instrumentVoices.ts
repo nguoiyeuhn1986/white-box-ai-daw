@@ -193,7 +193,7 @@ export async function createOrchestraPlayback(
   const loaded = await loadSoundFonts(Tone, [...soundFontNames]);
   const connected = new Set<SoundFontName>();
   const synthFallback = {} as Record<TrackFamily, FamilyVoice | null>;
-  let usesSamples = loaded.size > 0;
+  const usesSamples = loaded.size > 0;
 
   for (const [name, sampler] of loaded) {
     const family = SAMPLE_TO_FAMILY[name];

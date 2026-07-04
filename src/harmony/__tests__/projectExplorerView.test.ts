@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { findProjectNode } from "@/lib/projectExplorerTree";
 import { createDefaultProjectTree } from "@/types/projectExplorer";
 import { buildExplorerDisplayTree } from "@/lib/projectExplorerView";
 import type { ThemeLibraryEntry } from "@/types/themeLibrary";
@@ -28,7 +29,7 @@ describe("projectExplorerView", () => {
     ];
 
     const display = buildExplorerDisplayTree(tree, drafts);
-    const aiFolder = display.children.find((c) => c.id === "folder-ai-drafts");
+    const aiFolder = findProjectNode(display, "folder-ai-drafts");
     expect(aiFolder?.children).toHaveLength(1);
     expect(aiFolder?.children[0]?.name).toBe("Theme A v2");
     expect(aiFolder?.children[0]?.id).toBe("draft-t1");

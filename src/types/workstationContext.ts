@@ -16,7 +16,7 @@ export interface SelectionContext {
 /** Maps selection context to inspector panel mode. */
 export interface InspectorSelectionMapping {
   contextKind: InspectorContextKind;
-  nodeType: ProjectNode["type"] | "note" | "chord";
+  nodeType: ProjectNode["type"] | "note" | "chord" | "measure" | "rest" | "range" | "track";
   nodeId: string | null;
 }
 

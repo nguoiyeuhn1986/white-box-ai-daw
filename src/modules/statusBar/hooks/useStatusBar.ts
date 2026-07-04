@@ -4,8 +4,10 @@ import { useMemo } from "react";
 import { buildStatusBarSnapshot } from "@/lib/statusBar";
 import { useMusicStore } from "@/store/useMusicStore";
 import type { StatusBarSnapshot } from "../types";
+import { useStatusBarMemory } from "./useStatusBarMemory";
 
 export function useStatusBar(): StatusBarSnapshot {
+  const memory = useStatusBarMemory();
   const activeMeasure = useMusicStore((s) => s.activeMeasure);
   const playbackPosition = useMusicStore((s) => s.playbackPosition);
   const timeSignature = useMusicStore((s) => s.timeSignature);
@@ -20,24 +22,8 @@ export function useStatusBar(): StatusBarSnapshot {
   const isGenerating = useMusicStore((s) => s.isGenerating);
   const aiPipelineRunningStage = useMusicStore((s) => s.aiPipelineRunningStage);
 
-  return useMemo(
-    () =>
-      buildStatusBarSnapshot({
-        activeMeasure,
-        playbackPosition,
-        timeSignature,
-        isPlaying,
-        activeInstrument,
-        activeTrack,
-        selectedNoteIds,
-        tracks,
-        notationSnapGrid,
-        notationZoom,
-        scoreEditMode,
-        isGenerating,
-        aiPipelineRunningStage,
-      }),
-    [
+  return useMemo(() => {
+    const snapshot = buildStatusBarSnapshot({
       activeMeasure,
       playbackPosition,
       timeSignature,
@@ -51,6 +37,27 @@ export function useStatusBar(): StatusBarSnapshot {
       scoreEditMode,
       isGenerating,
       aiPipelineRunningStage,
-    ]
-  );
+    });
+    return {
+      ...snapshot,
+      memoryGb: memory.value,
+      memoryAvailable: memory.available,
+    };
+  }, [
+    activeMeasure,
+    playbackPosition,
+    timeSignature,
+    isPlaying,
+    activeInstrument,
+    activeTrack,
+    selectedNoteIds,
+    tracks,
+    notationSnapGrid,
+    notationZoom,
+    scoreEditMode,
+    isGenerating,
+    aiPipelineRunningStage,
+    memory.value,
+    memory.available,
+  ]);
 }

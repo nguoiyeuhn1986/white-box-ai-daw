@@ -3,8 +3,8 @@ import { createNote } from "@/types/music";
 import {
   UniversalTranspositionEngine,
   VoiceLeadingAfterTranspositionEngine,
-  type HarmonizationResult,
 } from "@/harmony";
+import type { HarmonizationResult } from "@/types/music";
 
 function satbNote(pitch: string, time: number): ReturnType<typeof createNote> {
   return createNote({

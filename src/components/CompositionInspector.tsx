@@ -57,7 +57,7 @@ function parseDurationEdit(value: string): {
     return {
       writtenDuration,
       dotted,
-      duration: durationToBeats(writtenDuration, dotted),
+      duration: durationToBeats(writtenDuration) * (dotted ? 1.5 : 1),
     };
   }
   const beats = Number(trimmed);

@@ -1,5 +1,5 @@
 import { generateUnifiedAiSuggestions } from "@/lib/unifiedAiSuggestions";
-import type { Tracks } from "@/types/music";
+import type { GlobalSettings, Tracks } from "@/types/music";
 import type { ValidationIssue } from "@/types/music";
 
 export type ComposeLiveHintTone = "ok" | "warn" | "suggest";
@@ -9,6 +9,20 @@ export interface ComposeLiveHint {
   tone: ComposeLiveHintTone;
   message: string;
   actionable: boolean;
+}
+
+const DEFAULT_GLOBAL_SETTINGS: GlobalSettings = {
+  key: "C",
+  tempo: 120,
+  density: 80,
+  year: 2024,
+  style: "symphonic",
+};
+
+function normalizeGlobalSettings(
+  settings: { key: string; tempo: number }
+): GlobalSettings {
+  return { ...DEFAULT_GLOBAL_SETTINGS, ...settings };
 }
 
 const DOMINANT_BY_TONIC: Record<string, string> = {
@@ -111,7 +125,7 @@ export function buildComposeLiveHints(input: ComposeLiveHintsInput): ComposeLive
 
   const suggestions = generateUnifiedAiSuggestions({
     tracks: input.tracks,
-    globalSettings: input.globalSettings,
+    globalSettings: normalizeGlobalSettings(input.globalSettings),
     measureChords: input.measureChords,
     timeSignature: input.timeSignature,
     mixerLevels: input.mixerLevels,

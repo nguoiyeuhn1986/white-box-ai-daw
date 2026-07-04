@@ -345,7 +345,7 @@ function QualityMetricCell({
 
   return (
 
-    <WorkspaceCard className="min-w-[88px] flex-1 !p-4" title={metric.hint}>
+    <WorkspaceCard className="min-w-[88px] flex-1 !p-4">
 
       <div className="flex items-baseline justify-between gap-1">
 

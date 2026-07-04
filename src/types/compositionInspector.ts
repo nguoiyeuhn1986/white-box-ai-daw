@@ -1,5 +1,5 @@
 import type { ProjectNode } from "@/types/projectExplorer";
-import type { Tracks } from "@/types/music";
+import type { Tracks, GlobalSettings } from "@/types/music";
 import type { ScoreSelection } from "@/types/scoreSelection";
 
 export type InspectorContextKind =
@@ -83,7 +83,7 @@ export interface CompositionInspectorInput {
   activeTrack: import("@/types/music").TrackFamily;
   activeMeasure: number | null;
   tracks: Tracks;
-  globalSettings: { key: string; tempo: number };
+  globalSettings: GlobalSettings;
   measureChords: Record<number, string>;
   timeSignature: string;
   aiPrompt: string;

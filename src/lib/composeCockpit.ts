@@ -1,6 +1,7 @@
 import { evaluateWorkflow } from "@/lib/workflowProgress";
 import { buildSymphonyDashboard } from "@/lib/symphonyDashboard";
 import { findProjectNode } from "@/lib/projectExplorerTree";
+import { getSymphonyRoot } from "@/types/projectExplorer";
 import type { SymphonyDashboardInput } from "@/lib/symphonyDashboard";
 import type { WorkflowStep } from "@/types/music";
 import type { QualityMetricId } from "@/types/symphonyDashboard";
@@ -205,7 +206,7 @@ export function buildComposeCockpitSnapshot(
       slot.kind === "movement"
         ? movementLabel
         : slot.kind === "symphony"
-          ? input.projectTree.name
+          ? getSymphonyRoot(input.projectTree).name
           : slot.label;
 
     let projectNodeId: string | null = null;
