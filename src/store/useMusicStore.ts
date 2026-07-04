@@ -175,6 +175,7 @@ import {
 } from "@/lib/orchestralScore/persistence/loadSave";
 import { migrateLegacyToPersistedProject } from "@/lib/orchestralScore/migration/migrateLegacyToDocument";
 import { refreshDerivedOrchestralScoreEvents } from "@/lib/orchestralScore/sync/refreshDerivedOrchestralScoreEvents";
+import { applyCanonicalGlobalsPatch } from "@/lib/orchestralScore/sync/canonicalGlobalSettings";
 
 export const DEFAULT_VISIBLE_INSTRUMENTS = [
   "Violin",
@@ -378,8 +379,9 @@ export interface MusicStore {
   hydrateThemeLibrary: () => void;
   setHarmonySystemId: (id: HarmonySystemId) => void;
   /** H7 — transpose toàn score sang key mới. */
+  /** Score-wide transposition: updates written content and measure-0 key signature event. */
   changeScoreKey: (newKey: string) => void;
-  /** H8 + H9 — modulation có kế hoạch + sửa voice leading. */
+  /** Score-wide modulation: transposes written content and records measure-0 key signature event. */
   modulateScoreTo: (newKey: string) => void;
   applyHarmonicRecommendation: (rec: HarmonicRecommendation) => void;
   regenerateWeakTensionSections: () => void;
@@ -677,11 +679,23 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   setTieEnabled: (enabled) => set({ tieEnabled: enabled }),
   setArticulationAccent: (enabled) => set({ articulationAccent: enabled }),
   setArticulationStaccato: (enabled) => set({ articulationStaccato: enabled }),
-  setTempoWord: (word) =>
-    set({
-      tempoWord: word,
-      globalSettings: { ...get().globalSettings, tempo: TEMPO_WORD_BPM[word] },
-    }),
+  setTempoWord: (word) => {
+    const bpm = TEMPO_WORD_BPM[word];
+    set((state) => {
+      const canonical = applyCanonicalGlobalsPatch(
+        {
+          scoreEvents: state.scoreEvents,
+          globalSettings: state.globalSettings,
+          orchestralDocument: state.orchestralDocument,
+        },
+        { tempo: bpm, tempoText: word }
+      );
+      return {
+        tempoWord: word,
+        ...canonical,
+      };
+    });
+  },
   setShowMeasureNumbers: (show) => set({ showMeasureNumbers: show }),
   setTimeSignature: (sig) => {
     const { numerator, denominator } = parseTimeSignatureParts(sig);
@@ -1160,18 +1174,26 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
     const result = tx.changeKey(oldKey, normalizedNew, model);
     get().pushHistory();
-    set({
-      tracks: result.model.tracks,
-      measureChords: result.model.measureChords ?? state.measureChords,
-      clipboard: result.model.clipboard ?? state.clipboard,
-      globalSettings: {
-        ...state.globalSettings,
-        key: normalizedNew,
-      },
+    set((state) => {
+      const canonical = applyCanonicalGlobalsPatch(
+        {
+          scoreEvents: state.scoreEvents,
+          globalSettings: state.globalSettings,
+          orchestralDocument: state.orchestralDocument,
+        },
+        { key: normalizedNew }
+      );
+      return {
+        tracks: result.model.tracks,
+        measureChords: result.model.measureChords ?? state.measureChords,
+        clipboard: result.model.clipboard ?? state.clipboard,
+        ...canonical,
+      };
     });
     get().runValidation();
   },
 
+  /** Score-wide modulation: transposes written content and records a measure-0 key signature event. */
   modulateScoreTo: (newKey) => {
     const state = get();
     const oldKey = state.globalSettings.key;
@@ -1198,14 +1220,21 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     const withVl = vl.applyToModel(oldKey, normalizedNew, modResult.model);
 
     get().pushHistory();
-    set({
-      tracks: withVl.tracks,
-      measureChords: withVl.measureChords ?? state.measureChords,
-      clipboard: withVl.clipboard ?? state.clipboard,
-      globalSettings: {
-        ...state.globalSettings,
-        key: normalizedNew,
-      },
+    set((state) => {
+      const canonical = applyCanonicalGlobalsPatch(
+        {
+          scoreEvents: state.scoreEvents,
+          globalSettings: state.globalSettings,
+          orchestralDocument: state.orchestralDocument,
+        },
+        { key: normalizedNew }
+      );
+      return {
+        tracks: withVl.tracks,
+        measureChords: withVl.measureChords ?? state.measureChords,
+        clipboard: withVl.clipboard ?? state.clipboard,
+        ...canonical,
+      };
     });
     get().runValidation();
   },
@@ -1766,32 +1795,30 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   setGlobalSettings: (settings) =>
     set((state) => {
       const next = { ...state.globalSettings, ...settings };
-      let scoreEvents = state.scoreEvents;
-      if (settings.tempo !== undefined) {
-        scoreEvents = applyAddScoreEventCommand(scoreEvents, 0, {
-          kind: "tempo",
-          bpm: settings.tempo,
-        });
-      }
-      if (settings.key !== undefined) {
-        scoreEvents = applyAddScoreEventCommand(scoreEvents, 0, {
-          kind: "keySignature",
+      const canonical = applyCanonicalGlobalsPatch(
+        {
+          scoreEvents: state.scoreEvents,
+          globalSettings: next,
+          orchestralDocument: state.orchestralDocument,
+        },
+        {
+          tempo: settings.tempo,
           key: settings.key,
-        });
-      }
-      const legacy = legacyGlobalsFromScoreEvents(scoreEvents);
+        }
+      );
       return {
-        globalSettings: next,
-        scoreEvents,
-        timeSignature: legacy.timeSignature,
+        globalSettings: {
+          ...next,
+          tempo: canonical.globalSettings.tempo,
+          key: canonical.globalSettings.key,
+        },
+        scoreEvents: canonical.scoreEvents,
+        timeSignature: canonical.timeSignature,
         tempoWord:
           settings.tempo !== undefined
-            ? tempoWordFromBpm(settings.tempo)
+            ? tempoWordFromBpm(canonical.globalSettings.tempo)
             : state.tempoWord,
-        orchestralDocument: syncOrchestralDerivedScoreEvents(
-          state.orchestralDocument,
-          scoreEvents
-        ),
+        orchestralDocument: canonical.orchestralDocument,
       };
     }),
 
@@ -1977,21 +2004,36 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       }
 
       const { measureBeats } = parseTimeSignature(state.timeSignature);
-      set({
-        tracks: repairTracksNotation(result.tracks, measureBeats),
-        globalSettings: {
-          ...state.globalSettings,
-          key: analysis.suggestedKey,
-          tempo: analysis.suggestedTempo,
-          style: state.aiComposerSettings.style,
-          density: effectiveDensity(state.aiComposerSettings),
-        },
-        ...(result.measureChords ? { measureChords: result.measureChords } : {}),
-        aiLastExplanation: result.explanation,
-        aiLastSummary: result.summary,
-        themeLibrary,
-        selectedThemeLibraryId,
-        ...(result.suggestedStep ? { step: result.suggestedStep } : {}),
+      set((state) => {
+        const canonical = applyCanonicalGlobalsPatch(
+          {
+            scoreEvents: state.scoreEvents,
+            globalSettings: state.globalSettings,
+            orchestralDocument: state.orchestralDocument,
+          },
+          {
+            key: analysis.suggestedKey,
+            tempo: analysis.suggestedTempo,
+          }
+        );
+        return {
+          tracks: repairTracksNotation(result.tracks, measureBeats),
+          globalSettings: {
+            ...canonical.globalSettings,
+            style: state.aiComposerSettings.style,
+            density: effectiveDensity(state.aiComposerSettings),
+          },
+          scoreEvents: canonical.scoreEvents,
+          timeSignature: canonical.timeSignature,
+          tempoWord: tempoWordFromBpm(canonical.globalSettings.tempo) as TempoWord,
+          orchestralDocument: canonical.orchestralDocument,
+          ...(result.measureChords ? { measureChords: result.measureChords } : {}),
+          aiLastExplanation: result.explanation,
+          aiLastSummary: result.summary,
+          themeLibrary,
+          selectedThemeLibraryId,
+          ...(result.suggestedStep ? { step: result.suggestedStep } : {}),
+        };
       });
       get().runValidation();
       notifyGenerateComplete();
@@ -2086,20 +2128,35 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       }
 
       const { measureBeats } = parseTimeSignature(state.timeSignature);
-      set({
-        tracks: repairTracksNotation(result.tracks, measureBeats),
-        globalSettings: {
-          ...state.globalSettings,
-          key: result.key ?? state.globalSettings.key,
-          tempo: result.tempo ?? state.globalSettings.tempo,
-          density: effectiveDensity(state.aiComposerSettings),
-        },
-        ...(result.measureChords ? { measureChords: result.measureChords } : {}),
-        aiPipelineCompletedStages: completed,
-        aiLastSummary: result.summary,
-        themeLibrary,
-        selectedThemeLibraryId,
-        step: stage,
+      set((state) => {
+        const canonical = applyCanonicalGlobalsPatch(
+          {
+            scoreEvents: state.scoreEvents,
+            globalSettings: state.globalSettings,
+            orchestralDocument: state.orchestralDocument,
+          },
+          {
+            key: result.key ?? undefined,
+            tempo: result.tempo ?? undefined,
+          }
+        );
+        return {
+          tracks: repairTracksNotation(result.tracks, measureBeats),
+          globalSettings: {
+            ...canonical.globalSettings,
+            density: effectiveDensity(state.aiComposerSettings),
+          },
+          scoreEvents: canonical.scoreEvents,
+          timeSignature: canonical.timeSignature,
+          tempoWord: tempoWordFromBpm(canonical.globalSettings.tempo) as TempoWord,
+          orchestralDocument: canonical.orchestralDocument,
+          ...(result.measureChords ? { measureChords: result.measureChords } : {}),
+          aiPipelineCompletedStages: completed,
+          aiLastSummary: result.summary,
+          themeLibrary,
+          selectedThemeLibraryId,
+          step: stage,
+        };
       });
       get().runValidation();
       notifyGenerateComplete();
@@ -2147,16 +2204,28 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         key = result.key ?? key;
         tempo = result.tempo ?? tempo;
         completed.push(stage);
-        set({
-          tracks,
-          measureChords,
-          globalSettings: {
-            ...state.globalSettings,
-            key,
-            tempo,
-            density: effectiveDensity(state.aiComposerSettings),
-          },
-          aiPipelineCompletedStages: [...completed],
+        set((current) => {
+          const canonical = applyCanonicalGlobalsPatch(
+            {
+              scoreEvents: current.scoreEvents,
+              globalSettings: current.globalSettings,
+              orchestralDocument: current.orchestralDocument,
+            },
+            { key, tempo }
+          );
+          return {
+            tracks,
+            measureChords,
+            globalSettings: {
+              ...canonical.globalSettings,
+              density: effectiveDensity(state.aiComposerSettings),
+            },
+            scoreEvents: canonical.scoreEvents,
+            timeSignature: canonical.timeSignature,
+            tempoWord: tempoWordFromBpm(canonical.globalSettings.tempo) as TempoWord,
+            orchestralDocument: canonical.orchestralDocument,
+            aiPipelineCompletedStages: [...completed],
+          };
         });
       }
 
@@ -2184,20 +2253,32 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         persistThemeLibrary(themeLibrary);
       }
 
-      set({
-        tracks,
-        measureChords,
-        globalSettings: {
-          ...state.globalSettings,
-          key,
-          tempo,
-          density: effectiveDensity(state.aiComposerSettings),
-        },
-        aiPipelineCompletedStages: completed,
-        aiLastSummary: "Full AI Pipeline — Motif through Symphony",
-        themeLibrary,
-        selectedThemeLibraryId,
-        step: "EXPORT",
+      set((state) => {
+        const canonical = applyCanonicalGlobalsPatch(
+          {
+            scoreEvents: state.scoreEvents,
+            globalSettings: state.globalSettings,
+            orchestralDocument: state.orchestralDocument,
+          },
+          { key, tempo }
+        );
+        return {
+          tracks,
+          measureChords,
+          globalSettings: {
+            ...canonical.globalSettings,
+            density: effectiveDensity(state.aiComposerSettings),
+          },
+          scoreEvents: canonical.scoreEvents,
+          timeSignature: canonical.timeSignature,
+          tempoWord: tempoWordFromBpm(canonical.globalSettings.tempo) as TempoWord,
+          orchestralDocument: canonical.orchestralDocument,
+          aiPipelineCompletedStages: completed,
+          aiLastSummary: "Full AI Pipeline — Motif through Symphony",
+          themeLibrary,
+          selectedThemeLibraryId,
+          step: "EXPORT",
+        };
       });
       get().runValidation();
       notifyGenerateComplete();
@@ -2243,10 +2324,6 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           ...tracks[activeTrack].filter((n) => !modulatedIds.has(n.id)),
           ...modulated.map((n) => createNote({ ...n, track: activeTrack })),
         ],
-      },
-      globalSettings: {
-        ...globalSettings,
-        key: globalSettings.key.replace("m", "") + "m",
       },
       selectedNoteIds: [],
     });
