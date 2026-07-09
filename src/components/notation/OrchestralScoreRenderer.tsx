@@ -13,7 +13,7 @@ import { logOrchestralDiagnostic } from "@/lib/engraving/vexflow/vexflowDiagnost
 
 type OrchestralScoreRendererProps = {
   hostState: Extract<OrchestralRendererHostState, { mode: "orchestral" }>;
-  onRenderFailure?: () => void;
+  onRenderFailure?: (diagnostic?: import("@/lib/engraving/vexflow/vexflowDiagnostics").OrchestralRenderDiagnostic) => void;
 };
 
 export function OrchestralScoreRenderer({
@@ -53,10 +53,11 @@ export function OrchestralScoreRenderer({
   }, [document, measureBeats, model.staves.length, notesByStaff]);
 
   const pageCount = totalOrchestralPages(pagePlans);
+  const safePage = Math.min(page, Math.max(0, pageCount - 1));
 
   const renderPage = useCallback(() => {
     if (!containerRef.current) return;
-    const pagePlan = pagePlans[page];
+    const pagePlan = pagePlans[safePage];
     if (!pagePlan) return;
 
     const diagnostic = renderOrchestralScorePage({
@@ -74,16 +75,14 @@ export function OrchestralScoreRenderer({
     });
 
     if (diagnostic) {
-      logOrchestralDiagnostic(diagnostic);
-      onRenderFailure?.();
+      logOrchestralDiagnostic({
+        ...diagnostic,
+        eligibilityReason: diagnostic.eligibilityReason ?? diagnostic.code,
+        category: diagnostic.category,
+      });
+      onRenderFailure?.(diagnostic);
     }
-  }, [document, model, notesByStaff, onRenderFailure, page, pagePlans]);
-
-  useEffect(() => {
-    if (page >= pageCount) {
-      setPage(Math.max(0, pageCount - 1));
-    }
-  }, [page, pageCount]);
+  }, [document, model, notesByStaff, onRenderFailure, pagePlans, safePage]);
 
   useEffect(() => {
     renderPage();
@@ -103,18 +102,18 @@ export function OrchestralScoreRenderer({
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
-            disabled={page <= 0}
+            disabled={safePage <= 0}
             onClick={() => setPage((current) => Math.max(0, current - 1))}
             className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444] disabled:opacity-40"
           >
             ←
           </button>
           <span className="min-w-[2.5rem] text-center text-[10px] text-[#666]">
-            {page + 1}/{pageCount}
+            {safePage + 1}/{pageCount}
           </span>
           <button
             type="button"
-            disabled={page >= pageCount - 1}
+            disabled={safePage >= pageCount - 1}
             onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))}
             className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444] disabled:opacity-40"
           >

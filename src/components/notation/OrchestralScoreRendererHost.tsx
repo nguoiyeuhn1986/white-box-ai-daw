@@ -8,6 +8,10 @@ import {
   type OrchestralRendererHostState,
 } from "@/components/notation/orchestralRendererHostState";
 import { OrchestralScoreRenderer } from "@/components/notation/OrchestralScoreRenderer";
+import {
+  createOrchestralDiagnostic,
+  logOrchestralDiagnostic,
+} from "@/lib/engraving/vexflow/vexflowDiagnostics";
 
 type OrchestralScoreRendererHostProps = {
   legacyFallback: ReactNode;
@@ -27,6 +31,12 @@ export function OrchestralScoreRendererHost({
         mode: "legacy",
         eligibility: { eligible: false, reason: "FEATURE_FLAG_DISABLED", details: [] },
         fallbackReason: "VEXFLOW_FORMAT_ERROR",
+        diagnostic: createOrchestralDiagnostic(
+          "FALLBACK_TO_LEGACY",
+          "Runtime VexFlow/render failure forced legacy fallback",
+          undefined,
+          { eligibilityReason: "VEXFLOW_FORMAT_ERROR", category: "vexflow" }
+        ),
       };
     }
     return resolveOrchestralRendererHostState(
@@ -43,7 +53,25 @@ export function OrchestralScoreRendererHost({
     return (
       <OrchestralScoreRenderer
         hostState={hostState}
-        onRenderFailure={() => setForceLegacy(true)}
+        onRenderFailure={(diagnostic) => {
+          if (diagnostic) {
+            logOrchestralDiagnostic(
+              createOrchestralDiagnostic(
+                "FALLBACK_TO_LEGACY",
+                `Runtime render failure → legacy (${diagnostic.code})`,
+                diagnostic.details,
+                {
+                  eligibilityReason: diagnostic.code,
+                  noteId: diagnostic.noteId,
+                  staffId: diagnostic.staffId,
+                  eventId: diagnostic.eventId,
+                  category: diagnostic.category ?? "vexflow",
+                }
+              )
+            );
+          }
+          setForceLegacy(true);
+        }}
       />
     );
   }

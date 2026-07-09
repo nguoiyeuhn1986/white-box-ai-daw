@@ -11,7 +11,11 @@ import {
 } from "@/lib/engraving/orchestralRenderModel";
 import { ORCHESTRAL_SCORE_FEATURE_FLAGS } from "@/lib/orchestralScore/featureFlags";
 import { resolveNotesForRender } from "@/lib/engraving/renderNoteResolver";
-import { logOrchestralDiagnostic } from "@/lib/engraving/vexflow/vexflowDiagnostics";
+import {
+  createOrchestralDiagnostic,
+  logOrchestralDiagnostic,
+  type OrchestralRenderDiagnostic,
+} from "@/lib/engraving/vexflow/vexflowDiagnostics";
 
 export type OrchestralRendererHostState =
   | {
@@ -25,6 +29,7 @@ export type OrchestralRendererHostState =
       mode: "legacy";
       eligibility: RenderEligibility;
       fallbackReason?: string;
+      diagnostic?: OrchestralRenderDiagnostic;
     };
 
 export function resolveOrchestralFeatureFlags(
@@ -35,6 +40,21 @@ export function resolveOrchestralFeatureFlags(
       ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer ||
       (document?.layoutSettings.useOrchestralScoreRenderer ?? false),
   };
+}
+
+function logFallback(
+  eligibilityReason: string,
+  message: string,
+  details?: string[]
+): OrchestralRenderDiagnostic {
+  const diagnostic = createOrchestralDiagnostic(
+    "FALLBACK_TO_LEGACY",
+    message,
+    details,
+    { eligibilityReason }
+  );
+  logOrchestralDiagnostic(diagnostic);
+  return diagnostic;
 }
 
 export function resolveOrchestralRendererHostState(
@@ -48,28 +68,38 @@ export function resolveOrchestralRendererHostState(
     const reason = !resolution.eligibility.eligible
       ? resolution.eligibility.reason
       : "FEATURE_FLAG_DISABLED";
-    logOrchestralDiagnostic({
-      code: "FALLBACK_TO_LEGACY",
-      message: `Falling back to legacy renderer (${reason})`,
-    });
+    const details = !resolution.eligibility.eligible
+      ? resolution.eligibility.details
+      : undefined;
+    const diagnostic = logFallback(
+      reason,
+      `Falling back to legacy renderer (${reason})`,
+      details
+    );
     return {
       mode: "legacy",
       eligibility: resolution.eligibility,
       fallbackReason: reason,
+      diagnostic,
     };
   }
 
   const built = buildOrchestralRenderModel(project, featureFlags, options);
   if (!built.ok) {
-    logOrchestralDiagnostic({
-      code: "FALLBACK_TO_LEGACY",
-      message: "Falling back to legacy renderer (render model build failed)",
-      details: !built.eligibility.eligible ? [built.eligibility.reason] : undefined,
-    });
+    const reason = !built.eligibility.eligible
+      ? built.eligibility.reason
+      : "INVALID_DOCUMENT";
+    const details = !built.eligibility.eligible ? built.eligibility.details : undefined;
+    const diagnostic = logFallback(
+      reason,
+      "Falling back to legacy renderer (render model build failed)",
+      details
+    );
     return {
       mode: "legacy",
       eligibility: built.eligibility,
-      fallbackReason: !built.eligibility.eligible ? built.eligibility.reason : undefined,
+      fallbackReason: reason,
+      diagnostic,
     };
   }
 
