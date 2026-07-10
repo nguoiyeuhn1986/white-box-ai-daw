@@ -12,13 +12,23 @@ import {
   createOrchestralDiagnostic,
   logOrchestralDiagnostic,
 } from "@/lib/engraving/vexflow/vexflowDiagnostics";
+import type { OrchestralRenderProject } from "@/lib/engraving/orchestralRenderModel";
 
 type OrchestralScoreRendererHostProps = {
   legacyFallback: ReactNode;
+  /** Optional debug/diagnostic label identifying the mount site (e.g. "scoreEditorFullScore"). */
+  context?: string;
+  /** Runtime-only renderer gate; never persisted or written to project state. */
+  runtimeOverrideEnabled?: boolean;
+  /** Ephemeral render-only project view used by development visual QA. */
+  runtimeProjectOverride?: OrchestralRenderProject;
 };
 
 export function OrchestralScoreRendererHost({
   legacyFallback,
+  context,
+  runtimeOverrideEnabled = false,
+  runtimeProjectOverride,
 }: OrchestralScoreRendererHostProps) {
   const tracks = useMusicStore((state) => state.tracks);
   const orchestralDocument = useMusicStore((state) => state.orchestralDocument);
@@ -39,15 +49,25 @@ export function OrchestralScoreRendererHost({
         ),
       };
     }
-    return resolveOrchestralRendererHostState(
-      {
+    const project =
+      runtimeProjectOverride ?? {
         orchestralDocument,
         tracks,
         integrityFlags: integrityFlags ?? emptyIntegrityFlags(),
-      },
-      { mode: "fullScore", pitchDisplay: "concert" }
+      };
+    return resolveOrchestralRendererHostState(
+      project,
+      { mode: "fullScore", pitchDisplay: "concert" },
+      runtimeOverrideEnabled
     );
-  }, [forceLegacy, integrityFlags, orchestralDocument, tracks]);
+  }, [
+    forceLegacy,
+    integrityFlags,
+    orchestralDocument,
+    runtimeOverrideEnabled,
+    runtimeProjectOverride,
+    tracks,
+  ]);
 
   if (hostState.mode === "orchestral") {
     return (
@@ -58,7 +78,7 @@ export function OrchestralScoreRendererHost({
             logOrchestralDiagnostic(
               createOrchestralDiagnostic(
                 "FALLBACK_TO_LEGACY",
-                `Runtime render failure → legacy (${diagnostic.code})`,
+                `Runtime render failure → legacy (${diagnostic.code})${context ? ` [${context}]` : ""}`,
                 diagnostic.details,
                 {
                   eligibilityReason: diagnostic.code,

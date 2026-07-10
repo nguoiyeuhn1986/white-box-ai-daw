@@ -4,7 +4,8 @@ export type OrchestralRenderDiagnosticCode =
   | "UNSUPPORTED_NOTE_DURATION"
   | "UNSUPPORTED_PITCH_DISPLAY"
   | "VEXFLOW_FORMAT_ERROR"
-  | "FALLBACK_TO_LEGACY";
+  | "FALLBACK_TO_LEGACY"
+  | "ORCHESTRAL_RENDERER_NOT_ACTIVE_IN_SCORE_EDITOR";
 
 export type OrchestralFallbackCategory = "data" | "layout" | "vexflow" | "feature";
 
@@ -33,7 +34,7 @@ export function categorizeOrchestralDiagnostic(
   ) {
     return "data";
   }
-  if (code === "FALLBACK_TO_LEGACY") {
+  if (code === "FALLBACK_TO_LEGACY" || code === "ORCHESTRAL_RENDERER_NOT_ACTIVE_IN_SCORE_EDITOR") {
     if (
       eligibilityReason === "FEATURE_FLAG_DISABLED" ||
       eligibilityReason === "FEATURE_FLAG_OFF"

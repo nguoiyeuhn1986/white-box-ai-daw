@@ -1,7 +1,7 @@
 "use client";
 
 import { NotationToolbar } from "./NotationToolbar";
-import { NotationScore } from "./NotationScore";
+import { ScoreEditorRendererBoundary } from "./ScoreEditorRendererBoundary";
 import { ScoreEditorHeader } from "./ScoreEditorHeader";
 import { ScoreHarmonySuggestions } from "./ScoreHarmonySuggestions";
 import { useScoreSubPanelVisible } from "@/hooks/useWorkspaceMenuPanel";
@@ -26,7 +26,7 @@ export function NotationEditor() {
       <NotationToolbar />
       {showAiSuggestions && <ScoreHarmonySuggestions />}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <NotationScore focusScore={focusScore} />
+        <ScoreEditorRendererBoundary focusScore={focusScore} />
       </div>
     </div>
   );

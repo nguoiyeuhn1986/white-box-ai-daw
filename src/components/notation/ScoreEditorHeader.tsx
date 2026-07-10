@@ -149,8 +149,9 @@ export function ScoreEditorHeader() {
         projectTree,
         selectedProjectNodeId,
         activeInstrument,
+        layoutMode,
       }),
-    [projectTree, selectedProjectNodeId, activeInstrument]
+    [projectTree, selectedProjectNodeId, activeInstrument, layoutMode]
   );
 
   const modeLabel = SCORE_EDIT_MODE_LABELS[scoreEditMode];

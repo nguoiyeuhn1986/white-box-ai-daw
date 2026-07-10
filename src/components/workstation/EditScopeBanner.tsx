@@ -4,12 +4,20 @@ import { useMemo } from "react";
 import { resolveEditScope } from "@/lib/workstation/editScope";
 import { ACCENT } from "@/lib/designTokens";
 import { useMusicStore } from "@/store/useMusicStore";
+import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 
+/**
+ * Top workstation scope/breadcrumb. Must stay in sync with the Score Editor
+ * header (`ScoreEditorHeader.tsx`): both call the same `resolveEditScope()`
+ * formatter and pass the same `layoutMode`, so Full Score vs. Current Part
+ * summaries never diverge.
+ */
 export function EditScopeBanner() {
   const projectTree = useMusicStore((s) => s.projectTree);
   const selectedProjectNodeId = useMusicStore((s) => s.selectedProjectNodeId);
   const activeInstrument = useMusicStore((s) => s.activeInstrument);
   const jumpToMeasure = useMusicStore((s) => s.jumpToMeasure);
+  const { layoutMode } = useScoreEditorView();
 
   const scope = useMemo(
     () =>
@@ -17,8 +25,9 @@ export function EditScopeBanner() {
         projectTree,
         selectedProjectNodeId,
         activeInstrument,
+        layoutMode,
       }),
-    [projectTree, selectedProjectNodeId, activeInstrument]
+    [projectTree, selectedProjectNodeId, activeInstrument, layoutMode]
   );
 
   return (

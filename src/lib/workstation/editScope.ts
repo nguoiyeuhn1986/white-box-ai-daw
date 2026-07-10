@@ -48,10 +48,30 @@ export interface EditScopeInput {
   selectedProjectNodeId: string | null;
   activeInstrument: string;
   totalMeasures?: number;
+  /**
+   * Score Editor layout mode ("full" = Full Score, "part" = Current Part).
+   * Defaults to "part" (Current Part) when omitted. This default is
+   * intentional for legacy/no-layout-context callers; any caller that has
+   * access to the Score Editor view state (`useScoreEditorView().layoutMode`)
+   * must pass it explicitly.
+   */
+  layoutMode?: "full" | "part";
 }
 
+/**
+ * Single shared formatter for every visible scope summary in the app
+ * (Score Editor header, top workstation scope banner, etc.). Do not
+ * duplicate this string formatting elsewhere — always call this function
+ * and pass the current `layoutMode` so Full Score vs. Current Part summaries
+ * stay consistent everywhere they are shown:
+ *
+ * - Full Score:   "<node> · Full Score · <measures>"
+ * - Current Part: "<node> · <measures> · <part label>"
+ */
 export function resolveEditScope(input: EditScopeInput): EditScope {
   const { projectTree, selectedProjectNodeId, activeInstrument } = input;
+  const layoutMode = input.layoutMode ?? "part";
+  const isFullScore = layoutMode === "full";
 
   const inst = getOrchestraInstrument(activeInstrument);
   const partLabel = inst?.label ?? activeInstrument;
@@ -61,7 +81,7 @@ export function resolveEditScope(input: EditScopeInput): EditScope {
       ...EMPTY_EDIT_SCOPE,
       activePartId: activeInstrument,
       activePartLabel: partLabel,
-      summary: `Full score · ${partLabel}`,
+      summary: isFullScore ? "Full score" : `Full score · ${partLabel}`,
     };
   }
 
@@ -71,7 +91,7 @@ export function resolveEditScope(input: EditScopeInput): EditScope {
       ...EMPTY_EDIT_SCOPE,
       activePartId: activeInstrument,
       activePartLabel: partLabel,
-      summary: `Full score · ${partLabel}`,
+      summary: isFullScore ? "Full score" : `Full score · ${partLabel}`,
     };
   }
 
@@ -90,6 +110,8 @@ export function resolveEditScope(input: EditScopeInput): EditScope {
     measureEnd,
     activePartId: activeInstrument,
     activePartLabel: partLabel,
-    summary: `${node.name} · ${measureSummary} · ${partLabel}`,
+    summary: isFullScore
+      ? `${node.name} · Full Score · ${measureSummary}`
+      : `${node.name} · ${measureSummary} · ${partLabel}`,
   };
 }

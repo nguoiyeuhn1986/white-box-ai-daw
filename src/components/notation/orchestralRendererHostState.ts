@@ -33,10 +33,12 @@ export type OrchestralRendererHostState =
     };
 
 export function resolveOrchestralFeatureFlags(
-  document?: OrchestralScoreDocument | null
+  document?: OrchestralScoreDocument | null,
+  runtimeOverrideEnabled = false
 ): { useOrchestralScoreRenderer: boolean } {
   return {
     useOrchestralScoreRenderer:
+      runtimeOverrideEnabled ||
       ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer ||
       (document?.layoutSettings.useOrchestralScoreRenderer ?? false),
   };
@@ -59,9 +61,13 @@ function logFallback(
 
 export function resolveOrchestralRendererHostState(
   project: OrchestralRenderProject,
-  options: OrchestralRenderOptions = { mode: "fullScore", pitchDisplay: "concert" }
+  options: OrchestralRenderOptions = { mode: "fullScore", pitchDisplay: "concert" },
+  runtimeOverrideEnabled = false
 ): OrchestralRendererHostState {
-  const featureFlags = resolveOrchestralFeatureFlags(project.orchestralDocument);
+  const featureFlags = resolveOrchestralFeatureFlags(
+    project.orchestralDocument,
+    runtimeOverrideEnabled
+  );
   const resolution = resolveScoreRendererMode(project, featureFlags, options);
 
   if (resolution.mode !== "orchestral" || !resolution.eligibility.eligible) {
