@@ -11,8 +11,18 @@ describe("Phase 2E.2 — virtualized continuous surface wiring", () => {
       "utf8"
     );
     expect(renderer).toContain("VirtualizedContinuousScoreSurface");
-    expect(renderer).toContain('data-orchestral-surface="page"');
+    expect(renderer).toContain("IncrementalPageScoreSurface");
     expect(renderer).not.toContain("renderOrchestralContinuousScore");
+    expect(renderer).not.toContain("renderOrchestralScorePage");
+
+    const pageSurface = readFileSync(
+      join(
+        process.cwd(),
+        "src/components/notation/IncrementalPageScoreSurface.tsx"
+      ),
+      "utf8"
+    );
+    expect(pageSurface).toContain('data-orchestral-surface="page"');
   });
 
   it("per-system Continuous draw helper applies an isolated artifact", () => {

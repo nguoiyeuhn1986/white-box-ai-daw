@@ -170,6 +170,10 @@ export function resolveOrchestralTimeSignature(
   return "4/4";
 }
 
+/**
+ * @deprecated Phase 2E.6 — live Page View uses IncrementalPageScoreSurface
+ * with shared system artifacts. Kept for smoke/fixture helpers.
+ */
 export function renderOrchestralScorePage(input: {
   pagePlan: OrchestralPagePlan;
   model: OrchestralRenderModel;

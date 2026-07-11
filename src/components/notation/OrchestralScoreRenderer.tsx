@@ -12,10 +12,11 @@ import {
 import type { OrchestralRendererHostState } from "@/components/notation/orchestralRendererHostState";
 import {
   collectAllRenderNotes,
-  renderOrchestralScorePage,
   totalOrchestralPages,
 } from "@/lib/engraving/vexflow/vexflowPageRenderer";
 import { VirtualizedContinuousScoreSurface } from "@/components/notation/VirtualizedContinuousScoreSurface";
+import { IncrementalPageScoreSurface } from "@/components/notation/IncrementalPageScoreSurface";
+import { getSharedOrchestralSystemRenderCache } from "@/lib/engraving/sharedSystemRenderCache";
 import { parseTimeSignature } from "@/lib/notationUtils";
 import {
   createOrchestralDiagnostic,
@@ -89,9 +90,9 @@ export function OrchestralScoreRenderer({
   onRenderFailure,
   onViewStateChange,
 }: OrchestralScoreRendererProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const sharedSystemCacheRef = useRef(getSharedOrchestralSystemRenderCache());
   const spaceHeldRef = useRef(false);
   const panRef = useRef<{
     active: boolean;
@@ -369,60 +370,6 @@ export function OrchestralScoreRenderer({
       clientHeight: node.clientHeight,
     });
   }, []);
-
-  const renderScore = useCallback(() => {
-    if (!containerRef.current) return;
-    // Continuous View is virtualized (per-system SVG slots) — not drawn here.
-    if (resolvedMode === "continuous") return;
-
-    const pagePlan = engravedPageToOrchestralPagePlan(pagePlans[safePage]!);
-    if (!pagePlan) return;
-    const diagnostic = renderOrchestralScorePage({
-      pagePlan,
-      model,
-      groups: document.groups,
-      notesByStaff,
-      container: containerRef.current,
-      documentMeasures: document.timeline.measures,
-      systemSpacing: ORCHESTRAL_SYSTEM_GAP,
-      pageMargins: document.layoutSettings.pageMargins,
-      title: document.title,
-      composer: document.composer,
-      onMeta: (meta) => {
-        setPageContentHeight(meta.pageHeight);
-        requestAnimationFrame(refreshScrollMetrics);
-      },
-    });
-    if (diagnostic) {
-      logOrchestralDiagnostic({
-        ...diagnostic,
-        eligibilityReason: diagnostic.eligibilityReason ?? diagnostic.code,
-        category: diagnostic.category,
-        requestedViewMode: viewState.requestedMode,
-        resolvedViewMode: "page",
-        pageIndex: safePage,
-        pageCount,
-        renderRevision: model.revision,
-      });
-      onRenderFailure?.(diagnostic);
-    }
-  }, [
-    document,
-    model,
-    notesByStaff,
-    onRenderFailure,
-    pageCount,
-    pagePlans,
-    refreshScrollMetrics,
-    resolvedMode,
-    safePage,
-    viewState.requestedMode,
-  ]);
-
-  useEffect(() => {
-    if (resolvedMode === "continuous") return;
-    renderScore();
-  }, [renderScore, resolvedMode, zoom, scaledWidth, scaledHeight]);
 
   useEffect(() => {
     onViewStateChange?.({
@@ -907,10 +854,35 @@ export function OrchestralScoreRenderer({
             }}
           >
             {resolvedMode === "page" ? (
-              <div
-                ref={containerRef}
-                data-orchestral-surface="page"
-                style={{ width: unscaledWidth, height: unscaledHeight }}
+              <IncrementalPageScoreSurface
+                pagePlans={pagePlans}
+                pageIndex={safePage}
+                model={model}
+                notesByStaff={notesByStaff}
+                documentMeasures={document.timeline.measures}
+                pageMargins={document.layoutSettings.pageMargins}
+                title={document.title}
+                composer={document.composer}
+                renderRevision={model.revision}
+                systemCache={sharedSystemCacheRef.current}
+                onPageHeightChange={(height) => {
+                  setPageContentHeight(height);
+                  requestAnimationFrame(refreshScrollMetrics);
+                }}
+                onDiagnostic={(diagnostic) => {
+                  logOrchestralDiagnostic({
+                    ...diagnostic,
+                    eligibilityReason:
+                      diagnostic.eligibilityReason ?? diagnostic.code,
+                    category: diagnostic.category,
+                    requestedViewMode: viewState.requestedMode,
+                    resolvedViewMode: "page",
+                    pageIndex: safePage,
+                    pageCount,
+                    renderRevision: model.revision,
+                  });
+                  onRenderFailure?.(diagnostic);
+                }}
               />
             ) : (
               <VirtualizedContinuousScoreSurface
@@ -925,13 +897,14 @@ export function OrchestralScoreRenderer({
                 zoom={zoom}
                 viewportRef={viewportRef}
                 renderRevision={model.revision}
+                systemCache={sharedSystemCacheRef.current}
                 onVisibleSystemChange={setSystemIndex}
                 onScrollMetrics={refreshScrollMetrics}
                 onDiagnostic={(diagnostic) => {
                   logOrchestralDiagnostic({
                     ...diagnostic,
                     requestedViewMode: "continuous",
-                    resolvedViewMode: "page",
+                    resolvedViewMode: "continuous",
                     renderRevision: model.revision,
                   });
                   setContinuousFailed(true);

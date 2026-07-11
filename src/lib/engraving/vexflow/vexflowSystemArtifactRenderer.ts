@@ -30,6 +30,8 @@ export type RenderOrchestralSystemArtifactInput = {
   layoutWidth: number;
   pageMargins?: Partial<PageMargins>;
   timeSignature?: string;
+  /** When set, overrides engraved.isFirstSystemInScore for page-column modifiers. */
+  isFirstSystemOnPage?: boolean;
 };
 
 function emptyArtifact(
@@ -115,7 +117,8 @@ export function renderOrchestralSystemArtifact(
     const plan: OrchestralSystemPlan = {
       systemIndex: input.engraved.systemIndex,
       measureIndices: input.engraved.measureIndices,
-      isFirstSystemOnPage: input.engraved.isFirstSystemInScore,
+      isFirstSystemOnPage:
+        input.isFirstSystemOnPage ?? input.engraved.isFirstSystemInScore,
       isFirstSystemInScore: input.engraved.isFirstSystemInScore,
     };
     const result = renderOrchestralSystem({

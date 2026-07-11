@@ -25,6 +25,7 @@ import {
 } from "@/lib/engraving/virtualSystemWindow";
 import type { VirtualSystemWindow } from "@/lib/engraving/virtualizationTypes";
 import { SystemRenderCache } from "@/lib/engraving/systemRenderCache";
+import { getSharedOrchestralSystemRenderCache } from "@/lib/engraving/sharedSystemRenderCache";
 import {
   applySystemCacheInvalidationPlan,
   buildScoreRenderEpoch,
@@ -57,6 +58,8 @@ export type VirtualizedContinuousScoreSurfaceProps = {
   viewportRef: RefObject<HTMLDivElement | null>;
   /** Engraving invalidation key (e.g. model.revision). */
   renderRevision: string;
+  /** Shared with Page View when provided; otherwise a local cache is used. */
+  systemCache?: SystemRenderCache;
   overscan?: number;
   onDiagnostic?: (diagnostic: OrchestralRenderDiagnostic) => void;
   onPaintComplete?: () => void;
@@ -81,6 +84,7 @@ export function VirtualizedContinuousScoreSurface({
   zoom,
   viewportRef,
   renderRevision,
+  systemCache,
   overscan = DEFAULT_SYSTEM_OVERSCAN,
   onDiagnostic,
   onPaintComplete,
@@ -102,8 +106,12 @@ export function VirtualizedContinuousScoreSurface({
   const cacheRef = useRef<SystemRenderCache | null>(null);
   const generationRef = useRef<RenderGenerationClock | null>(null);
   const epochRef = useRef<ScoreRenderEpoch | null>(null);
-  if (!cacheRef.current) cacheRef.current = new SystemRenderCache();
+  if (!cacheRef.current) {
+    cacheRef.current =
+      systemCache ?? getSharedOrchestralSystemRenderCache();
+  }
   if (!generationRef.current) generationRef.current = new RenderGenerationClock();
+  const cache = systemCache ?? cacheRef.current;
 
   const plansById = useMemo(() => {
     const map = new Map<string, EngravedSystemPlan>();
@@ -223,14 +231,15 @@ export function VirtualizedContinuousScoreSurface({
   // Engrave mounted slots via artifact cache + generation-stale discard.
   // Zoom is intentionally omitted: CSS zoom must reuse cached SVG artifacts.
   useLayoutEffect(() => {
-    const cache = cacheRef.current!;
     const clock = generationRef.current!;
     const pass = clock.beginPass();
 
-    const nextEpoch = { ...fingerprintsById.epoch, zoom };
-    const plan = planSystemCacheInvalidation(epochRef.current, nextEpoch);
+    const plan = planSystemCacheInvalidation(
+      epochRef.current,
+      { ...fingerprintsById.epoch, zoom }
+    );
     applySystemCacheInvalidationPlan(cache, plan);
-    epochRef.current = nextEpoch;
+    epochRef.current = { ...fingerprintsById.epoch, zoom };
 
     let failed: OrchestralRenderDiagnostic | null = null;
     let discardedStale = false;
@@ -296,6 +305,7 @@ export function VirtualizedContinuousScoreSurface({
     if (failed) onDiagnostic?.(failed);
     else onPaintComplete?.();
   }, [
+    cache,
     documentMeasures,
     fingerprintsById,
     layout.width,
