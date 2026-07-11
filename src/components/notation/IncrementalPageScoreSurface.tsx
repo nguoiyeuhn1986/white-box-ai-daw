@@ -42,6 +42,11 @@ import {
   type OrchestralRenderDiagnostic,
 } from "@/lib/engraving/vexflow/vexflowDiagnostics";
 import { resolveOrchestralTimeSignature } from "@/lib/engraving/vexflow/vexflowPageRenderer";
+import {
+  metricsFromCacheStats,
+  type OrchestralRenderPerformanceMetrics,
+  type OrchestralRenderPerformanceTracker,
+} from "@/lib/engraving/orchestralRenderPerformance";
 
 export type IncrementalPageScoreSurfaceProps = {
   pagePlans: EngravedPagePlan[];
@@ -59,6 +64,8 @@ export type IncrementalPageScoreSurfaceProps = {
   onPageHeightChange?: (pageHeight: number) => void;
   onDiagnostic?: (diagnostic: OrchestralRenderDiagnostic) => void;
   onPaintComplete?: () => void;
+  performanceTracker?: OrchestralRenderPerformanceTracker;
+  onPerformanceSample?: (metrics: OrchestralRenderPerformanceMetrics) => void;
 };
 
 /**
@@ -80,6 +87,8 @@ export function IncrementalPageScoreSurface({
   onPageHeightChange,
   onDiagnostic,
   onPaintComplete,
+  performanceTracker,
+  onPerformanceSample,
 }: IncrementalPageScoreSurfaceProps) {
   const cache = systemCache ?? getSharedOrchestralSystemRenderCache();
   const paintClockRef = useRef<RenderGenerationClock | null>(null);
@@ -169,6 +178,8 @@ export function IncrementalPageScoreSurface({
 
     const clock = paintClockRef.current!;
     const pass = clock.beginPass();
+    const paintStarted =
+      typeof performance !== "undefined" ? performance.now() : Date.now();
 
     const plan = planSystemCacheInvalidation(epochRef.current, fingerprints);
     applySystemCacheInvalidationPlan(cache, plan);
@@ -251,7 +262,30 @@ export function IncrementalPageScoreSurface({
 
     if (failed) onDiagnostic?.(failed);
     else onPaintComplete?.();
+
+    const paintEnded =
+      typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (performanceTracker || onPerformanceSample) {
+      const durationMs = paintEnded - paintStarted;
+      const sample = performanceTracker
+        ? performanceTracker.recordPaint({
+            viewMode: "page",
+            systemCount: allSystemPlans.length,
+            mountedSystemCount: pageLayout.systems.length,
+            cacheStats: cache.getStats(),
+            durationMs,
+          })
+        : metricsFromCacheStats(cache.getStats(), {
+            viewMode: "page",
+            systemCount: allSystemPlans.length,
+            mountedSystemCount: pageLayout.systems.length,
+            lastPaintMs: durationMs,
+            paintCount: 1,
+          });
+      onPerformanceSample?.(sample);
+    }
   }, [
+    allSystemPlans.length,
     cache,
     documentMeasures,
     fingerprintById,
@@ -263,8 +297,10 @@ export function IncrementalPageScoreSurface({
     onDiagnostic,
     onPageHeightChange,
     onPaintComplete,
+    onPerformanceSample,
     pageLayout,
     pageMargins,
+    performanceTracker,
     renderRevision,
     timeSignature,
   ]);

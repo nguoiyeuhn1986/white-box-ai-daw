@@ -40,6 +40,8 @@ const ALLOWED_FIXTURES = new Set<OrchestralFixtureId>([
   "classical-orchestra",
   "grand-staff",
   "group-topology",
+  "performance-long",
+  "performance-dense",
 ]);
 
 export function resolveDevOrchestralFixtureId(

@@ -43,6 +43,11 @@ import {
   type OrchestralRenderDiagnostic,
 } from "@/lib/engraving/vexflow/vexflowDiagnostics";
 import { resolveOrchestralTimeSignature } from "@/lib/engraving/vexflow/vexflowPageRenderer";
+import type {
+  OrchestralRenderPerformanceMetrics,
+  OrchestralRenderPerformanceTracker,
+} from "@/lib/engraving/orchestralRenderPerformance";
+import { metricsFromCacheStats } from "@/lib/engraving/orchestralRenderPerformance";
 
 export type VirtualizedContinuousScoreSurfaceProps = {
   layout: ContinuousViewLayout;
@@ -65,6 +70,9 @@ export type VirtualizedContinuousScoreSurfaceProps = {
   onPaintComplete?: () => void;
   onVisibleSystemChange?: (systemIndex: number) => void;
   onScrollMetrics?: () => void;
+  /** Optional performance sampler (Phase 2E.7). */
+  performanceTracker?: OrchestralRenderPerformanceTracker;
+  onPerformanceSample?: (metrics: OrchestralRenderPerformanceMetrics) => void;
 };
 
 /**
@@ -90,6 +98,8 @@ export function VirtualizedContinuousScoreSurface({
   onPaintComplete,
   onVisibleSystemChange,
   onScrollMetrics,
+  performanceTracker,
+  onPerformanceSample,
 }: VirtualizedContinuousScoreSurfaceProps) {
   const [mountWindow, setMountWindow] = useState<VirtualSystemWindow>({
     empty: true,
@@ -233,6 +243,8 @@ export function VirtualizedContinuousScoreSurface({
   useLayoutEffect(() => {
     const clock = generationRef.current!;
     const pass = clock.beginPass();
+    const paintStarted =
+      typeof performance !== "undefined" ? performance.now() : Date.now();
 
     const plan = planSystemCacheInvalidation(
       epochRef.current,
@@ -304,17 +316,42 @@ export function VirtualizedContinuousScoreSurface({
 
     if (failed) onDiagnostic?.(failed);
     else onPaintComplete?.();
+
+    const paintEnded =
+      typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (performanceTracker || onPerformanceSample) {
+      const durationMs = paintEnded - paintStarted;
+      const sample = performanceTracker
+        ? performanceTracker.recordPaint({
+            viewMode: "continuous",
+            systemCount: layout.systems.length,
+            mountedSystemCount: mountedPlacements.length,
+            cacheStats: cache.getStats(),
+            durationMs,
+          })
+        : metricsFromCacheStats(cache.getStats(), {
+            viewMode: "continuous",
+            systemCount: layout.systems.length,
+            mountedSystemCount: mountedPlacements.length,
+            lastPaintMs: durationMs,
+            paintCount: 1,
+          });
+      onPerformanceSample?.(sample);
+    }
   }, [
     cache,
     documentMeasures,
     fingerprintsById,
+    layout.systems.length,
     layout.width,
     model,
     mountedPlacements,
     notesByStaff,
     onDiagnostic,
     onPaintComplete,
+    onPerformanceSample,
     pageMargins,
+    performanceTracker,
     plansById,
     renderRevision,
     timeSignature,

@@ -8,12 +8,18 @@ import {
   scorePosition,
 } from "@/lib/scoreEvents";
 import type { OrchestralRenderProject } from "@/lib/engraving/orchestralRenderModel";
+import {
+  buildPerformanceDenseFixture,
+  buildPerformanceLongFixture,
+} from "@/lib/engraving/fixtures/performanceScoreFixtures";
 
 export type OrchestralFixtureId =
   | "string-orchestra"
   | "classical-orchestra"
   | "grand-staff"
-  | "group-topology";
+  | "group-topology"
+  | "performance-long"
+  | "performance-dense";
 
 export type OrchestralFixtureProject = OrchestralRenderProject & {
   fixtureId: OrchestralFixtureId;
@@ -410,6 +416,8 @@ export function buildAllOrchestralFixtures(): OrchestralFixtureProject[] {
     buildClassicalOrchestraFixture(),
     buildGrandStaffFixture(),
     buildGroupTopologyFixture(),
+    buildPerformanceLongFixture(),
+    buildPerformanceDenseFixture(),
   ];
 }
 
@@ -423,5 +431,9 @@ export function getOrchestralFixture(id: OrchestralFixtureId): OrchestralFixture
       return buildGrandStaffFixture();
     case "group-topology":
       return buildGroupTopologyFixture();
+    case "performance-long":
+      return buildPerformanceLongFixture();
+    case "performance-dense":
+      return buildPerformanceDenseFixture();
   }
 }

@@ -17,6 +17,7 @@ import {
 import { VirtualizedContinuousScoreSurface } from "@/components/notation/VirtualizedContinuousScoreSurface";
 import { IncrementalPageScoreSurface } from "@/components/notation/IncrementalPageScoreSurface";
 import { getSharedOrchestralSystemRenderCache } from "@/lib/engraving/sharedSystemRenderCache";
+import { OrchestralRenderPerformanceTracker } from "@/lib/engraving/orchestralRenderPerformance";
 import { parseTimeSignature } from "@/lib/notationUtils";
 import {
   createOrchestralDiagnostic,
@@ -83,16 +84,23 @@ type OrchestralScoreRendererProps = {
     canScrollY: boolean;
     canScrollX: boolean;
   }) => void;
+  onPerformanceSample?: (
+    metrics: import("@/lib/engraving/orchestralRenderPerformance").OrchestralRenderPerformanceMetrics
+  ) => void;
+  performanceScenario?: import("@/lib/engraving/orchestralRenderPerformance").OrchestralPerfScenarioId;
 };
 
 export function OrchestralScoreRenderer({
   hostState,
   onRenderFailure,
   onViewStateChange,
+  onPerformanceSample,
+  performanceScenario = "unspecified",
 }: OrchestralScoreRendererProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const sharedSystemCacheRef = useRef(getSharedOrchestralSystemRenderCache());
+  const performanceTrackerRef = useRef(new OrchestralRenderPerformanceTracker());
   const spaceHeldRef = useRef(false);
   const panRef = useRef<{
     active: boolean;
@@ -139,6 +147,10 @@ export function OrchestralScoreRenderer({
     [continuousFailed, scrollMode]
   );
   const resolvedMode = viewState.resolvedMode;
+
+  useEffect(() => {
+    performanceTrackerRef.current.setScenario(performanceScenario);
+  }, [performanceScenario]);
 
   const timeSignature = useMemo(() => {
     const fromDoc = effectiveScoreLevelFromDocument(document)?.timeSignature;
@@ -865,6 +877,8 @@ export function OrchestralScoreRenderer({
                 composer={document.composer}
                 renderRevision={model.revision}
                 systemCache={sharedSystemCacheRef.current}
+                performanceTracker={performanceTrackerRef.current}
+                onPerformanceSample={onPerformanceSample}
                 onPageHeightChange={(height) => {
                   setPageContentHeight(height);
                   requestAnimationFrame(refreshScrollMetrics);
@@ -898,6 +912,8 @@ export function OrchestralScoreRenderer({
                 viewportRef={viewportRef}
                 renderRevision={model.revision}
                 systemCache={sharedSystemCacheRef.current}
+                performanceTracker={performanceTrackerRef.current}
+                onPerformanceSample={onPerformanceSample}
                 onVisibleSystemChange={setSystemIndex}
                 onScrollMetrics={refreshScrollMetrics}
                 onDiagnostic={(diagnostic) => {

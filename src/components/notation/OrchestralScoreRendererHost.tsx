@@ -15,6 +15,11 @@ import {
 import type { OrchestralRenderProject } from "@/lib/engraving/orchestralRenderModel";
 import type { ScoreEditorRendererDecisionMetadata } from "@/components/notation/scoreEditorRendererDecision";
 import type { OrchestralRendererContext } from "@/lib/engraving/vexflow/vexflowDiagnostics";
+import {
+  formatPerformanceBadgeLines,
+  type OrchestralPerfScenarioId,
+  type OrchestralRenderPerformanceMetrics,
+} from "@/lib/engraving/orchestralRenderPerformance";
 
 type OrchestralScoreRendererHostProps = {
   legacyFallback: ReactNode;
@@ -28,6 +33,8 @@ type OrchestralScoreRendererHostProps = {
   showDevQaBadge?: boolean;
   /** True when URL fixture replaces live score for QA rendering. */
   fixtureOverrideActive?: boolean;
+  /** Active fixture id when fixture override is on (for perf scenario). */
+  fixtureId?: string;
   decisionMetadata?: ScoreEditorRendererDecisionMetadata;
 };
 
@@ -39,6 +46,7 @@ export function OrchestralScoreRendererHost({
   rendererContext = "scoreViewer",
   showDevQaBadge = false,
   fixtureOverrideActive = false,
+  fixtureId,
   decisionMetadata,
 }: OrchestralScoreRendererHostProps) {
   const tracks = useMusicStore((state) => state.tracks);
@@ -66,6 +74,14 @@ export function OrchestralScoreRendererHost({
     canScrollY?: boolean;
     canScrollX?: boolean;
   } | null>(null);
+
+  const [perfMetrics, setPerfMetrics] =
+    useState<OrchestralRenderPerformanceMetrics | null>(null);
+
+  const performanceScenario: OrchestralPerfScenarioId =
+    fixtureId === "performance-long" || fixtureId === "performance-dense"
+      ? fixtureId
+      : "unspecified";
 
   const hostState = useMemo<OrchestralRendererHostState>(() => {
     if (forceLegacy) {
@@ -161,6 +177,13 @@ export function OrchestralScoreRendererHost({
             : `Scroll Y ${Math.round(viewMeta.scrollTop ?? 0)} / ${Math.round(viewMeta.scrollHeight ?? 0)}`}
         </div>
       ) : null}
+      {hostState.mode === "orchestral" && perfMetrics ? (
+        <div data-orchestral-perf-badge="true">
+          {formatPerformanceBadgeLines(perfMetrics).map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+        </div>
+      ) : null}
     </div>
   ) : null;
 
@@ -174,6 +197,8 @@ export function OrchestralScoreRendererHost({
         <OrchestralScoreRenderer
           hostState={hostState}
           onViewStateChange={setViewMeta}
+          performanceScenario={performanceScenario}
+          onPerformanceSample={setPerfMetrics}
           onRenderFailure={(diagnostic) => {
             if (diagnostic) {
               logOrchestralDiagnostic(

@@ -144,6 +144,7 @@ export function ScoreEditorRendererBoundary({
           runtimeProjectOverride={runtimeProject}
           showDevQaBadge={devOrchestralRendererOverride}
           fixtureOverrideActive={Boolean(fixtureId)}
+          fixtureId={fixtureId}
           decisionMetadata={decision.metadata}
         />
       </div>
