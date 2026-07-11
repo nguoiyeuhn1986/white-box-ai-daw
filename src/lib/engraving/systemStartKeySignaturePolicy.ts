@@ -1,4 +1,21 @@
-import type { ClefType } from "@/types/orchestralScore";
+import type { ClefType, Transposition } from "@/types/orchestralScore";
+import {
+  keySignatureFromStoreKey,
+  writtenKeyFromConcertKey,
+} from "@/lib/orchestralScore/transposition/keyConvert";
+
+/**
+ * Per-staff key-signature policy.
+ *
+ * - inherit: use the score concert key in Concert View; same in Transposed unless
+ *   a more specific policy applies.
+ * - none: never draw a key signature (timpani / unpitched percussion).
+ * - written: staff has written-key behavior when Transposed View is supported.
+ *   Does NOT mean Concert View draws the written key.
+ */
+export type KeySignaturePolicy = "inherit" | "none" | "written";
+
+export type PitchDisplayMode = "concert" | "transposed";
 
 /**
  * House style for orchestral system-start key signatures.
@@ -6,21 +23,22 @@ import type { ClefType } from "@/types/orchestralScore";
  */
 export const ORCHESTRAL_KEY_SIGNATURE_HOUSE_STYLE = {
   /**
-   * Clarinet / Horn / other transposing instruments:
-   * prefer the written (instrument) key when available.
+   * Clarinet / Horn / other transposing instruments carry a "written" policy
+   * for future Transposed View. Concert View still shows the concert key.
    */
-  transposingInstrumentsKeyPolicy: "written" as const,
+  transposingInstrumentsKeyPolicy: "written" as const satisfies KeySignaturePolicy,
   /** Timpani: clef + time, no key signature. */
   timpaniShowKeySignature: false,
   /** Snare / cymbals / other unpitched percussion: no key signature. */
   unpitchedPercussionShowKeySignature: false,
   /**
    * Pitched mallet instruments (marimba, xylophone, vibraphone, …):
-   * show key signature when notated on a pitched clef.
+   * show the concert key on a pitched clef.
    */
   pitchedMalletsShowKeySignature: true,
 } as const;
 
+/** @deprecated Prefer KeySignaturePolicy; kept for re-export compatibility. */
 export type TransposingKeySignaturePolicy =
   (typeof ORCHESTRAL_KEY_SIGNATURE_HOUSE_STYLE)["transposingInstrumentsKeyPolicy"];
 
@@ -77,8 +95,53 @@ export function isTransposingInstrumentFamilyOrId(input: {
 }
 
 /**
+ * Resolve the staff's key-signature policy (capability / house style),
+ * independent of the current pitch display mode.
+ */
+export function resolveStaffKeySignaturePolicy(input: {
+  clef?: ClefType;
+  role?: "main" | "upper" | "lower" | "percussion";
+  family?: string;
+  instrumentId?: string;
+}): KeySignaturePolicy {
+  const style = ORCHESTRAL_KEY_SIGNATURE_HOUSE_STYLE;
+  const id = input.instrumentId;
+
+  if (
+    style.pitchedMalletsShowKeySignature &&
+    isPitchedMalletInstrument(id) &&
+    input.clef !== "percussion"
+  ) {
+    return "inherit";
+  }
+
+  if (!style.timpaniShowKeySignature && isTimpaniInstrument(id)) {
+    return "none";
+  }
+
+  if (!style.unpitchedPercussionShowKeySignature && isUnpitchedPercussionInstrument(id)) {
+    return "none";
+  }
+
+  if (input.clef === "percussion") return "none";
+
+  if (
+    (input.role === "percussion" || input.family === "percussion") &&
+    !isPitchedMalletInstrument(id)
+  ) {
+    return "none";
+  }
+
+  if (isTransposingInstrumentFamilyOrId(input)) {
+    return style.transposingInstrumentsKeyPolicy;
+  }
+
+  return "inherit";
+}
+
+/**
  * Whether system-start key signatures should be omitted for this staff.
- * Page and Continuous must call the same helper.
+ * Equivalent to policy === "none". Page and Continuous share this helper.
  */
 export function shouldSuppressSystemStartKeySignature(input: {
   clef?: ClefType;
@@ -86,61 +149,62 @@ export function shouldSuppressSystemStartKeySignature(input: {
   family?: string;
   instrumentId?: string;
 }): boolean {
-  const style = ORCHESTRAL_KEY_SIGNATURE_HOUSE_STYLE;
-  const id = input.instrumentId;
-
-  // Pitched mallets: house style shows keys on pitched clefs.
-  if (
-    style.pitchedMalletsShowKeySignature &&
-    isPitchedMalletInstrument(id) &&
-    input.clef !== "percussion"
-  ) {
-    return false;
-  }
-
-  if (!style.timpaniShowKeySignature && isTimpaniInstrument(id)) {
-    return true;
-  }
-
-  if (!style.unpitchedPercussionShowKeySignature && isUnpitchedPercussionInstrument(id)) {
-    return true;
-  }
-
-  // Neutral/percussion clef without pitched-mallet override → suppress.
-  if (input.clef === "percussion") return true;
-
-  // Generic percussion role/family that is not a pitched mallet → suppress.
-  if (
-    (input.role === "percussion" || input.family === "percussion") &&
-    !isPitchedMalletInstrument(id)
-  ) {
-    return true;
-  }
-
-  return false;
+  return resolveStaffKeySignaturePolicy(input) === "none";
 }
 
 /**
- * Choose the key string drawn on a staff according to house style.
- * Clarinet/Horn use the written key when the policy is "written".
+ * Transpose a concert key string into the instrument's written key.
+ * Used only when pitchDisplayMode === "transposed" and policy === "written".
  */
-export function resolveDisplayedKeySignature(input: {
-  concertKey?: string;
-  writtenKey?: string;
-  instrumentId?: string;
-  family?: string;
-  /** Override; defaults to house style. */
-  transposingKeyPolicy?: TransposingKeySignaturePolicy;
-}): string | undefined {
-  const policy =
-    input.transposingKeyPolicy ??
-    ORCHESTRAL_KEY_SIGNATURE_HOUSE_STYLE.transposingInstrumentsKeyPolicy;
-  const isTransposing = isTransposingInstrumentFamilyOrId(input);
-
-  if (isTransposing && policy === "written") {
-    return input.writtenKey ?? input.concertKey;
+export function transposeKeySignatureForInstrument(
+  concertKey: string,
+  transposition?: Transposition | null
+): string {
+  if (!transposition || !Number.isFinite(transposition.keySignatureFifthsOffset)) {
+    return concertKey;
   }
-  return input.concertKey ?? input.writtenKey;
+  if (transposition.keySignatureFifthsOffset === 0) {
+    return concertKey;
+  }
+  const concert = keySignatureFromStoreKey(concertKey);
+  return writtenKeyFromConcertKey(concert, transposition).key;
+}
+
+export type ResolveDisplayedKeySignatureInput = {
+  concertKey?: string;
+  pitchDisplayMode: PitchDisplayMode;
+  policy: KeySignaturePolicy;
+  /** Required when policy is "written" and pitchDisplayMode is "transposed". */
+  transposition?: Transposition | null;
+};
+
+/**
+ * Resolve the key signature string that should be drawn for the current view.
+ *
+ * Concert View always returns the concert key (unless policy is "none").
+ * "written" only affects Transposed View.
+ */
+export function resolveDisplayedKeySignature(
+  input: ResolveDisplayedKeySignatureInput
+): string | undefined {
+  if (input.policy === "none") {
+    return undefined;
+  }
+
+  if (!input.concertKey) {
+    return undefined;
+  }
+
+  if (input.pitchDisplayMode === "concert") {
+    return input.concertKey;
+  }
+
+  // Future Transposed View path (resolver ready; orchestral renderer still Concert-only).
+  if (input.policy === "written") {
+    return transposeKeySignatureForInstrument(input.concertKey, input.transposition);
+  }
+
+  return input.concertKey;
 }
 
 export type SystemStartKeyDiagnosticKind =

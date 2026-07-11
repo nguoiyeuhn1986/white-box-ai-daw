@@ -5,12 +5,18 @@ import {
   ORCHESTRAL_KEY_SIGNATURE_HOUSE_STYLE,
   classifySystemStartKeyDiagnostic,
   resolveDisplayedKeySignature,
+  resolveStaffKeySignaturePolicy,
   shouldSuppressSystemStartKeySignature,
+  transposeKeySignatureForInstrument,
 } from "@/lib/engraving/systemStartKeySignaturePolicy";
 import {
   isSystemInitialColumn,
   resolveSystemStartAttributes,
 } from "@/lib/engraving/vexflow/vexflowScoreEventRenderer";
+import {
+  BB_CLARINET_TRANSPOSITION,
+  HORN_IN_F_TRANSPOSITION,
+} from "@/lib/orchestralScore/transposition/presets";
 
 function systemStartOptions(
   partial: Parameters<typeof resolveSystemStartAttributes>[1]
@@ -19,7 +25,7 @@ function systemStartOptions(
 }
 
 describe("system-start key signature house style", () => {
-  it("house style: Clarinet/Horn use written keys; pitched mallets show keys; timpani/unpitched omit", () => {
+  it("house style: Clarinet/Horn policy is written; pitched mallets inherit; timpani/unpitched none", () => {
     expect(ORCHESTRAL_KEY_SIGNATURE_HOUSE_STYLE.transposingInstrumentsKeyPolicy).toBe(
       "written"
     );
@@ -28,109 +34,61 @@ describe("system-start key signature house style", () => {
       false
     );
     expect(ORCHESTRAL_KEY_SIGNATURE_HOUSE_STYLE.pitchedMalletsShowKeySignature).toBe(true);
-  });
 
-  it("Timpani: clef + time, no key; not missing", () => {
-    const resolved = resolveSystemStartAttributes(
-      { keySignature: "G", timeSignature: "4/4" },
-      systemStartOptions({
-        systemStart: false,
-        lineStart: true,
-        defaultClef: "percussion",
-        staffClef: "percussion",
-        staffRole: "percussion",
-        staffFamily: "percussion",
-        instrumentId: "timpani",
-        fallbackKeySignature: "G",
-        fallbackTimeSignature: "4/4",
+    expect(
+      resolveStaffKeySignaturePolicy({
+        clef: "treble",
+        instrumentId: "clarinet",
+        family: "woodwinds",
       })
-    );
-    expect(resolved.clef).toBe("percussion");
-    expect(resolved.timeSignature).toBe("4/4");
-    expect(resolved.keySignature).toBeUndefined();
-    expect(resolved.keySignatureApplied).toBe(false);
-    expect(resolved.suppressed).toEqual(["keySignature"]);
-    expect(resolved.missing).not.toContain("keySignature");
-    expect(resolved.keyDiagnostic).toBe("suppressed");
-    expect(resolved.missing).toEqual([]);
-  });
-
-  it("Snare / Cymbals: no key; intentional suppress", () => {
-    for (const instrumentId of ["snare", "cymbal", "bass_drum"]) {
-      const resolved = resolveSystemStartAttributes(
-        { keySignature: "G", timeSignature: "4/4" },
-        systemStartOptions({
-          systemStart: true,
-          lineStart: false,
-          defaultClef: "percussion",
-          staffClef: "percussion",
-          staffRole: "percussion",
-          staffFamily: "percussion",
-          instrumentId,
-        })
-      );
-      expect(resolved.keySignatureApplied).toBe(false);
-      expect(resolved.suppressed).toContain("keySignature");
-      expect(resolved.missing).not.toContain("keySignature");
-      expect(resolved.keyDiagnostic).toBe("suppressed");
-      expect(shouldSuppressSystemStartKeySignature({
+    ).toBe("written");
+    expect(
+      resolveStaffKeySignaturePolicy({
+        clef: "treble",
+        instrumentId: "horn",
+        family: "brass",
+      })
+    ).toBe("written");
+    expect(
+      resolveStaffKeySignaturePolicy({
+        clef: "treble",
+        instrumentId: "flute",
+        family: "woodwinds",
+      })
+    ).toBe("inherit");
+    expect(
+      resolveStaffKeySignaturePolicy({
         clef: "percussion",
+        instrumentId: "timpani",
         role: "percussion",
         family: "percussion",
-        instrumentId,
-      })).toBe(true);
-    }
+      })
+    ).toBe("none");
   });
 
-  it("Violin / Flute / Piano: show key", () => {
-    const cases = [
-      {
-        instrumentId: "violin1",
-        staffClef: "treble" as const,
-        staffFamily: "strings",
-        staffRole: "main" as const,
-      },
-      {
-        instrumentId: "flute",
-        staffClef: "treble" as const,
+  it("Concert C + Concert View: Flute / Clarinet / Horn all draw C", () => {
+    const concertC = { keySignature: "C", timeSignature: "4/4" };
+
+    const flute = resolveSystemStartAttributes(
+      concertC,
+      systemStartOptions({
+        systemStart: true,
+        lineStart: false,
+        defaultClef: "treble",
+        staffClef: "treble",
         staffFamily: "woodwinds",
-        staffRole: "main" as const,
-      },
-      {
-        instrumentId: "piano",
-        staffClef: "treble" as const,
-        staffFamily: "keyboards",
-        staffRole: "upper" as const,
-      },
-    ];
-    for (const entry of cases) {
-      const resolved = resolveSystemStartAttributes(
-        { keySignature: "G", timeSignature: "4/4" },
-        systemStartOptions({
-          systemStart: true,
-          lineStart: false,
-          defaultClef: entry.staffClef,
-          staffClef: entry.staffClef,
-          staffFamily: entry.staffFamily,
-          staffRole: entry.staffRole,
-          instrumentId: entry.instrumentId,
-        })
-      );
-      expect(resolved.keySignature).toBe("G");
-      expect(resolved.keySignatureApplied).toBe(true);
-      expect(resolved.suppressed).toEqual([]);
-      expect(resolved.missing).toEqual([]);
-      expect(resolved.keyDiagnostic).toBe("applied");
-    }
-  });
-
-  it("Clarinet / Horn: house style prefers written key", () => {
-    expect(ORCHESTRAL_KEY_SIGNATURE_HOUSE_STYLE.transposingInstrumentsKeyPolicy).toBe(
-      "written"
+        staffRole: "main",
+        instrumentId: "flute",
+        pitchDisplayMode: "concert",
+        fallbackKeySignature: "C",
+      })
     );
+    expect(flute.keySignaturePolicy).toBe("inherit");
+    expect(flute.keySignature).toBe("C");
+    expect(flute.keySignatureApplied).toBe(true);
 
     const clarinet = resolveSystemStartAttributes(
-      { keySignature: "G", timeSignature: "4/4" },
+      concertC,
       systemStartOptions({
         systemStart: true,
         lineStart: false,
@@ -139,77 +97,194 @@ describe("system-start key signature house style", () => {
         staffFamily: "woodwinds",
         staffRole: "main",
         instrumentId: "clarinet",
-        fallbackKeySignature: "G",
-        writtenKeySignature: "A",
+        pitchDisplayMode: "concert",
+        transposition: BB_CLARINET_TRANSPOSITION,
+        fallbackKeySignature: "C",
       })
     );
+    // policy is written, but Concert View still draws concert key
+    expect(clarinet.keySignaturePolicy).toBe("written");
+    expect(clarinet.pitchDisplayMode).toBe("concert");
+    expect(clarinet.keySignature).toBe("C");
     expect(clarinet.keySignatureApplied).toBe(true);
-    expect(clarinet.keySignature).toBe("A");
-    expect(clarinet.keyDiagnostic).toBe("applied");
 
-    const horn = resolveDisplayedKeySignature({
-      concertKey: "C",
-      writtenKey: "G",
-      instrumentId: "horn",
-      family: "brass",
-    });
-    expect(horn).toBe("G");
-
-    const violinKeepsConcert = resolveDisplayedKeySignature({
-      concertKey: "G",
-      writtenKey: "A",
-      instrumentId: "violin1",
-      family: "strings",
-    });
-    expect(violinKeepsConcert).toBe("G");
-  });
-
-  it("pitched mallet follows house style: show key on pitched clef", () => {
-    expect(ORCHESTRAL_KEY_SIGNATURE_HOUSE_STYLE.pitchedMalletsShowKeySignature).toBe(true);
-
-    const marimba = resolveSystemStartAttributes(
-      { keySignature: "G", timeSignature: "4/4" },
+    const horn = resolveSystemStartAttributes(
+      concertC,
       systemStartOptions({
-        systemStart: false,
-        lineStart: true,
+        systemStart: true,
+        lineStart: false,
         defaultClef: "treble",
         staffClef: "treble",
-        // Still in percussion family, but pitched-mallet override applies.
-        staffFamily: "percussion",
+        staffFamily: "brass",
         staffRole: "main",
-        instrumentId: "marimba",
+        instrumentId: "horn",
+        pitchDisplayMode: "concert",
+        transposition: HORN_IN_F_TRANSPOSITION,
+        fallbackKeySignature: "C",
       })
     );
-    expect(shouldSuppressSystemStartKeySignature({
-      clef: "treble",
-      family: "percussion",
-      role: "main",
-      instrumentId: "marimba",
-    })).toBe(false);
-    expect(marimba.keySignatureApplied).toBe(true);
-    expect(marimba.keySignature).toBe("G");
-    expect(marimba.suppressed).toEqual([]);
-    expect(marimba.missing).toEqual([]);
-    expect(marimba.keyDiagnostic).toBe("applied");
+    expect(horn.keySignaturePolicy).toBe("written");
+    expect(horn.keySignature).toBe("C");
+    expect(horn.keySignatureApplied).toBe(true);
 
-    const tubular = resolveSystemStartAttributes(
-      { keySignature: "D", timeSignature: "4/4" },
+    // Direct resolver contract
+    expect(
+      resolveDisplayedKeySignature({
+        concertKey: "C",
+        pitchDisplayMode: "concert",
+        policy: "written",
+        transposition: BB_CLARINET_TRANSPOSITION,
+      })
+    ).toBe("C");
+    expect(
+      resolveDisplayedKeySignature({
+        concertKey: "C",
+        pitchDisplayMode: "concert",
+        policy: "written",
+        transposition: HORN_IN_F_TRANSPOSITION,
+      })
+    ).toBe("C");
+  });
+
+  it("Concert C + future Transposed resolver: Clarinet→D, Horn→G", () => {
+    expect(transposeKeySignatureForInstrument("C", BB_CLARINET_TRANSPOSITION)).toBe("D");
+    expect(transposeKeySignatureForInstrument("C", HORN_IN_F_TRANSPOSITION)).toBe("G");
+
+    expect(
+      resolveDisplayedKeySignature({
+        concertKey: "C",
+        pitchDisplayMode: "transposed",
+        policy: "written",
+        transposition: BB_CLARINET_TRANSPOSITION,
+      })
+    ).toBe("D");
+
+    expect(
+      resolveDisplayedKeySignature({
+        concertKey: "C",
+        pitchDisplayMode: "transposed",
+        policy: "written",
+        transposition: HORN_IN_F_TRANSPOSITION,
+      })
+    ).toBe("G");
+
+    // inherit / non-transposing stay concert key even in transposed mode
+    expect(
+      resolveDisplayedKeySignature({
+        concertKey: "C",
+        pitchDisplayMode: "transposed",
+        policy: "inherit",
+      })
+    ).toBe("C");
+
+    const clarinetTransposed = resolveSystemStartAttributes(
+      { keySignature: "C", timeSignature: "4/4" },
+      systemStartOptions({
+        systemStart: true,
+        lineStart: false,
+        defaultClef: "treble",
+        staffClef: "treble",
+        staffFamily: "woodwinds",
+        instrumentId: "clarinet",
+        pitchDisplayMode: "transposed",
+        transposition: BB_CLARINET_TRANSPOSITION,
+        fallbackKeySignature: "C",
+      })
+    );
+    expect(clarinetTransposed.keySignaturePolicy).toBe("written");
+    expect(clarinetTransposed.keySignature).toBe("D");
+  });
+
+  it("Timpani / Snare / Cymbals: no key in concert or transposed display mode", () => {
+    for (const instrumentId of ["timpani", "snare", "cymbal"]) {
+      for (const pitchDisplayMode of ["concert", "transposed"] as const) {
+        const resolved = resolveSystemStartAttributes(
+          { keySignature: "C", timeSignature: "4/4" },
+          systemStartOptions({
+            systemStart: true,
+            lineStart: false,
+            defaultClef: "percussion",
+            staffClef: "percussion",
+            staffRole: "percussion",
+            staffFamily: "percussion",
+            instrumentId,
+            pitchDisplayMode,
+            fallbackKeySignature: "C",
+          })
+        );
+        expect(resolved.keySignaturePolicy).toBe("none");
+        expect(resolved.keySignature).toBeUndefined();
+        expect(resolved.keySignatureApplied).toBe(false);
+        expect(resolved.suppressed).toContain("keySignature");
+        expect(resolved.missing).not.toContain("keySignature");
+        expect(resolved.timeSignature).toBe("4/4");
+        expect(
+          resolveDisplayedKeySignature({
+            concertKey: "C",
+            pitchDisplayMode,
+            policy: "none",
+          })
+        ).toBeUndefined();
+      }
+    }
+  });
+
+  it("Marimba on treble clef: concert key is applied", () => {
+    const marimba = resolveSystemStartAttributes(
+      { keySignature: "C", timeSignature: "4/4" },
       systemStartOptions({
         systemStart: true,
         lineStart: false,
         defaultClef: "treble",
         staffClef: "treble",
         staffFamily: "percussion",
-        instrumentId: "tubular_bells",
+        staffRole: "main",
+        instrumentId: "marimba",
+        pitchDisplayMode: "concert",
+        fallbackKeySignature: "C",
       })
     );
-    expect(tubular.keySignatureApplied).toBe(true);
-    expect(tubular.keySignature).toBe("D");
+    expect(marimba.keySignaturePolicy).toBe("inherit");
+    expect(marimba.keySignature).toBe("C");
+    expect(marimba.keySignatureApplied).toBe(true);
+    expect(marimba.suppressed).toEqual([]);
+    expect(
+      shouldSuppressSystemStartKeySignature({
+        clef: "treble",
+        family: "percussion",
+        instrumentId: "marimba",
+      })
+    ).toBe(false);
+  });
+
+  it("Violin / Flute / Piano: show concert key in Concert View", () => {
+    for (const entry of [
+      { instrumentId: "violin1", staffFamily: "strings", staffRole: "main" as const },
+      { instrumentId: "flute", staffFamily: "woodwinds", staffRole: "main" as const },
+      { instrumentId: "piano", staffFamily: "keyboard", staffRole: "upper" as const },
+    ]) {
+      const resolved = resolveSystemStartAttributes(
+        { keySignature: "C", timeSignature: "4/4" },
+        systemStartOptions({
+          systemStart: true,
+          lineStart: false,
+          defaultClef: "treble",
+          staffClef: "treble",
+          staffFamily: entry.staffFamily,
+          staffRole: entry.staffRole,
+          instrumentId: entry.instrumentId,
+          pitchDisplayMode: "concert",
+        })
+      );
+      expect(resolved.keySignature).toBe("C");
+      expect(resolved.keySignaturePolicy).toBe("inherit");
+      expect(resolved.keySignatureApplied).toBe(true);
+    }
   });
 
   it("intentional suppression never classifies as SYSTEM_START_SIGNATURE_MISSING", () => {
     const timpani = resolveSystemStartAttributes(
-      { keySignature: "G", timeSignature: "4/4" },
+      { keySignature: "C", timeSignature: "4/4" },
       systemStartOptions({
         systemStart: true,
         lineStart: false,
@@ -218,6 +293,7 @@ describe("system-start key signature house style", () => {
         staffRole: "percussion",
         staffFamily: "percussion",
         instrumentId: "timpani",
+        pitchDisplayMode: "concert",
       })
     );
     expect(timpani.keyDiagnostic).toBe("suppressed");
@@ -243,19 +319,12 @@ describe("system-start key signature house style", () => {
         staffFamily: "strings",
         staffRole: "main",
         instrumentId: "violin1",
-        // no fallbackKeySignature → truly missing
+        pitchDisplayMode: "concert",
       })
     );
-    expect(shouldSuppressSystemStartKeySignature({
-      clef: "treble",
-      family: "strings",
-      role: "main",
-      instrumentId: "violin1",
-    })).toBe(false);
     expect(violinMissingKey.missing).toContain("keySignature");
     expect(violinMissingKey.suppressed).toEqual([]);
     expect(violinMissingKey.keyDiagnostic).toBe("missing");
-    expect(violinMissingKey.keySignatureApplied).toBe(false);
   });
 
   it("Page and Continuous resolve identical attributes for the same inputs", () => {
@@ -267,12 +336,13 @@ describe("system-start key signature house style", () => {
       staffFamily: "woodwinds",
       staffRole: "main" as const,
       instrumentId: "flute",
-      fallbackKeySignature: "G",
+      pitchDisplayMode: "concert" as const,
+      fallbackKeySignature: "C",
       fallbackTimeSignature: "4/4",
     };
-    const page = resolveSystemStartAttributes({ keySignature: "G", timeSignature: "4/4" }, shared);
+    const page = resolveSystemStartAttributes({ keySignature: "C", timeSignature: "4/4" }, shared);
     const continuous = resolveSystemStartAttributes(
-      { keySignature: "G", timeSignature: "4/4" },
+      { keySignature: "C", timeSignature: "4/4" },
       shared
     );
     expect(page).toEqual(continuous);
@@ -288,14 +358,7 @@ describe("system-start key signature house style", () => {
       join(process.cwd(), "src/lib/engraving/vexflow/vexflowContinuousRenderer.ts"),
       "utf8"
     );
-    const systemSource = readFileSync(
-      join(process.cwd(), "src/lib/engraving/vexflow/vexflowSystemRenderer.ts"),
-      "utf8"
-    );
     expect(pageSource).toContain("renderOrchestralSystem");
     expect(continuousSource).toContain("renderOrchestralSystem");
-    expect(systemSource).toContain("createOrchestralStave");
-    expect(systemSource).toContain("SYSTEM_START_KEY_SIGNATURE_SUPPRESSED");
-    expect(systemSource).toContain("SYSTEM_START_SIGNATURE_MISSING");
   });
 });

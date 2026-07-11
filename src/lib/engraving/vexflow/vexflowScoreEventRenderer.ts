@@ -1,11 +1,13 @@
-import type { ClefType, MeasureId, StaffId } from "@/types/orchestralScore";
+import type { ClefType, MeasureId, StaffId, Transposition } from "@/types/orchestralScore";
 import type { ScoreEvent } from "@/types/scoreEventsScoped";
 import type { RenderScoreEvent } from "@/lib/engraving/orchestralRenderModel";
 import type { Stave } from "vexflow";
 import {
   classifySystemStartKeyDiagnostic,
   resolveDisplayedKeySignature,
+  resolveStaffKeySignaturePolicy,
   shouldSuppressSystemStartKeySignature,
+  type PitchDisplayMode,
 } from "@/lib/engraving/systemStartKeySignaturePolicy";
 
 export {
@@ -15,7 +17,11 @@ export {
   isTimpaniInstrument,
   isUnpitchedPercussionInstrument,
   resolveDisplayedKeySignature,
+  resolveStaffKeySignaturePolicy,
   shouldSuppressSystemStartKeySignature,
+  transposeKeySignatureForInstrument,
+  type KeySignaturePolicy,
+  type PitchDisplayMode,
 } from "@/lib/engraving/systemStartKeySignaturePolicy";
 
 export type EffectiveScoreEvents = {
@@ -30,15 +36,20 @@ export type SystemStartAttributeOptions = {
   systemStart: boolean;
   lineStart: boolean;
   defaultClef: ClefType;
-  /** Concert / global key used when no staff-specific written key applies. */
+  /** Concert / global key for the score. */
   fallbackKeySignature?: string;
-  /** Optional written (instrument) key for Clarinet/Horn under written house style. */
-  writtenKeySignature?: string;
   /** Used when no time event is resolved for this measure. */
   fallbackTimeSignature?: string;
   /**
+   * Current pitch display mode. Orchestral renderer is Concert-only today;
+   * Transposed is accepted so the resolver stays ready for Phase 2E+.
+   */
+  pitchDisplayMode?: PitchDisplayMode;
+  /** Instrument transposition metadata for future Transposed View key resolve. */
+  transposition?: Transposition | null;
+  /**
    * Staff identity used by the shared Page/Continuous key-signature policy.
-   * When omitted, key signatures follow the pitched-staff default (apply).
+   * When omitted, key signatures follow the pitched-staff default (inherit).
    */
   staffClef?: ClefType;
   staffRole?: "main" | "upper" | "lower" | "percussion";
@@ -59,6 +70,10 @@ export type ResolvedSystemStartAttributes = {
   suppressed: SystemStartAttributeKind[];
   /** Whether a key signature should be drawn on this staff. */
   keySignatureApplied: boolean;
+  /** Staff policy (inherit | none | written). */
+  keySignaturePolicy: ReturnType<typeof resolveStaffKeySignaturePolicy>;
+  /** Active pitch display mode used for the resolve. */
+  pitchDisplayMode: PitchDisplayMode;
   /** Diagnostic classification for key signature only. */
   keyDiagnostic: ReturnType<typeof classifySystemStartKeyDiagnostic>;
 };
@@ -78,6 +93,9 @@ export function isSystemInitialColumn(options: {
  * Resolve clef/key/time that must appear on every visible staff at system start.
  * Key may be policy-suppressed for timpani / unpitched percussion without counting
  * as SYSTEM_START_SIGNATURE_MISSING.
+ *
+ * Concert View always draws the concert key for pitched staves (including Clarinet/Horn).
+ * policy "written" only affects future Transposed View resolution.
  */
 export function resolveSystemStartAttributes(
   effective: EffectiveScoreEvents,
@@ -85,18 +103,21 @@ export function resolveSystemStartAttributes(
 ): ResolvedSystemStartAttributes {
   const restate = isSystemInitialColumn(options);
   const clef = effective.clef ?? options.defaultClef;
-  const suppressKey = shouldSuppressSystemStartKeySignature({
+  const pitchDisplayMode: PitchDisplayMode = options.pitchDisplayMode ?? "concert";
+  const staffIdentity = {
     clef: options.staffClef ?? options.defaultClef,
     role: options.staffRole,
     family: options.staffFamily,
     instrumentId: options.instrumentId,
-  });
+  };
+  const keySignaturePolicy = resolveStaffKeySignaturePolicy(staffIdentity);
+  const suppressKey = keySignaturePolicy === "none";
   const concertOrFallback = effective.keySignature ?? options.fallbackKeySignature;
   const displayedKey = resolveDisplayedKeySignature({
     concertKey: concertOrFallback,
-    writtenKey: options.writtenKeySignature,
-    instrumentId: options.instrumentId,
-    family: options.staffFamily,
+    pitchDisplayMode,
+    policy: keySignaturePolicy,
+    transposition: options.transposition,
   });
   const keySignature = suppressKey ? undefined : displayedKey;
   const timeSignature = effective.timeSignature ?? options.fallbackTimeSignature;
@@ -112,6 +133,8 @@ export function resolveSystemStartAttributes(
       missing,
       suppressed,
       keySignatureApplied: false,
+      keySignaturePolicy,
+      pitchDisplayMode,
       keyDiagnostic: "not_restating",
     };
   }
@@ -133,6 +156,8 @@ export function resolveSystemStartAttributes(
     missing,
     suppressed,
     keySignatureApplied,
+    keySignaturePolicy,
+    pitchDisplayMode,
     keyDiagnostic: classifySystemStartKeyDiagnostic({
       restate,
       suppressed: suppressKey,

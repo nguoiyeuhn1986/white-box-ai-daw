@@ -37,6 +37,8 @@ export function createOrchestralStave(input: {
     defaultClef: input.staffLayout.clef,
     fallbackKeySignature: input.fallbackKeySignature,
     fallbackTimeSignature: input.fallbackTimeSignature,
+    // Orchestral renderer remains Concert Pitch only; Transposed is resolver-ready.
+    pitchDisplayMode: "concert",
     staffClef: input.staffLayout.clef,
     staffRole: input.staffLayout.role,
     staffFamily: input.staffLayout.family,
