@@ -9,7 +9,6 @@ import { Stave } from "vexflow";
 import {
   createOrchestralStave,
   drawStaffLabel,
-  staffYPosition,
 } from "@/lib/engraving/vexflow/vexflowStaffRenderer";
 import {
   drawMeasureNotesOnStave,
@@ -28,7 +27,10 @@ import {
   createOrchestralDiagnostic,
   type OrchestralRenderDiagnostic,
 } from "@/lib/engraving/vexflow/vexflowDiagnostics";
-import { SCORE_PADDING_LEFT, STAVE_WIDTH } from "@/lib/notationUtils";
+import {
+  computeSystemVerticalLayout,
+  type PageViewGeometry,
+} from "@/lib/engraving/pageViewLayout";
 
 export type OrchestralSystemPlan = {
   systemIndex: number;
@@ -51,32 +53,49 @@ export function renderOrchestralSystem(input: {
   timeSignature: string;
   ctx: ReturnType<import("vexflow").Renderer["getContext"]>;
   yStart: number;
-  staffSpacing: number;
-  labelX: number;
-}): { height: number; diagnostic: OrchestralRenderDiagnostic | null } {
+  geometry: PageViewGeometry;
+}): {
+  height: number;
+  staffYs: number[];
+  diagnostic: OrchestralRenderDiagnostic | null;
+} {
   const connectorError = validateSystemConnectors(input.systemLayout);
   if (connectorError) {
     return {
       height: 0,
+      staffYs: [],
       diagnostic: createOrchestralDiagnostic("INVALID_GROUP_CONNECTOR", connectorError),
     };
   }
 
+  const vertical = computeSystemVerticalLayout(input.systemLayout.staves, input.yStart);
   const prepared: PreparedStaffStaves[] = [];
-  const stavesByIndex = new Map<number, Stave>();
+  const firstColumnByIndex = new Map<number, Stave>();
+  const lastColumnByIndex = new Map<number, Stave>();
+  const measureCount = input.plan.measureIndices.length;
+  const measureWidths =
+    input.geometry.measureWidths.length === measureCount
+      ? input.geometry.measureWidths
+      : Array.from(
+          { length: measureCount },
+          () => input.geometry.availableStaffWidth / Math.max(1, measureCount)
+        );
 
   for (const staffLayout of input.systemLayout.staves) {
-    const y = staffYPosition(
-      staffLayout.systemStaffIndex,
-      input.staffSpacing,
-      input.yStart
+    const y = vertical.staffYs[staffLayout.systemStaffIndex] ?? input.yStart;
+    drawStaffLabel(
+      input.ctx,
+      input.geometry.labelX,
+      y,
+      staffLayout.label,
+      input.geometry.labelColumnWidth
     );
-    drawStaffLabel(input.ctx, input.labelX, y, staffLayout.label);
 
     const staves: Stave[] = [];
-    for (let col = 0; col < input.plan.measureIndices.length; col++) {
+    let x = input.geometry.staffStartX;
+    for (let col = 0; col < measureCount; col++) {
       const measureIndex = input.plan.measureIndices[col]!;
-      const x = SCORE_PADDING_LEFT + col * STAVE_WIDTH;
+      const width = measureWidths[col] ?? input.geometry.measureWidth;
       const measureOrder = measureOrderIndex(input.documentMeasures, measureIndex);
       const effectiveEvents = resolveEffectiveScoreEventsForMeasure(
         input.renderEvents,
@@ -88,7 +107,7 @@ export function renderOrchestralSystem(input: {
       const stave = createOrchestralStave({
         x,
         y,
-        width: STAVE_WIDTH,
+        width,
         staffLayout,
         effectiveEvents,
         systemStart: input.plan.isFirstSystemInScore && col === 0,
@@ -96,7 +115,13 @@ export function renderOrchestralSystem(input: {
       });
       stave.setContext(input.ctx).draw();
       staves.push(stave);
-      stavesByIndex.set(staffLayout.systemStaffIndex, stave);
+      if (col === 0) {
+        firstColumnByIndex.set(staffLayout.systemStaffIndex, stave);
+      }
+      if (col === measureCount - 1) {
+        lastColumnByIndex.set(staffLayout.systemStaffIndex, stave);
+      }
+      x += width;
     }
     prepared.push({ staffLayout, staves });
   }
@@ -111,17 +136,17 @@ export function renderOrchestralSystem(input: {
       : undefined;
 
   for (const entry of prepared) {
-    for (const stave of entry.staves) {
-      if (alignedX !== undefined) {
+    for (let col = 0; col < entry.staves.length; col++) {
+      const stave = entry.staves[col];
+      if (!stave) continue;
+      if (col === 0 && alignedX !== undefined) {
         stave.setNoteStartX(alignedX);
       }
     }
   }
 
-  drawGroupConnectors(stavesByIndex, input.systemLayout.connectors, input.ctx);
-  drawSystemBarlines(stavesByIndex, input.systemLayout.groupBarlineSpans, input.ctx, {
-    rightBar: true,
-  });
+  drawGroupConnectors(firstColumnByIndex, input.systemLayout.connectors, input.ctx);
+  drawSystemBarlines(firstColumnByIndex, lastColumnByIndex, input.systemLayout.groupBarlineSpans, input.ctx);
 
   for (const entry of prepared) {
     for (let col = 0; col < input.plan.measureIndices.length; col++) {
@@ -140,7 +165,8 @@ export function renderOrchestralSystem(input: {
       });
       if (diagnostic) {
         return {
-          height: input.systemLayout.staves.length * input.staffSpacing,
+          height: vertical.systemHeight,
+          staffYs: vertical.staffYs,
           diagnostic,
         };
       }
@@ -148,7 +174,8 @@ export function renderOrchestralSystem(input: {
   }
 
   return {
-    height: Math.max(1, input.systemLayout.staves.length) * input.staffSpacing + 24,
+    height: vertical.systemHeight,
+    staffYs: vertical.staffYs,
     diagnostic: null,
   };
 }

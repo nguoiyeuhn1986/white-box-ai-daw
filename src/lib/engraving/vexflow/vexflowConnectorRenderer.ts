@@ -14,6 +14,7 @@ export function drawGroupConnectors(
     const top = stavesByIndex.get(connector.startSystemStaffIndex);
     const bottom = stavesByIndex.get(connector.endSystemStaffIndex);
     if (!top || !bottom) continue;
+    if (connector.startSystemStaffIndex > connector.endSystemStaffIndex) continue;
 
     const vfConnector = new StaveConnector(top, bottom);
     vfConnector.setType(
@@ -23,32 +24,37 @@ export function drawGroupConnectors(
   }
 }
 
+/**
+ * Left/group barlines use the first measure column; right barline uses the last.
+ * This keeps system brackets aligned with clefs while closing the system at staffEndX.
+ */
 export function drawSystemBarlines(
-  stavesByIndex: Map<number, Stave>,
+  firstColumnByIndex: Map<number, Stave>,
+  lastColumnByIndex: Map<number, Stave>,
   groupBarlineSpans: GroupBarlineSpan[],
-  ctx: ReturnType<import("vexflow").Renderer["getContext"]>,
-  options: { rightBar: boolean }
+  ctx: ReturnType<import("vexflow").Renderer["getContext"]>
 ): void {
-  const indices = [...stavesByIndex.keys()].sort((a, b) => a - b);
+  const indices = [...firstColumnByIndex.keys()].sort((a, b) => a - b);
   if (indices.length === 0) return;
 
-  const top = stavesByIndex.get(indices[0]!)!;
-  const bottom = stavesByIndex.get(indices[indices.length - 1]!)!;
+  const topLeft = firstColumnByIndex.get(indices[0]!)!;
+  const bottomLeft = firstColumnByIndex.get(indices[indices.length - 1]!)!;
+  const topRight = lastColumnByIndex.get(indices[0]!) ?? topLeft;
+  const bottomRight = lastColumnByIndex.get(indices[indices.length - 1]!) ?? bottomLeft;
 
-  const leftBar = new StaveConnector(top, bottom);
+  const leftBar = new StaveConnector(topLeft, bottomLeft);
   leftBar.setType(StaveConnector.type.SINGLE);
   leftBar.setContext(ctx).draw();
 
-  if (options.rightBar) {
-    const rightBar = new StaveConnector(top, bottom);
-    rightBar.setType(StaveConnector.type.SINGLE_RIGHT);
-    rightBar.setContext(ctx).draw();
-  }
+  const rightBar = new StaveConnector(topRight, bottomRight);
+  rightBar.setType(StaveConnector.type.SINGLE_RIGHT);
+  rightBar.setContext(ctx).draw();
 
   for (const span of groupBarlineSpans) {
-    const spanTop = stavesByIndex.get(span.startSystemStaffIndex);
-    const spanBottom = stavesByIndex.get(span.endSystemStaffIndex);
+    const spanTop = firstColumnByIndex.get(span.startSystemStaffIndex);
+    const spanBottom = firstColumnByIndex.get(span.endSystemStaffIndex);
     if (!spanTop || !spanBottom || spanTop === spanBottom) continue;
+    if (span.startSystemStaffIndex > span.endSystemStaffIndex) continue;
     const groupBar = new StaveConnector(spanTop, spanBottom);
     groupBar.setType(StaveConnector.type.SINGLE);
     groupBar.setContext(ctx).draw();

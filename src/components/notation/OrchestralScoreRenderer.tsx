@@ -10,6 +10,7 @@ import {
 } from "@/lib/engraving/vexflow/vexflowPageRenderer";
 import { parseTimeSignature } from "@/lib/notationUtils";
 import { logOrchestralDiagnostic } from "@/lib/engraving/vexflow/vexflowDiagnostics";
+import { ORCHESTRAL_SYSTEM_GAP } from "@/lib/engraving/pageViewLayout";
 
 type OrchestralScoreRendererProps = {
   hostState: Extract<OrchestralRendererHostState, { mode: "orchestral" }>;
@@ -47,10 +48,10 @@ export function OrchestralScoreRenderer({
       allNotes,
       measureBeats,
       staffCount: model.staves.length,
-      staffSpacing: document.layoutSettings.staffSpacing * 8,
-      systemSpacing: document.layoutSettings.systemSpacing * 4,
+      staffFamilies: model.staves.map((staff) => staff.family),
+      systemSpacing: ORCHESTRAL_SYSTEM_GAP,
     });
-  }, [document, measureBeats, model.staves.length, notesByStaff]);
+  }, [document, measureBeats, model.staves, notesByStaff]);
 
   const pageCount = totalOrchestralPages(pagePlans);
   const safePage = Math.min(page, Math.max(0, pageCount - 1));
@@ -67,8 +68,7 @@ export function OrchestralScoreRenderer({
       notesByStaff,
       container: containerRef.current,
       documentMeasures: document.timeline.measures,
-      staffSpacing: document.layoutSettings.staffSpacing * 8,
-      systemSpacing: document.layoutSettings.systemSpacing * 4,
+      systemSpacing: ORCHESTRAL_SYSTEM_GAP,
       pageMargins: document.layoutSettings.pageMargins,
       title: document.title,
       composer: document.composer,
@@ -89,7 +89,10 @@ export function OrchestralScoreRenderer({
   }, [renderPage]);
 
   return (
-    <div className="flex h-full min-h-[200px] flex-col bg-[#faf6ef]">
+    <div
+      className="flex h-full min-h-[200px] flex-col bg-[#faf6ef]"
+      data-renderer="orchestral-score-renderer"
+    >
       <div className="flex items-center justify-between gap-2 border-b border-[#e0dbd2] bg-[#f5f0e8] px-3 py-2">
         <div className="min-w-0">
           <h2 className="text-xs font-bold tracking-wide text-[#3d3830]">

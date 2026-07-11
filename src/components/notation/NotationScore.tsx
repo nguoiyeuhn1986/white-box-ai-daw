@@ -683,7 +683,10 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-[#ece8e0]">
+    <div
+      className="flex min-h-0 flex-1 flex-col bg-[#ece8e0]"
+      data-renderer="legacy-notation-score"
+    >
       {showHarmonyLane && (
         <ScoreHarmonyLane
           measureCount={measureCount}

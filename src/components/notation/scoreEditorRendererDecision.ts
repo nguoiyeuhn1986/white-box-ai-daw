@@ -6,6 +6,8 @@ import {
   createOrchestralDiagnostic,
   logOrchestralDiagnostic,
   type OrchestralRenderDiagnostic,
+  type OrchestralRendererDecisionSource,
+  type OrchestralRendererFailedGate,
 } from "@/lib/engraving/vexflow/vexflowDiagnostics";
 
 /** Canonical Score Editor scope, decoupled from the "full"/"part" UI toggle labels. */
@@ -15,9 +17,52 @@ export function scoreScopeFromLayoutMode(layoutMode: ScoreLayoutMode): ScoreEdit
   return layoutMode === "full" ? "fullScore" : "currentPart";
 }
 
+export type ScoreEditorRendererDecisionMetadata = {
+  decisionSource: OrchestralRendererDecisionSource;
+  layoutMode: ScoreEditorScope;
+  pitchMode: ScorePitchMode;
+  rendererMode: "orchestral" | "legacy";
+  eligibilityResult: string;
+  finalRenderer: "orchestral" | "legacy";
+  fallbackReason?: string;
+  failedGate?: OrchestralRendererFailedGate;
+  rendererContext: "scoreEditor";
+};
+
 export type ScoreEditorRendererDecision =
-  | { useOrchestral: true; scope: ScoreEditorScope }
-  | { useOrchestral: false; scope: ScoreEditorScope; diagnostic?: OrchestralRenderDiagnostic };
+  | {
+      useOrchestral: true;
+      scope: ScoreEditorScope;
+      metadata: ScoreEditorRendererDecisionMetadata;
+    }
+  | {
+      useOrchestral: false;
+      scope: ScoreEditorScope;
+      metadata: ScoreEditorRendererDecisionMetadata;
+      diagnostic: OrchestralRenderDiagnostic;
+    };
+
+function diagnosticForDecision(
+  code: OrchestralRenderDiagnostic["code"],
+  message: string,
+  metadata: ScoreEditorRendererDecisionMetadata,
+  details?: string[]
+): OrchestralRenderDiagnostic {
+  const diagnostic = createOrchestralDiagnostic(code, message, details, {
+    eligibilityReason: metadata.fallbackReason,
+    decisionSource: metadata.decisionSource,
+    layoutMode: metadata.layoutMode,
+    pitchMode: metadata.pitchMode,
+    rendererMode: metadata.rendererMode,
+    eligibilityResult: metadata.eligibilityResult,
+    finalRenderer: metadata.finalRenderer,
+    fallbackReason: metadata.fallbackReason,
+    rendererContext: metadata.rendererContext,
+    failedGate: metadata.failedGate,
+  });
+  logOrchestralDiagnostic(diagnostic);
+  return diagnostic;
+}
 
 /**
  * Renderer selection boundary for the Score Editor canvas.
@@ -33,29 +78,72 @@ export function resolveScoreEditorRendererDecision(input: {
   pitchMode: ScorePitchMode;
   project: OrchestralRenderProject;
   devOrchestralRendererOverride?: boolean;
+  devOverrideRequested?: boolean;
 }): ScoreEditorRendererDecision {
   const scope = scoreScopeFromLayoutMode(input.layoutMode);
+  const devOverride = input.devOrchestralRendererOverride ?? false;
+  const documentFlag =
+    input.project.orchestralDocument?.layoutSettings
+      .useOrchestralScoreRenderer ?? false;
+  const decisionSource: OrchestralRendererDecisionSource = devOverride
+    ? "devOverride"
+    : documentFlag
+      ? "documentFlag"
+      : "disabled";
 
   // Current Part always keeps the legacy NotationScore/editor — expected, not a bug.
   if (scope !== "fullScore") {
-    return { useOrchestral: false, scope };
+    const metadata: ScoreEditorRendererDecisionMetadata = {
+      decisionSource,
+      layoutMode: scope,
+      pitchMode: input.pitchMode,
+      rendererMode: "legacy",
+      eligibilityResult: "not-evaluated",
+      finalRenderer: "legacy",
+      fallbackReason: "NOT_FULL_SCORE",
+      failedGate: "NOT_FULL_SCORE",
+      rendererContext: "scoreEditor",
+    };
+    return {
+      useOrchestral: false,
+      scope,
+      metadata,
+      diagnostic: diagnosticForDecision(
+        "FALLBACK_TO_LEGACY",
+        "Score Editor Current Part uses the legacy notation renderer",
+        metadata
+      ),
+    };
   }
 
   const featureFlags = resolveOrchestralFeatureFlags(
     input.project.orchestralDocument,
-    input.devOrchestralRendererOverride ?? false
+    devOverride
   );
 
   // Phase 2C supports Concert Pitch only. Transposed is a known, expected limitation.
   if (input.pitchMode === "transposed") {
-    const diagnostic = createOrchestralDiagnostic(
-      "UNSUPPORTED_PITCH_DISPLAY",
-      "Score Editor Full Score is in Transposed pitch display; Phase 2C orchestral renderer supports Concert Pitch only",
-      undefined,
-      { eligibilityReason: "UNSUPPORTED_PITCH_DISPLAY", category: "data" }
-    );
-    logOrchestralDiagnostic(diagnostic);
-    return { useOrchestral: false, scope, diagnostic };
+    const metadata: ScoreEditorRendererDecisionMetadata = {
+      decisionSource,
+      layoutMode: scope,
+      pitchMode: input.pitchMode,
+      rendererMode: "legacy",
+      eligibilityResult: "not-evaluated",
+      finalRenderer: "legacy",
+      fallbackReason: "UNSUPPORTED_PITCH_DISPLAY",
+      failedGate: "UNSUPPORTED_PITCH_DISPLAY",
+      rendererContext: "scoreEditor",
+    };
+    return {
+      useOrchestral: false,
+      scope,
+      metadata,
+      diagnostic: diagnosticForDecision(
+        "UNSUPPORTED_PITCH_DISPLAY",
+        "Score Editor Full Score is in Transposed pitch display; Phase 2C orchestral renderer supports Concert Pitch only",
+        metadata
+      ),
+    };
   }
 
   const resolution = resolveScoreRendererMode(input.project, featureFlags, {
@@ -64,7 +152,19 @@ export function resolveScoreEditorRendererDecision(input: {
   });
 
   if (resolution.mode === "orchestral" && resolution.eligibility.eligible) {
-    return { useOrchestral: true, scope };
+    return {
+      useOrchestral: true,
+      scope,
+      metadata: {
+        decisionSource,
+        layoutMode: scope,
+        pitchMode: input.pitchMode,
+        rendererMode: resolution.mode,
+        eligibilityResult: "eligible",
+        finalRenderer: "orchestral",
+        rendererContext: "scoreEditor",
+      },
+    };
   }
 
   const reason = !resolution.eligibility.eligible
@@ -76,16 +176,39 @@ export function resolveScoreEditorRendererDecision(input: {
   // signature Phase 2C.2 fixes, kept here as a regression canary.
   const surfaceGatesMet = featureFlags.useOrchestralScoreRenderer;
 
-  const diagnostic = createOrchestralDiagnostic(
-    surfaceGatesMet
-      ? "ORCHESTRAL_RENDERER_NOT_ACTIVE_IN_SCORE_EDITOR"
-      : "FALLBACK_TO_LEGACY",
-    surfaceGatesMet
-      ? `Score Editor expected the orchestral renderer (Full Score + Concert + flag on) but the legacy renderer is still active (${reason})`
-      : `Score Editor Full Score keeps the legacy renderer (${reason})`,
-    !resolution.eligibility.eligible ? resolution.eligibility.details : undefined,
-    { eligibilityReason: reason }
-  );
-  logOrchestralDiagnostic(diagnostic);
-  return { useOrchestral: false, scope, diagnostic };
+  const failedGate: OrchestralRendererFailedGate = surfaceGatesMet
+    ? "INELIGIBLE_RENDER_MODEL"
+    : input.devOverrideRequested
+      ? "DEV_OVERRIDE_DISABLED"
+      : "FLAG_DISABLED";
+  const metadata: ScoreEditorRendererDecisionMetadata = {
+    decisionSource,
+    layoutMode: scope,
+    pitchMode: input.pitchMode,
+    rendererMode: resolution.mode,
+    eligibilityResult: resolution.eligibility.eligible
+      ? "eligible"
+      : resolution.eligibility.reason,
+    finalRenderer: "legacy",
+    fallbackReason: reason,
+    failedGate,
+    rendererContext: "scoreEditor",
+  };
+  return {
+    useOrchestral: false,
+    scope,
+    metadata,
+    diagnostic: diagnosticForDecision(
+      surfaceGatesMet
+        ? "ORCHESTRAL_RENDERER_NOT_ACTIVE_IN_SCORE_EDITOR"
+        : "FALLBACK_TO_LEGACY",
+      surfaceGatesMet
+        ? `Score Editor expected the orchestral renderer (Full Score + Concert + flag on) but the legacy renderer is still active (${reason})`
+        : `Score Editor Full Score keeps the legacy renderer (${reason})`,
+      metadata,
+      !resolution.eligibility.eligible
+        ? resolution.eligibility.details
+        : undefined
+    ),
+  };
 }

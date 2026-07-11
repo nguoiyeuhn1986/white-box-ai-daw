@@ -13,6 +13,8 @@ import {
   logOrchestralDiagnostic,
 } from "@/lib/engraving/vexflow/vexflowDiagnostics";
 import type { OrchestralRenderProject } from "@/lib/engraving/orchestralRenderModel";
+import type { ScoreEditorRendererDecisionMetadata } from "@/components/notation/scoreEditorRendererDecision";
+import type { OrchestralRendererContext } from "@/lib/engraving/vexflow/vexflowDiagnostics";
 
 type OrchestralScoreRendererHostProps = {
   legacyFallback: ReactNode;
@@ -22,6 +24,9 @@ type OrchestralScoreRendererHostProps = {
   runtimeOverrideEnabled?: boolean;
   /** Ephemeral render-only project view used by development visual QA. */
   runtimeProjectOverride?: OrchestralRenderProject;
+  rendererContext?: OrchestralRendererContext;
+  showDevQaBadge?: boolean;
+  decisionMetadata?: ScoreEditorRendererDecisionMetadata;
 };
 
 export function OrchestralScoreRendererHost({
@@ -29,6 +34,9 @@ export function OrchestralScoreRendererHost({
   context,
   runtimeOverrideEnabled = false,
   runtimeProjectOverride,
+  rendererContext = "scoreViewer",
+  showDevQaBadge = false,
+  decisionMetadata,
 }: OrchestralScoreRendererHostProps) {
   const tracks = useMusicStore((state) => state.tracks);
   const orchestralDocument = useMusicStore((state) => state.orchestralDocument);
@@ -40,12 +48,24 @@ export function OrchestralScoreRendererHost({
       return {
         mode: "legacy",
         eligibility: { eligible: false, reason: "FEATURE_FLAG_DISABLED", details: [] },
-        fallbackReason: "VEXFLOW_FORMAT_ERROR",
+        fallbackReason: "VEXFLOW_RENDER_ERROR",
         diagnostic: createOrchestralDiagnostic(
           "FALLBACK_TO_LEGACY",
           "Runtime VexFlow/render failure forced legacy fallback",
           undefined,
-          { eligibilityReason: "VEXFLOW_FORMAT_ERROR", category: "vexflow" }
+          {
+            eligibilityReason: "VEXFLOW_FORMAT_ERROR",
+            category: "vexflow",
+            decisionSource: decisionMetadata?.decisionSource,
+            layoutMode: decisionMetadata?.layoutMode,
+            pitchMode: decisionMetadata?.pitchMode,
+            rendererMode: "legacy",
+            eligibilityResult: "runtime-render-error",
+            finalRenderer: "legacy",
+            fallbackReason: "VEXFLOW_RENDER_ERROR",
+            rendererContext,
+            failedGate: "VEXFLOW_RENDER_ERROR",
+          }
         ),
       };
     }
@@ -58,7 +78,8 @@ export function OrchestralScoreRendererHost({
     return resolveOrchestralRendererHostState(
       project,
       { mode: "fullScore", pitchDisplay: "concert" },
-      runtimeOverrideEnabled
+      runtimeOverrideEnabled,
+      rendererContext
     );
   }, [
     forceLegacy,
@@ -66,37 +87,89 @@ export function OrchestralScoreRendererHost({
     orchestralDocument,
     runtimeOverrideEnabled,
     runtimeProjectOverride,
+    rendererContext,
+    decisionMetadata,
     tracks,
   ]);
 
+  const qaBadge = showDevQaBadge ? (
+    <div
+      className={`pointer-events-none absolute right-2 top-2 z-50 rounded border px-2 py-1 font-mono text-[9px] shadow ${
+        hostState.mode === "orchestral"
+          ? "border-emerald-500/70 bg-emerald-950/90 text-emerald-200"
+          : "border-amber-500/70 bg-amber-950/90 text-amber-200"
+      }`}
+      data-renderer-qa-badge={
+        hostState.mode === "orchestral" ? "active" : "fallback"
+      }
+    >
+      <div className="font-bold">
+        {hostState.mode === "orchestral"
+          ? "ORCHESTRAL RENDERER ACTIVE"
+          : "LEGACY FALLBACK"}
+      </div>
+      <div>
+        {hostState.mode === "orchestral"
+          ? "Full Score · Concert · Read-only"
+          : `reason: ${hostState.fallbackReason ?? hostState.diagnostic?.fallbackReason ?? "UNKNOWN"}`}
+      </div>
+    </div>
+  ) : null;
+
   if (hostState.mode === "orchestral") {
     return (
-      <OrchestralScoreRenderer
-        hostState={hostState}
-        onRenderFailure={(diagnostic) => {
-          if (diagnostic) {
-            logOrchestralDiagnostic(
-              createOrchestralDiagnostic(
-                "FALLBACK_TO_LEGACY",
-                `Runtime render failure → legacy (${diagnostic.code})${context ? ` [${context}]` : ""}`,
-                diagnostic.details,
-                {
-                  eligibilityReason: diagnostic.code,
-                  noteId: diagnostic.noteId,
-                  staffId: diagnostic.staffId,
-                  eventId: diagnostic.eventId,
-                  category: diagnostic.category ?? "vexflow",
-                }
-              )
-            );
-          }
-          setForceLegacy(true);
-        }}
-      />
+      <div
+        className="relative flex min-h-0 flex-1 flex-col"
+        data-renderer-host-state="orchestral"
+      >
+        {qaBadge}
+        <OrchestralScoreRenderer
+          hostState={hostState}
+          onRenderFailure={(diagnostic) => {
+            if (diagnostic) {
+              logOrchestralDiagnostic(
+                createOrchestralDiagnostic(
+                  "FALLBACK_TO_LEGACY",
+                  `Runtime render failure → legacy (${diagnostic.code})${context ? ` [${context}]` : ""}`,
+                  diagnostic.details,
+                  {
+                    eligibilityReason: diagnostic.code,
+                    noteId: diagnostic.noteId,
+                    staffId: diagnostic.staffId,
+                    eventId: diagnostic.eventId,
+                    category: diagnostic.category ?? "vexflow",
+                    decisionSource: decisionMetadata?.decisionSource,
+                    layoutMode: decisionMetadata?.layoutMode,
+                    pitchMode: decisionMetadata?.pitchMode,
+                    rendererMode: "orchestral",
+                    eligibilityResult: "eligible",
+                    finalRenderer: "legacy",
+                    fallbackReason: diagnostic.code,
+                    rendererContext,
+                    failedGate: "VEXFLOW_RENDER_ERROR",
+                  }
+                )
+              );
+            }
+            setForceLegacy(true);
+          }}
+        />
+      </div>
     );
   }
 
-  return <>{legacyFallback}</>;
+  return (
+    <div
+      className="relative flex min-h-0 flex-1 flex-col"
+      data-renderer-host-state="legacy"
+      data-renderer-host-fallback-reason={
+        hostState.fallbackReason ?? hostState.diagnostic?.fallbackReason
+      }
+    >
+      {qaBadge}
+      {legacyFallback}
+    </div>
+  );
 }
 
 export function useOrchestralRendererHostState(): OrchestralRendererHostState {

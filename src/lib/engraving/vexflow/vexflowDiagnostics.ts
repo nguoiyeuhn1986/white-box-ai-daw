@@ -5,9 +5,23 @@ export type OrchestralRenderDiagnosticCode =
   | "UNSUPPORTED_PITCH_DISPLAY"
   | "VEXFLOW_FORMAT_ERROR"
   | "FALLBACK_TO_LEGACY"
-  | "ORCHESTRAL_RENDERER_NOT_ACTIVE_IN_SCORE_EDITOR";
+  | "ORCHESTRAL_RENDERER_NOT_ACTIVE_IN_SCORE_EDITOR"
+  | "ORCHESTRAL_FULL_SCORE_MODEL_COLLAPSED_TO_ACTIVE_PART";
 
 export type OrchestralFallbackCategory = "data" | "layout" | "vexflow" | "feature";
+export type OrchestralRendererDecisionSource =
+  | "documentFlag"
+  | "devOverride"
+  | "disabled";
+export type OrchestralRendererFailedGate =
+  | "FLAG_DISABLED"
+  | "DEV_OVERRIDE_DISABLED"
+  | "NOT_FULL_SCORE"
+  | "UNSUPPORTED_PITCH_DISPLAY"
+  | "INELIGIBLE_RENDER_MODEL"
+  | "VEXFLOW_RENDER_ERROR"
+  | "ORCHESTRAL_RENDERER_NOT_ACTIVE_IN_SCORE_EDITOR";
+export type OrchestralRendererContext = "scoreEditor" | "scoreViewer";
 
 export type OrchestralRenderDiagnostic = {
   code: OrchestralRenderDiagnosticCode;
@@ -19,6 +33,15 @@ export type OrchestralRenderDiagnostic = {
   staffId?: string;
   eventId?: string;
   category?: OrchestralFallbackCategory;
+  decisionSource?: OrchestralRendererDecisionSource;
+  layoutMode?: "fullScore" | "currentPart";
+  pitchMode?: "concert" | "transposed";
+  rendererMode?: "orchestral" | "legacy";
+  eligibilityResult?: string;
+  finalRenderer?: "orchestral" | "legacy";
+  fallbackReason?: string;
+  rendererContext?: OrchestralRendererContext;
+  failedGate?: OrchestralRendererFailedGate;
 };
 
 export function categorizeOrchestralDiagnostic(
@@ -62,7 +85,20 @@ export function createOrchestralDiagnostic(
   extras?: Partial<
     Pick<
       OrchestralRenderDiagnostic,
-      "eligibilityReason" | "noteId" | "staffId" | "eventId" | "category"
+      | "eligibilityReason"
+      | "noteId"
+      | "staffId"
+      | "eventId"
+      | "category"
+      | "decisionSource"
+      | "layoutMode"
+      | "pitchMode"
+      | "rendererMode"
+      | "eligibilityResult"
+      | "finalRenderer"
+      | "fallbackReason"
+      | "rendererContext"
+      | "failedGate"
     >
   >
 ): OrchestralRenderDiagnostic {
@@ -75,6 +111,15 @@ export function createOrchestralDiagnostic(
     noteId: extras?.noteId,
     staffId: extras?.staffId,
     eventId: extras?.eventId,
+    decisionSource: extras?.decisionSource,
+    layoutMode: extras?.layoutMode,
+    pitchMode: extras?.pitchMode,
+    rendererMode: extras?.rendererMode,
+    eligibilityResult: extras?.eligibilityResult,
+    finalRenderer: extras?.finalRenderer,
+    fallbackReason: extras?.fallbackReason,
+    rendererContext: extras?.rendererContext,
+    failedGate: extras?.failedGate,
     category:
       extras?.category ?? categorizeOrchestralDiagnostic(code, eligibilityReason),
   };
@@ -102,6 +147,15 @@ export function logOrchestralDiagnostic(
     staffId: diagnostic.staffId,
     eventId: diagnostic.eventId,
     details: diagnostic.details,
+    decisionSource: diagnostic.decisionSource,
+    layoutMode: diagnostic.layoutMode,
+    pitchMode: diagnostic.pitchMode,
+    rendererMode: diagnostic.rendererMode,
+    eligibilityResult: diagnostic.eligibilityResult,
+    finalRenderer: diagnostic.finalRenderer,
+    fallbackReason: diagnostic.fallbackReason,
+    rendererContext: diagnostic.rendererContext,
+    failedGate: diagnostic.failedGate,
   };
   console.warn("[OrchestralScoreRenderer]", payload);
 }

@@ -3,7 +3,6 @@ import type { MeasureDefinition } from "@/types/scoreTimeline";
 import type { ScoreGroup, StaffId } from "@/types/orchestralScore";
 import type { OrchestralRenderModel } from "@/lib/engraving/orchestralRenderModel";
 import { Renderer } from "vexflow";
-import { SCORE_PADDING_LEFT, STAVE_WIDTH } from "@/lib/notationUtils";
 import {
   createOrchestralDiagnostic,
   type OrchestralRenderDiagnostic,
@@ -13,18 +12,46 @@ import {
   renderOrchestralSystem,
   type OrchestralSystemPlan,
 } from "@/lib/engraving/vexflow/vexflowSystemRenderer";
+import {
+  ORCHESTRAL_PAGE_MIN_HEIGHT,
+  ORCHESTRAL_PAGE_WIDTH,
+  ORCHESTRAL_SYSTEM_GAP,
+  computePageViewGeometry,
+  computeSystemVerticalLayout,
+  countFamilyBreaks,
+  estimateSystemHeight,
+  resolvePageMargins,
+  type PageMargins,
+  type PageViewGeometry,
+} from "@/lib/engraving/pageViewLayout";
 
-export const ORCHESTRAL_PAGE_WIDTH = 820;
-export const ORCHESTRAL_PAGE_HEIGHT = 1056;
-export const ORCHESTRAL_LABEL_COLUMN_WIDTH = 72;
-export const ORCHESTRAL_SYSTEM_GAP = 48;
-export const DEFAULT_STAFF_SPACING = 72;
+export {
+  ORCHESTRAL_PAGE_WIDTH,
+  ORCHESTRAL_LABEL_COLUMN_WIDTH,
+  ORCHESTRAL_SYSTEM_GAP,
+  ORCHESTRAL_SINGLE_STAFF_HEIGHT,
+  ORCHESTRAL_INTER_STAFF_GAP,
+  ORCHESTRAL_GROUP_GAP,
+} from "@/lib/engraving/pageViewLayout";
+
+/** @deprecated Use estimateSystemHeight / computeSystemVerticalLayout — kept for import compatibility. */
+export const ORCHESTRAL_PAGE_HEIGHT = ORCHESTRAL_PAGE_MIN_HEIGHT;
+export const DEFAULT_STAFF_SPACING =
+  52 /* SINGLE_STAFF_HEIGHT */ + 16; /* INTER_STAFF_GAP */
 export const HIGH_DENSITY_NOTE_THRESHOLD = 8;
 export const DEFAULT_MEASURES_PER_SYSTEM = 2;
 
 export type OrchestralPagePlan = {
   pageIndex: number;
   systems: OrchestralSystemPlan[];
+};
+
+export type OrchestralPageRenderMeta = {
+  geometry: PageViewGeometry;
+  pageHeight: number;
+  systemHeights: number[];
+  staffYsBySystem: number[][];
+  measureWidthsBySystem: number[][];
 };
 
 export function countNotesInMeasure(
@@ -59,15 +86,22 @@ export function planOrchestralPages(input: {
   allNotes: Note[];
   measureBeats: number;
   staffCount: number;
+  /** Optional family list for more accurate system height estimates. */
+  staffFamilies?: OrchestralRenderModel["staves"][number]["family"][];
+  /** @deprecated Ignored — vertical spacing comes from pageViewLayout constants. */
   staffSpacing?: number;
   systemSpacing?: number;
+  pageHeight?: number;
 }): OrchestralPagePlan[] {
-  const staffSpacing = input.staffSpacing ?? DEFAULT_STAFF_SPACING;
   const systemSpacing = input.systemSpacing ?? ORCHESTRAL_SYSTEM_GAP;
-  const systemHeight = input.staffCount * staffSpacing + 24;
+  const familyBreaks = input.staffFamilies
+    ? countFamilyBreaks(input.staffFamilies)
+    : Math.max(0, Math.floor(input.staffCount / 8));
+  const systemHeight = estimateSystemHeight(input.staffCount, familyBreaks);
+  const pageContentHeight = (input.pageHeight ?? ORCHESTRAL_PAGE_MIN_HEIGHT) - 120;
   const maxSystemsPerPage = Math.max(
     1,
-    Math.floor((ORCHESTRAL_PAGE_HEIGHT - 120) / (systemHeight + systemSpacing))
+    Math.floor(pageContentHeight / (systemHeight + systemSpacing))
   );
 
   const pages: OrchestralPagePlan[] = [];
@@ -135,11 +169,14 @@ export function renderOrchestralScorePage(input: {
   notesByStaff: Map<StaffId, Note[]>;
   container: HTMLDivElement;
   documentMeasures: MeasureDefinition[];
+  /** @deprecated Ignored — vertical spacing comes from pageViewLayout. */
   staffSpacing?: number;
   systemSpacing?: number;
-  pageMargins?: { top: number; right: number; bottom: number; left: number };
+  pageMargins?: Partial<PageMargins>;
+  pageWidth?: number;
   title?: string;
   composer?: string;
+  onMeta?: (meta: OrchestralPageRenderMeta) => void;
 }): OrchestralRenderDiagnostic | null {
   if (input.model.staves.length === 0) {
     return createOrchestralDiagnostic("INVALID_RENDER_MODEL", "No visible staves to render");
@@ -152,22 +189,38 @@ export function renderOrchestralScorePage(input: {
     );
   }
 
-  const margins = input.pageMargins ?? { top: 40, right: 40, bottom: 40, left: 40 };
-  const staffSpacing = input.staffSpacing ?? DEFAULT_STAFF_SPACING;
+  const margins = resolvePageMargins(input.pageMargins);
   const systemSpacing = input.systemSpacing ?? ORCHESTRAL_SYSTEM_GAP;
   const timeSignature = resolveOrchestralTimeSignature(input.model);
   const measuresPerSystem = Math.max(
     1,
     ...input.pagePlan.systems.map((system) => system.measureIndices.length)
   );
-  const pageWidth = Math.max(
-    ORCHESTRAL_PAGE_WIDTH,
-    margins.left + ORCHESTRAL_LABEL_COLUMN_WIDTH + SCORE_PADDING_LEFT + measuresPerSystem * STAVE_WIDTH + margins.right
-  );
+  const baseGeometry = computePageViewGeometry({
+    pageWidth: input.pageWidth ?? ORCHESTRAL_PAGE_WIDTH,
+    margins,
+    measuresInSystem: measuresPerSystem,
+  });
+
+  // Pre-measure content height so SVG can grow for large full scores.
+  let estimatedY = margins.top;
+  if (input.pagePlan.pageIndex === 0 && (input.title || input.composer)) {
+    estimatedY += 56;
+  }
+  for (const systemPlan of input.pagePlan.systems) {
+    const systemLayout = buildSystemLayoutForPlan(
+      systemPlan.systemIndex,
+      input.model.staves,
+      input.groups
+    );
+    const vertical = computeSystemVerticalLayout(systemLayout.staves, estimatedY);
+    estimatedY += vertical.systemHeight + systemSpacing;
+  }
+  const pageHeight = Math.max(ORCHESTRAL_PAGE_MIN_HEIGHT, estimatedY + margins.bottom);
 
   input.container.innerHTML = "";
   const renderer = new Renderer(input.container, Renderer.Backends.SVG);
-  renderer.resize(pageWidth, ORCHESTRAL_PAGE_HEIGHT);
+  renderer.resize(baseGeometry.pageWidth, pageHeight);
   const ctx = renderer.getContext();
   ctx.setFillStyle("#1a1a1a");
   ctx.setStrokeStyle("#1a1a1a");
@@ -175,15 +228,20 @@ export function renderOrchestralScorePage(input: {
   let yCursor = margins.top;
 
   if (input.pagePlan.pageIndex === 0 && (input.title || input.composer)) {
-    ctx.setFont("Arial", 16, "bold");
-    if (input.title) ctx.fillText(input.title, margins.left, yCursor + 16);
-    yCursor += 24;
+    ctx.setFont("Times New Roman", 18, "bold");
+    if (input.title) ctx.fillText(input.title, margins.left, yCursor + 18);
+    yCursor += 28;
     if (input.composer) {
-      ctx.setFont("Arial", 12, "normal");
+      ctx.setFont("Times New Roman", 12, "normal");
       ctx.fillText(input.composer, margins.left, yCursor + 12);
     }
-    yCursor += 32;
+    yCursor += 28;
   }
+
+  const systemHeights: number[] = [];
+  const staffYsBySystem: number[][] = [];
+  const measureWidthsBySystem: number[][] = [];
+  let lastGeometry = baseGeometry;
 
   for (const systemPlan of input.pagePlan.systems) {
     const systemLayout = buildSystemLayoutForPlan(
@@ -191,6 +249,14 @@ export function renderOrchestralScorePage(input: {
       input.model.staves,
       input.groups
     );
+
+    const geometry = computePageViewGeometry({
+      pageWidth: baseGeometry.pageWidth,
+      pageHeight,
+      margins,
+      measuresInSystem: systemPlan.measureIndices.length,
+    });
+    lastGeometry = geometry;
 
     const result = renderOrchestralSystem({
       plan: systemPlan,
@@ -201,19 +267,33 @@ export function renderOrchestralScorePage(input: {
       timeSignature,
       ctx,
       yStart: yCursor,
-      staffSpacing,
-      labelX: margins.left,
+      geometry,
     });
 
     if (result.diagnostic) {
       return result.diagnostic;
     }
 
+    systemHeights.push(result.height);
+    staffYsBySystem.push(result.staffYs);
+    measureWidthsBySystem.push(geometry.measureWidths);
     yCursor += result.height + systemSpacing;
   }
 
-  ctx.setFont("Arial", 10, "normal");
-  ctx.fillText(String(input.pagePlan.pageIndex + 1), pageWidth - margins.right - 12, ORCHESTRAL_PAGE_HEIGHT - margins.bottom);
+  ctx.setFont("Times New Roman", 10, "normal");
+  ctx.fillText(
+    String(input.pagePlan.pageIndex + 1),
+    baseGeometry.pageWidth - margins.right - 12,
+    pageHeight - margins.bottom
+  );
+
+  input.onMeta?.({
+    geometry: { ...lastGeometry, pageHeight },
+    pageHeight,
+    systemHeights,
+    staffYsBySystem,
+    measureWidthsBySystem,
+  });
 
   return null;
 }

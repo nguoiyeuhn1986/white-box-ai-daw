@@ -7,15 +7,48 @@ import { emptyIntegrityFlags } from "@/types/legacyTimelineMigration";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { NotationScore } from "@/components/notation/NotationScore";
 import { OrchestralScoreRendererHost } from "@/components/notation/OrchestralScoreRendererHost";
-import { resolveScoreEditorRendererDecision } from "@/components/notation/scoreEditorRendererDecision";
 import {
+  resolveScoreEditorRendererDecision,
+  type ScoreEditorRendererDecisionMetadata,
+} from "@/components/notation/scoreEditorRendererDecision";
+import {
+  DEV_ORCHESTRAL_RENDERER_QUERY_PARAM,
   isDevOrchestralRendererOverrideEnabled,
   projectForDevOrchestralRendererOverride,
+  resolveDevOrchestralFixtureId,
 } from "@/lib/engraving/devOrchestralRendererOverride";
 
 type ScoreEditorRendererBoundaryProps = {
   focusScore?: boolean;
 };
+
+function DevRendererBadge({
+  active,
+  metadata,
+}: {
+  active: boolean;
+  metadata: ScoreEditorRendererDecisionMetadata;
+}) {
+  return (
+    <div
+      className={`pointer-events-none absolute right-2 top-2 z-50 rounded border px-2 py-1 font-mono text-[9px] shadow ${
+        active
+          ? "border-emerald-500/70 bg-emerald-950/90 text-emerald-200"
+          : "border-amber-500/70 bg-amber-950/90 text-amber-200"
+      }`}
+      data-renderer-qa-badge={active ? "active" : "fallback"}
+    >
+      <div className="font-bold">
+        {active ? "ORCHESTRAL RENDERER ACTIVE" : "LEGACY FALLBACK"}
+      </div>
+      <div>
+        {active
+          ? "Full Score · Concert · Read-only"
+          : `reason: ${metadata.fallbackReason ?? metadata.failedGate ?? "UNKNOWN"}`}
+      </div>
+    </div>
+  );
+}
 
 /**
  * Renderer selection boundary for the Score Editor canvas (Compose view).
@@ -36,10 +69,14 @@ export function ScoreEditorRendererBoundary({
   const integrityFlags = useMusicStore((s) => s.integrityFlags);
   const { layoutMode, pitchMode } = useScoreEditorView();
   const searchParams = useSearchParams();
+  const search = `?${searchParams.toString()}`;
+  const devOverrideRequested =
+    searchParams.get(DEV_ORCHESTRAL_RENDERER_QUERY_PARAM) === "1";
   const devOrchestralRendererOverride =
     isDevOrchestralRendererOverrideEnabled({
-      search: `?${searchParams.toString()}`,
+      search,
     });
+  const fixtureId = resolveDevOrchestralFixtureId({ search });
   const runtimeProject = useMemo(
     () =>
       projectForDevOrchestralRendererOverride(
@@ -48,13 +85,15 @@ export function ScoreEditorRendererBoundary({
           tracks,
           integrityFlags: integrityFlags ?? emptyIntegrityFlags(),
         },
-        devOrchestralRendererOverride
+        devOrchestralRendererOverride,
+        fixtureId
       ),
     [
       devOrchestralRendererOverride,
       integrityFlags,
       orchestralDocument,
       tracks,
+      fixtureId,
     ]
   );
 
@@ -64,12 +103,14 @@ export function ScoreEditorRendererBoundary({
         layoutMode,
         pitchMode,
         devOrchestralRendererOverride,
+        devOverrideRequested,
         project: runtimeProject,
       }),
     [
       layoutMode,
       pitchMode,
       devOrchestralRendererOverride,
+      devOverrideRequested,
       runtimeProject,
     ]
   );
@@ -78,26 +119,41 @@ export function ScoreEditorRendererBoundary({
 
   if (decision.useOrchestral) {
     return (
-      <OrchestralScoreRendererHost
-        legacyFallback={legacy}
-        context="scoreEditorFullScore"
-        runtimeOverrideEnabled={devOrchestralRendererOverride}
-        runtimeProjectOverride={runtimeProject}
-      />
-    );
-  }
-
-  if (devOrchestralRendererOverride && decision.diagnostic) {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <span className="sr-only" role="status">
-          Orchestral renderer override fallback: {decision.diagnostic.code} ·{" "}
-          {decision.diagnostic.eligibilityReason ?? "UNKNOWN"}
-        </span>
-        {legacy}
+      <div
+        className="relative flex min-h-0 flex-1 flex-col"
+        data-score-editor-renderer-decision="orchestral"
+      >
+        <OrchestralScoreRendererHost
+          legacyFallback={legacy}
+          context="scoreEditorFullScore"
+          rendererContext="scoreEditor"
+          runtimeOverrideEnabled={devOrchestralRendererOverride}
+          runtimeProjectOverride={runtimeProject}
+          showDevQaBadge={devOrchestralRendererOverride}
+          decisionMetadata={decision.metadata}
+        />
       </div>
     );
   }
 
-  return legacy;
+  return (
+    <div
+      className="relative flex min-h-0 flex-1 flex-col"
+      data-score-editor-renderer-decision="legacy"
+      data-score-editor-fallback-reason={
+        decision.metadata.fallbackReason ?? decision.metadata.failedGate
+      }
+    >
+      {devOrchestralRendererOverride && (
+        <>
+          <DevRendererBadge active={false} metadata={decision.metadata} />
+        <span className="sr-only" role="status">
+          Orchestral renderer override fallback: {decision.diagnostic.code} ·{" "}
+            {decision.metadata.fallbackReason ?? "UNKNOWN"}
+        </span>
+        </>
+      )}
+      {legacy}
+    </div>
+  );
 }

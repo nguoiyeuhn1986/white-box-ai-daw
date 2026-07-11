@@ -5,6 +5,7 @@ import {
   applyEffectiveScoreEventsToStave,
   type EffectiveScoreEvents,
 } from "@/lib/engraving/vexflow/vexflowScoreEventRenderer";
+import { ORCHESTRAL_BRACE_GUTTER } from "@/lib/engraving/pageViewLayout";
 
 export type StaffRenderResult = {
   stave: Stave;
@@ -29,20 +30,68 @@ export function createOrchestralStave(input: {
   return stave;
 }
 
+/**
+ * Draw instrument label inside the dedicated label column.
+ * Text is clipped so it cannot paint into the brace/clef region.
+ */
 export function drawStaffLabel(
   ctx: ReturnType<import("vexflow").Renderer["getContext"]>,
   x: number,
   y: number,
-  label: string
+  label: string,
+  labelColumnWidth = 150
 ): void {
   if (!label) return;
+  const maxWidth = Math.max(24, labelColumnWidth - ORCHESTRAL_BRACE_GUTTER - 4);
   ctx.save();
-  ctx.setFont("Arial", 11, "normal");
+  ctx.setFont("Times New Roman", 11, "normal");
   ctx.setFillStyle("#1a1a1a");
-  ctx.fillText(label, x, y + 12);
+  // Vertically center-ish on the staff slot (VexFlow stave top ≈ y).
+  const textY = y + 22;
+  const text = truncateLabelToWidth(ctx, label, maxWidth);
+  // Hard clip to label column so long names never overlap clefs/braces.
+  const clip = ctx as unknown as {
+    beginPath?: () => void;
+    rect?: (x: number, y: number, w: number, h: number) => void;
+    clip?: () => void;
+  };
+  if (typeof clip.beginPath === "function" && typeof clip.rect === "function" && typeof clip.clip === "function") {
+    clip.beginPath();
+    clip.rect(x, y - 4, maxWidth, 48);
+    clip.clip();
+  }
+  ctx.fillText(text, x, textY);
   ctx.restore();
 }
 
+function truncateLabelToWidth(
+  ctx: ReturnType<import("vexflow").Renderer["getContext"]>,
+  label: string,
+  maxWidth: number
+): string {
+  if (label.length <= 3) return label;
+  // Canvas measureText may be unavailable on some SVG contexts; fall back to char budget.
+  try {
+    const measure = (ctx as unknown as { measureText?: (t: string) => { width: number } })
+      .measureText;
+    if (typeof measure === "function") {
+      if (measure.call(ctx, label).width <= maxWidth) return label;
+      let truncated = label;
+      while (truncated.length > 1 && measure.call(ctx, `${truncated}…`).width > maxWidth) {
+        truncated = truncated.slice(0, -1);
+      }
+      return `${truncated}…`;
+    }
+  } catch {
+    // ignore
+  }
+  const approxCharWidth = 6.5;
+  const maxChars = Math.max(3, Math.floor(maxWidth / approxCharWidth));
+  if (label.length <= maxChars) return label;
+  return `${label.slice(0, Math.max(1, maxChars - 1))}…`;
+}
+
+/** @deprecated Prefer computeSystemVerticalLayout staffYs. */
 export function staffYPosition(
   systemStaffIndex: number,
   staffSpacing: number,

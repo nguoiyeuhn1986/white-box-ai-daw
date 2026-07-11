@@ -10,6 +10,7 @@ import { ORCHESTRAL_SCORE_FEATURE_FLAGS } from "@/lib/orchestralScore/featureFla
 import {
   isDevOrchestralRendererOverrideEnabled,
   projectForDevOrchestralRendererOverride,
+  resolveDevOrchestralFixtureId,
 } from "@/lib/engraving/devOrchestralRendererOverride";
 import { resolveOrchestralRendererHostState } from "@/components/notation/orchestralRendererHostState";
 
@@ -70,8 +71,8 @@ describe("Phase 2C.2 Score Editor renderer boundary", () => {
     expect(decisionConcert.scope).toBe("currentPart");
     expect(decisionTransposed.useOrchestral).toBe(false);
     if (decisionConcert.useOrchestral) return;
-    // Current Part is an expected, non-buggy legacy path — no diagnostic noise.
-    expect(decisionConcert.diagnostic).toBeUndefined();
+    expect(decisionConcert.diagnostic.failedGate).toBe("NOT_FULL_SCORE");
+    expect(decisionConcert.metadata.finalRenderer).toBe("legacy");
   });
 
   it("4. Flag false keeps legacy behavior", () => {
@@ -302,5 +303,136 @@ describe("Phase 2C.2 Score Editor renderer boundary", () => {
     expect(
       project.orchestralDocument.layoutSettings.useOrchestralScoreRenderer
     ).toBe(false);
+  });
+
+  it("17. decision exposes stable renderer identity metadata", () => {
+    const project = eligibleProject();
+    const decision = resolveScoreEditorRendererDecision({
+      layoutMode: "full",
+      pitchMode: "concert",
+      project,
+      devOrchestralRendererOverride: true,
+      devOverrideRequested: true,
+    });
+
+    expect(decision.metadata).toEqual({
+      decisionSource: "devOverride",
+      layoutMode: "fullScore",
+      pitchMode: "concert",
+      rendererMode: "orchestral",
+      eligibilityResult: "eligible",
+      finalRenderer: "orchestral",
+      rendererContext: "scoreEditor",
+    });
+  });
+
+  it("18. legacy fallback includes the exact failed gate and reason", () => {
+    const project = buildStringOrchestraFixture();
+    project.orchestralDocument.layoutSettings.useOrchestralScoreRenderer = false;
+    const decision = resolveScoreEditorRendererDecision({
+      layoutMode: "full",
+      pitchMode: "concert",
+      project,
+    });
+
+    expect(decision.useOrchestral).toBe(false);
+    if (decision.useOrchestral) return;
+    expect(decision.metadata.failedGate).toBe("FLAG_DISABLED");
+    expect(decision.metadata.fallbackReason).toBe("FEATURE_FLAG_DISABLED");
+    expect(decision.diagnostic.finalRenderer).toBe("legacy");
+    expect(decision.diagnostic.rendererContext).toBe("scoreEditor");
+  });
+
+  it("19. renderer roots and boundary expose stable identity markers", () => {
+    const orchestralSource = readFileSync(
+      join(process.cwd(), "src/components/notation/OrchestralScoreRenderer.tsx"),
+      "utf8"
+    );
+    const legacySource = readFileSync(
+      join(process.cwd(), "src/components/notation/NotationScore.tsx"),
+      "utf8"
+    );
+    const boundarySource = readFileSync(
+      join(
+        process.cwd(),
+        "src/components/notation/ScoreEditorRendererBoundary.tsx"
+      ),
+      "utf8"
+    );
+
+    expect(orchestralSource).toContain(
+      'data-renderer="orchestral-score-renderer"'
+    );
+    expect(legacySource).toContain('data-renderer="legacy-notation-score"');
+    expect(boundarySource).toContain(
+      'data-score-editor-renderer-decision="orchestral"'
+    );
+    expect(boundarySource).toContain(
+      'data-score-editor-renderer-decision="legacy"'
+    );
+    expect(boundarySource).toContain("data-score-editor-fallback-reason");
+  });
+
+  it("20. dev fixture query builds a known fixture without mutating the user project", () => {
+    const project = buildStringOrchestraFixture();
+    const before = JSON.stringify(project);
+    const fixtureId = resolveDevOrchestralFixtureId({
+      nodeEnv: "development",
+      search:
+        "?orchestralRenderer=1&orchestralFixture=classical-orchestra",
+    });
+    const runtimeProject = projectForDevOrchestralRendererOverride(
+      project,
+      true,
+      fixtureId
+    );
+
+    expect(fixtureId).toBe("classical-orchestra");
+    expect(runtimeProject).not.toBe(project);
+    expect(
+      runtimeProject.orchestralDocument?.instruments.some(
+        (instrument) => instrument.templateKey === "bassoon"
+      )
+    ).toBe(true);
+    expect(JSON.stringify(project)).toBe(before);
+  });
+
+  it("21. dev fixture query is ignored in production and rejects unknown fixtures", () => {
+    expect(
+      resolveDevOrchestralFixtureId({
+        nodeEnv: "production",
+        search: "?orchestralFixture=classical-orchestra",
+      })
+    ).toBeUndefined();
+    expect(
+      resolveDevOrchestralFixtureId({
+        nodeEnv: "development",
+        search: "?orchestralFixture=unknown",
+      })
+    ).toBeUndefined();
+  });
+
+  it("22. collapsed Full Score models fail hard with a dedicated diagnostic", () => {
+    const project = eligibleProject();
+    project.orchestralDocument.layoutSettings.hideEmptyStaves = true;
+    project.tracks.strings = project.tracks.strings.filter(
+      (note) => note.instrument === "violin1"
+    );
+
+    const host = resolveOrchestralRendererHostState(
+      project,
+      { mode: "fullScore", pitchDisplay: "concert" },
+      true,
+      "scoreEditor"
+    );
+
+    expect(host.mode).toBe("legacy");
+    if (host.mode !== "legacy") return;
+    expect(host.diagnostic?.code).toBe(
+      "ORCHESTRAL_FULL_SCORE_MODEL_COLLAPSED_TO_ACTIVE_PART"
+    );
+    expect(host.fallbackReason).toBe(
+      "ORCHESTRAL_FULL_SCORE_MODEL_COLLAPSED_TO_ACTIVE_PART"
+    );
   });
 });
