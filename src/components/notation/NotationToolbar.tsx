@@ -15,7 +15,7 @@ const DURATIONS: { id: NotationDuration; label: string; icon: string }[] = [
 const DYNAMICS = ["pp", "p", "mp", "mf", "f", "ff"] as const;
 
 function ToolbarSep() {
-  return <div className="mx-1 h-5 w-px shrink-0 bg-[#333]" aria-hidden />;
+  return <div className="mx-1.5 h-6 w-px shrink-0 bg-[#333]" aria-hidden />;
 }
 
 function IconBtn({
@@ -37,10 +37,10 @@ function IconBtn({
       title={title}
       disabled={disabled}
       onClick={onClick}
-      className={`flex h-6 min-w-[24px] items-center justify-center rounded px-1 text-[11px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+      className={`flex h-[34px] min-h-[34px] min-w-[34px] items-center justify-center rounded px-1.5 text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
         active
           ? "bg-[#444] text-white"
-          : "text-[#bbb] hover:bg-[#252525] hover:text-white"
+          : "text-[#ddd] hover:bg-[#252525] hover:text-white"
       }`}
     >
       {children}
@@ -61,8 +61,8 @@ function DynBtn({
     <button
       type="button"
       onClick={onClick}
-      className={`rounded px-1 py-0.5 text-[9px] font-semibold transition-colors ${
-        active ? "bg-[#444] text-white" : "text-[#999] hover:bg-[#252525] hover:text-[#ddd]"
+      className={`h-[34px] min-h-[34px] rounded px-1.5 text-[12px] font-semibold transition-colors ${
+        active ? "bg-[#444] text-white" : "text-[#bbb] hover:bg-[#252525] hover:text-[#eee]"
       }`}
     >
       {value}
@@ -148,7 +148,7 @@ export function NotationToolbar() {
       role="toolbar"
       aria-label="Notation tools"
     >
-      <div className="flex h-8 items-center overflow-x-auto px-2">
+      <div className="flex h-10 min-h-[40px] items-center overflow-x-auto px-2.5">
         {/* Tools */}
         <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Tools">
           <IconBtn
@@ -327,13 +327,18 @@ export function NotationToolbar() {
 
         <ToolbarSep />
 
-        {/* View */}
-        <div className="flex shrink-0 items-center gap-1" role="group" aria-label="View">
+        {/* Zoom */}
+        <div
+          className="flex shrink-0 items-center gap-1 rounded border border-[#2f2f2f] bg-[#101010] px-1.5 py-0.5"
+          role="group"
+          aria-label="Zoom"
+          data-toolbar-group="zoom"
+        >
           <button
             type="button"
             title="Zoom out"
             onClick={() => s.setNotationZoom(s.notationZoom - 0.1)}
-            className="flex h-6 w-5 items-center justify-center rounded text-[10px] text-[#aaa] hover:bg-[#252525]"
+            className="flex h-[34px] min-h-[34px] w-8 items-center justify-center rounded text-[13px] text-[#ddd] hover:bg-[#252525]"
           >
             −
           </button>
@@ -343,7 +348,7 @@ export function NotationToolbar() {
             max={200}
             value={Math.round(s.notationZoom * 100)}
             onChange={(e) => s.setNotationZoom(Number(e.target.value) / 100)}
-            className="w-14"
+            className="w-16"
             title="Zoom"
             aria-label="Notation zoom"
           />
@@ -351,25 +356,35 @@ export function NotationToolbar() {
             type="button"
             title="Zoom in"
             onClick={() => s.setNotationZoom(s.notationZoom + 0.1)}
-            className="flex h-6 w-5 items-center justify-center rounded text-[10px] text-[#aaa] hover:bg-[#252525]"
+            className="flex h-[34px] min-h-[34px] w-8 items-center justify-center rounded text-[13px] text-[#ddd] hover:bg-[#252525]"
           >
             +
           </button>
           <span
-            className="min-w-[2.25rem] text-right font-mono text-[9px] text-[#8ab4f8]"
+            className="min-w-[2.5rem] text-right font-mono text-[12px] font-semibold text-[#8ab4f8]"
             data-notation-zoom-percent={Math.round(s.notationZoom * 100)}
           >
             {Math.round(s.notationZoom * 100)}%
           </span>
+        </div>
+
+        <ToolbarSep />
+
+        <div
+          className="flex shrink-0 items-center gap-1"
+          role="group"
+          aria-label="Snap grid"
+          data-toolbar-group="navigation"
+        >
           {grids.map((g) => (
             <button
               key={g.label}
               type="button"
               onClick={() => s.setNotationSnapGrid(g.value)}
-              className={`rounded px-1 py-0.5 text-[8px] font-semibold ${
+              className={`h-[34px] min-h-[34px] rounded px-2 text-[12px] font-semibold ${
                 s.notationSnapGrid === g.value
                   ? "bg-[#444] text-white"
-                  : "text-[#888] hover:bg-[#252525]"
+                  : "text-[#aaa] hover:bg-[#252525] hover:text-[#ddd]"
               }`}
             >
               {g.label}

@@ -25,7 +25,11 @@ export type OrchestralRenderDiagnosticCode =
   | "ZOOM_RENDER_SCALE_MISMATCH"
   | "FIT_WIDTH_VIEWPORT_UNAVAILABLE"
   | "VIEWPORT_ANCHOR_RESTORE_FAILED"
-  | "PAN_POINTER_CAPTURE_FAILED";
+  | "PAN_POINTER_CAPTURE_FAILED"
+  | "LABEL_VERTICAL_ALIGNMENT_INVALID"
+  | "SYSTEM_START_SIGNATURE_MISSING"
+  | "SYSTEM_START_CLEF_MISSING"
+  | "SYSTEM_START_ATTRIBUTE_MISMATCH";
 
 export type OrchestralFallbackCategory = "data" | "layout" | "vexflow" | "feature";
 export type OrchestralRendererDecisionSource =
@@ -102,7 +106,11 @@ export function categorizeOrchestralDiagnostic(
     code === "ZOOM_RENDER_SCALE_MISMATCH" ||
     code === "FIT_WIDTH_VIEWPORT_UNAVAILABLE" ||
     code === "VIEWPORT_ANCHOR_RESTORE_FAILED" ||
-    code === "PAN_POINTER_CAPTURE_FAILED"
+    code === "PAN_POINTER_CAPTURE_FAILED" ||
+    code === "LABEL_VERTICAL_ALIGNMENT_INVALID" ||
+    code === "SYSTEM_START_SIGNATURE_MISSING" ||
+    code === "SYSTEM_START_CLEF_MISSING" ||
+    code === "SYSTEM_START_ATTRIBUTE_MISMATCH"
   ) {
     return "layout";
   }

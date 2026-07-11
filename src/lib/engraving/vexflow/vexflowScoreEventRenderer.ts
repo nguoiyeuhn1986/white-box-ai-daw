@@ -11,6 +11,56 @@ export type EffectiveScoreEvents = {
   rehearsalMark?: string;
 };
 
+export type SystemStartAttributeOptions = {
+  systemStart: boolean;
+  lineStart: boolean;
+  defaultClef: ClefType;
+  /** Used when no key event is resolved for this measure. */
+  fallbackKeySignature?: string;
+  /** Used when no time event is resolved for this measure. */
+  fallbackTimeSignature?: string;
+};
+
+export type ResolvedSystemStartAttributes = {
+  restate: boolean;
+  clef: ClefType;
+  keySignature?: string;
+  timeSignature?: string;
+  missing: Array<"clef" | "keySignature" | "timeSignature">;
+};
+
+/**
+ * True for the first measure column of any system (first score system or later).
+ * Continuous and Page views share this policy via renderOrchestralSystem flags.
+ */
+export function isSystemInitialColumn(options: {
+  systemStart: boolean;
+  lineStart: boolean;
+}): boolean {
+  return options.systemStart || options.lineStart;
+}
+
+/**
+ * Resolve clef/key/time that must appear on every visible staff at system start.
+ */
+export function resolveSystemStartAttributes(
+  effective: EffectiveScoreEvents,
+  options: SystemStartAttributeOptions
+): ResolvedSystemStartAttributes {
+  const restate = isSystemInitialColumn(options);
+  const clef = effective.clef ?? options.defaultClef;
+  const keySignature = effective.keySignature ?? options.fallbackKeySignature;
+  const timeSignature = effective.timeSignature ?? options.fallbackTimeSignature;
+  const missing: ResolvedSystemStartAttributes["missing"] = [];
+  if (!restate) {
+    return { restate, clef, keySignature, timeSignature, missing };
+  }
+  if (!clef) missing.push("clef");
+  if (!keySignature) missing.push("keySignature");
+  if (!timeSignature) missing.push("timeSignature");
+  return { restate, clef, keySignature, timeSignature, missing };
+}
+
 function eventsAtOrBeforeMeasure(
   events: RenderScoreEvent[],
   measureOrderIndex: number,
@@ -72,25 +122,30 @@ export function vexflowClef(clef: ClefType): string {
   }
 }
 
+/**
+ * Apply clef / key / time to a stave.
+ * At every system-initial column, restates clef + key + time on every staff.
+ */
 export function applyEffectiveScoreEventsToStave(
   stave: Stave,
   effective: EffectiveScoreEvents,
-  options: { systemStart: boolean; lineStart: boolean; defaultClef: ClefType }
-): void {
-  const clef = effective.clef ?? options.defaultClef;
-  if (options.systemStart) {
-    stave.addClef(vexflowClef(clef));
-    if (effective.keySignature) {
-      stave.addKeySignature(effective.keySignature);
+  options: SystemStartAttributeOptions
+): ResolvedSystemStartAttributes {
+  const resolved = resolveSystemStartAttributes(effective, options);
+  if (resolved.restate) {
+    stave.addClef(vexflowClef(resolved.clef));
+    if (resolved.keySignature) {
+      stave.addKeySignature(resolved.keySignature);
     }
-    if (effective.timeSignature) {
-      stave.addTimeSignature(effective.timeSignature);
+    if (resolved.timeSignature) {
+      stave.addTimeSignature(resolved.timeSignature);
     }
-  } else if (options.lineStart) {
-    stave.addClef(vexflowClef(clef));
-  } else if (effective.clef) {
+    return resolved;
+  }
+  if (effective.clef) {
     stave.addClef(vexflowClef(effective.clef));
   }
+  return resolved;
 }
 
 export function measureOrderIndex(

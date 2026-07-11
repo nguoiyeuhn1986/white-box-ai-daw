@@ -32,7 +32,7 @@ function ActionBtn({
       type="button"
       title={title}
       onClick={onClick}
-      className="rounded border border-[#333] bg-[#111] px-2 py-0.5 text-[9px] font-medium text-[#bbb] hover:bg-[#252525] hover:text-white"
+      className="h-[34px] min-h-[34px] rounded border border-[#333] bg-[#111] px-2.5 text-[12px] font-medium text-[#ddd] hover:bg-[#252525] hover:text-white"
     >
       {label}
     </button>
@@ -61,8 +61,13 @@ export function ScoreEventActions() {
   );
 
   return (
-    <div className="flex shrink-0 items-center gap-1" role="group" aria-label="Score events">
-      <span className="text-[8px] font-semibold uppercase tracking-wide text-[#666]">
+    <div
+      className="flex shrink-0 items-center gap-1.5"
+      role="group"
+      aria-label="Score events"
+      data-toolbar-group="score-events"
+    >
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-[#888]">
         {measureLabel}
       </span>
       <ActionBtn
@@ -98,12 +103,12 @@ export function ScoreEventActions() {
             min={40}
             max={240}
             defaultValue={defaults.tempo}
-            className="h-6 w-12 rounded border border-[#333] bg-[#111] px-1 text-center font-mono text-[9px] text-[#ddd]"
+            className="h-[34px] min-h-[34px] w-14 rounded border border-[#333] bg-[#111] px-1 text-center font-mono text-[12px] text-[#ddd]"
             id="score-event-tempo-input"
           />
           <button
             type="button"
-            className="rounded bg-[#333] px-1.5 py-0.5 text-[9px] text-white"
+            className="h-[34px] min-h-[34px] rounded bg-[#333] px-2 text-[12px] text-white"
             onClick={() => {
               const el = document.getElementById(
                 "score-event-tempo-input"
@@ -120,7 +125,7 @@ export function ScoreEventActions() {
 
       {openKind === "key" && (
         <select
-          className="h-6 rounded border border-[#333] bg-[#111] px-1 text-[9px] text-[#ddd]"
+          className="h-[34px] min-h-[34px] rounded border border-[#333] bg-[#111] px-1.5 text-[12px] text-[#ddd]"
           defaultValue={defaults.key}
           onChange={(e) => {
             addScoreEventAtMeasure(targetMeasure, {
@@ -145,7 +150,7 @@ export function ScoreEventActions() {
             <button
               key={`${preset.numerator}/${preset.denominator}`}
               type="button"
-              className="rounded border border-[#333] bg-[#111] px-1.5 py-0.5 text-[9px] text-[#bbb] hover:text-white"
+              className="h-[34px] min-h-[34px] rounded border border-[#333] bg-[#111] px-2 text-[12px] text-[#bbb] hover:text-white"
               onClick={() => {
                 addScoreEventAtMeasure(targetMeasure, {
                   kind: "timeSignature",
@@ -167,7 +172,7 @@ export function ScoreEventActions() {
             <button
               key={clef}
               type="button"
-              className="rounded border border-[#333] bg-[#111] px-1.5 py-0.5 text-[9px] capitalize text-[#bbb] hover:text-white"
+              className="h-[34px] min-h-[34px] rounded border border-[#333] bg-[#111] px-2 text-[12px] capitalize text-[#bbb] hover:text-white"
               onClick={() => {
                 addScoreEventAtMeasure(targetMeasure, { kind: "clef", clef });
                 setOpenKind(null);
@@ -185,12 +190,12 @@ export function ScoreEventActions() {
             type="text"
             maxLength={8}
             placeholder="A"
-            className="h-6 w-10 rounded border border-[#333] bg-[#111] px-1 text-center text-[9px] text-[#ddd]"
+            className="h-[34px] min-h-[34px] w-12 rounded border border-[#333] bg-[#111] px-1 text-center text-[12px] text-[#ddd]"
             id="score-event-rehearsal-input"
           />
           <button
             type="button"
-            className="rounded bg-[#333] px-1.5 py-0.5 text-[9px] text-white"
+            className="h-[34px] min-h-[34px] rounded bg-[#333] px-2 text-[12px] text-white"
             onClick={() => {
               const el = document.getElementById(
                 "score-event-rehearsal-input"

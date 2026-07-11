@@ -25,12 +25,20 @@ import {
 } from "@/lib/engraving/vexflow/vexflowScoreEventRenderer";
 import {
   createOrchestralDiagnostic,
+  logOrchestralDiagnostic,
   type OrchestralRenderDiagnostic,
 } from "@/lib/engraving/vexflow/vexflowDiagnostics";
 import {
   computeSystemVerticalLayout,
+  ORCHESTRAL_STAVE_LINE_SPAN,
   type PageViewGeometry,
 } from "@/lib/engraving/pageViewLayout";
+import {
+  computeStaffLabelAnchors,
+  staffCenterFromRenderedStave,
+  validateLabelAnchorAlignment,
+  type StaffLabelAnchor,
+} from "@/lib/engraving/staffLabelAnchor";
 
 export type OrchestralSystemPlan = {
   systemIndex: number;
@@ -43,6 +51,65 @@ type PreparedStaffStaves = {
   staffLayout: SystemStaffLayout["staves"][number];
   staves: Stave[];
 };
+
+/**
+ * Refine label centers from first-column VexFlow stave line bounds so labels
+ * track inked staff lines, not only layout-estimated stave tops.
+ */
+export function refineLabelAnchorsFromStaves(
+  anchors: StaffLabelAnchor[],
+  staffYs: number[],
+  firstColumnByIndex: Map<number, Stave>,
+  staves: SystemStaffLayout["staves"]
+): StaffLabelAnchor[] {
+  return anchors.map((anchor) => {
+    const topY = staffYs[anchor.systemStaffIndex] ?? 0;
+    const stave = firstColumnByIndex.get(anchor.systemStaffIndex);
+    const staff = staves.find((entry) => entry.systemStaffIndex === anchor.systemStaffIndex);
+    const singleCenter = staffCenterFromRenderedStave(stave, topY);
+
+    if (
+      staff?.isPairedStaff &&
+      staff.isFirstStaffOfInstrument &&
+      staff.pairedStaffId &&
+      anchor.drawLabel
+    ) {
+      const paired = staves.find((entry) => entry.staffId === staff.pairedStaffId);
+      const pairedTop =
+        paired !== undefined ? staffYs[paired.systemStaffIndex] ?? topY : topY;
+      const pairedStave =
+        paired !== undefined
+          ? firstColumnByIndex.get(paired.systemStaffIndex)
+          : undefined;
+      const pairCenter =
+        (staffCenterFromRenderedStave(stave, topY) +
+          staffCenterFromRenderedStave(pairedStave, pairedTop)) /
+        2;
+      const clipTop = Math.min(
+        stave?.getYForLine?.(0) ?? topY,
+        topY
+      ) - 4;
+      const clipBottom =
+        (pairedStave?.getYForLine?.(4) ?? pairedTop + ORCHESTRAL_STAVE_LINE_SPAN) + 4;
+      return {
+        ...anchor,
+        centerY: pairCenter,
+        clipTop,
+        clipHeight: Math.max(ORCHESTRAL_STAVE_LINE_SPAN + 8, clipBottom - clipTop),
+      };
+    }
+
+    const clipTop = (stave?.getYForLine?.(0) ?? topY) - 4;
+    const clipBottom =
+      (stave?.getYForLine?.(4) ?? topY + ORCHESTRAL_STAVE_LINE_SPAN) + 4;
+    return {
+      ...anchor,
+      centerY: singleCenter,
+      clipTop,
+      clipHeight: Math.max(ORCHESTRAL_STAVE_LINE_SPAN + 8, clipBottom - clipTop),
+    };
+  });
+}
 
 export function renderOrchestralSystem(input: {
   plan: OrchestralSystemPlan;
@@ -69,6 +136,8 @@ export function renderOrchestralSystem(input: {
   }
 
   const vertical = computeSystemVerticalLayout(input.systemLayout.staves, input.yStart);
+  let labelAnchors = computeStaffLabelAnchors(input.systemLayout.staves, vertical.staffYs);
+
   const prepared: PreparedStaffStaves[] = [];
   const firstColumnByIndex = new Map<number, Stave>();
   const lastColumnByIndex = new Map<number, Stave>();
@@ -81,16 +150,25 @@ export function renderOrchestralSystem(input: {
           () => input.geometry.availableStaffWidth / Math.max(1, measureCount)
         );
 
+  // Resolve canonical key/time once for the system-start measure so every staff
+  // restates the same global attributes (with document time / C-key fallbacks).
+  const systemStartMeasureIndex = input.plan.measureIndices[0] ?? 0;
+  const systemStartOrder = measureOrderIndex(
+    input.documentMeasures,
+    systemStartMeasureIndex
+  );
+  const systemStartGlobals = resolveEffectiveScoreEventsForMeasure(
+    input.renderEvents,
+    systemStartOrder,
+    input.documentMeasures
+  );
+  const fallbackKeySignature = systemStartGlobals.keySignature ?? "C";
+  const fallbackTimeSignature =
+    systemStartGlobals.timeSignature ?? input.timeSignature;
+
+  // 1) Create all staves (no draw yet) so beg-modifiers can be formatted first.
   for (const staffLayout of input.systemLayout.staves) {
     const y = vertical.staffYs[staffLayout.systemStaffIndex] ?? input.yStart;
-    drawStaffLabel(
-      input.ctx,
-      input.geometry.labelX,
-      y,
-      staffLayout.label,
-      input.geometry.labelColumnWidth
-    );
-
     const staves: Stave[] = [];
     let x = input.geometry.staffStartX;
     for (let col = 0; col < measureCount; col++) {
@@ -104,16 +182,47 @@ export function renderOrchestralSystem(input: {
         staffLayout.staffId
       );
 
-      const stave = createOrchestralStave({
+      const isSystemInitial = col === 0;
+      const { stave, attributes } = createOrchestralStave({
         x,
         y,
         width,
         staffLayout,
         effectiveEvents,
-        systemStart: input.plan.isFirstSystemInScore && col === 0,
-        lineStart: col === 0 && !input.plan.isFirstSystemInScore,
+        systemStart: input.plan.isFirstSystemInScore && isSystemInitial,
+        lineStart: isSystemInitial && !input.plan.isFirstSystemInScore,
+        fallbackKeySignature,
+        fallbackTimeSignature,
       });
-      stave.setContext(input.ctx).draw();
+
+      if (isSystemInitial && attributes.missing.length > 0) {
+        for (const missing of attributes.missing) {
+          const code =
+            missing === "clef"
+              ? "SYSTEM_START_CLEF_MISSING"
+              : missing === "keySignature" || missing === "timeSignature"
+                ? "SYSTEM_START_SIGNATURE_MISSING"
+                : "SYSTEM_START_ATTRIBUTE_MISMATCH";
+          logOrchestralDiagnostic(
+            createOrchestralDiagnostic(
+              code,
+              `System-start ${missing} missing on staff ${staffLayout.staffId}`,
+              [
+                `systemIndex=${input.plan.systemIndex}`,
+                `measureIndex=${measureIndex}`,
+                `staffId=${staffLayout.staffId}`,
+              ],
+              {
+                category: "layout",
+                staffId: staffLayout.staffId,
+                systemIndex: input.plan.systemIndex,
+                measureIndex,
+              }
+            )
+          );
+        }
+      }
+
       staves.push(stave);
       if (col === 0) {
         firstColumnByIndex.set(staffLayout.systemStaffIndex, stave);
@@ -126,6 +235,7 @@ export function renderOrchestralSystem(input: {
     prepared.push({ staffLayout, staves });
   }
 
+  // 2) Align beg modifiers across the first column BEFORE drawing (ScoreViewer pattern).
   const firstColumnStaves = prepared.map((entry) => entry.staves[0]).filter(Boolean) as Stave[];
   if (firstColumnStaves.length > 1) {
     Stave.formatBegModifiers(firstColumnStaves);
@@ -142,6 +252,50 @@ export function renderOrchestralSystem(input: {
       if (col === 0 && alignedX !== undefined) {
         stave.setNoteStartX(alignedX);
       }
+    }
+  }
+
+  // 3) Refine label anchors from rendered first-column stave geometry, then draw labels.
+  labelAnchors = refineLabelAnchorsFromStaves(
+    labelAnchors,
+    vertical.staffYs,
+    firstColumnByIndex,
+    input.systemLayout.staves
+  );
+  const labelAlignment = validateLabelAnchorAlignment(labelAnchors, vertical.staffYs);
+  if (!labelAlignment.ok) {
+    logOrchestralDiagnostic(
+      createOrchestralDiagnostic(
+        "LABEL_VERTICAL_ALIGNMENT_INVALID",
+        "Instrument label anchors are outside expected staff bounds",
+        labelAlignment.details,
+        {
+          category: "layout",
+          systemIndex: input.plan.systemIndex,
+        }
+      )
+    );
+  }
+
+  for (const staffLayout of input.systemLayout.staves) {
+    const anchor = labelAnchors.find(
+      (entry) => entry.systemStaffIndex === staffLayout.systemStaffIndex
+    );
+    if (anchor) {
+      drawStaffLabel(
+        input.ctx,
+        input.geometry.labelX,
+        staffLayout.label,
+        anchor,
+        input.geometry.labelColumnWidth
+      );
+    }
+  }
+
+  // 4) Draw staves only after beg-modifier formatting.
+  for (const entry of prepared) {
+    for (const stave of entry.staves) {
+      stave.setContext(input.ctx).draw();
     }
   }
 

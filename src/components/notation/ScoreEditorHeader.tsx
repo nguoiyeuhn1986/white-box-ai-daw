@@ -26,27 +26,30 @@ function SegmentedControl<T extends string>({
   options,
   onChange,
   ariaLabel,
+  dataToolbarGroup,
 }: {
   value: T;
   options: { id: T; label: string }[];
   onChange: (id: T) => void;
   ariaLabel: string;
+  dataToolbarGroup?: string;
 }) {
   return (
     <div
       className="flex shrink-0 items-center rounded border border-[#333] bg-[#111]"
       role="group"
       aria-label={ariaLabel}
+      data-toolbar-group={dataToolbarGroup}
     >
       {options.map((opt) => (
         <button
           key={opt.id}
           type="button"
           onClick={() => onChange(opt.id)}
-          className={`h-6 shrink-0 px-2 text-[9px] font-medium transition-colors first:rounded-l last:rounded-r ${
+          className={`h-[34px] min-h-[34px] shrink-0 px-3 text-[12px] font-medium transition-colors first:rounded-l last:rounded-r ${
             value === opt.id
               ? "bg-[#333] text-white"
-              : "text-[#888] hover:bg-[#1a1a1a] hover:text-[#ccc]"
+              : "text-[#bbb] hover:bg-[#1a1a1a] hover:text-[#eee]"
           }`}
         >
           {opt.label}
@@ -107,7 +110,7 @@ function ViewOptionsMenu() {
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="h-6 rounded border border-[#333] bg-[#111] px-2 text-[9px] font-medium text-[#aaa] hover:bg-[#1a1a1a] hover:text-[#ddd]"
+        className="h-[34px] min-h-[34px] rounded border border-[#333] bg-[#111] px-2.5 text-[12px] font-medium text-[#bbb] hover:bg-[#1a1a1a] hover:text-[#eee]"
         title="View options"
       >
         View ▾
@@ -158,21 +161,22 @@ export function ScoreEditorHeader() {
   const modeStyle = MODE_STYLE[scoreEditMode];
 
   return (
-    <header className="flex h-9 max-h-9 shrink-0 items-center gap-2 overflow-x-auto border-b border-[#2a2a2a] bg-[#0f0f0f] px-2">
+    <header className="flex h-11 min-h-[44px] shrink-0 items-center gap-2.5 overflow-x-auto border-b border-[#2a2a2a] bg-[#0f0f0f] px-2.5">
       <SegmentedControl
         ariaLabel="Score layout"
         value={layoutMode}
         onChange={setLayoutMode}
+        dataToolbarGroup="layout-mode"
         options={[
           { id: "full", label: "Full Score" },
           { id: "part", label: "Current Part" },
         ]}
       />
 
-      <div className="h-4 w-px shrink-0 bg-[#333]" aria-hidden />
+      <div className="h-5 w-px shrink-0 bg-[#333]" aria-hidden />
 
       <span
-        className="shrink-0 rounded border px-2 py-0.5 text-[9px] font-bold tracking-wide"
+        className="shrink-0 rounded border px-2.5 py-1 text-[11px] font-bold tracking-wide"
         style={{
           borderColor: modeStyle.border,
           backgroundColor: modeStyle.bg,
@@ -183,12 +187,13 @@ export function ScoreEditorHeader() {
         {modeLabel}
       </span>
 
-      <div className="h-4 w-px shrink-0 bg-[#333]" aria-hidden />
+      <div className="h-5 w-px shrink-0 bg-[#333]" aria-hidden />
 
       <SegmentedControl
         ariaLabel="Scroll mode"
         value={scrollMode}
         onChange={setScrollMode}
+        dataToolbarGroup="view-mode"
         options={[
           { id: "page", label: "Page" },
           { id: "continuous", label: "Continuous" },
@@ -199,15 +204,16 @@ export function ScoreEditorHeader() {
         ariaLabel="Pitch display"
         value={pitchMode}
         onChange={setPitchMode}
+        dataToolbarGroup="pitch-mode"
         options={[
           { id: "concert", label: "Concert" },
           { id: "transposed", label: "Transposed" },
         ]}
       />
 
-      <div className="h-4 w-px shrink-0 bg-[#333]" aria-hidden />
+      <div className="h-5 w-px shrink-0 bg-[#333]" aria-hidden />
 
-      <span className="hidden min-w-0 truncate text-[9px] text-[#666] sm:inline" title={scope.summary}>
+      <span className="hidden min-w-0 truncate text-[11px] text-[#888] sm:inline" title={scope.summary}>
         {scope.summary}
       </span>
 
@@ -217,10 +223,10 @@ export function ScoreEditorHeader() {
         type="button"
         onClick={toggleFocus}
         title={focusScore ? "Exit Focus Score (F)" : "Focus Score (F)"}
-        className={`shrink-0 rounded border px-2 py-0.5 text-[9px] font-semibold transition-colors ${
+        className={`h-[34px] min-h-[34px] shrink-0 rounded border px-2.5 text-[12px] font-semibold transition-colors ${
           focusScore
             ? "border-[#ffd166] bg-[#2a2418] text-[#ffd166] hover:bg-[#3d3520]"
-            : "border-[#444] bg-[#1a1a1a] text-[#ccc] hover:bg-[#252525]"
+            : "border-[#444] bg-[#1a1a1a] text-[#ddd] hover:bg-[#252525]"
         }`}
       >
         {focusScore ? "Exit Focus" : "Focus Score"}

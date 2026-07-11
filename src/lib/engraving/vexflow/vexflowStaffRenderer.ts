@@ -4,8 +4,15 @@ import type { EngravingStaffLayout } from "@/lib/engraving/engravingLayoutTypes"
 import {
   applyEffectiveScoreEventsToStave,
   type EffectiveScoreEvents,
+  type ResolvedSystemStartAttributes,
+  type SystemStartAttributeOptions,
 } from "@/lib/engraving/vexflow/vexflowScoreEventRenderer";
 import { ORCHESTRAL_BRACE_GUTTER } from "@/lib/engraving/pageViewLayout";
+import {
+  STAFF_LABEL_FONT_SIZE,
+  labelTextBaselineY,
+  type StaffLabelAnchor,
+} from "@/lib/engraving/staffLabelAnchor";
 
 export type StaffRenderResult = {
   stave: Stave;
@@ -20,34 +27,42 @@ export function createOrchestralStave(input: {
   effectiveEvents: EffectiveScoreEvents;
   systemStart: boolean;
   lineStart: boolean;
-}): Stave {
+  fallbackKeySignature?: string;
+  fallbackTimeSignature?: string;
+}): { stave: Stave; attributes: ResolvedSystemStartAttributes } {
   const stave = new Stave(input.x, input.y, input.width);
-  applyEffectiveScoreEventsToStave(stave, input.effectiveEvents, {
+  const options: SystemStartAttributeOptions = {
     systemStart: input.systemStart,
     lineStart: input.lineStart,
     defaultClef: input.staffLayout.clef,
-  });
-  return stave;
+    fallbackKeySignature: input.fallbackKeySignature,
+    fallbackTimeSignature: input.fallbackTimeSignature,
+  };
+  const attributes = applyEffectiveScoreEventsToStave(
+    stave,
+    input.effectiveEvents,
+    options
+  );
+  return { stave, attributes };
 }
 
 /**
  * Draw instrument label inside the dedicated label column.
- * Text is clipped so it cannot paint into the brace/clef region.
+ * `anchor` supplies the geometric staff/pair center; text baseline is derived from it.
  */
 export function drawStaffLabel(
   ctx: ReturnType<import("vexflow").Renderer["getContext"]>,
   x: number,
-  y: number,
   label: string,
+  anchor: StaffLabelAnchor,
   labelColumnWidth = 150
 ): void {
-  if (!label) return;
+  if (!label || !anchor.drawLabel) return;
   const maxWidth = Math.max(24, labelColumnWidth - ORCHESTRAL_BRACE_GUTTER - 4);
   ctx.save();
-  ctx.setFont("Times New Roman", 11, "normal");
+  ctx.setFont("Times New Roman", STAFF_LABEL_FONT_SIZE, "normal");
   ctx.setFillStyle("#1a1a1a");
-  // Vertically center-ish on the staff slot (VexFlow stave top ≈ y).
-  const textY = y + 22;
+  const textY = labelTextBaselineY(anchor.centerY, STAFF_LABEL_FONT_SIZE);
   const text = truncateLabelToWidth(ctx, label, maxWidth);
   // Hard clip to label column so long names never overlap clefs/braces.
   const clip = ctx as unknown as {
@@ -57,7 +72,7 @@ export function drawStaffLabel(
   };
   if (typeof clip.beginPath === "function" && typeof clip.rect === "function" && typeof clip.clip === "function") {
     clip.beginPath();
-    clip.rect(x, y - 4, maxWidth, 48);
+    clip.rect(x, anchor.clipTop, maxWidth, anchor.clipHeight);
     clip.clip();
   }
   ctx.fillText(text, x, textY);
