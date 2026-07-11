@@ -29,7 +29,8 @@ export type OrchestralRenderDiagnosticCode =
   | "LABEL_VERTICAL_ALIGNMENT_INVALID"
   | "SYSTEM_START_SIGNATURE_MISSING"
   | "SYSTEM_START_CLEF_MISSING"
-  | "SYSTEM_START_ATTRIBUTE_MISMATCH";
+  | "SYSTEM_START_ATTRIBUTE_MISMATCH"
+  | "SYSTEM_START_KEY_SIGNATURE_SUPPRESSED";
 
 export type OrchestralFallbackCategory = "data" | "layout" | "vexflow" | "feature";
 export type OrchestralRendererDecisionSource =
@@ -110,7 +111,8 @@ export function categorizeOrchestralDiagnostic(
     code === "LABEL_VERTICAL_ALIGNMENT_INVALID" ||
     code === "SYSTEM_START_SIGNATURE_MISSING" ||
     code === "SYSTEM_START_CLEF_MISSING" ||
-    code === "SYSTEM_START_ATTRIBUTE_MISMATCH"
+    code === "SYSTEM_START_ATTRIBUTE_MISMATCH" ||
+    code === "SYSTEM_START_KEY_SIGNATURE_SUPPRESSED"
   ) {
     return "layout";
   }

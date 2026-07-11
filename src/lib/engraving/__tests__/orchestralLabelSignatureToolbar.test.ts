@@ -16,6 +16,7 @@ import {
 import {
   isSystemInitialColumn,
   resolveSystemStartAttributes,
+  shouldSuppressSystemStartKeySignature,
 } from "@/lib/engraving/vexflow/vexflowScoreEventRenderer";
 import { ORCHESTRAL_SCORE_FEATURE_FLAGS } from "@/lib/orchestralScore/featureFlags";
 
@@ -119,25 +120,106 @@ describe("Phase 2D.2 label alignment, system-start signatures, toolbar", () => {
     }
   });
 
-  it("4-7. system-start restates clef/key/time on every staff for first and later systems", () => {
+  it("4-7. system-start restates clef/key/time; percussion suppresses key only", () => {
     const first = resolveSystemStartAttributes(
       { keySignature: "G", timeSignature: "4/4" },
-      { systemStart: true, lineStart: false, defaultClef: "treble" }
+      { systemStart: true, lineStart: false, defaultClef: "treble", staffClef: "treble" }
     );
     expect(first.restate).toBe(true);
     expect(first.clef).toBe("treble");
     expect(first.keySignature).toBe("G");
     expect(first.timeSignature).toBe("4/4");
     expect(first.missing).toEqual([]);
+    expect(first.suppressed).toEqual([]);
+    expect(first.keySignatureApplied).toBe(true);
 
     const later = resolveSystemStartAttributes(
       { keySignature: "G", timeSignature: "4/4" },
-      { systemStart: false, lineStart: true, defaultClef: "bass" }
+      { systemStart: false, lineStart: true, defaultClef: "bass", staffClef: "bass" }
     );
     expect(later.restate).toBe(true);
     expect(later.clef).toBe("bass");
     expect(later.keySignature).toBe("G");
     expect(later.timeSignature).toBe("4/4");
+    expect(later.keySignatureApplied).toBe(true);
+
+    const fluteLike = resolveSystemStartAttributes(
+      { keySignature: "G", timeSignature: "4/4" },
+      {
+        systemStart: false,
+        lineStart: true,
+        defaultClef: "treble",
+        staffClef: "treble",
+        staffFamily: "woodwinds",
+        staffRole: "main",
+      }
+    );
+    expect(fluteLike.keySignatureApplied).toBe(true);
+    expect(fluteLike.suppressed).toEqual([]);
+
+    const pianoLike = resolveSystemStartAttributes(
+      { keySignature: "G", timeSignature: "4/4" },
+      {
+        systemStart: true,
+        lineStart: false,
+        defaultClef: "treble",
+        staffClef: "treble",
+        staffRole: "upper",
+        staffFamily: "keyboards",
+      }
+    );
+    expect(pianoLike.keySignatureApplied).toBe(true);
+
+    const timpani = resolveSystemStartAttributes(
+      { keySignature: "G", timeSignature: "4/4" },
+      {
+        systemStart: false,
+        lineStart: true,
+        defaultClef: "percussion",
+        staffClef: "percussion",
+        staffRole: "percussion",
+        staffFamily: "percussion",
+        instrumentId: "timpani",
+      }
+    );
+    expect(timpani.restate).toBe(true);
+    expect(timpani.clef).toBe("percussion");
+    expect(timpani.timeSignature).toBe("4/4");
+    expect(timpani.keySignature).toBeUndefined();
+    expect(timpani.keySignatureApplied).toBe(false);
+    expect(timpani.suppressed).toEqual(["keySignature"]);
+    expect(timpani.missing).toEqual([]);
+
+    const unpitched = resolveSystemStartAttributes(
+      { keySignature: "G", timeSignature: "4/4" },
+      {
+        systemStart: true,
+        lineStart: false,
+        defaultClef: "percussion",
+        staffClef: "percussion",
+        staffRole: "percussion",
+        staffFamily: "percussion",
+        instrumentId: "cymbal",
+      }
+    );
+    expect(unpitched.keySignatureApplied).toBe(false);
+    expect(unpitched.suppressed).toContain("keySignature");
+    expect(unpitched.missing).not.toContain("keySignature");
+
+    expect(
+      shouldSuppressSystemStartKeySignature({
+        clef: "percussion",
+        role: "percussion",
+        family: "percussion",
+      })
+    ).toBe(true);
+    expect(
+      shouldSuppressSystemStartKeySignature({
+        clef: "treble",
+        role: "main",
+        family: "strings",
+      })
+    ).toBe(false);
 
     const withFallback = resolveSystemStartAttributes(
       {},
@@ -145,6 +227,7 @@ describe("Phase 2D.2 label alignment, system-start signatures, toolbar", () => {
         systemStart: false,
         lineStart: true,
         defaultClef: "alto",
+        staffClef: "alto",
         fallbackKeySignature: "C",
         fallbackTimeSignature: "4/4",
       }
@@ -177,12 +260,19 @@ describe("Phase 2D.2 label alignment, system-start signatures, toolbar", () => {
       join(process.cwd(), "src/lib/engraving/vexflow/vexflowContinuousRenderer.ts"),
       "utf8"
     );
+    const scoreEventSource = readFileSync(
+      join(process.cwd(), "src/lib/engraving/vexflow/vexflowScoreEventRenderer.ts"),
+      "utf8"
+    );
     expect(pageSource).toContain("renderOrchestralSystem");
     expect(continuousSource).toContain("renderOrchestralSystem");
     expect(systemSource).toContain("fallbackTimeSignature");
     expect(systemSource).toContain("lineStart: isSystemInitial && !input.plan.isFirstSystemInScore");
     expect(systemSource).toContain("Stave.formatBegModifiers");
     expect(systemSource).toContain("refineLabelAnchorsFromStaves");
+    expect(systemSource).toContain("SYSTEM_START_KEY_SIGNATURE_SUPPRESSED");
+    expect(systemSource).toContain("reason=policy_suppress");
+    expect(scoreEventSource).toContain("shouldSuppressSystemStartKeySignature");
     // formatBegModifiers must appear before stave.draw() in source order.
     const formatAt = systemSource.indexOf("Stave.formatBegModifiers");
     const drawAt = systemSource.indexOf("stave.setContext(input.ctx).draw()");

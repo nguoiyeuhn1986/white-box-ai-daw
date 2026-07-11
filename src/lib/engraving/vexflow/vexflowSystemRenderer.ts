@@ -211,6 +211,7 @@ export function renderOrchestralSystem(input: {
                 `systemIndex=${input.plan.systemIndex}`,
                 `measureIndex=${measureIndex}`,
                 `staffId=${staffLayout.staffId}`,
+                `reason=missing`,
               ],
               {
                 category: "layout",
@@ -221,6 +222,29 @@ export function renderOrchestralSystem(input: {
             )
           );
         }
+      }
+      if (isSystemInitial && attributes.suppressed.includes("keySignature")) {
+        logOrchestralDiagnostic(
+          createOrchestralDiagnostic(
+            "SYSTEM_START_KEY_SIGNATURE_SUPPRESSED",
+            `System-start key signature intentionally omitted for percussion staff ${staffLayout.staffId}`,
+            [
+              `systemIndex=${input.plan.systemIndex}`,
+              `measureIndex=${measureIndex}`,
+              `staffId=${staffLayout.staffId}`,
+              `clef=${staffLayout.clef}`,
+              `role=${staffLayout.role}`,
+              `family=${staffLayout.family}`,
+              `reason=policy_suppress`,
+            ],
+            {
+              category: "layout",
+              staffId: staffLayout.staffId,
+              systemIndex: input.plan.systemIndex,
+              measureIndex,
+            }
+          )
+        );
       }
 
       staves.push(stave);
