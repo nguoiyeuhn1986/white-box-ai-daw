@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, useEffect, type ReactNode } from "react";
 import { useMusicStore } from "@/store/useMusicStore";
 import { emptyIntegrityFlags } from "@/types/legacyTimelineMigration";
 import {
@@ -45,6 +45,12 @@ export function OrchestralScoreRendererHost({
   const orchestralDocument = useMusicStore((state) => state.orchestralDocument);
   const integrityFlags = useMusicStore((state) => state.integrityFlags);
   const [forceLegacy, setForceLegacy] = useState(false);
+  const scoreEventsRevision = orchestralDocument?.scoreEventsRevision ?? null;
+  // Clear sticky runtime fallback when canonical score/meter revisions change.
+  useEffect(() => {
+    setForceLegacy(false);
+  }, [scoreEventsRevision, runtimeProjectOverride, runtimeOverrideEnabled]);
+
   const [viewMeta, setViewMeta] = useState<{
     resolvedMode: "page" | "continuous";
     pageIndex: number;

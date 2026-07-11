@@ -438,9 +438,13 @@ describe("Phase 2D.4 — canonical meter wiring / timeline / modifiers", () => {
     ).toBe(true);
   });
 
-  it("formatEffectiveTimeSignature helper", () => {
-    expect(formatEffectiveTimeSignature({ numerator: 2, denominator: 2 })).toBe(
-      "2/2"
+  it("vexflowDurationFromBeats maps full-measure rests for common meters", async () => {
+    const { vexflowDurationFromBeats } = await import(
+      "@/lib/engraving/vexflow/vexflowMeasureRenderer"
     );
+    expect(vexflowDurationFromBeats(4, true)).toBe("wr");
+    expect(vexflowDurationFromBeats(3, true)).toBe("hdr");
+    expect(vexflowDurationFromBeats(2, true)).toBe("hr");
+    expect(vexflowDurationFromBeats(1, true)).toBe("qr");
   });
 });

@@ -2,6 +2,7 @@ import { Formatter, Stave, StaveNote, Voice } from "vexflow";
 import type { Note } from "@/types/music";
 import {
   clampPitchForClef,
+  durationToBeats,
   durationToVex,
   noteToVexKey,
   parseTimeSignature,
@@ -23,19 +24,64 @@ function restKeyForClef(clef: ClefType): string {
   return "b/4";
 }
 
-function tickableToStaveNote(tickable: SanitizedTickable, clef: ClefType): StaveNote {
+/**
+ * Map absolute quarter-note beats → VexFlow duration.
+ * App "w" means full-measure (variable beats); VexFlow "w" is always 4 quarters.
+ */
+export function vexflowDurationFromBeats(beats: number, isRest: boolean): string {
+  const suffix = isRest ? "r" : "";
+  const near = (target: number) => Math.abs(beats - target) < 0.001;
+
+  if (near(4)) return `w${suffix}`;
+  if (near(3)) return `hd${suffix}`;
+  if (near(2)) return `h${suffix}`;
+  if (near(1.5)) return `qd${suffix}`;
+  if (near(1)) return `q${suffix}`;
+  if (near(0.75)) return `8d${suffix}`;
+  if (near(0.5)) return `8${suffix}`;
+  if (near(0.375)) return `16d${suffix}`;
+  if (near(0.25)) return `16${suffix}`;
+  if (near(0.125)) return `32${suffix}`;
+
+  if (beats >= 2) return `h${suffix}`;
+  if (beats >= 1) return `q${suffix}`;
+  if (beats >= 0.5) return `8${suffix}`;
+  return `16${suffix}`;
+}
+
+function tickableAbsoluteBeats(
+  tickable: SanitizedTickable,
+  measureBeats: number
+): number {
+  let beats = durationToBeats(tickable.duration, measureBeats);
+  if (tickable.dotted) beats *= 1.5;
+  return beats;
+}
+
+function tickableToStaveNote(
+  tickable: SanitizedTickable,
+  clef: ClefType,
+  measureBeats: number
+): StaveNote {
   const vfClef = vexflowClef(clef);
   const clampClef = vfClef === "bass" ? "bass" : "treble";
+  const absoluteBeats = tickableAbsoluteBeats(tickable, measureBeats);
+  // Prefer absolute beat mapping so full-measure "w" works in 3/4, 6/8, 2/4, etc.
+  const vexDuration =
+    tickable.duration === "w"
+      ? vexflowDurationFromBeats(absoluteBeats, tickable.kind === "rest")
+      : durationToVex(tickable.duration, tickable.kind === "rest", tickable.dotted);
+
   if (tickable.kind === "rest") {
     return new StaveNote({
       keys: [restKeyForClef(clef)],
-      duration: durationToVex(tickable.duration, true, tickable.dotted),
+      duration: vexDuration,
     });
   }
   const pitch = clampPitchForClef(tickable.pitch, clampClef);
   return new StaveNote({
     keys: [noteToVexKey(pitch)],
-    duration: durationToVex(tickable.duration, false, tickable.dotted),
+    duration: vexDuration,
     clef: vfClef,
   });
 }
@@ -66,7 +112,7 @@ export function drawMeasureNotesOnStave(input: {
 
   try {
     const staveNotes = sanitized.tickables.map((tickable) =>
-      tickableToStaveNote(tickable, input.clef)
+      tickableToStaveNote(tickable, input.clef, measureBeats)
     );
     const voice = new Voice(input.timeSignature);
     voice.setStrict(sanitized.valid);
@@ -77,7 +123,10 @@ export function drawMeasureNotesOnStave(input: {
     return createOrchestralDiagnostic(
       "VEXFLOW_FORMAT_ERROR",
       error instanceof Error ? error.message : "VexFlow formatting failed",
-      [`measureIndex=${input.measureIndex}`]
+      [
+        `measureIndex=${input.measureIndex}`,
+        `timeSignature=${input.timeSignature}`,
+      ]
     );
   }
 
