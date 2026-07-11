@@ -42,6 +42,16 @@ export function OrchestralScoreRendererHost({
   const orchestralDocument = useMusicStore((state) => state.orchestralDocument);
   const integrityFlags = useMusicStore((state) => state.integrityFlags);
   const [forceLegacy, setForceLegacy] = useState(false);
+  const [viewMeta, setViewMeta] = useState<{
+    resolvedMode: "page" | "continuous";
+    pageIndex: number;
+    pageCount: number;
+    systemIndex: number;
+    systemCount: number;
+    measureStart: number;
+    measureEnd: number;
+    zoom: number;
+  } | null>(null);
 
   const hostState = useMemo<OrchestralRendererHostState>(() => {
     if (forceLegacy) {
@@ -110,9 +120,18 @@ export function OrchestralScoreRendererHost({
       </div>
       <div>
         {hostState.mode === "orchestral"
-          ? "Full Score · Concert · Read-only"
+          ? `Full Score · Concert · ${
+              viewMeta?.resolvedMode === "continuous" ? "Continuous" : "Page"
+            } · ${Math.round((viewMeta?.zoom ?? 1) * 100)}%`
           : `reason: ${hostState.fallbackReason ?? hostState.diagnostic?.fallbackReason ?? "UNKNOWN"}`}
       </div>
+      {hostState.mode === "orchestral" && viewMeta ? (
+        <div>
+          {viewMeta.resolvedMode === "page"
+            ? `Page ${viewMeta.pageIndex + 1} / ${viewMeta.pageCount} · Read-only`
+            : `System ${viewMeta.systemIndex + 1} · m${viewMeta.measureStart + 1}–${viewMeta.measureEnd + 1} · Read-only`}
+        </div>
+      ) : null}
     </div>
   ) : null;
 
@@ -125,6 +144,7 @@ export function OrchestralScoreRendererHost({
         {qaBadge}
         <OrchestralScoreRenderer
           hostState={hostState}
+          onViewStateChange={setViewMeta}
           onRenderFailure={(diagnostic) => {
             if (diagnostic) {
               logOrchestralDiagnostic(

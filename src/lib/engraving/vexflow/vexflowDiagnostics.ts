@@ -6,7 +6,17 @@ export type OrchestralRenderDiagnosticCode =
   | "VEXFLOW_FORMAT_ERROR"
   | "FALLBACK_TO_LEGACY"
   | "ORCHESTRAL_RENDERER_NOT_ACTIVE_IN_SCORE_EDITOR"
-  | "ORCHESTRAL_FULL_SCORE_MODEL_COLLAPSED_TO_ACTIVE_PART";
+  | "ORCHESTRAL_FULL_SCORE_MODEL_COLLAPSED_TO_ACTIVE_PART"
+  | "CONTINUOUS_LAYOUT_FAILED"
+  | "VIEW_MODE_RESOLUTION_MISMATCH"
+  | "VIEWPORT_ANCHOR_NOT_FOUND"
+  | "PAGE_INDEX_OUT_OF_RANGE"
+  | "SYSTEM_ANCHOR_NOT_FOUND"
+  | "MEASURE_NAVIGATION_OUT_OF_RANGE"
+  | "ZOOM_OUT_OF_RANGE"
+  | "FIT_WIDTH_CALCULATION_FAILED"
+  | "STALE_VIEW_RENDER"
+  | "CONTINUOUS_RENDER_ERROR";
 
 export type OrchestralFallbackCategory = "data" | "layout" | "vexflow" | "feature";
 export type OrchestralRendererDecisionSource =
@@ -42,14 +52,42 @@ export type OrchestralRenderDiagnostic = {
   fallbackReason?: string;
   rendererContext?: OrchestralRendererContext;
   failedGate?: OrchestralRendererFailedGate;
+  requestedViewMode?: "page" | "continuous";
+  resolvedViewMode?: "page" | "continuous";
+  pageIndex?: number;
+  pageCount?: number;
+  systemId?: string;
+  systemIndex?: number;
+  measureId?: string;
+  measureIndex?: number;
+  zoom?: number;
+  renderRevision?: string;
 };
 
 export function categorizeOrchestralDiagnostic(
   code: OrchestralRenderDiagnosticCode,
   eligibilityReason?: string
 ): OrchestralFallbackCategory {
-  if (code === "VEXFLOW_FORMAT_ERROR") return "vexflow";
-  if (code === "INVALID_GROUP_CONNECTOR") return "layout";
+  if (
+    code === "VEXFLOW_FORMAT_ERROR" ||
+    code === "CONTINUOUS_RENDER_ERROR" ||
+    code === "STALE_VIEW_RENDER"
+  ) {
+    return "vexflow";
+  }
+  if (
+    code === "INVALID_GROUP_CONNECTOR" ||
+    code === "CONTINUOUS_LAYOUT_FAILED" ||
+    code === "VIEW_MODE_RESOLUTION_MISMATCH" ||
+    code === "VIEWPORT_ANCHOR_NOT_FOUND" ||
+    code === "PAGE_INDEX_OUT_OF_RANGE" ||
+    code === "SYSTEM_ANCHOR_NOT_FOUND" ||
+    code === "MEASURE_NAVIGATION_OUT_OF_RANGE" ||
+    code === "ZOOM_OUT_OF_RANGE" ||
+    code === "FIT_WIDTH_CALCULATION_FAILED"
+  ) {
+    return "layout";
+  }
   if (
     code === "UNSUPPORTED_NOTE_DURATION" ||
     code === "UNSUPPORTED_PITCH_DISPLAY" ||
@@ -66,7 +104,8 @@ export function categorizeOrchestralDiagnostic(
     }
     if (
       eligibilityReason === "INVALID_GROUP_CONNECTOR" ||
-      eligibilityReason?.includes("LAYOUT")
+      eligibilityReason?.includes("LAYOUT") ||
+      eligibilityReason === "CONTINUOUS_LAYOUT_FAILED"
     ) {
       return "layout";
     }
@@ -99,6 +138,16 @@ export function createOrchestralDiagnostic(
       | "fallbackReason"
       | "rendererContext"
       | "failedGate"
+      | "requestedViewMode"
+      | "resolvedViewMode"
+      | "pageIndex"
+      | "pageCount"
+      | "systemId"
+      | "systemIndex"
+      | "measureId"
+      | "measureIndex"
+      | "zoom"
+      | "renderRevision"
     >
   >
 ): OrchestralRenderDiagnostic {
@@ -120,6 +169,16 @@ export function createOrchestralDiagnostic(
     fallbackReason: extras?.fallbackReason,
     rendererContext: extras?.rendererContext,
     failedGate: extras?.failedGate,
+    requestedViewMode: extras?.requestedViewMode,
+    resolvedViewMode: extras?.resolvedViewMode,
+    pageIndex: extras?.pageIndex,
+    pageCount: extras?.pageCount,
+    systemId: extras?.systemId,
+    systemIndex: extras?.systemIndex,
+    measureId: extras?.measureId,
+    measureIndex: extras?.measureIndex,
+    zoom: extras?.zoom,
+    renderRevision: extras?.renderRevision,
     category:
       extras?.category ?? categorizeOrchestralDiagnostic(code, eligibilityReason),
   };

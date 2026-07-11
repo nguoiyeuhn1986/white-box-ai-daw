@@ -24,6 +24,15 @@ import {
   type PageMargins,
   type PageViewGeometry,
 } from "@/lib/engraving/pageViewLayout";
+import {
+  buildEngravedSystemPlans,
+  packSystemsIntoPages,
+  engravedPageToOrchestralPagePlan,
+  countNotesInMeasure,
+  measuresPerSystemForIndex,
+  HIGH_DENSITY_NOTE_THRESHOLD,
+  DEFAULT_MEASURES_PER_SYSTEM,
+} from "@/lib/engraving/engravedSystemPlan";
 
 export {
   ORCHESTRAL_PAGE_WIDTH,
@@ -34,12 +43,17 @@ export {
   ORCHESTRAL_GROUP_GAP,
 } from "@/lib/engraving/pageViewLayout";
 
+export {
+  countNotesInMeasure,
+  measuresPerSystemForIndex,
+  HIGH_DENSITY_NOTE_THRESHOLD,
+  DEFAULT_MEASURES_PER_SYSTEM,
+};
+
 /** @deprecated Use estimateSystemHeight / computeSystemVerticalLayout — kept for import compatibility. */
 export const ORCHESTRAL_PAGE_HEIGHT = ORCHESTRAL_PAGE_MIN_HEIGHT;
 export const DEFAULT_STAFF_SPACING =
   52 /* SINGLE_STAFF_HEIGHT */ + 16; /* INTER_STAFF_GAP */
-export const HIGH_DENSITY_NOTE_THRESHOLD = 8;
-export const DEFAULT_MEASURES_PER_SYSTEM = 2;
 
 export type OrchestralPagePlan = {
   pageIndex: number;
@@ -54,32 +68,6 @@ export type OrchestralPageRenderMeta = {
   measureWidthsBySystem: number[][];
 };
 
-export function countNotesInMeasure(
-  notes: Note[],
-  measureIndex: number,
-  measureBeats: number
-): number {
-  const start = measureIndex * measureBeats;
-  const end = start + measureBeats;
-  return notes.filter(
-    (note) => note.velocity > 0 && note.time >= start - 0.001 && note.time < end - 0.001
-  ).length;
-}
-
-export function measuresPerSystemForIndex(
-  measureIndex: number,
-  measureCount: number,
-  measures: MeasureDefinition[],
-  noteCount: number
-): number {
-  if (measureIndex >= measureCount) return 0;
-  if (noteCount >= HIGH_DENSITY_NOTE_THRESHOLD) return 1;
-  const next = measures[measureIndex + 1];
-  if (next?.systemBreakBefore) return 1;
-  if (measureIndex + 1 >= measureCount) return 1;
-  return DEFAULT_MEASURES_PER_SYSTEM;
-}
-
 export function planOrchestralPages(input: {
   measureCount: number;
   measures: MeasureDefinition[];
@@ -88,11 +76,31 @@ export function planOrchestralPages(input: {
   staffCount: number;
   /** Optional family list for more accurate system height estimates. */
   staffFamilies?: OrchestralRenderModel["staves"][number]["family"][];
+  /** When provided with groups, uses the shared engraved system planner. */
+  renderStaves?: OrchestralRenderModel["staves"];
+  groups?: ScoreGroup[];
   /** @deprecated Ignored — vertical spacing comes from pageViewLayout constants. */
   staffSpacing?: number;
   systemSpacing?: number;
   pageHeight?: number;
 }): OrchestralPagePlan[] {
+  if (input.renderStaves && input.renderStaves.length > 0) {
+    const systems = buildEngravedSystemPlans({
+      measureCount: input.measureCount,
+      measures: input.measures,
+      allNotes: input.allNotes,
+      measureBeats: input.measureBeats,
+      renderStaves: input.renderStaves,
+      groups: input.groups ?? [],
+    });
+    return packSystemsIntoPages({
+      systems,
+      systemSpacing: input.systemSpacing ?? ORCHESTRAL_SYSTEM_GAP,
+      pageHeight: input.pageHeight,
+    }).map(engravedPageToOrchestralPagePlan);
+  }
+
+  // Lightweight path for callers that only need page packing (no staff layouts).
   const systemSpacing = input.systemSpacing ?? ORCHESTRAL_SYSTEM_GAP;
   const familyBreaks = input.staffFamilies
     ? countFamilyBreaks(input.staffFamilies)
@@ -202,7 +210,6 @@ export function renderOrchestralScorePage(input: {
     measuresInSystem: measuresPerSystem,
   });
 
-  // Pre-measure content height so SVG can grow for large full scores.
   let estimatedY = margins.top;
   if (input.pagePlan.pageIndex === 0 && (input.title || input.composer)) {
     estimatedY += 56;
