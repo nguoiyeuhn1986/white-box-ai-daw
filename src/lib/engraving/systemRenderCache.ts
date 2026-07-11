@@ -127,6 +127,21 @@ export class SystemRenderCache {
     this.bytes = 0;
   }
 
+  /** Drop every entry whose cache key belongs to one of the given system ids. */
+  invalidateSystemIds(systemIds: readonly string[]): number {
+    if (systemIds.length === 0) return 0;
+    const targets = new Set(systemIds);
+    let removed = 0;
+    for (const key of [...this.map.keys()]) {
+      const parts = key.split("|");
+      // sys-art-v1|systemId|...
+      const systemId = parts.length >= 2 ? parts[1] : undefined;
+      if (!systemId || !targets.has(systemId)) continue;
+      if (this.delete(key)) removed += 1;
+    }
+    return removed;
+  }
+
   getStats(): SystemRenderCacheStats {
     return {
       hits: this.hits,

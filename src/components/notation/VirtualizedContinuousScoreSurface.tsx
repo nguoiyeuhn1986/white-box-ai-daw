@@ -24,8 +24,23 @@ import {
   sliceSystemsForWindow,
 } from "@/lib/engraving/virtualSystemWindow";
 import type { VirtualSystemWindow } from "@/lib/engraving/virtualizationTypes";
-import { renderOrchestralContinuousSystem } from "@/lib/engraving/vexflow/vexflowContinuousSystemRenderer";
-import type { OrchestralRenderDiagnostic } from "@/lib/engraving/vexflow/vexflowDiagnostics";
+import { SystemRenderCache } from "@/lib/engraving/systemRenderCache";
+import {
+  applySystemCacheInvalidationPlan,
+  buildScoreRenderEpoch,
+  planSystemCacheInvalidation,
+  type ScoreRenderEpoch,
+} from "@/lib/engraving/systemRenderInvalidation";
+import {
+  RenderGenerationClock,
+  commitIfCurrentGeneration,
+} from "@/lib/engraving/renderGenerationToken";
+import { renderOrchestralSystemArtifact } from "@/lib/engraving/vexflow/vexflowSystemArtifactRenderer";
+import { applyOrchestralSystemArtifact } from "@/lib/engraving/vexflow/orchestralSystemArtifact";
+import {
+  createOrchestralDiagnostic,
+  type OrchestralRenderDiagnostic,
+} from "@/lib/engraving/vexflow/vexflowDiagnostics";
 import { resolveOrchestralTimeSignature } from "@/lib/engraving/vexflow/vexflowPageRenderer";
 
 export type VirtualizedContinuousScoreSurfaceProps = {
@@ -51,7 +66,8 @@ export type VirtualizedContinuousScoreSurfaceProps = {
 
 /**
  * Continuous View surface: full logical height, per-system SVG slots,
- * mount visible + overscan only. No giant all-score SVG. No cache (2E.2).
+ * mount visible + overscan only. Caches serializable system artifacts with
+ * generation-guarded incremental invalidation (Phase 2E.5).
  */
 export function VirtualizedContinuousScoreSurface({
   layout,
@@ -83,6 +99,12 @@ export function VirtualizedContinuousScoreSurface({
   });
 
   const slotRefs = useRef(new Map<string, HTMLDivElement>());
+  const cacheRef = useRef<SystemRenderCache | null>(null);
+  const generationRef = useRef<RenderGenerationClock | null>(null);
+  const epochRef = useRef<ScoreRenderEpoch | null>(null);
+  if (!cacheRef.current) cacheRef.current = new SystemRenderCache();
+  if (!generationRef.current) generationRef.current = new RenderGenerationClock();
+
   const plansById = useMemo(() => {
     const map = new Map<string, EngravedSystemPlan>();
     for (const plan of systemPlans) {
@@ -91,12 +113,46 @@ export function VirtualizedContinuousScoreSurface({
     return map;
   }, [systemPlans]);
 
+  const fingerprintsById = useMemo(() => {
+    // Zoom is excluded on purpose: CSS scale must not rebuild engraving fingerprints.
+    const epoch = buildScoreRenderEpoch({
+      systemPlans,
+      model,
+      notesByStaff,
+      documentMeasures,
+      layoutWidth: layout.width,
+      zoom: 1,
+      pageMargins,
+      timeSignature: resolveOrchestralTimeSignature(model),
+      scoreEventsRevision: renderRevision,
+    });
+    const map = new Map(
+      epoch.systems.map((fingerprint) => [fingerprint.systemId, fingerprint])
+    );
+    return { epoch, map };
+  }, [
+    documentMeasures,
+    layout.width,
+    model,
+    notesByStaff,
+    pageMargins,
+    renderRevision,
+    systemPlans,
+  ]);
+
   const timeSignature = useMemo(
     () => resolveOrchestralTimeSignature(model),
     [model]
   );
 
   const includeTitle = Boolean(title || composer);
+
+  // Keep epoch zoom current without re-engraving (CSS zoom-only reuse).
+  useEffect(() => {
+    if (epochRef.current && epochRef.current.zoom !== zoom) {
+      epochRef.current = { ...epochRef.current, zoom };
+    }
+  }, [zoom]);
 
   // Passive scroll → rAF → recompute virtual window (logical coords via zoom).
   useEffect(() => {
@@ -164,35 +220,84 @@ export function VirtualizedContinuousScoreSurface({
     [layout.systems, mountWindow]
   );
 
-  // Engrave only mounted slots (no cache in 2E.2 — redraw when window/revision changes).
+  // Engrave mounted slots via artifact cache + generation-stale discard.
+  // Zoom is intentionally omitted: CSS zoom must reuse cached SVG artifacts.
   useLayoutEffect(() => {
+    const cache = cacheRef.current!;
+    const clock = generationRef.current!;
+    const pass = clock.beginPass();
+
+    const nextEpoch = { ...fingerprintsById.epoch, zoom };
+    const plan = planSystemCacheInvalidation(epochRef.current, nextEpoch);
+    applySystemCacheInvalidationPlan(cache, plan);
+    epochRef.current = nextEpoch;
+
     let failed: OrchestralRenderDiagnostic | null = null;
+    let discardedStale = false;
 
     for (const placement of mountedPlacements) {
+      if (clock.isStale(pass)) {
+        discardedStale = true;
+        break;
+      }
+
       const engraved = plansById.get(placement.systemId);
       const host = slotRefs.current.get(placement.systemId);
-      if (!engraved || !host) continue;
+      const fingerprint = fingerprintsById.map.get(placement.systemId);
+      if (!engraved || !host || !fingerprint) continue;
 
-      const diagnostic = renderOrchestralContinuousSystem({
-        engraved,
-        placement,
-        model,
-        notesByStaff,
-        documentMeasures,
-        container: host,
-        layoutWidth: layout.width,
-        pageMargins,
-        timeSignature,
-      });
-      if (diagnostic && !failed) {
-        failed = diagnostic;
+      let artifact = cache.get(fingerprint.cacheKey);
+      if (!artifact) {
+        const produced = renderOrchestralSystemArtifact({
+          engraved,
+          placement,
+          model,
+          notesByStaff,
+          documentMeasures,
+          layoutWidth: layout.width,
+          pageMargins,
+          timeSignature,
+        });
+        const commit = commitIfCurrentGeneration(clock, pass, produced);
+        if (!commit.ok) {
+          discardedStale = true;
+          break;
+        }
+        artifact = commit.value;
+        cache.set(fingerprint.cacheKey, artifact);
+      } else if (clock.isStale(pass)) {
+        discardedStale = true;
+        break;
       }
+
+      const applyCommit = commitIfCurrentGeneration(clock, pass, artifact);
+      if (!applyCommit.ok) {
+        discardedStale = true;
+        break;
+      }
+      applyOrchestralSystemArtifact(host, applyCommit.value);
+      if (applyCommit.value.diagnostics && !failed) {
+        failed = applyCommit.value.diagnostics;
+      }
+    }
+
+    if (discardedStale) {
+      onDiagnostic?.(
+        createOrchestralDiagnostic(
+          "STALE_VIEW_RENDER",
+          "Discarded stale orchestral system render output",
+          [`generation=${pass}`, `current=${clock.current()}`],
+          { category: "vexflow", renderRevision }
+        )
+      );
+      return;
     }
 
     if (failed) onDiagnostic?.(failed);
     else onPaintComplete?.();
   }, [
     documentMeasures,
+    fingerprintsById,
     layout.width,
     model,
     mountedPlacements,
