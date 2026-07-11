@@ -17,6 +17,7 @@ import {
   projectForDevOrchestralRendererOverride,
   resolveDevOrchestralFixtureId,
 } from "@/lib/engraving/devOrchestralRendererOverride";
+import { refreshDerivedOrchestralScoreEvents } from "@/lib/orchestralScore/sync/refreshDerivedOrchestralScoreEvents";
 
 type ScoreEditorRendererBoundaryProps = {
   focusScore?: boolean;
@@ -67,6 +68,7 @@ export function ScoreEditorRendererBoundary({
   const tracks = useMusicStore((s) => s.tracks);
   const orchestralDocument = useMusicStore((s) => s.orchestralDocument);
   const integrityFlags = useMusicStore((s) => s.integrityFlags);
+  const scoreEvents = useMusicStore((s) => s.scoreEvents);
   const { layoutMode, pitchMode } = useScoreEditorView();
   const searchParams = useSearchParams();
   const search = `?${searchParams.toString()}`;
@@ -77,11 +79,22 @@ export function ScoreEditorRendererBoundary({
       search,
     });
   const fixtureId = resolveDevOrchestralFixtureId({ search });
+
+  // Live Full Score: always rematerialize document score events from canonical
+  // legacy scoreEvents so the canvas cannot drift from the Key/Tempo/Meter UI.
+  const liveSyncedDocument = useMemo(() => {
+    if (fixtureId) return orchestralDocument;
+    return refreshDerivedOrchestralScoreEvents({
+      orchestralDocument,
+      scoreEvents,
+    }).orchestralDocument;
+  }, [fixtureId, orchestralDocument, scoreEvents]);
+
   const runtimeProject = useMemo(
     () =>
       projectForDevOrchestralRendererOverride(
         {
-          orchestralDocument,
+          orchestralDocument: liveSyncedDocument,
           tracks,
           integrityFlags: integrityFlags ?? emptyIntegrityFlags(),
         },
@@ -91,7 +104,7 @@ export function ScoreEditorRendererBoundary({
     [
       devOrchestralRendererOverride,
       integrityFlags,
-      orchestralDocument,
+      liveSyncedDocument,
       tracks,
       fixtureId,
     ]
@@ -130,6 +143,7 @@ export function ScoreEditorRendererBoundary({
           runtimeOverrideEnabled={devOrchestralRendererOverride}
           runtimeProjectOverride={runtimeProject}
           showDevQaBadge={devOrchestralRendererOverride}
+          fixtureOverrideActive={Boolean(fixtureId)}
           decisionMetadata={decision.metadata}
         />
       </div>

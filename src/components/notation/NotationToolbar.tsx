@@ -4,6 +4,9 @@ import { useState } from "react";
 import { useMusicStore } from "@/store/useMusicStore";
 import type { NotationDuration } from "@/types/music";
 import { ScoreEventActions } from "./ScoreEventActions";
+import { useOrchestralToolbarSurface } from "@/hooks/useOrchestralToolbarSurface";
+import { logToolbarStateDiagnostic } from "@/lib/engraving/toolbarStateDiagnostics";
+import type { OrchestralToolbarCommandName } from "@/lib/engraving/orchestralToolbarCommandPolicy";
 
 const DURATIONS: { id: NotationDuration; label: string; icon: string }[] = [
   { id: "w", label: "Whole", icon: "𝅝" },
@@ -24,19 +27,28 @@ function IconBtn({
   title,
   children,
   disabled,
+  commandName,
+  policy,
 }: {
   active?: boolean;
   onClick: () => void;
   title?: string;
   children: React.ReactNode;
   disabled?: boolean;
+  commandName?: OrchestralToolbarCommandName;
+  policy?: "enabled" | "disabled";
 }) {
   return (
     <button
       type="button"
       title={title}
       disabled={disabled}
-      onClick={onClick}
+      data-command-name={commandName}
+      data-command-policy={policy}
+      onClick={() => {
+        if (disabled) return;
+        onClick();
+      }}
       className={`flex h-[34px] min-h-[34px] min-w-[34px] items-center justify-center rounded px-1.5 text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
         active
           ? "bg-[#444] text-white"
@@ -52,16 +64,27 @@ function DynBtn({
   value,
   active,
   onClick,
+  disabled,
+  title,
 }: {
   value: string;
   active: boolean;
   onClick: () => void;
+  disabled?: boolean;
+  title?: string;
 }) {
   return (
     <button
       type="button"
-      onClick={onClick}
-      className={`h-[34px] min-h-[34px] rounded px-1.5 text-[12px] font-semibold transition-colors ${
+      disabled={disabled}
+      title={title}
+      data-command-name="dynamics"
+      data-command-policy={disabled ? "disabled" : "enabled"}
+      onClick={() => {
+        if (disabled) return;
+        onClick();
+      }}
+      className={`h-[34px] min-h-[34px] rounded px-1.5 text-[12px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
         active ? "bg-[#444] text-white" : "text-[#bbb] hover:bg-[#252525] hover:text-[#eee]"
       }`}
     >
@@ -131,10 +154,37 @@ function useToolbarState() {
 
 export function NotationToolbar() {
   const s = useToolbarState();
+  const surface = useOrchestralToolbarSurface();
   const [tenuto, setTenuto] = useState(false);
   const [marcato, setMarcato] = useState(false);
   const [crescendo, setCrescendo] = useState(false);
   const [diminuendo, setDiminuendo] = useState(false);
+
+  const { policy, reasons, renderSource } = surface;
+  const noteDisabled = policy.noteEntry === "disabled";
+  const durationDisabled = policy.durationPalette === "disabled";
+  const articDisabled = policy.articulations === "disabled";
+  const dynDisabled = policy.dynamics === "disabled";
+
+  const blockOrRun = (
+    command: OrchestralToolbarCommandName,
+    enabled: boolean,
+    run: () => void
+  ) => {
+    if (!enabled) {
+      logToolbarStateDiagnostic(
+        "UNSUPPORTED_COMMAND_IN_READONLY_MODE",
+        `Blocked toolbar command ${command}`,
+        {
+          commandName: command,
+          commandPolicy: "disabled",
+          rendererSource: renderSource,
+        }
+      );
+      return;
+    }
+    run();
+  };
 
   const grids = [
     { value: 0.25, label: "1/4" },
@@ -147,28 +197,64 @@ export function NotationToolbar() {
       className="shrink-0 border-b border-[#2a2a2a] bg-[#141414] text-[#ccc]"
       role="toolbar"
       aria-label="Notation tools"
+      data-render-source={renderSource}
+      data-orchestral-readonly={
+        surface.orchestralFullScoreActive ? "true" : "false"
+      }
     >
       <div className="flex h-10 min-h-[40px] items-center overflow-x-auto px-2.5">
         {/* Tools */}
-        <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Tools">
+        <div
+          className="flex shrink-0 items-center gap-0.5"
+          role="group"
+          aria-label="Tools"
+          data-toolbar-group="note-entry"
+        >
           <IconBtn
             active={s.scoreEditMode === "select" && s.notationTool !== "eraser"}
-            title="Select"
-            onClick={() => s.setScoreEditMode("select")}
+            title={
+              noteDisabled
+                ? reasons.noteEntry
+                : "Select"
+            }
+            disabled={noteDisabled}
+            commandName="noteEntry"
+            policy={policy.noteEntry}
+            onClick={() =>
+              blockOrRun("noteEntry", !noteDisabled, () =>
+                s.setScoreEditMode("select")
+              )
+            }
           >
             ↖
           </IconBtn>
           <IconBtn
             active={s.scoreEditMode === "noteInput" && s.notationTool === "pen"}
-            title="Note Input (N)"
-            onClick={() => s.setScoreEditMode("noteInput")}
+            title={
+              noteDisabled ? reasons.noteEntry : "Note Input (N)"
+            }
+            disabled={noteDisabled}
+            commandName="noteEntry"
+            policy={policy.noteEntry}
+            onClick={() =>
+              blockOrRun("noteEntry", !noteDisabled, () =>
+                s.setScoreEditMode("noteInput")
+              )
+            }
           >
             ✎
           </IconBtn>
           <IconBtn
             active={s.notationTool === "eraser"}
-            title="Eraser"
-            onClick={() => s.setNotationTool("eraser")}
+            title={noteDisabled ? reasons.noteEntry : "Eraser"}
+            disabled={noteDisabled}
+            commandName="noteEntry"
+            policy={policy.noteEntry}
+            onClick={() =>
+              blockOrRun("noteEntry", !noteDisabled, () =>
+                s.setNotationTool("eraser")
+              )
+            }
           >
             ⌫
           </IconBtn>
@@ -177,35 +263,72 @@ export function NotationToolbar() {
         <ToolbarSep />
 
         {/* Duration */}
-        <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Duration">
+        <div
+          className="flex shrink-0 items-center gap-0.5"
+          role="group"
+          aria-label="Duration"
+          data-toolbar-group="duration-palette"
+        >
           {DURATIONS.map((d) => (
             <IconBtn
               key={d.id}
               active={s.notationDuration === d.id}
-              title={d.label}
-              onClick={() => s.setNotationDuration(d.id)}
+              title={durationDisabled ? reasons.durationPalette : d.label}
+              disabled={durationDisabled}
+              commandName="durationPalette"
+              policy={policy.durationPalette}
+              onClick={() =>
+                blockOrRun("durationPalette", !durationDisabled, () =>
+                  s.setNotationDuration(d.id)
+                )
+              }
             >
               {d.icon}
             </IconBtn>
           ))}
           <IconBtn
             active={s.scoreEditMode === "noteInput" && s.notationTool === "rest"}
-            title="Rest (R in Note Input)"
-            onClick={() => s.setNotationTool("rest")}
+            title={
+              durationDisabled
+                ? reasons.durationPalette
+                : "Rest (R in Note Input)"
+            }
+            disabled={durationDisabled}
+            commandName="durationPalette"
+            policy={policy.durationPalette}
+            onClick={() =>
+              blockOrRun("durationPalette", !durationDisabled, () =>
+                s.setNotationTool("rest")
+              )
+            }
           >
             𝄽
           </IconBtn>
           <IconBtn
             active={s.notationDotted}
-            title="Dot"
-            onClick={() => s.setNotationDotted(!s.notationDotted)}
+            title={durationDisabled ? reasons.durationPalette : "Dot"}
+            disabled={durationDisabled}
+            commandName="durationPalette"
+            policy={policy.durationPalette}
+            onClick={() =>
+              blockOrRun("durationPalette", !durationDisabled, () =>
+                s.setNotationDotted(!s.notationDotted)
+              )
+            }
           >
             ·
           </IconBtn>
           <IconBtn
             active={s.tieEnabled}
-            title="Tie"
-            onClick={() => s.setTieEnabled(!s.tieEnabled)}
+            title={durationDisabled ? reasons.durationPalette : "Tie"}
+            disabled={durationDisabled}
+            commandName="durationPalette"
+            policy={policy.durationPalette}
+            onClick={() =>
+              blockOrRun("durationPalette", !durationDisabled, () =>
+                s.setTieEnabled(!s.tieEnabled)
+              )
+            }
           >
             ⌒
           </IconBtn>
@@ -214,41 +337,79 @@ export function NotationToolbar() {
         <ToolbarSep />
 
         {/* Pitch */}
-        <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Pitch">
+        <div
+          className="flex shrink-0 items-center gap-0.5"
+          role="group"
+          aria-label="Pitch"
+          data-toolbar-group="pitch-entry"
+        >
           <IconBtn
             active={s.notationAccidental === "#"}
-            title="Sharp"
+            title={noteDisabled ? reasons.noteEntry : "Sharp"}
+            disabled={noteDisabled}
+            commandName="noteEntry"
+            policy={policy.noteEntry}
             onClick={() =>
-              s.setNotationAccidental(s.notationAccidental === "#" ? null : "#")
+              blockOrRun("noteEntry", !noteDisabled, () =>
+                s.setNotationAccidental(
+                  s.notationAccidental === "#" ? null : "#"
+                )
+              )
             }
           >
             ♯
           </IconBtn>
           <IconBtn
             active={s.notationAccidental === "b"}
-            title="Flat"
+            title={noteDisabled ? reasons.noteEntry : "Flat"}
+            disabled={noteDisabled}
+            commandName="noteEntry"
+            policy={policy.noteEntry}
             onClick={() =>
-              s.setNotationAccidental(s.notationAccidental === "b" ? null : "b")
+              blockOrRun("noteEntry", !noteDisabled, () =>
+                s.setNotationAccidental(
+                  s.notationAccidental === "b" ? null : "b"
+                )
+              )
             }
           >
             ♭
           </IconBtn>
           <IconBtn
             active={s.notationAccidental === "n"}
-            title="Natural"
+            title={noteDisabled ? reasons.noteEntry : "Natural"}
+            disabled={noteDisabled}
+            commandName="noteEntry"
+            policy={policy.noteEntry}
             onClick={() =>
-              s.setNotationAccidental(s.notationAccidental === "n" ? null : "n")
+              blockOrRun("noteEntry", !noteDisabled, () =>
+                s.setNotationAccidental(
+                  s.notationAccidental === "n" ? null : "n"
+                )
+              )
             }
           >
             ♮
           </IconBtn>
           <IconBtn
-            title="Enharmonic respell"
-            onClick={() => {
-              const cycle: Array<"#" | "b" | "n" | null> = [null, "#", "b", "n"];
-              const idx = cycle.indexOf(s.notationAccidental);
-              s.setNotationAccidental(cycle[(idx + 1) % cycle.length] ?? null);
-            }}
+            title={
+              noteDisabled ? reasons.noteEntry : "Enharmonic respell"
+            }
+            disabled={noteDisabled}
+            commandName="noteEntry"
+            policy={policy.noteEntry}
+            onClick={() =>
+              blockOrRun("noteEntry", !noteDisabled, () => {
+                const cycle: Array<"#" | "b" | "n" | null> = [
+                  null,
+                  "#",
+                  "b",
+                  "n",
+                ];
+                const idx = cycle.indexOf(s.notationAccidental);
+                s.setNotationAccidental(cycle[(idx + 1) % cycle.length] ?? null);
+              })
+            }
           >
             ♻
           </IconBtn>
@@ -257,31 +418,79 @@ export function NotationToolbar() {
         <ToolbarSep />
 
         {/* Articulation */}
-        <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Articulation">
+        <div
+          className="flex shrink-0 items-center gap-0.5"
+          role="group"
+          aria-label="Articulation"
+          data-toolbar-group="articulations"
+        >
           <IconBtn
             active={s.articulationStaccato}
-            title="Staccato"
-            onClick={() => s.setArticulationStaccato(!s.articulationStaccato)}
+            title={articDisabled ? reasons.articulations : "Staccato"}
+            disabled={articDisabled}
+            commandName="articulations"
+            policy={policy.articulations}
+            onClick={() =>
+              blockOrRun("articulations", !articDisabled, () =>
+                s.setArticulationStaccato(!s.articulationStaccato)
+              )
+            }
           >
             ·
           </IconBtn>
-          <IconBtn active={tenuto} title="Tenuto" onClick={() => setTenuto(!tenuto)}>
+          <IconBtn
+            active={tenuto}
+            title={articDisabled ? reasons.articulations : "Tenuto"}
+            disabled={articDisabled}
+            commandName="articulations"
+            policy={policy.articulations}
+            onClick={() =>
+              blockOrRun("articulations", !articDisabled, () =>
+                setTenuto(!tenuto)
+              )
+            }
+          >
             ‒
           </IconBtn>
           <IconBtn
             active={s.articulationAccent}
-            title="Accent"
-            onClick={() => s.setArticulationAccent(!s.articulationAccent)}
+            title={articDisabled ? reasons.articulations : "Accent"}
+            disabled={articDisabled}
+            commandName="articulations"
+            policy={policy.articulations}
+            onClick={() =>
+              blockOrRun("articulations", !articDisabled, () =>
+                s.setArticulationAccent(!s.articulationAccent)
+              )
+            }
           >
             &gt;
           </IconBtn>
-          <IconBtn active={marcato} title="Marcato" onClick={() => setMarcato(!marcato)}>
+          <IconBtn
+            active={marcato}
+            title={articDisabled ? reasons.articulations : "Marcato"}
+            disabled={articDisabled}
+            commandName="articulations"
+            policy={policy.articulations}
+            onClick={() =>
+              blockOrRun("articulations", !articDisabled, () =>
+                setMarcato(!marcato)
+              )
+            }
+          >
             ∧
           </IconBtn>
           <IconBtn
             active={s.tieEnabled}
-            title="Slur"
-            onClick={() => s.setTieEnabled(!s.tieEnabled)}
+            title={articDisabled ? reasons.articulations : "Slur"}
+            disabled={articDisabled}
+            commandName="articulations"
+            policy={policy.articulations}
+            onClick={() =>
+              blockOrRun("articulations", !articDisabled, () =>
+                s.setTieEnabled(!s.tieEnabled)
+              )
+            }
           >
             ⌒
           </IconBtn>
@@ -290,32 +499,53 @@ export function NotationToolbar() {
         <ToolbarSep />
 
         {/* Dynamics */}
-        <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Dynamics">
+        <div
+          className="flex shrink-0 items-center gap-0.5"
+          role="group"
+          aria-label="Dynamics"
+          data-toolbar-group="dynamics"
+        >
           {DYNAMICS.map((d) => (
             <DynBtn
               key={d}
               value={d}
               active={s.dynamicMarking === d}
-              onClick={() => s.setDynamicMarking(s.dynamicMarking === d ? null : d)}
+              disabled={dynDisabled}
+              title={dynDisabled ? reasons.dynamics : d}
+              onClick={() =>
+                blockOrRun("dynamics", !dynDisabled, () =>
+                  s.setDynamicMarking(s.dynamicMarking === d ? null : d)
+                )
+              }
             />
           ))}
           <IconBtn
             active={crescendo}
-            title="Crescendo"
-            onClick={() => {
-              setCrescendo(!crescendo);
-              setDiminuendo(false);
-            }}
+            title={dynDisabled ? reasons.dynamics : "Crescendo"}
+            disabled={dynDisabled}
+            commandName="dynamics"
+            policy={policy.dynamics}
+            onClick={() =>
+              blockOrRun("dynamics", !dynDisabled, () => {
+                setCrescendo(!crescendo);
+                setDiminuendo(false);
+              })
+            }
           >
             &lt;
           </IconBtn>
           <IconBtn
             active={diminuendo}
-            title="Diminuendo"
-            onClick={() => {
-              setDiminuendo(!diminuendo);
-              setCrescendo(false);
-            }}
+            title={dynDisabled ? reasons.dynamics : "Diminuendo"}
+            disabled={dynDisabled}
+            commandName="dynamics"
+            policy={policy.dynamics}
+            onClick={() =>
+              blockOrRun("dynamics", !dynDisabled, () => {
+                setDiminuendo(!diminuendo);
+                setCrescendo(false);
+              })
+            }
           >
             &gt;
           </IconBtn>
@@ -327,16 +557,20 @@ export function NotationToolbar() {
 
         <ToolbarSep />
 
-        {/* Zoom */}
+        {/* Zoom — always supported */}
         <div
           className="flex shrink-0 items-center gap-1 rounded border border-[#2f2f2f] bg-[#101010] px-1.5 py-0.5"
           role="group"
           aria-label="Zoom"
           data-toolbar-group="zoom"
+          data-command-name="zoom"
+          data-command-policy={policy.zoom}
         >
           <button
             type="button"
             title="Zoom out"
+            data-command-name="zoom"
+            data-command-policy="enabled"
             onClick={() => s.setNotationZoom(s.notationZoom - 0.1)}
             className="flex h-[34px] min-h-[34px] w-8 items-center justify-center rounded text-[13px] text-[#ddd] hover:bg-[#252525]"
           >
@@ -351,10 +585,14 @@ export function NotationToolbar() {
             className="w-16"
             title="Zoom"
             aria-label="Notation zoom"
+            data-command-name="zoom"
+            data-command-policy="enabled"
           />
           <button
             type="button"
             title="Zoom in"
+            data-command-name="zoom"
+            data-command-policy="enabled"
             onClick={() => s.setNotationZoom(s.notationZoom + 0.1)}
             className="flex h-[34px] min-h-[34px] w-8 items-center justify-center rounded text-[13px] text-[#ddd] hover:bg-[#252525]"
           >
@@ -375,13 +613,27 @@ export function NotationToolbar() {
           role="group"
           aria-label="Snap grid"
           data-toolbar-group="navigation"
+          data-command-name="editCommands"
+          data-command-policy={policy.editCommands}
         >
           {grids.map((g) => (
             <button
               key={g.label}
               type="button"
-              onClick={() => s.setNotationSnapGrid(g.value)}
-              className={`h-[34px] min-h-[34px] rounded px-2 text-[12px] font-semibold ${
+              disabled={policy.editCommands === "disabled"}
+              data-command-name="editCommands"
+              data-command-policy={policy.editCommands}
+              title={
+                policy.editCommands === "disabled"
+                  ? reasons.editCommands
+                  : `Snap ${g.label}`
+              }
+              onClick={() =>
+                blockOrRun("editCommands", policy.editCommands === "enabled", () =>
+                  s.setNotationSnapGrid(g.value)
+                )
+              }
+              className={`h-[34px] min-h-[34px] rounded px-2 text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
                 s.notationSnapGrid === g.value
                   ? "bg-[#444] text-white"
                   : "text-[#aaa] hover:bg-[#252525] hover:text-[#ddd]"

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useComposerFocus } from "@/hooks/useComposerFocus";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
+import { useOrchestralToolbarSurface } from "@/hooks/useOrchestralToolbarSurface";
 import { resolveEditScope } from "@/lib/workstation/editScope";
 import { useMusicStore } from "@/store/useMusicStore";
 import {
@@ -27,12 +28,16 @@ function SegmentedControl<T extends string>({
   onChange,
   ariaLabel,
   dataToolbarGroup,
+  dataCommandName,
+  dataCommandPolicy,
 }: {
   value: T;
   options: { id: T; label: string }[];
   onChange: (id: T) => void;
   ariaLabel: string;
   dataToolbarGroup?: string;
+  dataCommandName?: string;
+  dataCommandPolicy?: "enabled" | "disabled";
 }) {
   return (
     <div
@@ -40,6 +45,8 @@ function SegmentedControl<T extends string>({
       role="group"
       aria-label={ariaLabel}
       data-toolbar-group={dataToolbarGroup}
+      data-command-name={dataCommandName}
+      data-command-policy={dataCommandPolicy}
     >
       {options.map((opt) => (
         <button
@@ -59,7 +66,13 @@ function SegmentedControl<T extends string>({
   );
 }
 
-function ViewOptionsMenu() {
+function ViewOptionsMenu({
+  editCommandsDisabled,
+  editReason,
+}: {
+  editCommandsDisabled: boolean;
+  editReason?: string;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -88,15 +101,25 @@ function ViewOptionsMenu() {
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
-  const item = (label: string, action: () => void, checked?: boolean, disabled?: boolean) => (
+  const item = (
+    label: string,
+    action: () => void,
+    checked?: boolean,
+    disabled?: boolean,
+    title?: string
+  ) => (
     <button
       type="button"
       disabled={disabled}
+      title={title}
+      data-command-name="editCommands"
+      data-command-policy={disabled ? "disabled" : "enabled"}
       onClick={() => {
+        if (disabled) return;
         action();
         setOpen(false);
       }}
-      className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:opacity-40"
+      className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
     >
       {label}
       {checked !== undefined && (
@@ -117,16 +140,62 @@ function ViewOptionsMenu() {
       </button>
       {open && (
         <div className="absolute right-0 top-full z-50 mt-1 w-[180px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-lg">
-          {item("Undo", undoNotation, undefined, historyPast.length === 0)}
-          {item("Redo", redoNotation, undefined, historyFuture.length === 0)}
+          {item(
+            "Undo",
+            undoNotation,
+            undefined,
+            editCommandsDisabled || historyPast.length === 0,
+            editCommandsDisabled ? editReason : undefined
+          )}
+          {item(
+            "Redo",
+            redoNotation,
+            undefined,
+            editCommandsDisabled || historyFuture.length === 0,
+            editCommandsDisabled ? editReason : undefined
+          )}
           <div className="my-1 border-t border-[#333]" />
-          {item("Copy", copySelection)}
-          {item("Paste", () => pasteClipboard(activeMeasure ?? 0))}
-          {item("Duplicate measure", () => duplicateMeasure(activeMeasure ?? 0))}
-          {item("Clear track", clearActiveTrack)}
+          {item(
+            "Copy",
+            copySelection,
+            undefined,
+            editCommandsDisabled,
+            editCommandsDisabled ? editReason : undefined
+          )}
+          {item(
+            "Paste",
+            () => pasteClipboard(activeMeasure ?? 0),
+            undefined,
+            editCommandsDisabled,
+            editCommandsDisabled ? editReason : undefined
+          )}
+          {item(
+            "Duplicate measure",
+            () => duplicateMeasure(activeMeasure ?? 0),
+            undefined,
+            editCommandsDisabled,
+            editCommandsDisabled ? editReason : undefined
+          )}
+          {item(
+            "Clear track",
+            clearActiveTrack,
+            undefined,
+            editCommandsDisabled,
+            editCommandsDisabled ? editReason : undefined
+          )}
           <div className="my-1 border-t border-[#333]" />
-          {item("Dotted note", () => setNotationDotted(!notationDotted), notationDotted)}
-          {item("Measure numbers", () => setShowMeasureNumbers(!showMeasureNumbers), showMeasureNumbers)}
+          {item(
+            "Dotted note",
+            () => setNotationDotted(!notationDotted),
+            notationDotted,
+            editCommandsDisabled,
+            editCommandsDisabled ? editReason : undefined
+          )}
+          {item(
+            "Measure numbers",
+            () => setShowMeasureNumbers(!showMeasureNumbers),
+            showMeasureNumbers
+          )}
           <div className="my-1 border-t border-[#333]" />
           {item("Quick save", quickSaveScore)}
           {item("Quick load", quickLoadScore)}
@@ -140,6 +209,7 @@ export function ScoreEditorHeader() {
   const { active: focusScore, toggle: toggleFocus } = useComposerFocus();
   const { layoutMode, scrollMode, pitchMode, setLayoutMode, setScrollMode, setPitchMode } =
     useScoreEditorView();
+  const surface = useOrchestralToolbarSurface();
 
   const scoreEditMode = useMusicStore((s) => s.scoreEditMode);
   const projectTree = useMusicStore((s) => s.projectTree);
@@ -161,7 +231,10 @@ export function ScoreEditorHeader() {
   const modeStyle = MODE_STYLE[scoreEditMode];
 
   return (
-    <header className="flex h-11 min-h-[44px] shrink-0 items-center gap-2.5 overflow-x-auto border-b border-[#2a2a2a] bg-[#0f0f0f] px-2.5">
+    <header
+      className="flex h-11 min-h-[44px] shrink-0 items-center gap-2.5 overflow-x-auto border-b border-[#2a2a2a] bg-[#0f0f0f] px-2.5"
+      data-render-source={surface.renderSource}
+    >
       <SegmentedControl
         ariaLabel="Score layout"
         value={layoutMode}
@@ -187,6 +260,16 @@ export function ScoreEditorHeader() {
         {modeLabel}
       </span>
 
+      {surface.renderSource === "fixture-override" ? (
+        <span
+          className="shrink-0 rounded border border-amber-600/70 bg-amber-950/80 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-200"
+          data-fixture-override-badge="true"
+          title="Renderer is showing a fixed QA fixture; score-level controls are disabled"
+        >
+          Fixture Override Active
+        </span>
+      ) : null}
+
       <div className="h-5 w-px shrink-0 bg-[#333]" aria-hidden />
 
       <SegmentedControl
@@ -194,6 +277,8 @@ export function ScoreEditorHeader() {
         value={scrollMode}
         onChange={setScrollMode}
         dataToolbarGroup="view-mode"
+        dataCommandName="pageContinuous"
+        dataCommandPolicy={surface.policy.pageContinuous}
         options={[
           { id: "page", label: "Page" },
           { id: "continuous", label: "Continuous" },
@@ -205,6 +290,8 @@ export function ScoreEditorHeader() {
         value={pitchMode}
         onChange={setPitchMode}
         dataToolbarGroup="pitch-mode"
+        dataCommandName="pitchMode"
+        dataCommandPolicy={surface.policy.pitchMode}
         options={[
           { id: "concert", label: "Concert" },
           { id: "transposed", label: "Transposed" },
@@ -232,7 +319,10 @@ export function ScoreEditorHeader() {
         {focusScore ? "Exit Focus" : "Focus Score"}
       </button>
 
-      <ViewOptionsMenu />
+      <ViewOptionsMenu
+        editCommandsDisabled={surface.policy.editCommands === "disabled"}
+        editReason={surface.reasons.editCommands}
+      />
     </header>
   );
 }

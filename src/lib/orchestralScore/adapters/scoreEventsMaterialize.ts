@@ -171,17 +171,43 @@ export function regenerateDocumentScoreEventsIfNeeded(
   timeline: ScoreTimeline
 ): OrchestralScoreDocument {
   const revision = hashLegacyScoreEvents(legacyEvents);
-  if (document.scoreEventsRevision === revision) {
-    return document;
-  }
   const defaultStaff = defaultStaffId(document);
+  const rematerialized = materializeScopedScoreEvents(
+    legacyEvents,
+    timeline,
+    defaultStaff
+  );
+
+  if (document.scoreEventsRevision === revision) {
+    // Guard against corrupt revision matches where measure-0 key/tempo/meter
+    // still diverge from legacy score events (toolbar vs renderer desync).
+    const docKey = rematerialized.find((e) => e.type === "keySignature");
+    const existingKey = document.scoreEvents.find((e) => e.type === "keySignature");
+    const docTempo = rematerialized.find((e) => e.type === "tempo");
+    const existingTempo = document.scoreEvents.find((e) => e.type === "tempo");
+    const docMeter = rematerialized.find((e) => e.type === "timeSignature");
+    const existingMeter = document.scoreEvents.find((e) => e.type === "timeSignature");
+    const sameKey =
+      (docKey?.type === "keySignature" ? docKey.payload.key : undefined) ===
+      (existingKey?.type === "keySignature" ? existingKey.payload.key : undefined);
+    const sameTempo =
+      (docTempo?.type === "tempo" ? docTempo.payload.bpm : undefined) ===
+      (existingTempo?.type === "tempo" ? existingTempo.payload.bpm : undefined);
+    const sameMeter =
+      (docMeter?.type === "timeSignature"
+        ? `${docMeter.payload.numerator}/${docMeter.payload.denominator}`
+        : undefined) ===
+      (existingMeter?.type === "timeSignature"
+        ? `${existingMeter.payload.numerator}/${existingMeter.payload.denominator}`
+        : undefined);
+    if (sameKey && sameTempo && sameMeter) {
+      return document;
+    }
+  }
+
   return {
     ...document,
-    scoreEvents: materializeScopedScoreEvents(
-      legacyEvents,
-      timeline,
-      defaultStaff
-    ),
+    scoreEvents: rematerialized,
     scoreEventsRevision: revision,
   };
 }

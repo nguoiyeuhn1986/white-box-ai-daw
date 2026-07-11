@@ -1,4 +1,3 @@
-import type { Tracks } from "@/types/music";
 import { contentHash } from "@/lib/orchestralScore/id/hashIds";
 import { computeTracksContentFingerprint } from "@/lib/orchestralScore/routing/noteStaffRouting";
 import type {
@@ -7,6 +6,7 @@ import type {
 } from "@/lib/engraving/orchestralRenderModel";
 import { defaultIntegrityFlags } from "@/lib/engraving/orchestralRenderModel";
 import { resolveVisibleStaves } from "@/lib/engraving/visibleStaffResolver";
+import { effectiveScoreLevelFromDocument } from "@/lib/engraving/orchestralEffectiveScoreState";
 
 export function buildOrchestralRenderRevision(
   project: OrchestralRenderProject,
@@ -35,6 +35,10 @@ export function buildOrchestralRenderRevision(
     })
   );
 
+  // Explicit measure-0 score-level snapshot so key/meter/tempo changes always
+  // invalidate even if scoreEventsRevision hashing were to miss a field.
+  const measureZeroScoreLevel = effectiveScoreLevelFromDocument(document);
+
   return contentHash({
     kind: "orchestral-render-revision",
     projectId: document.id,
@@ -51,6 +55,7 @@ export function buildOrchestralRenderRevision(
     staffMappings: document.staffTrackMappings,
     groupIds: document.groups.map((g) => g.id),
     scoreEventsRevision: document.scoreEventsRevision,
+    measureZeroScoreLevel,
     routingFingerprint: document.noteRouting.contentFingerprint,
     routingAssignments: document.noteRouting.assignments,
     tracksFingerprint: computeTracksContentFingerprint(project.tracks),

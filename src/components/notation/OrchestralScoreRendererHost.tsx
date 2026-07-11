@@ -26,6 +26,8 @@ type OrchestralScoreRendererHostProps = {
   runtimeProjectOverride?: OrchestralRenderProject;
   rendererContext?: OrchestralRendererContext;
   showDevQaBadge?: boolean;
+  /** True when URL fixture replaces live score for QA rendering. */
+  fixtureOverrideActive?: boolean;
   decisionMetadata?: ScoreEditorRendererDecisionMetadata;
 };
 
@@ -36,6 +38,7 @@ export function OrchestralScoreRendererHost({
   runtimeProjectOverride,
   rendererContext = "scoreViewer",
   showDevQaBadge = false,
+  fixtureOverrideActive = false,
   decisionMetadata,
 }: OrchestralScoreRendererHostProps) {
   const tracks = useMusicStore((state) => state.tracks);
@@ -117,12 +120,20 @@ export function OrchestralScoreRendererHost({
       data-renderer-qa-badge={
         hostState.mode === "orchestral" ? "active" : "fallback"
       }
+      data-render-source={
+        fixtureOverrideActive ? "fixture-override" : "live-score"
+      }
     >
       <div className="font-bold">
         {hostState.mode === "orchestral"
           ? "ORCHESTRAL RENDERER ACTIVE"
           : "LEGACY FALLBACK"}
       </div>
+      {fixtureOverrideActive ? (
+        <div className="font-bold text-amber-200" data-fixture-override-badge="true">
+          Fixture Override Active
+        </div>
+      ) : null}
       <div>
         {hostState.mode === "orchestral"
           ? `Full Score · Concert · ${
