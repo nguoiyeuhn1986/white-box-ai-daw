@@ -2,32 +2,30 @@ import type { Note } from "@/types/music";
 import type { MeasureDefinition } from "@/types/scoreTimeline";
 import type { ScoreGroup, StaffId } from "@/types/orchestralScore";
 import type { OrchestralRenderModel } from "@/lib/engraving/orchestralRenderModel";
-import { Renderer } from "vexflow";
 import {
   createOrchestralDiagnostic,
   type OrchestralRenderDiagnostic,
 } from "@/lib/engraving/vexflow/vexflowDiagnostics";
-import {
-  renderOrchestralSystem,
-  type OrchestralSystemPlan,
-} from "@/lib/engraving/vexflow/vexflowSystemRenderer";
-import { resolveOrchestralTimeSignature } from "@/lib/engraving/vexflow/vexflowPageRenderer";
-import {
-  computePageViewGeometry,
-  resolvePageMargins,
-  type PageMargins,
-} from "@/lib/engraving/pageViewLayout";
 import type { EngravedSystemPlan } from "@/lib/engraving/engravedSystemPlan";
 import {
   buildContinuousViewLayout,
   type ContinuousViewLayout,
 } from "@/lib/engraving/continuousViewLayout";
+import type { PageMargins } from "@/lib/engraving/pageViewLayout";
+import { renderOrchestralContinuousSystem } from "@/lib/engraving/vexflow/vexflowContinuousSystemRenderer";
 
 export type ContinuousRenderMeta = {
   layout: ContinuousViewLayout;
   systemCount: number;
 };
 
+export { renderOrchestralContinuousSystem } from "@/lib/engraving/vexflow/vexflowContinuousSystemRenderer";
+
+/**
+ * @deprecated Phase 2E.2 — Continuous View uses VirtualizedContinuousScoreSurface
+ * with per-system SVGs. Kept for smoke/fixture helpers that still paint offline.
+ * Prefer renderOrchestralContinuousSystem + virtual window.
+ */
 export function renderOrchestralContinuousScore(input: {
   systemPlans: EngravedSystemPlan[];
   model: OrchestralRenderModel;
@@ -41,6 +39,7 @@ export function renderOrchestralContinuousScore(input: {
   composer?: string;
   onMeta?: (meta: ContinuousRenderMeta) => void;
 }): OrchestralRenderDiagnostic | null {
+  void input.groups;
   if (input.model.staves.length === 0) {
     return createOrchestralDiagnostic(
       "INVALID_RENDER_MODEL",
@@ -56,93 +55,42 @@ export function renderOrchestralContinuousScore(input: {
   }
 
   try {
-    const margins = resolvePageMargins(input.pageMargins);
     const includeTitle = Boolean(input.title || input.composer);
     const layout = buildContinuousViewLayout({
       systemPlans: input.systemPlans,
       viewportWidth: input.viewportWidth,
-      pageMargins: margins,
+      pageMargins: input.pageMargins,
       includeTitleBlock: includeTitle,
     });
-    const timeSignature = resolveOrchestralTimeSignature(input.model);
 
+    // Compatibility path: stack per-system SVGs in one host (not used by live UI).
     input.container.innerHTML = "";
-    const renderer = new Renderer(input.container, Renderer.Backends.SVG);
-    renderer.resize(layout.width, layout.contentHeight);
-    const ctx = renderer.getContext();
-    ctx.setFillStyle("#1a1a1a");
-    ctx.setStrokeStyle("#1a1a1a");
-
-    if (includeTitle) {
-      let titleY = layout.topPadding;
-      ctx.setFont("Times New Roman", 18, "bold");
-      if (input.title) {
-        ctx.fillText(input.title, margins.left, titleY + 18);
-        titleY += 28;
-      }
-      if (input.composer) {
-        ctx.setFont("Times New Roman", 12, "normal");
-        ctx.fillText(input.composer, margins.left, titleY + 12);
-      }
-    }
+    input.container.style.position = "relative";
+    input.container.style.width = `${layout.width}px`;
+    input.container.style.height = `${layout.contentHeight}px`;
 
     for (let i = 0; i < input.systemPlans.length; i++) {
       const engraved = input.systemPlans[i]!;
       const placement = layout.systems[i];
       if (!placement) continue;
-
-      if (placement.isExplicitPageBreakBoundary && i > 0) {
-        const prev = layout.systems[i - 1]!;
-        const separatorY = prev.y + prev.height + layout.explicitPageBreakGap / 2;
-        ctx.save();
-        ctx.setStrokeStyle("#c8c2b6");
-        ctx.setLineWidth(1);
-        // Subtle non-printing page-break separator for Continuous View.
-        const line = ctx as unknown as {
-          beginPath?: () => void;
-          moveTo?: (x: number, y: number) => void;
-          lineTo?: (x: number, y: number) => void;
-          stroke?: () => void;
-        };
-        if (line.beginPath && line.moveTo && line.lineTo && line.stroke) {
-          line.beginPath();
-          line.moveTo(margins.left, separatorY);
-          line.lineTo(layout.width - margins.right, separatorY);
-          line.stroke();
-        }
-        ctx.restore();
-        ctx.setStrokeStyle("#1a1a1a");
-      }
-
-      const geometry = computePageViewGeometry({
-        pageWidth: layout.width,
-        pageHeight: layout.contentHeight,
-        margins,
-        measuresInSystem: engraved.measureIndices.length,
-      });
-
-      const plan: OrchestralSystemPlan = {
-        systemIndex: engraved.systemIndex,
-        measureIndices: engraved.measureIndices,
-        isFirstSystemOnPage: i === 0,
-        isFirstSystemInScore: engraved.isFirstSystemInScore,
-      };
-
-      const result = renderOrchestralSystem({
-        plan,
-        systemLayout: engraved.staffLayout,
-        renderEvents: input.model.scoreEvents,
-        documentMeasures: input.documentMeasures,
+      const slot = document.createElement("div");
+      slot.style.position = "absolute";
+      slot.style.left = "0";
+      slot.style.top = `${placement.y}px`;
+      slot.style.width = `${layout.width}px`;
+      slot.style.height = `${placement.height}px`;
+      input.container.appendChild(slot);
+      const diagnostic = renderOrchestralContinuousSystem({
+        engraved,
+        placement,
+        model: input.model,
         notesByStaff: input.notesByStaff,
-        timeSignature,
-        ctx,
-        yStart: placement.y,
-        geometry,
+        documentMeasures: input.documentMeasures,
+        container: slot,
+        layoutWidth: layout.width,
+        pageMargins: input.pageMargins,
       });
-
-      if (result.diagnostic) {
-        return result.diagnostic;
-      }
+      if (diagnostic) return diagnostic;
     }
 
     input.onMeta?.({

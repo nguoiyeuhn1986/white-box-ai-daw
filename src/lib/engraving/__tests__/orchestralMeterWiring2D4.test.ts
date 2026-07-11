@@ -194,7 +194,7 @@ describe("Phase 2D.4 — canonical meter wiring / timeline / modifiers", () => {
       "utf8"
     );
     const continuous = readFileSync(
-      join(process.cwd(), "src/lib/engraving/vexflow/vexflowContinuousRenderer.ts"),
+      join(process.cwd(), "src/lib/engraving/vexflow/vexflowContinuousSystemRenderer.ts"),
       "utf8"
     );
     expect(page).toContain("renderOrchestralSystem");

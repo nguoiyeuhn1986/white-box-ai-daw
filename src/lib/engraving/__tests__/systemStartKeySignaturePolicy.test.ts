@@ -355,7 +355,7 @@ describe("system-start key signature house style", () => {
       "utf8"
     );
     const continuousSource = readFileSync(
-      join(process.cwd(), "src/lib/engraving/vexflow/vexflowContinuousRenderer.ts"),
+      join(process.cwd(), "src/lib/engraving/vexflow/vexflowContinuousSystemRenderer.ts"),
       "utf8"
     );
     expect(pageSource).toContain("renderOrchestralSystem");

@@ -257,7 +257,7 @@ describe("Phase 2D.2 label alignment, system-start signatures, toolbar", () => {
       "utf8"
     );
     const continuousSource = readFileSync(
-      join(process.cwd(), "src/lib/engraving/vexflow/vexflowContinuousRenderer.ts"),
+      join(process.cwd(), "src/lib/engraving/vexflow/vexflowContinuousSystemRenderer.ts"),
       "utf8"
     );
     const scoreEventSource = readFileSync(

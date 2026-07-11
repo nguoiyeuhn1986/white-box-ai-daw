@@ -15,7 +15,7 @@ import {
   renderOrchestralScorePage,
   totalOrchestralPages,
 } from "@/lib/engraving/vexflow/vexflowPageRenderer";
-import { renderOrchestralContinuousScore } from "@/lib/engraving/vexflow/vexflowContinuousRenderer";
+import { VirtualizedContinuousScoreSurface } from "@/components/notation/VirtualizedContinuousScoreSurface";
 import { parseTimeSignature } from "@/lib/notationUtils";
 import {
   createOrchestralDiagnostic,
@@ -372,41 +372,8 @@ export function OrchestralScoreRenderer({
 
   const renderScore = useCallback(() => {
     if (!containerRef.current) return;
-
-    if (resolvedMode === "continuous") {
-      const diagnostic = renderOrchestralContinuousScore({
-        systemPlans,
-        model,
-        groups: document.groups,
-        notesByStaff,
-        container: containerRef.current,
-        documentMeasures: document.timeline.measures,
-        pageMargins: document.layoutSettings.pageMargins,
-        viewportWidth: continuousLayout.width,
-        title: document.title,
-        composer: document.composer,
-        onMeta: (meta) => {
-          // content height already from layout; keep metrics fresh after paint
-          requestAnimationFrame(refreshScrollMetrics);
-          void meta;
-        },
-      });
-      if (diagnostic) {
-        logOrchestralDiagnostic({
-          ...diagnostic,
-          requestedViewMode: "continuous",
-          resolvedViewMode: "page",
-          renderRevision: model.revision,
-        });
-        setContinuousFailed(true);
-        if (diagnostic.code === "CONTINUOUS_RENDER_ERROR") return;
-        onRenderFailure?.(diagnostic);
-      } else {
-        setContinuousFailed(false);
-        requestAnimationFrame(refreshScrollMetrics);
-      }
-      return;
-    }
+    // Continuous View is virtualized (per-system SVG slots) — not drawn here.
+    if (resolvedMode === "continuous") return;
 
     const pagePlan = engravedPageToOrchestralPagePlan(pagePlans[safePage]!);
     if (!pagePlan) return;
@@ -440,7 +407,6 @@ export function OrchestralScoreRenderer({
       onRenderFailure?.(diagnostic);
     }
   }, [
-    continuousLayout.width,
     document,
     model,
     notesByStaff,
@@ -450,13 +416,13 @@ export function OrchestralScoreRenderer({
     refreshScrollMetrics,
     resolvedMode,
     safePage,
-    systemPlans,
     viewState.requestedMode,
   ]);
 
   useEffect(() => {
+    if (resolvedMode === "continuous") return;
     renderScore();
-  }, [renderScore, zoom, scaledWidth, scaledHeight]);
+  }, [renderScore, resolvedMode, zoom, scaledWidth, scaledHeight]);
 
   useEffect(() => {
     onViewStateChange?.({
@@ -497,19 +463,11 @@ export function OrchestralScoreRenderer({
     if (!el) return;
     const onScroll = () => {
       refreshScrollMetrics();
-      if (resolvedMode !== "continuous") return;
-      const unscaledScrollTop = el.scrollTop / Math.max(zoom, 0.01);
-      const visible = findClosestSystemAtScrollOffset(
-        continuousLayout.systems,
-        unscaledScrollTop,
-        el.clientHeight / Math.max(zoom, 0.01)
-      );
-      if (visible) setSystemIndex(visible.systemIndex);
     };
     el.addEventListener("scroll", onScroll, { passive: true });
     refreshScrollMetrics();
     return () => el.removeEventListener("scroll", onScroll);
-  }, [continuousLayout.systems, refreshScrollMetrics, resolvedMode, zoom]);
+  }, [refreshScrollMetrics, resolvedMode]);
 
   // Diagnose non-scrollable continuous content after layout.
   useEffect(() => {
@@ -941,28 +899,50 @@ export function OrchestralScoreRenderer({
           }}
         >
           <div
-            ref={containerRef}
-            data-orchestral-surface={resolvedMode}
             style={{
               width: unscaledWidth,
               height: unscaledHeight,
               transform: `scale(${zoom})`,
               transformOrigin: "top left",
             }}
-          />
-          {resolvedMode === "continuous" &&
-            continuousLayout.systems.map((system) => (
+          >
+            {resolvedMode === "page" ? (
               <div
-                key={system.systemId}
-                data-system-id={system.systemId}
-                data-system-index={system.systemIndex}
-                data-start-measure={system.startMeasureIndex}
-                data-end-measure={system.endMeasureIndex}
-                className="pointer-events-none absolute left-0 w-px overflow-hidden opacity-0"
-                style={{ top: system.y * zoom, height: 1 }}
-                aria-hidden
+                ref={containerRef}
+                data-orchestral-surface="page"
+                style={{ width: unscaledWidth, height: unscaledHeight }}
               />
-            ))}
+            ) : (
+              <VirtualizedContinuousScoreSurface
+                layout={continuousLayout}
+                systemPlans={systemPlans}
+                model={model}
+                notesByStaff={notesByStaff}
+                documentMeasures={document.timeline.measures}
+                pageMargins={document.layoutSettings.pageMargins}
+                title={document.title}
+                composer={document.composer}
+                zoom={zoom}
+                viewportRef={viewportRef}
+                renderRevision={model.revision}
+                onVisibleSystemChange={setSystemIndex}
+                onScrollMetrics={refreshScrollMetrics}
+                onDiagnostic={(diagnostic) => {
+                  logOrchestralDiagnostic({
+                    ...diagnostic,
+                    requestedViewMode: "continuous",
+                    resolvedViewMode: "page",
+                    renderRevision: model.revision,
+                  });
+                  setContinuousFailed(true);
+                  if (diagnostic.code !== "CONTINUOUS_RENDER_ERROR") {
+                    onRenderFailure?.(diagnostic);
+                  }
+                }}
+                onPaintComplete={() => setContinuousFailed(false)}
+              />
+            )}
+          </div>
         </div>
       </div>
 
