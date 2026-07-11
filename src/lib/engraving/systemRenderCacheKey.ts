@@ -1,0 +1,264 @@
+import { contentHash } from "@/lib/orchestralScore/id/hashIds";
+import type { Note } from "@/types/music";
+import type { MeasureDefinition } from "@/types/scoreTimeline";
+import type { EngravedSystemPlan } from "@/lib/engraving/engravedSystemPlan";
+import type { RenderScoreEvent } from "@/lib/engraving/orchestralRenderModel";
+import type { PageMargins } from "@/lib/engraving/pageViewLayout";
+
+export type PitchDisplayMode = "concert" | "transposed";
+
+/**
+ * Explicit key material for one orchestral system artifact.
+ * All fields are already-hashed or primitive — never store DOM/VexFlow objects.
+ */
+export type SystemRenderCacheKeyParts = {
+  systemId: string;
+  contentHash: string;
+  layoutHash: string;
+  /** Hash of score-event state that can affect this system's engraving. */
+  scoreEventState: string;
+  width: number;
+  pitchMode: PitchDisplayMode;
+};
+
+/** Deterministic string key used by SystemRenderCache. */
+export type SystemRenderCacheKey = string;
+
+export type SystemContentHashInput = {
+  systemId: string;
+  measureIndices: readonly number[];
+  /** Notes already scoped (or will be filtered) to the system measure range. */
+  notes: readonly Note[];
+  measureBeats: number;
+};
+
+export type SystemLayoutHashInput = {
+  engraved: Pick<
+    EngravedSystemPlan,
+    | "systemId"
+    | "systemIndex"
+    | "measureIndices"
+    | "measureIds"
+    | "staffLayout"
+    | "contentHeight"
+    | "topPadding"
+    | "bottomPadding"
+    | "isFirstSystemInScore"
+  >;
+  pageMargins?: Partial<PageMargins>;
+  documentMeasures?: readonly Pick<
+    MeasureDefinition,
+    "id" | "order" | "timeSignature" | "systemBreakBefore" | "pageBreakBefore"
+  >[];
+};
+
+export type ScoreEventStateHashInput = {
+  /** Score events that may affect engraving for this system. */
+  scoreEvents: readonly RenderScoreEvent[];
+  /** Optional document-level revision stamp when available. */
+  scoreEventsRevision?: string;
+  measureIndices?: readonly number[];
+};
+
+/** Stable projection of a note for content hashing (ignores object identity). */
+function noteFingerprint(note: Note) {
+  return {
+    id: note.id,
+    pitch: note.pitch,
+    duration: note.duration,
+    velocity: note.velocity,
+    time: note.time,
+    instrument: note.instrument,
+    track: note.track ?? null,
+    staffClef: note.staffClef ?? null,
+    writtenDuration: note.writtenDuration ?? null,
+    dotted: note.dotted ?? false,
+    dynamic: note.dynamic ?? null,
+    accent: note.accent ?? false,
+  };
+}
+
+function noteInSystemMeasures(
+  note: Note,
+  measureIndices: ReadonlySet<number>,
+  measureBeats: number
+): boolean {
+  if (!(measureBeats > 0)) return false;
+  const measureIndex = Math.floor(note.time / measureBeats);
+  return measureIndices.has(measureIndex);
+}
+
+/** Hash musical content for one system (notes in its measure span). */
+export function buildSystemContentHash(input: SystemContentHashInput): string {
+  const measureSet = new Set(input.measureIndices);
+  const notes = input.notes
+    .filter((note) => noteInSystemMeasures(note, measureSet, input.measureBeats))
+    .map(noteFingerprint)
+    .sort((a, b) => {
+      if (a.time !== b.time) return a.time - b.time;
+      if (a.id !== b.id) return a.id < b.id ? -1 : 1;
+      return 0;
+    });
+
+  return contentHash({
+    kind: "system-content",
+    systemId: input.systemId,
+    measureIndices: [...input.measureIndices],
+    measureBeats: input.measureBeats,
+    notes,
+  });
+}
+
+/** Hash layout geometry / staff plan that affects system SVG shape. */
+export function buildSystemLayoutHash(input: SystemLayoutHashInput): string {
+  const { engraved } = input;
+  return contentHash({
+    kind: "system-layout",
+    systemId: engraved.systemId,
+    systemIndex: engraved.systemIndex,
+    measureIndices: engraved.measureIndices,
+    measureIds: engraved.measureIds,
+    contentHeight: engraved.contentHeight,
+    topPadding: engraved.topPadding,
+    bottomPadding: engraved.bottomPadding,
+    isFirstSystemInScore: engraved.isFirstSystemInScore,
+    staffLayout: {
+      systemIndex: engraved.staffLayout.systemIndex,
+      nameKind: engraved.staffLayout.nameKind,
+      staves: engraved.staffLayout.staves.map((staff) => ({
+        staffId: staff.staffId,
+        instrumentId: staff.instrumentId,
+        staffIndex: staff.staffIndex,
+        scoreOrder: staff.scoreOrder,
+        systemStaffIndex: staff.systemStaffIndex,
+        clef: staff.clef,
+        label: staff.label,
+        labelKind: staff.labelKind,
+        family: staff.family,
+        role: staff.role,
+        isFirstStaffOfInstrument: staff.isFirstStaffOfInstrument,
+        isLastStaffOfInstrument: staff.isLastStaffOfInstrument,
+        isPairedStaff: staff.isPairedStaff,
+        pairedStaffId: staff.pairedStaffId ?? null,
+      })),
+      connectors: engraved.staffLayout.connectors.map((connector) => ({
+        groupId: connector.groupId,
+        kind: connector.kind,
+        startSystemStaffIndex: connector.startSystemStaffIndex,
+        endSystemStaffIndex: connector.endSystemStaffIndex,
+        staffIds: connector.staffIds,
+        isContiguous: connector.isContiguous,
+      })),
+      groupBarlineSpans: engraved.staffLayout.groupBarlineSpans.map((span) => ({
+        groupId: span.groupId,
+        startSystemStaffIndex: span.startSystemStaffIndex,
+        endSystemStaffIndex: span.endSystemStaffIndex,
+        staffIds: span.staffIds,
+      })),
+    },
+    pageMargins: input.pageMargins ?? null,
+    documentMeasures: (input.documentMeasures ?? [])
+      .filter(
+        (measure) =>
+          engraved.measureIds.includes(measure.id) ||
+          engraved.measureIndices.includes(measure.order)
+      )
+      .map((measure) => ({
+        id: measure.id,
+        order: measure.order,
+        timeSignature: measure.timeSignature ?? null,
+        systemBreakBefore: measure.systemBreakBefore ?? false,
+        pageBreakBefore: measure.pageBreakBefore ?? false,
+      })),
+  });
+}
+
+/** Hash score-event state that can change clefs/key/time/tempo on a system. */
+export function buildScoreEventStateHash(
+  input: ScoreEventStateHashInput
+): string {
+  const events = input.scoreEvents
+    .map((entry) => {
+      const event = entry.event;
+      return {
+        id: event.id,
+        type: event.type,
+        scope: event.scope,
+        positionMeasureId: event.position.measureId,
+        positionOffset: event.position.offset,
+        effectiveAtMeasureId: entry.effectiveAtMeasureId,
+        targetStaffId: entry.targetStaffId ?? null,
+        staffId: event.type === "clef" ? event.staffId : null,
+        payload: event.payload,
+      };
+    })
+    .sort((a, b) => {
+      if (a.id !== b.id) return a.id < b.id ? -1 : 1;
+      return 0;
+    });
+
+  return contentHash({
+    kind: "system-score-events",
+    scoreEventsRevision: input.scoreEventsRevision ?? null,
+    measureIndices: input.measureIndices ? [...input.measureIndices] : null,
+    events,
+  });
+}
+
+/**
+ * Build a deterministic cache key from explicit hashed parts.
+ * Same parts always produce the same key string.
+ */
+export function buildSystemRenderCacheKey(
+  parts: SystemRenderCacheKeyParts
+): SystemRenderCacheKey {
+  const width = Number.isFinite(parts.width) ? Math.round(parts.width) : 0;
+  return [
+    "sys-art-v1",
+    parts.systemId,
+    parts.contentHash,
+    parts.layoutHash,
+    parts.scoreEventState,
+    String(width),
+    parts.pitchMode,
+  ].join("|");
+}
+
+/** Convenience: hash inputs then compose the final key. */
+export function buildSystemRenderCacheKeyFromInputs(input: {
+  systemId: string;
+  content: SystemContentHashInput;
+  layout: SystemLayoutHashInput;
+  scoreEvents: ScoreEventStateHashInput;
+  width: number;
+  pitchMode: PitchDisplayMode;
+}): SystemRenderCacheKey {
+  return buildSystemRenderCacheKey({
+    systemId: input.systemId,
+    contentHash: buildSystemContentHash(input.content),
+    layoutHash: buildSystemLayoutHash(input.layout),
+    scoreEventState: buildScoreEventStateHash(input.scoreEvents),
+    width: input.width,
+    pitchMode: input.pitchMode,
+  });
+}
+
+/** Parse a key built by `buildSystemRenderCacheKey` (best-effort; for tests/debug). */
+export function parseSystemRenderCacheKey(
+  key: SystemRenderCacheKey
+): SystemRenderCacheKeyParts | null {
+  const parts = key.split("|");
+  if (parts.length !== 7 || parts[0] !== "sys-art-v1") return null;
+  const width = Number(parts[5]);
+  const pitchMode = parts[6];
+  if (!Number.isFinite(width)) return null;
+  if (pitchMode !== "concert" && pitchMode !== "transposed") return null;
+  return {
+    systemId: parts[1]!,
+    contentHash: parts[2]!,
+    layoutHash: parts[3]!,
+    scoreEventState: parts[4]!,
+    width,
+    pitchMode,
+  };
+}
