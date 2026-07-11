@@ -20,9 +20,23 @@ import {
 
 function restKeyForClef(clef: ClefType): string {
   if (clef === "bass") return "d/3";
-  if (clef === "alto") return "c/4";
+  if (clef === "alto" || clef === "tenor") return "c/4";
+  if (clef === "percussion") return "d/5";
   return "b/4";
 }
+
+/** @internal exported for unit tests — rest must carry clef for correct Y. */
+export function createOrchestralRestStaveNote(input: {
+  clef: ClefType;
+  duration: string;
+}): StaveNote {
+  return new StaveNote({
+    keys: [restKeyForClef(input.clef)],
+    duration: input.duration,
+    clef: vexflowClef(input.clef),
+  });
+}
+
 
 /**
  * Map absolute quarter-note beats → VexFlow duration.
@@ -73,8 +87,8 @@ function tickableToStaveNote(
       : durationToVex(tickable.duration, tickable.kind === "rest", tickable.dotted);
 
   if (tickable.kind === "rest") {
-    return new StaveNote({
-      keys: [restKeyForClef(clef)],
+    return createOrchestralRestStaveNote({
+      clef,
       duration: vexDuration,
     });
   }

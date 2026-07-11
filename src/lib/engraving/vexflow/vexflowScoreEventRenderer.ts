@@ -297,8 +297,12 @@ export function applyEffectiveScoreEventsToStave(
     }
   }
 
+  const vfClef = vexflowClef(resolved.clef);
   if (modifiers.showClef) {
-    stave.addClef(vexflowClef(resolved.clef));
+    stave.addClef(vfClef);
+  } else {
+    // Keep stave.clef for note/rest Y metrics without drawing a mid-system clef glyph.
+    (stave as unknown as { clef: string }).clef = vfClef;
   }
   if (
     modifiers.showKeySignature &&
