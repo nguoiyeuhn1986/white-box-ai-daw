@@ -22,6 +22,7 @@ export type OrchestralToolbarCommandName =
   | "editCommands"
   | "pageContinuous"
   | "pitchMode"
+  | "transposedPitch"
   | "zoom"
   | "navigation";
 
@@ -54,6 +55,9 @@ export const READONLY_FULL_SCORE_REASON =
 export const AVAILABLE_IN_CURRENT_PART_REASON =
   "Available in Current Part / editing mode";
 
+export const TRANSPOSED_FULL_SCORE_UNSUPPORTED_REASON =
+  "Transposed Full Score is not supported yet";
+
 const ALL_ENABLED: OrchestralToolbarCommandPolicy = {
   key: "enabled",
   tempo: "enabled",
@@ -68,6 +72,7 @@ const ALL_ENABLED: OrchestralToolbarCommandPolicy = {
   editCommands: "enabled",
   pageContinuous: "enabled",
   pitchMode: "enabled",
+  transposedPitch: "enabled",
   zoom: "enabled",
   navigation: "enabled",
 };
@@ -97,9 +102,12 @@ export function resolveOrchestralToolbarCommandPolicy(
     ...ALL_ENABLED,
     pageContinuous: "enabled",
     pitchMode: "enabled",
+    // Concert remains available; Transposed must not drop into legacy silently.
+    transposedPitch: "disabled",
     zoom: "enabled",
     navigation: "enabled",
   };
+  reasons.transposedPitch = TRANSPOSED_FULL_SCORE_UNSUPPORTED_REASON;
 
   const fixture = input.renderSource === "fixture-override";
   const scoreLevelReason = fixture

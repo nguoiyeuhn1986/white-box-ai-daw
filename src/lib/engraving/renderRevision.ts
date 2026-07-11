@@ -7,6 +7,7 @@ import type {
 import { defaultIntegrityFlags } from "@/lib/engraving/orchestralRenderModel";
 import { resolveVisibleStaves } from "@/lib/engraving/visibleStaffResolver";
 import { effectiveScoreLevelFromDocument } from "@/lib/engraving/orchestralEffectiveScoreState";
+import { timelineMeterHash } from "@/lib/engraving/canonicalMeter";
 
 export function buildOrchestralRenderRevision(
   project: OrchestralRenderProject,
@@ -38,12 +39,14 @@ export function buildOrchestralRenderRevision(
   // Explicit measure-0 score-level snapshot so key/meter/tempo changes always
   // invalidate even if scoreEventsRevision hashing were to miss a field.
   const measureZeroScoreLevel = effectiveScoreLevelFromDocument(document);
+  const meterHash = timelineMeterHash(document.timeline);
 
   return contentHash({
     kind: "orchestral-render-revision",
     projectId: document.id,
     schemaVersion: document.schemaVersion,
     timelineMeasureIds: document.timeline.measures.map((m) => m.id),
+    timelineMeterHash: meterHash,
     layoutSettings: {
       hideEmptyStaves: document.layoutSettings.hideEmptyStaves,
       showAllStaves: document.layoutSettings.showAllStaves,

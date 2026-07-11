@@ -62,6 +62,7 @@ import {
 } from "@/lib/engraving/orchestralZoom";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useMusicStore } from "@/store/useMusicStore";
+import { effectiveScoreLevelFromDocument } from "@/lib/engraving/orchestralEffectiveScoreState";
 
 type OrchestralScoreRendererProps = {
   hostState: Extract<OrchestralRendererHostState, { mode: "orchestral" }>;
@@ -139,13 +140,17 @@ export function OrchestralScoreRenderer({
   const resolvedMode = viewState.resolvedMode;
 
   const timeSignature = useMemo(() => {
+    const fromDoc = effectiveScoreLevelFromDocument(document)?.timeSignature;
+    if (fromDoc) return fromDoc;
+    // Prefer last applicable measure-0 event, not first in sort order.
+    let last: string | undefined;
     for (const entry of model.scoreEvents) {
       if (entry.event.type === "timeSignature") {
-        return `${entry.event.payload.numerator}/${entry.event.payload.denominator}`;
+        last = `${entry.event.payload.numerator}/${entry.event.payload.denominator}`;
       }
     }
-    return "4/4";
-  }, [model.scoreEvents]);
+    return last ?? "4/4";
+  }, [document, model.scoreEvents]);
 
   const { measureBeats } = useMemo(
     () => parseTimeSignature(timeSignature),

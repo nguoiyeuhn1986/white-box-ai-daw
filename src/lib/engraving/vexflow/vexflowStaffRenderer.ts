@@ -29,6 +29,9 @@ export function createOrchestralStave(input: {
   lineStart: boolean;
   fallbackKeySignature?: string;
   fallbackTimeSignature?: string;
+  clefChanged?: boolean;
+  keyChanged?: boolean;
+  timeChanged?: boolean;
 }): { stave: Stave; attributes: ResolvedSystemStartAttributes } {
   const stave = new Stave(input.x, input.y, input.width);
   const options: SystemStartAttributeOptions = {
@@ -43,6 +46,9 @@ export function createOrchestralStave(input: {
     staffRole: input.staffLayout.role,
     staffFamily: input.staffLayout.family,
     instrumentId: input.staffLayout.instrumentId,
+    clefChanged: input.clefChanged,
+    keyChanged: input.keyChanged,
+    timeChanged: input.timeChanged,
   };
   const attributes = applyEffectiveScoreEventsToStave(
     stave,

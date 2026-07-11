@@ -32,7 +32,14 @@ function SegmentedControl<T extends string>({
   dataCommandPolicy,
 }: {
   value: T;
-  options: { id: T; label: string }[];
+  options: {
+    id: T;
+    label: string;
+    disabled?: boolean;
+    title?: string;
+    dataCommandName?: string;
+    dataCommandPolicy?: "enabled" | "disabled";
+  }[];
   onChange: (id: T) => void;
   ariaLabel: string;
   dataToolbarGroup?: string;
@@ -52,8 +59,18 @@ function SegmentedControl<T extends string>({
         <button
           key={opt.id}
           type="button"
-          onClick={() => onChange(opt.id)}
-          className={`h-[34px] min-h-[34px] shrink-0 px-3 text-[12px] font-medium transition-colors first:rounded-l last:rounded-r ${
+          disabled={opt.disabled}
+          title={opt.title}
+          data-command-name={opt.dataCommandName ?? dataCommandName}
+          data-command-policy={
+            opt.dataCommandPolicy ??
+            (opt.disabled ? "disabled" : dataCommandPolicy)
+          }
+          onClick={() => {
+            if (opt.disabled) return;
+            onChange(opt.id);
+          }}
+          className={`h-[34px] min-h-[34px] shrink-0 px-3 text-[12px] font-medium transition-colors first:rounded-l last:rounded-r disabled:cursor-not-allowed disabled:opacity-40 ${
             value === opt.id
               ? "bg-[#333] text-white"
               : "text-[#bbb] hover:bg-[#1a1a1a] hover:text-[#eee]"
@@ -288,13 +305,33 @@ export function ScoreEditorHeader() {
       <SegmentedControl
         ariaLabel="Pitch display"
         value={pitchMode}
-        onChange={setPitchMode}
+        onChange={(id) => {
+          if (
+            id === "transposed" &&
+            surface.policy.transposedPitch === "disabled"
+          ) {
+            return;
+          }
+          setPitchMode(id);
+        }}
         dataToolbarGroup="pitch-mode"
         dataCommandName="pitchMode"
         dataCommandPolicy={surface.policy.pitchMode}
         options={[
-          { id: "concert", label: "Concert" },
-          { id: "transposed", label: "Transposed" },
+          {
+            id: "concert",
+            label: "Concert",
+            dataCommandName: "pitchMode",
+            dataCommandPolicy: "enabled",
+          },
+          {
+            id: "transposed",
+            label: "Transposed",
+            disabled: surface.policy.transposedPitch === "disabled",
+            title: surface.reasons.transposedPitch,
+            dataCommandName: "transposedPitch",
+            dataCommandPolicy: surface.policy.transposedPitch,
+          },
         ]}
       />
 

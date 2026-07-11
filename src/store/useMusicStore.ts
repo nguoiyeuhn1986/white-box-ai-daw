@@ -698,12 +698,24 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
   setShowMeasureNumbers: (show) => set({ showMeasureNumbers: show }),
   setTimeSignature: (sig) => {
-    const { numerator, denominator } = parseTimeSignatureParts(sig);
-    get().addScoreEventAtMeasure(0, {
-      kind: "timeSignature",
-      numerator,
-      denominator,
+    get().pushHistory();
+    set((state) => {
+      const canonical = applyCanonicalGlobalsPatch(
+        {
+          scoreEvents: state.scoreEvents,
+          globalSettings: state.globalSettings,
+          orchestralDocument: state.orchestralDocument,
+        },
+        { timeSignature: sig }
+      );
+      return {
+        scoreEvents: canonical.scoreEvents,
+        globalSettings: canonical.globalSettings,
+        timeSignature: canonical.timeSignature,
+        orchestralDocument: canonical.orchestralDocument,
+      };
     });
+    get().runValidation();
   },
 
   addScoreEventAtMeasure: (measure, payload, beat = 0) => {

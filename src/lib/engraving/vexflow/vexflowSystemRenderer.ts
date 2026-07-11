@@ -23,6 +23,7 @@ import {
   measureOrderIndex,
   resolveEffectiveScoreEventsForMeasure,
 } from "@/lib/engraving/vexflow/vexflowScoreEventRenderer";
+import { resolveMeasureColumnChangeFlags } from "@/lib/engraving/measureStartModifiers";
 import {
   createOrchestralDiagnostic,
   logOrchestralDiagnostic,
@@ -183,6 +184,12 @@ export function renderOrchestralSystem(input: {
       );
 
       const isSystemInitial = col === 0;
+      const changeFlags = resolveMeasureColumnChangeFlags({
+        measureOrderIndex: measureOrder,
+        documentMeasures: input.documentMeasures,
+        renderEvents: input.renderEvents,
+        staffId: staffLayout.staffId,
+      });
       const { stave, attributes } = createOrchestralStave({
         x,
         y,
@@ -193,6 +200,9 @@ export function renderOrchestralSystem(input: {
         lineStart: isSystemInitial && !input.plan.isFirstSystemInScore,
         fallbackKeySignature,
         fallbackTimeSignature,
+        clefChanged: changeFlags.clefChanged,
+        keyChanged: changeFlags.keyChanged,
+        timeChanged: changeFlags.timeChanged,
       });
 
       if (isSystemInitial && attributes.missing.length > 0) {

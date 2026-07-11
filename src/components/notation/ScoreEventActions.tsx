@@ -12,15 +12,14 @@ import {
   assertKeyUiMatchesRender,
   logToolbarStateDiagnostic,
 } from "@/lib/engraving/toolbarStateDiagnostics";
+import {
+  assertMeterUiMatchesRender,
+  assertNoDuplicateMeasureZeroMeters,
+} from "@/lib/engraving/meterDiagnostics";
 import type { OrchestralToolbarCommandName } from "@/lib/engraving/orchestralToolbarCommandPolicy";
+import { METER_PRESETS } from "@/lib/engraving/canonicalMeter";
 
-const TIME_SIG_PRESETS = [
-  { numerator: 4, denominator: 4 },
-  { numerator: 3, denominator: 4 },
-  { numerator: 2, denominator: 4 },
-  { numerator: 6, denominator: 8 },
-  { numerator: 2, denominator: 2 },
-];
+const TIME_SIG_PRESETS = [...METER_PRESETS];
 
 const CLEF_PRESETS = ["treble", "bass", "alto", "tenor"];
 
@@ -64,7 +63,7 @@ export function ScoreEventActions() {
   const setTimeSignature = useMusicStore((s) => s.setTimeSignature);
   const surface = useOrchestralToolbarSurface();
   const [openKind, setOpenKind] = useState<
-    null | "tempo" | "key" | "meter" | "clef" | "rehearsal"
+    null | "tempo" | "clef" | "rehearsal"
   >(null);
 
   const targetMeasure = activeMeasure ?? 0;
@@ -80,6 +79,8 @@ export function ScoreEventActions() {
     [effectiveScore.key, effectiveScore.tempo, effectiveScore.timeSignature]
   );
 
+  const scoreEvents = useMusicStore((s) => s.scoreEvents);
+
   useEffect(() => {
     if (!surface.orchestralFullScoreActive) return;
     assertKeyUiMatchesRender({
@@ -89,6 +90,12 @@ export function ScoreEventActions() {
       pitchDisplayMode: "concert",
       rendererSource: renderSource,
     });
+    assertMeterUiMatchesRender({
+      uiMeter: defaults.timeSignature,
+      effectiveMeter: effectiveScore.timeSignature,
+      renderedMeter: effectiveScore.timeSignature,
+    });
+    assertNoDuplicateMeasureZeroMeters(scoreEvents.timeSignatureEvents);
     if (
       renderSource === "fixture-override" &&
       storeKey !== effectiveScore.key
@@ -109,9 +116,12 @@ export function ScoreEventActions() {
   }, [
     surface.orchestralFullScoreActive,
     defaults.key,
+    defaults.timeSignature,
     effectiveScore.key,
+    effectiveScore.timeSignature,
     renderSource,
     storeKey,
+    scoreEvents.timeSignatureEvents,
   ]);
 
   const reason = (name: OrchestralToolbarCommandName) =>
@@ -165,17 +175,16 @@ export function ScoreEventActions() {
 
   const applyMeter = (numerator: number, denominator: number) => {
     if (policy.meter === "disabled") return;
-    if (targetMeasure === 0) {
-      setTimeSignature(formatTimeSignatureParts(numerator, denominator));
-    } else {
-      addScoreEventAtMeasure(targetMeasure, {
-        kind: "timeSignature",
-        numerator,
-        denominator,
-      });
-    }
+    // Phase 2D.4: presets always change the global measure-1 / measure-0 meter.
+    setTimeSignature(formatTimeSignatureParts(numerator, denominator));
     setOpenKind(null);
   };
+
+  const effectiveMeterLabel = effectiveScore.timeSignature;
+  const meterDisabled = policy.meter === "disabled";
+  const meterTitle = meterDisabled
+    ? reason("meter")
+    : "Changes the time signature from measure 1";
 
   return (
     <div
@@ -185,6 +194,7 @@ export function ScoreEventActions() {
       data-toolbar-group="score-events"
       data-render-source={renderSource}
       data-effective-key={effectiveScore.key}
+      data-effective-meter={effectiveScore.timeSignature}
     >
       <span className="text-[11px] font-semibold uppercase tracking-wide text-[#888]">
         {measureLabel}
@@ -219,6 +229,46 @@ export function ScoreEventActions() {
         </select>
       </label>
 
+      {/* Always-visible meter presets — active state from canonical effective meter */}
+      <div
+        className="flex shrink-0 items-center gap-0.5"
+        role="group"
+        aria-label="Time signature"
+        data-command-name="meter"
+        data-command-policy={policy.meter}
+        title={meterTitle}
+      >
+        <span className="text-[11px] text-[#888]">Meter</span>
+        {TIME_SIG_PRESETS.map((preset) => {
+          const label = formatTimeSignatureParts(
+            preset.numerator,
+            preset.denominator
+          );
+          const active = effectiveMeterLabel === label;
+          return (
+            <button
+              key={label}
+              type="button"
+              disabled={meterDisabled}
+              title={meterTitle}
+              data-command-name="meter"
+              data-command-policy={policy.meter}
+              data-meter-preset={label}
+              data-meter-active={active ? "true" : "false"}
+              aria-pressed={active}
+              onClick={() => applyMeter(preset.numerator, preset.denominator)}
+              className={`h-[34px] min-h-[34px] rounded border px-2 text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
+                active
+                  ? "border-[#555] bg-[#333] text-white"
+                  : "border-[#333] bg-[#111] text-[#bbb] hover:text-white"
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
       <ActionBtn
         label="+ Tempo"
         title={
@@ -230,18 +280,6 @@ export function ScoreEventActions() {
         commandName="tempo"
         policy={policy.tempo}
         onClick={() => toggleOpen("tempo", "tempo")}
-      />
-      <ActionBtn
-        label="+ Meter"
-        title={
-          policy.meter === "disabled"
-            ? reason("meter")
-            : `Add time signature at ${measureLabel}`
-        }
-        disabled={policy.meter === "disabled"}
-        commandName="meter"
-        policy={policy.meter}
-        onClick={() => toggleOpen("meter", "meter")}
       />
       <ActionBtn
         label="+ Clef"
@@ -291,21 +329,6 @@ export function ScoreEventActions() {
           >
             Set
           </button>
-        </div>
-      )}
-
-      {openKind === "meter" && policy.meter === "enabled" && (
-        <div className="flex gap-0.5">
-          {TIME_SIG_PRESETS.map((preset) => (
-            <button
-              key={`${preset.numerator}/${preset.denominator}`}
-              type="button"
-              className="h-[34px] min-h-[34px] rounded border border-[#333] bg-[#111] px-2 text-[12px] text-[#bbb] hover:text-white"
-              onClick={() => applyMeter(preset.numerator, preset.denominator)}
-            >
-              {formatTimeSignatureParts(preset.numerator, preset.denominator)}
-            </button>
-          ))}
         </div>
       )}
 

@@ -4,6 +4,7 @@ import {
   hashLegacyScoreEvents,
   regenerateDocumentScoreEventsIfNeeded,
 } from "@/lib/orchestralScore/adapters/scoreEventsMaterialize";
+import { syncTimelineMetersFromScoreEvents } from "@/lib/engraving/canonicalMeter";
 
 export type DerivedScoreEventSyncInput = {
   orchestralDocument: OrchestralScoreDocument | null;
@@ -31,10 +32,15 @@ export function refreshDerivedOrchestralScoreEvents(
   const refreshed =
     input.orchestralDocument.scoreEventsRevision !== nextRevision;
 
-  const orchestralDocument = regenerateDocumentScoreEventsIfNeeded(
+  let orchestralDocument = regenerateDocumentScoreEventsIfNeeded(
     input.orchestralDocument,
     input.scoreEvents,
     input.orchestralDocument.timeline
+  );
+
+  orchestralDocument = syncTimelineMetersFromScoreEvents(
+    orchestralDocument,
+    input.scoreEvents
   );
 
   return {

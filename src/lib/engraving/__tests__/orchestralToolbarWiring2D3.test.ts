@@ -6,6 +6,7 @@ import {
   AVAILABLE_IN_CURRENT_PART_REASON,
   FIXTURE_OVERRIDE_DISABLED_REASON,
   READONLY_FULL_SCORE_REASON,
+  TRANSPOSED_FULL_SCORE_UNSUPPORTED_REASON,
   resolveOrchestralToolbarCommandPolicy,
 } from "@/lib/engraving/orchestralToolbarCommandPolicy";
 import {
@@ -223,6 +224,10 @@ describe("Phase 2D.3 — live toolbar wiring / command policy / invalidation", (
     expect(live.policy.meter).toBe("enabled");
     expect(live.policy.pageContinuous).toBe("enabled");
     expect(live.policy.pitchMode).toBe("enabled");
+    expect(live.policy.transposedPitch).toBe("disabled");
+    expect(live.reasons.transposedPitch).toBe(
+      TRANSPOSED_FULL_SCORE_UNSUPPORTED_REASON
+    );
     expect(live.policy.zoom).toBe("enabled");
     expect(live.policy.noteEntry).toBe("disabled");
     expect(live.policy.durationPalette).toBe("disabled");

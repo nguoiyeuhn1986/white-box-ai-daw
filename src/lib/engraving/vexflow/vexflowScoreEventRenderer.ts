@@ -9,6 +9,8 @@ import {
   shouldSuppressSystemStartKeySignature,
   type PitchDisplayMode,
 } from "@/lib/engraving/systemStartKeySignaturePolicy";
+import { resolveMeasureStartModifiers } from "@/lib/engraving/measureStartModifiers";
+import { logMeterDiagnostic } from "@/lib/engraving/meterDiagnostics";
 
 export {
   ORCHESTRAL_KEY_SIGNATURE_HOUSE_STYLE,
@@ -55,7 +57,15 @@ export type SystemStartAttributeOptions = {
   staffRole?: "main" | "upper" | "lower" | "percussion";
   staffFamily?: string;
   instrumentId?: string;
+  /**
+   * Explicit score-event change flags for this measure column.
+   * Required so later columns do not restate inherited clef/key/time.
+   */
+  clefChanged?: boolean;
+  keyChanged?: boolean;
+  timeChanged?: boolean;
 };
+
 
 export type SystemStartAttributeKind = "clef" | "keySignature" | "timeSignature";
 
@@ -230,8 +240,8 @@ export function vexflowClef(clef: ClefType): string {
 
 /**
  * Apply clef / key / time to a stave.
- * At every system-initial column, restates clef + time on every staff,
- * and key only when the shared pitched-staff policy allows it.
+ * System-initial columns restate clef + time (and key when policy allows).
+ * Later columns only draw modifiers when an explicit change starts there.
  */
 export function applyEffectiveScoreEventsToStave(
   stave: Stave,
@@ -239,20 +249,80 @@ export function applyEffectiveScoreEventsToStave(
   options: SystemStartAttributeOptions
 ): ResolvedSystemStartAttributes {
   const resolved = resolveSystemStartAttributes(effective, options);
-  if (resolved.restate) {
+  const isFirstColumn = isSystemInitialColumn(options);
+  const modifiers = resolveMeasureStartModifiers({
+    isFirstColumnOfSystem: isFirstColumn,
+    clefChanged: options.clefChanged ?? false,
+    keyChanged: options.keyChanged ?? false,
+    timeChanged: options.timeChanged ?? false,
+    keySignaturePolicy: resolved.keySignaturePolicy,
+  });
+
+  if (isFirstColumn) {
+    if (!modifiers.showClef) {
+      logMeterDiagnostic(
+        "SYSTEM_START_MODIFIER_MISSING",
+        "System-start column omitted clef",
+        { columnIndex: 0, modifier: "clef" }
+      );
+    }
+    if (!modifiers.showTimeSignature) {
+      logMeterDiagnostic(
+        "SYSTEM_START_MODIFIER_MISSING",
+        "System-start column omitted time signature",
+        { columnIndex: 0, modifier: "timeSignature" }
+      );
+    }
+  } else {
+    if (modifiers.showClef && !(options.clefChanged ?? false)) {
+      logMeterDiagnostic(
+        "MODIFIER_REPEATED_INSIDE_SYSTEM",
+        "Clef would repeat inside system without a change event",
+        { columnIndex: 1, modifier: "clef" }
+      );
+    }
+    if (modifiers.showKeySignature && !(options.keyChanged ?? false)) {
+      logMeterDiagnostic(
+        "MODIFIER_REPEATED_INSIDE_SYSTEM",
+        "Key signature would repeat inside system without a change event",
+        { columnIndex: 1, modifier: "keySignature" }
+      );
+    }
+    if (modifiers.showTimeSignature && !(options.timeChanged ?? false)) {
+      logMeterDiagnostic(
+        "MODIFIER_REPEATED_INSIDE_SYSTEM",
+        "Time signature would repeat inside system without a change event",
+        { columnIndex: 1, modifier: "timeSignature" }
+      );
+    }
+  }
+
+  if (modifiers.showClef) {
     stave.addClef(vexflowClef(resolved.clef));
-    if (resolved.keySignatureApplied && resolved.keySignature) {
-      stave.addKeySignature(resolved.keySignature);
-    }
-    if (resolved.timeSignature) {
-      stave.addTimeSignature(resolved.timeSignature);
-    }
-    return resolved;
   }
-  if (effective.clef) {
-    stave.addClef(vexflowClef(effective.clef));
+  if (
+    modifiers.showKeySignature &&
+    resolved.keySignatureApplied &&
+    resolved.keySignature
+  ) {
+    stave.addKeySignature(resolved.keySignature);
   }
-  return resolved;
+  if (modifiers.showTimeSignature && resolved.timeSignature) {
+    stave.addTimeSignature(resolved.timeSignature);
+  }
+
+  // Align applied flags with what was actually drawn.
+  return {
+    ...resolved,
+    keySignatureApplied:
+      modifiers.showKeySignature && resolved.keySignatureApplied,
+    keySignature: modifiers.showKeySignature
+      ? resolved.keySignature
+      : undefined,
+    timeSignature: modifiers.showTimeSignature
+      ? resolved.timeSignature
+      : undefined,
+  };
 }
 
 export function measureOrderIndex(
