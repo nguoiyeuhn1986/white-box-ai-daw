@@ -15,7 +15,7 @@ describe("Phase 2E.2 — virtualized continuous surface wiring", () => {
     expect(renderer).not.toContain("renderOrchestralContinuousScore");
   });
 
-  it("per-system Continuous draw helper exists and calls renderOrchestralSystem", () => {
+  it("per-system Continuous draw helper applies an isolated artifact", () => {
     const systemRenderer = readFileSync(
       join(
         process.cwd(),
@@ -24,8 +24,8 @@ describe("Phase 2E.2 — virtualized continuous surface wiring", () => {
       "utf8"
     );
     expect(systemRenderer).toContain("renderOrchestralContinuousSystem");
-    expect(systemRenderer).toContain("renderOrchestralSystem");
-    expect(systemRenderer).toContain("yStart: 0");
+    expect(systemRenderer).toContain("renderOrchestralSystemArtifact");
+    expect(systemRenderer).toContain("applyOrchestralSystemArtifact");
   });
 
   it("surface uses passive scroll + rAF + virtual window + absolute slots", () => {

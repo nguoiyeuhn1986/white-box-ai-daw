@@ -197,8 +197,13 @@ describe("Phase 2D.4 — canonical meter wiring / timeline / modifiers", () => {
       join(process.cwd(), "src/lib/engraving/vexflow/vexflowContinuousSystemRenderer.ts"),
       "utf8"
     );
+    const artifact = readFileSync(
+      join(process.cwd(), "src/lib/engraving/vexflow/vexflowSystemArtifactRenderer.ts"),
+      "utf8"
+    );
     expect(page).toContain("renderOrchestralSystem");
-    expect(continuous).toContain("renderOrchestralSystem");
+    expect(continuous).toContain("renderOrchestralSystemArtifact");
+    expect(artifact).toContain("renderOrchestralSystem");
   });
 
   it("18-19. measure IDs stable; notes not mutated on meter change", () => {
