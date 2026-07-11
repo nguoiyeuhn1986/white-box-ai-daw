@@ -197,6 +197,13 @@ export function renderOrchestralSystem(input: {
 
       if (isSystemInitial && attributes.missing.length > 0) {
         for (const missing of attributes.missing) {
+          // Intentional key suppression is never reported as SIGNATURE_MISSING.
+          if (
+            missing === "keySignature" &&
+            attributes.keyDiagnostic === "suppressed"
+          ) {
+            continue;
+          }
           const code =
             missing === "clef"
               ? "SYSTEM_START_CLEF_MISSING"
@@ -212,6 +219,7 @@ export function renderOrchestralSystem(input: {
                 `measureIndex=${measureIndex}`,
                 `staffId=${staffLayout.staffId}`,
                 `reason=missing`,
+                `keyDiagnostic=${attributes.keyDiagnostic}`,
               ],
               {
                 category: "layout",
@@ -223,7 +231,11 @@ export function renderOrchestralSystem(input: {
           );
         }
       }
-      if (isSystemInitial && attributes.suppressed.includes("keySignature")) {
+      if (
+        isSystemInitial &&
+        attributes.keyDiagnostic === "suppressed" &&
+        attributes.suppressed.includes("keySignature")
+      ) {
         logOrchestralDiagnostic(
           createOrchestralDiagnostic(
             "SYSTEM_START_KEY_SIGNATURE_SUPPRESSED",
@@ -236,6 +248,7 @@ export function renderOrchestralSystem(input: {
               `role=${staffLayout.role}`,
               `family=${staffLayout.family}`,
               `reason=policy_suppress`,
+              `keyDiagnostic=${attributes.keyDiagnostic}`,
             ],
             {
               category: "layout",

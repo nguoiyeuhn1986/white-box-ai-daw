@@ -2,6 +2,21 @@ import type { ClefType, MeasureId, StaffId } from "@/types/orchestralScore";
 import type { ScoreEvent } from "@/types/scoreEventsScoped";
 import type { RenderScoreEvent } from "@/lib/engraving/orchestralRenderModel";
 import type { Stave } from "vexflow";
+import {
+  classifySystemStartKeyDiagnostic,
+  resolveDisplayedKeySignature,
+  shouldSuppressSystemStartKeySignature,
+} from "@/lib/engraving/systemStartKeySignaturePolicy";
+
+export {
+  ORCHESTRAL_KEY_SIGNATURE_HOUSE_STYLE,
+  classifySystemStartKeyDiagnostic,
+  isPitchedMalletInstrument,
+  isTimpaniInstrument,
+  isUnpitchedPercussionInstrument,
+  resolveDisplayedKeySignature,
+  shouldSuppressSystemStartKeySignature,
+} from "@/lib/engraving/systemStartKeySignaturePolicy";
 
 export type EffectiveScoreEvents = {
   tempoText?: string;
@@ -15,8 +30,10 @@ export type SystemStartAttributeOptions = {
   systemStart: boolean;
   lineStart: boolean;
   defaultClef: ClefType;
-  /** Used when no key event is resolved for this measure. */
+  /** Concert / global key used when no staff-specific written key applies. */
   fallbackKeySignature?: string;
+  /** Optional written (instrument) key for Clarinet/Horn under written house style. */
+  writtenKeySignature?: string;
   /** Used when no time event is resolved for this measure. */
   fallbackTimeSignature?: string;
   /**
@@ -42,36 +59,9 @@ export type ResolvedSystemStartAttributes = {
   suppressed: SystemStartAttributeKind[];
   /** Whether a key signature should be drawn on this staff. */
   keySignatureApplied: boolean;
+  /** Diagnostic classification for key signature only. */
+  keyDiagnostic: ReturnType<typeof classifySystemStartKeyDiagnostic>;
 };
-
-/**
- * Engraving policy shared by Page and Continuous views:
- * - pitched staves (Violin / Piano / Flute / …): show key signature
- * - timpani + unpitched / percussion-clef staves: omit key signature
- * - all visible staves still restate clef + time signature at system start
- */
-export function shouldSuppressSystemStartKeySignature(input: {
-  clef?: ClefType;
-  role?: "main" | "upper" | "lower" | "percussion";
-  family?: string;
-  instrumentId?: string;
-}): boolean {
-  if (input.clef === "percussion") return true;
-  if (input.role === "percussion") return true;
-  if (input.family === "percussion") return true;
-  const id = (input.instrumentId ?? "").toLowerCase();
-  if (
-    id.includes("timpani") ||
-    id.includes("cymbal") ||
-    id.includes("snare") ||
-    id.includes("bass_drum") ||
-    id.includes("triangle") ||
-    id === "percussion"
-  ) {
-    return true;
-  }
-  return false;
-}
 
 /**
  * True for the first measure column of any system (first score system or later).
@@ -101,8 +91,14 @@ export function resolveSystemStartAttributes(
     family: options.staffFamily,
     instrumentId: options.instrumentId,
   });
-  const rawKey = effective.keySignature ?? options.fallbackKeySignature;
-  const keySignature = suppressKey ? undefined : rawKey;
+  const concertOrFallback = effective.keySignature ?? options.fallbackKeySignature;
+  const displayedKey = resolveDisplayedKeySignature({
+    concertKey: concertOrFallback,
+    writtenKey: options.writtenKeySignature,
+    instrumentId: options.instrumentId,
+    family: options.staffFamily,
+  });
+  const keySignature = suppressKey ? undefined : displayedKey;
   const timeSignature = effective.timeSignature ?? options.fallbackTimeSignature;
   const missing: SystemStartAttributeKind[] = [];
   const suppressed: SystemStartAttributeKind[] = [];
@@ -116,6 +112,7 @@ export function resolveSystemStartAttributes(
       missing,
       suppressed,
       keySignatureApplied: false,
+      keyDiagnostic: "not_restating",
     };
   }
 
@@ -127,6 +124,7 @@ export function resolveSystemStartAttributes(
   }
   if (!timeSignature) missing.push("timeSignature");
 
+  const keySignatureApplied = Boolean(keySignature) && !suppressKey;
   return {
     restate,
     clef,
@@ -134,7 +132,13 @@ export function resolveSystemStartAttributes(
     timeSignature,
     missing,
     suppressed,
-    keySignatureApplied: Boolean(keySignature) && !suppressKey,
+    keySignatureApplied,
+    keyDiagnostic: classifySystemStartKeyDiagnostic({
+      restate,
+      suppressed: suppressKey,
+      keySignatureApplied,
+      hasKeyValue: Boolean(keySignature),
+    }),
   };
 }
 
