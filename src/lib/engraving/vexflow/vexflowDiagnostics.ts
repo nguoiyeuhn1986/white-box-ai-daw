@@ -16,7 +16,16 @@ export type OrchestralRenderDiagnosticCode =
   | "ZOOM_OUT_OF_RANGE"
   | "FIT_WIDTH_CALCULATION_FAILED"
   | "STALE_VIEW_RENDER"
-  | "CONTINUOUS_RENDER_ERROR";
+  | "CONTINUOUS_RENDER_ERROR"
+  | "ORCHESTRAL_VIEWPORT_NOT_SCROLLABLE"
+  | "CONTINUOUS_CONTENT_CLIPPED"
+  | "SCROLL_CONTAINER_NOT_FOUND"
+  | "SCROLL_DIMENSION_MISMATCH"
+  | "ZOOM_CONTROL_STATE_MISMATCH"
+  | "ZOOM_RENDER_SCALE_MISMATCH"
+  | "FIT_WIDTH_VIEWPORT_UNAVAILABLE"
+  | "VIEWPORT_ANCHOR_RESTORE_FAILED"
+  | "PAN_POINTER_CAPTURE_FAILED";
 
 export type OrchestralFallbackCategory = "data" | "layout" | "vexflow" | "feature";
 export type OrchestralRendererDecisionSource =
@@ -84,7 +93,16 @@ export function categorizeOrchestralDiagnostic(
     code === "SYSTEM_ANCHOR_NOT_FOUND" ||
     code === "MEASURE_NAVIGATION_OUT_OF_RANGE" ||
     code === "ZOOM_OUT_OF_RANGE" ||
-    code === "FIT_WIDTH_CALCULATION_FAILED"
+    code === "FIT_WIDTH_CALCULATION_FAILED" ||
+    code === "ORCHESTRAL_VIEWPORT_NOT_SCROLLABLE" ||
+    code === "CONTINUOUS_CONTENT_CLIPPED" ||
+    code === "SCROLL_CONTAINER_NOT_FOUND" ||
+    code === "SCROLL_DIMENSION_MISMATCH" ||
+    code === "ZOOM_CONTROL_STATE_MISMATCH" ||
+    code === "ZOOM_RENDER_SCALE_MISMATCH" ||
+    code === "FIT_WIDTH_VIEWPORT_UNAVAILABLE" ||
+    code === "VIEWPORT_ANCHOR_RESTORE_FAILED" ||
+    code === "PAN_POINTER_CAPTURE_FAILED"
   ) {
     return "layout";
   }

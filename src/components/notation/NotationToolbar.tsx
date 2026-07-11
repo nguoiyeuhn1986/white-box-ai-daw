@@ -345,6 +345,7 @@ export function NotationToolbar() {
             onChange={(e) => s.setNotationZoom(Number(e.target.value) / 100)}
             className="w-14"
             title="Zoom"
+            aria-label="Notation zoom"
           />
           <button
             type="button"
@@ -354,6 +355,12 @@ export function NotationToolbar() {
           >
             +
           </button>
+          <span
+            className="min-w-[2.25rem] text-right font-mono text-[9px] text-[#8ab4f8]"
+            data-notation-zoom-percent={Math.round(s.notationZoom * 100)}
+          >
+            {Math.round(s.notationZoom * 100)}%
+          </span>
           {grids.map((g) => (
             <button
               key={g.label}

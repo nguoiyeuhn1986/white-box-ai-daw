@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 import type { OrchestralRendererHostState } from "@/components/notation/orchestralRendererHostState";
 import {
@@ -20,7 +21,11 @@ import {
   createOrchestralDiagnostic,
   logOrchestralDiagnostic,
 } from "@/lib/engraving/vexflow/vexflowDiagnostics";
-import { ORCHESTRAL_SYSTEM_GAP, ORCHESTRAL_PAGE_WIDTH } from "@/lib/engraving/pageViewLayout";
+import {
+  ORCHESTRAL_PAGE_MIN_HEIGHT,
+  ORCHESTRAL_PAGE_WIDTH,
+  ORCHESTRAL_SYSTEM_GAP,
+} from "@/lib/engraving/pageViewLayout";
 import {
   buildEngravedSystemPlans,
   engravedPageToOrchestralPagePlan,
@@ -30,7 +35,6 @@ import {
   buildContinuousViewLayout,
   findClosestSystemAtScrollOffset,
   findContinuousSystemForMeasure,
-  getSystemAnchorOffset,
 } from "@/lib/engraving/continuousViewLayout";
 import {
   clampMeasureIndex,
@@ -47,9 +51,11 @@ import {
   resolveAnchorInPageView,
 } from "@/lib/engraving/scoreViewportAnchor";
 import {
+  ORCHESTRAL_ZOOM_PRESETS,
   clampOrchestralZoom,
   computeFitWidthScale,
-  formatZoomPercent,
+  computeScaledContentBox,
+  computeScrollCapability,
   resetZoom,
   zoomIn,
   zoomOut,
@@ -69,6 +75,11 @@ type OrchestralScoreRendererProps = {
     measureStart: number;
     measureEnd: number;
     zoom: number;
+    zoomMode: "percentage" | "fitWidth";
+    scrollTop: number;
+    scrollHeight: number;
+    canScrollY: boolean;
+    canScrollX: boolean;
   }) => void;
 };
 
@@ -78,13 +89,36 @@ export function OrchestralScoreRenderer({
   onViewStateChange,
 }: OrchestralScoreRendererProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const spaceHeldRef = useRef(false);
+  const panRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originLeft: number;
+    originTop: number;
+  } | null>(null);
+
   const [pageIndex, setPageIndex] = useState(0);
   const [systemIndex, setSystemIndex] = useState(0);
   const [continuousFailed, setContinuousFailed] = useState(false);
   const [jumpMeasureInput, setJumpMeasureInput] = useState("1");
   const [viewportWidth, setViewportWidth] = useState(ORCHESTRAL_PAGE_WIDTH);
+  const [viewportHeight, setViewportHeight] = useState(600);
+  const [pageContentHeight, setPageContentHeight] = useState(ORCHESTRAL_PAGE_MIN_HEIGHT);
+  const [zoomModeKind, setZoomModeKind] = useState<"percentage" | "fitWidth">("percentage");
+  const [scrollMetrics, setScrollMetrics] = useState({
+    scrollTop: 0,
+    scrollLeft: 0,
+    scrollWidth: 0,
+    scrollHeight: 0,
+    clientWidth: 0,
+    clientHeight: 0,
+  });
+  const [isPanning, setIsPanning] = useState(false);
+  const [spaceHeld, setSpaceHeld] = useState(false);
 
   const { scrollMode } = useScoreEditorView();
   const notationZoom = useMusicStore((s) => s.notationZoom);
@@ -165,7 +199,67 @@ export function OrchestralScoreRenderer({
   const systemCount = Math.max(1, systemPlans.length);
   const safeSystem = clampSystemIndex(systemIndex, systemCount);
   const currentSystem = systemPlans[safeSystem];
-  const zoom = clampOrchestralZoom(notationZoom);
+
+  const unscaledWidth =
+    resolvedMode === "continuous" ? continuousLayout.width : ORCHESTRAL_PAGE_WIDTH;
+  const unscaledHeight =
+    resolvedMode === "continuous"
+      ? continuousLayout.contentHeight
+      : pageContentHeight;
+
+  const zoom = useMemo(() => {
+    if (zoomModeKind === "fitWidth") {
+      return computeFitWidthScale({
+        viewportWidth,
+        unscaledContentWidth: unscaledWidth,
+        horizontalPadding: 32,
+      });
+    }
+    return clampOrchestralZoom(notationZoom);
+  }, [notationZoom, unscaledWidth, viewportWidth, zoomModeKind]);
+
+  const { scaledWidth, scaledHeight } = useMemo(
+    () =>
+      computeScaledContentBox({
+        unscaledWidth,
+        unscaledHeight,
+        scale: zoom,
+      }),
+    [unscaledHeight, unscaledWidth, zoom]
+  );
+
+  const { canScrollX, canScrollY } = useMemo(
+    () =>
+      computeScrollCapability({
+        viewportWidth: scrollMetrics.clientWidth || viewportWidth,
+        viewportHeight: scrollMetrics.clientHeight || viewportHeight,
+        scrollWidth: scrollMetrics.scrollWidth || scaledWidth,
+        scrollHeight: scrollMetrics.scrollHeight || scaledHeight,
+      }),
+    [
+      scaledHeight,
+      scaledWidth,
+      scrollMetrics.clientHeight,
+      scrollMetrics.clientWidth,
+      scrollMetrics.scrollHeight,
+      scrollMetrics.scrollWidth,
+      viewportHeight,
+      viewportWidth,
+    ]
+  );
+
+  // Fit Width stays reactive to viewport resize.
+  useEffect(() => {
+    if (zoomModeKind !== "fitWidth") return;
+    const next = computeFitWidthScale({
+      viewportWidth,
+      unscaledContentWidth: unscaledWidth,
+      horizontalPadding: 32,
+    });
+    if (Math.abs(next - notationZoom) > 0.005) {
+      queueMicrotask(() => setNotationZoom(next));
+    }
+  }, [notationZoom, setNotationZoom, unscaledWidth, viewportWidth, zoomModeKind]);
 
   const captureCurrentAnchor = useCallback(() => {
     if (resolvedMode === "page") {
@@ -179,13 +273,13 @@ export function OrchestralScoreRenderer({
         relativeY: 0.15,
       });
     }
-    const scrollTop = scrollRef.current?.scrollTop ?? 0;
-    const viewportHeight = scrollRef.current?.clientHeight ?? 400;
+    const scrollTop = viewportRef.current?.scrollTop ?? 0;
+    const vh = viewportRef.current?.clientHeight ?? 400;
     const visible =
       findClosestSystemAtScrollOffset(
         continuousLayout.systems,
-        scrollTop,
-        viewportHeight
+        scrollTop / Math.max(zoom, 0.01),
+        vh / Math.max(zoom, 0.01)
       ) ?? continuousLayout.systems[safeSystem];
     const measureIndex = visible?.startMeasureIndex ?? 0;
     return captureViewportAnchor({
@@ -202,22 +296,74 @@ export function OrchestralScoreRenderer({
     safePage,
     safeSystem,
     systemPlans,
+    zoom,
   ]);
 
-  // Observe viewport width for Fit Width / continuous layout.
+  const restoreAnchorAfterZoom = useCallback(
+    (anchor: ReturnType<typeof captureViewportAnchor>) => {
+      requestAnimationFrame(() => {
+        const viewport = viewportRef.current;
+        if (!viewport) {
+          logOrchestralDiagnostic(
+            createOrchestralDiagnostic(
+              "VIEWPORT_ANCHOR_RESTORE_FAILED",
+              "Orchestral viewport missing during anchor restore",
+              undefined,
+              { category: "layout", resolvedViewMode: resolvedMode }
+            )
+          );
+          return;
+        }
+        if (resolvedMode === "page") {
+          const resolved = resolveAnchorInPageView({
+            anchor,
+            pages: pagePlans,
+            measureCount,
+          });
+          setPageIndex(resolved.pageIndex);
+          return;
+        }
+        const resolved = resolveAnchorInContinuousView({
+          anchor,
+          systems: continuousLayout.systems,
+          measureCount,
+        });
+        if (resolved.system) {
+          setSystemIndex(resolved.system.systemIndex);
+          viewport.scrollTop = resolved.system.y * zoom;
+        }
+      });
+    },
+    [continuousLayout.systems, measureCount, pagePlans, resolvedMode, zoom]
+  );
+
   useEffect(() => {
-    const node = scrollRef.current;
+    const node = viewportRef.current;
     if (!node || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect.width;
-      if (width && Number.isFinite(width)) {
-        setViewportWidth(Math.floor(width));
-      }
+      const box = entries[0]?.contentRect;
+      if (!box) return;
+      if (Number.isFinite(box.width)) setViewportWidth(Math.floor(box.width));
+      if (Number.isFinite(box.height)) setViewportHeight(Math.floor(box.height));
     });
     observer.observe(node);
     setViewportWidth(Math.floor(node.clientWidth || ORCHESTRAL_PAGE_WIDTH));
+    setViewportHeight(Math.floor(node.clientHeight || 600));
     return () => observer.disconnect();
   }, [resolvedMode]);
+
+  const refreshScrollMetrics = useCallback(() => {
+    const node = viewportRef.current;
+    if (!node) return;
+    setScrollMetrics({
+      scrollTop: node.scrollTop,
+      scrollLeft: node.scrollLeft,
+      scrollWidth: node.scrollWidth,
+      scrollHeight: node.scrollHeight,
+      clientWidth: node.clientWidth,
+      clientHeight: node.clientHeight,
+    });
+  }, []);
 
   const renderScore = useCallback(() => {
     if (!containerRef.current) return;
@@ -234,6 +380,11 @@ export function OrchestralScoreRenderer({
         viewportWidth: continuousLayout.width,
         title: document.title,
         composer: document.composer,
+        onMeta: (meta) => {
+          // content height already from layout; keep metrics fresh after paint
+          requestAnimationFrame(refreshScrollMetrics);
+          void meta;
+        },
       });
       if (diagnostic) {
         logOrchestralDiagnostic({
@@ -243,13 +394,11 @@ export function OrchestralScoreRenderer({
           renderRevision: model.revision,
         });
         setContinuousFailed(true);
-        if (diagnostic.code === "CONTINUOUS_RENDER_ERROR") {
-          // Controlled fallback to Page View — do not force legacy yet.
-          return;
-        }
+        if (diagnostic.code === "CONTINUOUS_RENDER_ERROR") return;
         onRenderFailure?.(diagnostic);
       } else {
         setContinuousFailed(false);
+        requestAnimationFrame(refreshScrollMetrics);
       }
       return;
     }
@@ -267,6 +416,10 @@ export function OrchestralScoreRenderer({
       pageMargins: document.layoutSettings.pageMargins,
       title: document.title,
       composer: document.composer,
+      onMeta: (meta) => {
+        setPageContentHeight(meta.pageHeight);
+        requestAnimationFrame(refreshScrollMetrics);
+      },
     });
     if (diagnostic) {
       logOrchestralDiagnostic({
@@ -289,6 +442,7 @@ export function OrchestralScoreRenderer({
     onRenderFailure,
     pageCount,
     pagePlans,
+    refreshScrollMetrics,
     resolvedMode,
     safePage,
     systemPlans,
@@ -297,7 +451,7 @@ export function OrchestralScoreRenderer({
 
   useEffect(() => {
     renderScore();
-  }, [renderScore, zoom]);
+  }, [renderScore, zoom, scaledWidth, scaledHeight]);
 
   useEffect(() => {
     onViewStateChange?.({
@@ -309,8 +463,15 @@ export function OrchestralScoreRenderer({
       measureStart: currentSystem?.startMeasureIndex ?? 0,
       measureEnd: currentSystem?.endMeasureIndex ?? 0,
       zoom,
+      zoomMode: zoomModeKind,
+      scrollTop: scrollMetrics.scrollTop,
+      scrollHeight: scrollMetrics.scrollHeight || scaledHeight,
+      canScrollY,
+      canScrollX,
     });
   }, [
+    canScrollX,
+    canScrollY,
     currentSystem?.endMeasureIndex,
     currentSystem?.startMeasureIndex,
     onViewStateChange,
@@ -318,26 +479,58 @@ export function OrchestralScoreRenderer({
     resolvedMode,
     safePage,
     safeSystem,
+    scaledHeight,
+    scrollMetrics.scrollHeight,
+    scrollMetrics.scrollTop,
     systemCount,
     zoom,
+    zoomModeKind,
   ]);
 
-  // Sync system indicator while scrolling Continuous View.
   useEffect(() => {
-    if (resolvedMode !== "continuous") return;
-    const el = scrollRef.current;
+    const el = viewportRef.current;
     if (!el) return;
     const onScroll = () => {
+      refreshScrollMetrics();
+      if (resolvedMode !== "continuous") return;
+      const unscaledScrollTop = el.scrollTop / Math.max(zoom, 0.01);
       const visible = findClosestSystemAtScrollOffset(
         continuousLayout.systems,
-        el.scrollTop,
-        el.clientHeight
+        unscaledScrollTop,
+        el.clientHeight / Math.max(zoom, 0.01)
       );
       if (visible) setSystemIndex(visible.systemIndex);
     };
     el.addEventListener("scroll", onScroll, { passive: true });
+    refreshScrollMetrics();
     return () => el.removeEventListener("scroll", onScroll);
-  }, [continuousLayout.systems, resolvedMode]);
+  }, [continuousLayout.systems, refreshScrollMetrics, resolvedMode, zoom]);
+
+  // Diagnose non-scrollable continuous content after layout.
+  useEffect(() => {
+    if (resolvedMode !== "continuous") return;
+    if (scaledHeight <= viewportHeight + 2) return;
+    if (canScrollY) return;
+    logOrchestralDiagnostic(
+      createOrchestralDiagnostic(
+        "ORCHESTRAL_VIEWPORT_NOT_SCROLLABLE",
+        "Continuous content exceeds viewport but canScrollY is false",
+        [
+          `scaledHeight=${scaledHeight}`,
+          `viewportHeight=${viewportHeight}`,
+          `scrollHeight=${scrollMetrics.scrollHeight}`,
+        ],
+        { category: "layout", resolvedViewMode: "continuous", zoom }
+      )
+    );
+  }, [
+    canScrollY,
+    resolvedMode,
+    scaledHeight,
+    scrollMetrics.scrollHeight,
+    viewportHeight,
+    zoom,
+  ]);
 
   const goToPage = (next: number) => {
     setPageIndex(clampPageIndex(next, pageCount));
@@ -347,9 +540,9 @@ export function OrchestralScoreRenderer({
     const clamped = clampSystemIndex(next, systemCount);
     setSystemIndex(clamped);
     const placement = continuousLayout.systems[clamped];
-    const el = scrollRef.current;
+    const el = viewportRef.current;
     if (placement && el) {
-      const top = getSystemAnchorOffset(placement, "start", el.clientHeight);
+      const top = placement.y * zoom;
       if (smooth) el.scrollTo({ top, behavior: "smooth" });
       else el.scrollTop = top;
     }
@@ -394,46 +587,65 @@ export function OrchestralScoreRenderer({
     setSystemIndex(system.systemIndex);
   };
 
-  const applyZoom = (next: number) => {
+  const applyZoomValue = (next: number, mode: "percentage" | "fitWidth" = "percentage") => {
     const anchor = captureCurrentAnchor();
-    setNotationZoom(clampOrchestralZoom(next));
-    // Restore after zoom via microtask so layout can update.
-    queueMicrotask(() => {
-      if (resolvedMode === "page") {
-        const resolved = resolveAnchorInPageView({
-          anchor,
-          pages: pagePlans,
-          measureCount,
-        });
-        setPageIndex(resolved.pageIndex);
-      } else {
-        const resolved = resolveAnchorInContinuousView({
-          anchor,
-          systems: continuousLayout.systems,
-          measureCount,
-        });
-        if (resolved.system && scrollRef.current) {
-          scrollRef.current.scrollTop = resolved.scrollTop;
-          setSystemIndex(resolved.system.systemIndex);
-        }
-      }
-    });
+    const clamped = clampOrchestralZoom(next);
+    setZoomModeKind(mode);
+    setNotationZoom(clamped);
+    restoreAnchorAfterZoom(anchor);
   };
 
   const fitWidth = () => {
-    const contentWidth =
-      resolvedMode === "continuous"
-        ? continuousLayout.width
-        : ORCHESTRAL_PAGE_WIDTH;
+    if (viewportWidth <= 0) {
+      logOrchestralDiagnostic(
+        createOrchestralDiagnostic(
+          "FIT_WIDTH_VIEWPORT_UNAVAILABLE",
+          "Fit Width requires a measurable orchestral viewport",
+          undefined,
+          { category: "layout", resolvedViewMode: resolvedMode }
+        )
+      );
+      return;
+    }
     const scale = computeFitWidthScale({
       viewportWidth,
-      unscaledContentWidth: contentWidth,
+      unscaledContentWidth: unscaledWidth,
       horizontalPadding: 32,
     });
-    applyZoom(scale);
+    applyZoomValue(scale, "fitWidth");
+  };
+
+  const isInteractiveTarget = (target: EventTarget | null) => {
+    if (!(target instanceof HTMLElement)) return false;
+    return Boolean(
+      target.closest("button, input, select, textarea, a, [role='button']")
+    );
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.code === "Space" && !isInteractiveTarget(event.target)) {
+      spaceHeldRef.current = true;
+      setSpaceHeld(true);
+      event.preventDefault();
+    }
+
+    const meta = event.ctrlKey || event.metaKey;
+    if (meta && (event.key === "=" || event.key === "+")) {
+      event.preventDefault();
+      applyZoomValue(zoomIn(zoom));
+      return;
+    }
+    if (meta && event.key === "-") {
+      event.preventDefault();
+      applyZoomValue(zoomOut(zoom));
+      return;
+    }
+    if (meta && event.key === "0") {
+      event.preventDefault();
+      applyZoomValue(resetZoom());
+      return;
+    }
+
     if (resolvedMode === "page") {
       if (event.key === "PageUp") {
         event.preventDefault();
@@ -465,7 +677,63 @@ export function OrchestralScoreRenderer({
     }
   };
 
-  // When toolbar scrollMode changes, restore musical location.
+  const onKeyUp = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.code === "Space") {
+      spaceHeldRef.current = false;
+      setSpaceHeld(false);
+    }
+  };
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (isInteractiveTarget(event.target)) return;
+    const allowPan =
+      event.button === 1 || (event.button === 0 && spaceHeldRef.current);
+    if (!allowPan) return;
+    const viewport = viewportRef.current;
+    if (!viewport) {
+      logOrchestralDiagnostic(
+        createOrchestralDiagnostic(
+          "PAN_POINTER_CAPTURE_FAILED",
+          "Viewport missing for pan",
+          undefined,
+          { category: "layout" }
+        )
+      );
+      return;
+    }
+    event.preventDefault();
+    viewport.setPointerCapture(event.pointerId);
+    panRef.current = {
+      active: true,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originLeft: viewport.scrollLeft,
+      originTop: viewport.scrollTop,
+    };
+    setIsPanning(true);
+  };
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const pan = panRef.current;
+    const viewport = viewportRef.current;
+    if (!pan?.active || !viewport || pan.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    viewport.scrollLeft = pan.originLeft - (event.clientX - pan.startX);
+    viewport.scrollTop = pan.originTop - (event.clientY - pan.startY);
+  };
+
+  const endPan = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const pan = panRef.current;
+    const viewport = viewportRef.current;
+    if (!pan?.active || pan.pointerId !== event.pointerId) return;
+    if (viewport?.hasPointerCapture(event.pointerId)) {
+      viewport.releasePointerCapture(event.pointerId);
+    }
+    panRef.current = null;
+    setIsPanning(false);
+  };
+
   const prevModeRef = useRef(resolvedMode);
   useEffect(() => {
     if (prevModeRef.current === resolvedMode) return;
@@ -475,15 +743,14 @@ export function OrchestralScoreRenderer({
     const systemFromPage = page?.systems[0];
     const systemFromContinuous = systemPlans[safeSystem];
 
-    // Defer navigation state updates so this effect only syncs external scroll DOM.
     queueMicrotask(() => {
       if (from === "page" && resolvedMode === "continuous" && systemFromPage) {
+        setSystemIndex(systemFromPage.systemIndex);
         const placement = continuousLayout.systems.find(
           (s) => s.systemId === systemFromPage.systemId
         );
-        setSystemIndex(systemFromPage.systemIndex);
-        if (placement && scrollRef.current) {
-          scrollRef.current.scrollTop = placement.y;
+        if (placement && viewportRef.current) {
+          viewportRef.current.scrollTop = placement.y * zoom;
         }
       } else if (from === "continuous" && resolvedMode === "page" && systemFromContinuous) {
         const resolved = resolveAnchorInPageView({
@@ -510,25 +777,28 @@ export function OrchestralScoreRenderer({
     safePage,
     safeSystem,
     systemPlans,
+    zoom,
   ]);
 
-  const scaledWidth =
-    (resolvedMode === "continuous" ? continuousLayout.width : ORCHESTRAL_PAGE_WIDTH) *
-    zoom;
+  const zoomPercent = Math.round(zoom * 100);
+  const zoomPresetValues = ORCHESTRAL_ZOOM_PRESETS.map((p) => Math.round(p * 100));
 
   return (
     <div
       ref={rootRef}
-      className="flex h-full min-h-[200px] flex-col bg-[#faf6ef]"
+      className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#faf6ef]"
       data-renderer="orchestral-score-renderer"
       data-orchestral-view-mode={resolvedMode}
       data-score-view-mode={viewState.requestedMode}
       data-resolved-score-view-mode={resolvedMode}
       data-navigation-mode={resolvedMode === "page" ? "page" : "system"}
+      data-orchestral-zoom-percent={String(zoomPercent)}
+      data-orchestral-zoom-mode={zoomModeKind}
       tabIndex={0}
       onKeyDown={onKeyDown}
+      onKeyUp={onKeyUp}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e0dbd2] bg-[#f5f0e8] px-3 py-2">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#e0dbd2] bg-[#f5f0e8] px-3 py-2">
         <div className="min-w-0">
           <h2 className="text-xs font-bold tracking-wide text-[#3d3830]">
             Orchestral Full Score — {timeSignature}
@@ -536,164 +806,144 @@ export function OrchestralScoreRenderer({
           <p className="truncate text-[10px] text-[#777]">
             {model.staves.length} staves •{" "}
             {resolvedMode === "page" ? "Page View" : "Continuous View"} • read-only
-            {viewState.diagnostic ? ` • ${viewState.diagnostic.code}` : ""}
+            <span className="ml-2 text-[#999]">Hold Space + drag to pan</span>
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
           {resolvedMode === "page" ? (
             <>
-              <button
-                type="button"
-                disabled={!pageNav.canGoPrevious}
-                onClick={() => goToPage(0)}
-                className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444] disabled:opacity-40"
-              >
-                «
-              </button>
-              <button
-                type="button"
-                disabled={!pageNav.canGoPrevious}
-                onClick={() => goToPage(safePage - 1)}
-                className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444] disabled:opacity-40"
-              >
-                ←
-              </button>
-              <span className="min-w-[3rem] text-center text-[10px] text-[#666]">
-                {safePage + 1}/{pageCount}
-              </span>
-              <button
-                type="button"
-                disabled={!pageNav.canGoNext}
-                onClick={() => goToPage(safePage + 1)}
-                className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444] disabled:opacity-40"
-              >
-                →
-              </button>
-              <button
-                type="button"
-                disabled={!pageNav.canGoNext}
-                onClick={() => goToPage(pageCount - 1)}
-                className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444] disabled:opacity-40"
-              >
-                »
-              </button>
-              <input
-                type="number"
-                min={1}
-                max={pageCount}
-                value={safePage + 1}
-                onChange={(e) => goToPage(Number(e.target.value) - 1)}
-                className="w-12 rounded border border-[#d4cfc4] bg-white px-1 py-0.5 text-center text-[10px]"
-                aria-label="Page number"
-              />
+              <button type="button" disabled={!pageNav.canGoPrevious} onClick={() => goToPage(0)} className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444] disabled:opacity-40" title="First page">«</button>
+              <button type="button" disabled={!pageNav.canGoPrevious} onClick={() => goToPage(safePage - 1)} className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444] disabled:opacity-40" title="Previous page">←</button>
+              <span className="min-w-[3rem] text-center text-[10px] text-[#666]">{safePage + 1}/{pageCount}</span>
+              <button type="button" disabled={!pageNav.canGoNext} onClick={() => goToPage(safePage + 1)} className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444] disabled:opacity-40" title="Next page">→</button>
+              <button type="button" disabled={!pageNav.canGoNext} onClick={() => goToPage(pageCount - 1)} className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444] disabled:opacity-40" title="Last page">»</button>
+              <input type="number" min={1} max={pageCount} value={safePage + 1} onChange={(e) => goToPage(Number(e.target.value) - 1)} className="w-12 rounded border border-[#d4cfc4] bg-white px-1 py-0.5 text-center text-[10px]" aria-label="Page number" />
             </>
           ) : (
             <>
-              <button
-                type="button"
-                disabled={safeSystem <= 0}
-                onClick={() => goToSystem(safeSystem - 1, true)}
-                className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444] disabled:opacity-40"
-              >
-                ← Sys
-              </button>
+              <button type="button" disabled={safeSystem <= 0} onClick={() => goToSystem(safeSystem - 1, true)} className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444] disabled:opacity-40" title="Previous system">← Sys</button>
               <span className="min-w-[4.5rem] text-center text-[10px] text-[#666]">
                 Sys {safeSystem + 1}/{systemCount}
-                {currentSystem
-                  ? ` · m${currentSystem.startMeasureIndex + 1}–${currentSystem.endMeasureIndex + 1}`
-                  : ""}
+                {currentSystem ? ` · m${currentSystem.startMeasureIndex + 1}–${currentSystem.endMeasureIndex + 1}` : ""}
               </span>
-              <button
-                type="button"
-                disabled={safeSystem >= systemCount - 1}
-                onClick={() => goToSystem(safeSystem + 1, true)}
-                className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444] disabled:opacity-40"
-              >
-                Sys →
-              </button>
-              <input
-                type="number"
-                min={1}
-                max={measureCount}
-                value={jumpMeasureInput}
-                onChange={(e) => setJumpMeasureInput(e.target.value)}
-                className="w-12 rounded border border-[#d4cfc4] bg-white px-1 py-0.5 text-center text-[10px]"
-                aria-label="Jump to measure"
-              />
-              <button
-                type="button"
-                onClick={() => jumpToMeasure(Number(jumpMeasureInput))}
-                className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444]"
-              >
-                Go
-              </button>
+              <button type="button" disabled={safeSystem >= systemCount - 1} onClick={() => goToSystem(safeSystem + 1, true)} className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444] disabled:opacity-40" title="Next system">Sys →</button>
+              <input type="number" min={1} max={measureCount} value={jumpMeasureInput} onChange={(e) => setJumpMeasureInput(e.target.value)} className="w-12 rounded border border-[#d4cfc4] bg-white px-1 py-0.5 text-center text-[10px]" aria-label="Jump to measure" />
+              <button type="button" onClick={() => jumpToMeasure(Number(jumpMeasureInput))} className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444]" title="Jump to measure">Go</button>
             </>
           )}
 
           <span className="mx-1 h-4 w-px bg-[#d4cfc4]" />
-          <button
-            type="button"
-            onClick={() => applyZoom(zoomOut(zoom))}
-            className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444]"
+
+          <div
+            className="flex items-center gap-1 rounded border border-[#c9c2b4] bg-white px-1 py-0.5"
+            role="group"
+            aria-label="Orchestral zoom"
+            data-orchestral-zoom-controls="true"
           >
-            −
-          </button>
-          <span className="min-w-[2.5rem] text-center font-mono text-[10px] text-[#666]">
-            {formatZoomPercent(zoom)}
-          </span>
-          <button
-            type="button"
-            onClick={() => applyZoom(zoomIn(zoom))}
-            className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444]"
-          >
-            +
-          </button>
-          <button
-            type="button"
-            onClick={() => applyZoom(resetZoom())}
-            className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444]"
-          >
-            100%
-          </button>
-          <button
-            type="button"
-            onClick={fitWidth}
-            className="rounded border border-[#d4cfc4] bg-white px-2 py-0.5 text-[10px] text-[#444]"
-          >
-            Fit
-          </button>
+            <button
+              type="button"
+              title="Zoom out"
+              aria-label="Zoom out"
+              onClick={() => applyZoomValue(zoomOut(zoom))}
+              className="flex h-6 w-6 items-center justify-center rounded text-[12px] font-bold text-[#333] hover:bg-[#f0ebe3]"
+            >
+              −
+            </button>
+            <select
+              aria-label="Zoom percentage"
+              title="Zoom percentage"
+              value={String(zoomPercent)}
+              onChange={(e) => applyZoomValue(Number(e.target.value) / 100)}
+              className="h-6 min-w-[4.25rem] rounded border border-[#ddd] bg-[#faf6ef] px-1 font-mono text-[10px] text-[#333]"
+            >
+              {!zoomPresetValues.includes(zoomPercent) ? (
+                <option value={zoomPercent}>{zoomPercent}%</option>
+              ) : null}
+              {ORCHESTRAL_ZOOM_PRESETS.map((preset) => (
+                <option key={preset} value={Math.round(preset * 100)}>
+                  {Math.round(preset * 100)}%
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              title="Zoom in"
+              aria-label="Zoom in"
+              onClick={() => applyZoomValue(zoomIn(zoom))}
+              className="flex h-6 w-6 items-center justify-center rounded text-[12px] font-bold text-[#333] hover:bg-[#f0ebe3]"
+            >
+              +
+            </button>
+            <button
+              type="button"
+              title="Reset zoom to 100%"
+              aria-label="Reset zoom to 100 percent"
+              onClick={() => applyZoomValue(resetZoom())}
+              className="rounded px-1.5 py-0.5 text-[10px] font-semibold text-[#444] hover:bg-[#f0ebe3]"
+            >
+              Reset
+            </button>
+            <button
+              type="button"
+              title="Fit width"
+              aria-label="Fit width"
+              onClick={fitWidth}
+              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold hover:bg-[#f0ebe3] ${
+                zoomModeKind === "fitWidth" ? "bg-[#333] text-white" : "text-[#444]"
+              }`}
+            >
+              Fit Width
+            </button>
+          </div>
         </div>
       </div>
 
       <div
-        ref={scrollRef}
-        className={`flex min-h-0 flex-1 overflow-auto p-3 ${
-          resolvedMode === "page" ? "justify-center" : "justify-start"
-        }`}
+        ref={viewportRef}
+        data-orchestral-viewport="true"
+        data-scroll-mode={resolvedMode}
+        data-can-scroll-x={canScrollX ? "true" : "false"}
+        data-can-scroll-y={canScrollY ? "true" : "false"}
+        className={`orchestral-viewport min-h-0 min-w-0 flex-1 ${
+          resolvedMode === "page" ? "flex justify-center" : ""
+        } ${isPanning ? "cursor-grabbing" : spaceHeld ? "cursor-grab" : ""}`}
+        style={{
+          overflowX: "auto",
+          overflowY: "auto",
+          overscrollBehavior: "contain",
+          position: "relative",
+          width: "100%",
+          height: "100%",
+          padding: 12,
+        }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endPan}
+        onPointerCancel={endPan}
       >
         <div
+          data-orchestral-scaled-content="true"
           className={
             resolvedMode === "page"
-              ? "mx-auto bg-white shadow-sm"
-              : "bg-[#f7f3ea]"
+              ? "relative bg-white shadow-sm"
+              : "relative bg-[#f7f3ea]"
           }
           style={{
             width: scaledWidth,
-            transformOrigin: "top left",
+            height: scaledHeight,
+            flexShrink: 0,
           }}
         >
           <div
             ref={containerRef}
+            data-orchestral-surface={resolvedMode}
             style={{
+              width: unscaledWidth,
+              height: unscaledHeight,
               transform: `scale(${zoom})`,
               transformOrigin: "top left",
-              width:
-                resolvedMode === "continuous"
-                  ? continuousLayout.width
-                  : ORCHESTRAL_PAGE_WIDTH,
             }}
-            data-orchestral-surface={resolvedMode}
           />
           {resolvedMode === "continuous" &&
             continuousLayout.systems.map((system) => (
@@ -703,13 +953,32 @@ export function OrchestralScoreRenderer({
                 data-system-index={system.systemIndex}
                 data-start-measure={system.startMeasureIndex}
                 data-end-measure={system.endMeasureIndex}
-                className="pointer-events-none absolute left-0 h-0 w-0 overflow-hidden"
-                style={{ top: system.y * zoom }}
+                className="pointer-events-none absolute left-0 w-px overflow-hidden opacity-0"
+                style={{ top: system.y * zoom, height: 1 }}
                 aria-hidden
               />
             ))}
         </div>
       </div>
+
+      <style>{`
+        [data-orchestral-viewport="true"] {
+          scrollbar-width: thin;
+          scrollbar-color: #8a8378 #e8e2d6;
+        }
+        [data-orchestral-viewport="true"]::-webkit-scrollbar {
+          width: 12px;
+          height: 12px;
+        }
+        [data-orchestral-viewport="true"]::-webkit-scrollbar-thumb {
+          background: #8a8378;
+          border-radius: 6px;
+          border: 2px solid #e8e2d6;
+        }
+        [data-orchestral-viewport="true"]::-webkit-scrollbar-track {
+          background: #e8e2d6;
+        }
+      `}</style>
     </div>
   );
 }

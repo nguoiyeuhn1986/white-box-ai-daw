@@ -51,6 +51,11 @@ export function OrchestralScoreRendererHost({
     measureStart: number;
     measureEnd: number;
     zoom: number;
+    zoomMode?: "percentage" | "fitWidth";
+    scrollTop?: number;
+    scrollHeight?: number;
+    canScrollY?: boolean;
+    canScrollX?: boolean;
   } | null>(null);
 
   const hostState = useMemo<OrchestralRendererHostState>(() => {
@@ -132,13 +137,20 @@ export function OrchestralScoreRendererHost({
             : `System ${viewMeta.systemIndex + 1} · m${viewMeta.measureStart + 1}–${viewMeta.measureEnd + 1} · Read-only`}
         </div>
       ) : null}
+      {hostState.mode === "orchestral" && viewMeta ? (
+        <div>
+          {viewMeta.resolvedMode === "page"
+            ? `scroll ${Math.round(viewMeta.scrollTop ?? 0)}/${Math.round(viewMeta.scrollHeight ?? 0)}`
+            : `Scroll Y ${Math.round(viewMeta.scrollTop ?? 0)} / ${Math.round(viewMeta.scrollHeight ?? 0)}`}
+        </div>
+      ) : null}
     </div>
   ) : null;
 
   if (hostState.mode === "orchestral") {
     return (
       <div
-        className="relative flex min-h-0 flex-1 flex-col"
+        className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
         data-renderer-host-state="orchestral"
       >
         {qaBadge}
@@ -180,7 +192,7 @@ export function OrchestralScoreRendererHost({
 
   return (
     <div
-      className="relative flex min-h-0 flex-1 flex-col"
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
       data-renderer-host-state="legacy"
       data-renderer-host-fallback-reason={
         hostState.fallbackReason ?? hostState.diagnostic?.fallbackReason

@@ -96,7 +96,9 @@ export function DockPanelChrome({
           <ChromeBtn label="×" onClick={onHide} title="Hide panel" />
         )}
       </div>
-      <div className={`min-h-0 flex-1 overflow-hidden ${bodyClassName}`}>
+      <div
+        className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${bodyClassName}`}
+      >
         {children}
       </div>
     </div>

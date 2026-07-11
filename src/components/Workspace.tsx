@@ -15,7 +15,7 @@ export function Workspace({ composerFocus = false }: { composerFocus?: boolean }
   const scoreOnly = layout.showFullScore && !layout.showNotation;
 
   return (
-    <main className="flex min-h-0 min-w-0 flex-1 flex-col bg-[#161616]">
+    <main className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#161616]">
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {isCompose && !composerFocus && <ComposeMainTabs />}
 
