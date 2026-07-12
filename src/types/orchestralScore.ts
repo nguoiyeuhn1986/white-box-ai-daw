@@ -145,3 +145,7 @@ export function asScoreEventId(id: string): ScoreEventId {
 export function asGroupId(id: string): GroupId {
   return id as GroupId;
 }
+
+export function asVoiceId(id: string): VoiceId {
+  return id as VoiceId;
+}
