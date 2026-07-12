@@ -19,6 +19,8 @@ export interface NotationHistorySnapshot {
   voiceRouting?: import("@/lib/notation/voices/types").VoiceRoutingState;
   /** Phase 2F.3E — cross-staff display placements (optional on older snapshots). */
   crossStaffPlacements?: import("@/types/crossStaffPlacement").CrossStaffPlacementState;
+  /** Phase 2F.3F — explicit cross-staff beam groups (optional on older snapshots). */
+  crossStaffBeams?: import("@/types/crossStaffBeam").CrossStaffBeamState;
 }
 
 export type AddScoreEventPayload =

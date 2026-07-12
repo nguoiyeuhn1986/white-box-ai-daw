@@ -13,7 +13,8 @@ export type VoiceRenderDiagnosticCode =
   | "VOICE_DURATION_OVERFULL"
   | "VOICE_RENDER_ASSIGNMENT_MISSING"
   | "VOICE_STEM_POLICY_CONFLICT"
-  | "VEXFLOW_MULTI_VOICE_FORMAT_ERROR";
+  | "VEXFLOW_MULTI_VOICE_FORMAT_ERROR"
+  | "CROSS_STAFF_BEAM_RENDER_UNSUPPORTED";
 
 export type VoiceRenderDiagnostic = {
   code: VoiceRenderDiagnosticCode;
@@ -69,10 +70,21 @@ export type PreparedPartVoiceMeasure = {
   durationValid: boolean;
 };
 
+/** Explicit beam group prepared for one measure (never inferred). */
+export type PreparedCrossStaffBeam = {
+  groupId: string;
+  voiceId: VoiceId;
+  measureIndex: number;
+  noteIds: string[];
+  stemDirection: "up" | "down" | "auto";
+};
+
 export type PreparePartMeasureVoicesResult = {
   voices: PreparedPartVoiceMeasure[];
   measureCount: number;
   /** Max tickables across voices for each measure (width heuristic). */
   tickableCountsByMeasure: number[];
   diagnostics: VoiceRenderDiagnostic[];
+  /** Explicit cross-staff beams intersecting this plan. */
+  crossStaffBeams: PreparedCrossStaffBeam[];
 };

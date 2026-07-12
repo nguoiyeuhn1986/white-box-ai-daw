@@ -125,6 +125,11 @@ export type OrchestralScoreDocument = {
    * Separate from voice ownership and baseline NoteStaffAssignment.
    */
   crossStaffPlacements?: import("@/types/crossStaffPlacement").CrossStaffPlacementState;
+  /**
+   * Optional Phase 2F.3F+ explicit cross-staff beam groups.
+   * Never inferred automatically — only explicit create/remove commands.
+   */
+  crossStaffBeams?: import("@/types/crossStaffBeam").CrossStaffBeamState;
   retiredMeasureIds: MeasureId[];
 };
 

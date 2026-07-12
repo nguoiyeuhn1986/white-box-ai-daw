@@ -103,6 +103,7 @@ export type {
   PartVoiceTickable,
   PreparedPartVoiceMeasure,
   PreparePartMeasureVoicesResult,
+  PreparedCrossStaffBeam,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
 
 export {
@@ -138,4 +139,5 @@ export {
   tickablesBeatTotal,
   formatAndDrawPreparedMeasureVoices,
   type FormatPreparedMeasureVoicesInput,
+  type FormatPreparedMeasureVoicesResult,
 } from "@/lib/notation/voices/partVoiceVexflow";

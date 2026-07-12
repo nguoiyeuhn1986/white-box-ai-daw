@@ -41,7 +41,9 @@ export type ScoreShortcutAction =
   | "assignSelectionToVoice1"
   | "assignSelectionToVoice2"
   | "assignSelectionToVoice3"
-  | "assignSelectionToVoice4";
+  | "assignSelectionToVoice4"
+  | "createCrossStaffBeam"
+  | "removeCrossStaffBeam";
 
 export interface ScoreShortcutMatch {
   action: ScoreShortcutAction;
@@ -66,6 +68,7 @@ export function matchScoreShortcut(
 
   // Voice assignment: Ctrl/Cmd + Alt + 1–4 — matched here only; caller enforces
   // Current Part + focus + selection before executing.
+  // Explicit cross-staff beams: Ctrl/Cmd+Alt+B / Ctrl/Cmd+Shift+Alt+B.
   if ((event.ctrlKey || event.metaKey) && event.altKey) {
     const digit =
       event.code === "Digit1"
@@ -81,6 +84,13 @@ export function matchScoreShortcut(
     if (digit === 2) return { action: "assignSelectionToVoice2" };
     if (digit === 3) return { action: "assignSelectionToVoice3" };
     if (digit === 4) return { action: "assignSelectionToVoice4" };
+    if (lower === "b") {
+      return {
+        action: event.shiftKey
+          ? "removeCrossStaffBeam"
+          : "createCrossStaffBeam",
+      };
+    }
     return null;
   }
 

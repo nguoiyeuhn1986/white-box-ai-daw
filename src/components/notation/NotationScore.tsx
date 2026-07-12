@@ -272,6 +272,10 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     () => orchestralDocument?.crossStaffPlacements ?? null,
     [orchestralDocument]
   );
+  const crossStaffBeams = useMemo(
+    () => orchestralDocument?.crossStaffBeams ?? null,
+    [orchestralDocument]
+  );
   const voiceRenderPlan = useMemo(
     () =>
       preparePartMeasureVoices({
@@ -283,6 +287,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         voiceRouting,
         voiceDefinitions: voiceCatalog.voices,
         crossStaffPlacements,
+        crossStaffBeams,
         document: orchestralDocument,
       }),
     [
@@ -294,6 +299,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       voiceRouting,
       voiceCatalog,
       crossStaffPlacements,
+      crossStaffBeams,
       orchestralDocument,
     ]
   );
@@ -438,7 +444,10 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       const measureVoices = voiceRenderPlan.voices.filter(
         (voice) => voice.measureIndex === m
       );
-      const formatError = formatAndDrawPreparedMeasureVoices({
+      const measureBeams = voiceRenderPlan.crossStaffBeams.filter(
+        (beam) => beam.measureIndex === m
+      );
+      const { formatError, beamDiagnostics } = formatAndDrawPreparedMeasureVoices({
         voices: measureVoices,
         staves,
         clefs: partStaffLayout.staves.map((slot) => slot.clef),
@@ -446,9 +455,15 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         measureBeats,
         formatWidth: staveWidth - STAVE_MARGIN_PX,
         ctx,
+        crossStaffBeams: measureBeams,
       });
       if (formatError && typeof console !== "undefined") {
         console.warn("[notation]", formatError.code, formatError.message);
+      }
+      for (const diagnostic of beamDiagnostics) {
+        if (typeof console !== "undefined") {
+          console.warn("[notation]", diagnostic.code, diagnostic.message);
+        }
       }
     }
   }, [

@@ -58,6 +58,20 @@ import {
   pruneCrossStaffPlacements,
   type CrossStaffPlacementState,
 } from "@/types/crossStaffPlacement";
+import {
+  cloneCrossStaffBeamState,
+  emptyCrossStaffBeamState,
+  pruneCrossStaffBeams,
+  type CrossStaffBeamState,
+} from "@/types/crossStaffBeam";
+import {
+  createCrossStaffBeam,
+  removeCrossStaffBeamsForNotes,
+} from "@/lib/notation/crossStaffBeamCommands";
+import {
+  resolveCrossStaffBeamCommands,
+  type CrossStaffBeamCommandKind,
+} from "@/lib/notation/crossStaffBeamCommandPolicy";
 import { noteUpdatesForPartRepitch } from "@/lib/notation/partStaffAwareRepitch";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
@@ -485,6 +499,8 @@ export interface MusicStore {
   setInputVoice: (ordinal: VoiceOrdinal) => void;
   /** Explicit cross-staff display placement (Piano/Harp; voice ownership unchanged). */
   placeSelectedNotesOnDisplayStaff: (target: CrossStaffPlacementTarget) => void;
+  /** Explicit cross-staff beam create/remove (Piano/Harp Current Part). */
+  applyCrossStaffBeamCommand: (kind: CrossStaffBeamCommandKind) => void;
   repairActiveTrackNotation: () => void;
 }
 
@@ -600,6 +616,9 @@ function snapshotNotationHistory(state: {
       state.orchestralDocument?.crossStaffPlacements ??
         emptyCrossStaffPlacementState()
     ),
+    crossStaffBeams: cloneCrossStaffBeamState(
+      state.orchestralDocument?.crossStaffBeams ?? emptyCrossStaffBeamState()
+    ),
   };
 }
 
@@ -617,7 +636,8 @@ function restoreOrchestralAfterHistory(
   scoreEvents: ScoreEventsState,
   noteRouting: NoteRoutingState,
   voiceRouting: VoiceRoutingState = emptyVoiceRoutingState(),
-  crossStaffPlacements: CrossStaffPlacementState = emptyCrossStaffPlacementState()
+  crossStaffPlacements: CrossStaffPlacementState = emptyCrossStaffPlacementState(),
+  crossStaffBeams: CrossStaffBeamState = emptyCrossStaffBeamState()
 ): OrchestralScoreDocument | null {
   const synced = syncOrchestralDerivedScoreEvents(orchestralDocument, scoreEvents);
   if (!synced) return null;
@@ -626,6 +646,7 @@ function restoreOrchestralAfterHistory(
     noteRouting: cloneNoteRouting(noteRouting),
     voiceRouting: cloneVoiceRouting(voiceRouting),
     crossStaffPlacements: cloneCrossStaffPlacementState(crossStaffPlacements),
+    crossStaffBeams: cloneCrossStaffBeamState(crossStaffBeams),
   };
 }
 
@@ -838,6 +859,12 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           selectedNoteIds
         )
       : null;
+    const nextBeams = orchestralDocument
+      ? pruneCrossStaffBeams(
+          orchestralDocument.crossStaffBeams ?? emptyCrossStaffBeamState(),
+          selectedNoteIds
+        )
+      : null;
     set({
       tracks: {
         ...tracks,
@@ -852,6 +879,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
               voiceRouting: nextVoiceRouting ?? emptyVoiceRoutingState(),
               crossStaffPlacements:
                 nextPlacements ?? emptyCrossStaffPlacementState(),
+              crossStaffBeams: nextBeams ?? emptyCrossStaffBeamState(),
             }
           : orchestralDocument,
     });
@@ -1590,6 +1618,9 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       const restoredPlacements = cloneCrossStaffPlacementState(
         prev.crossStaffPlacements ?? emptyCrossStaffPlacementState()
       );
+      const restoredBeams = cloneCrossStaffBeamState(
+        prev.crossStaffBeams ?? emptyCrossStaffBeamState()
+      );
       verifyStaffRoutingHistoryRestore({
         expected: prev.noteRouting ?? emptyNoteRoutingState(),
         actual: restoredRouting,
@@ -1617,7 +1648,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           scoreEvents,
           restoredRouting,
           restoredVoiceRouting,
-          restoredPlacements
+          restoredPlacements,
+          restoredBeams
         ),
       };
     });
@@ -1639,6 +1671,9 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       );
       const restoredPlacements = cloneCrossStaffPlacementState(
         next.crossStaffPlacements ?? emptyCrossStaffPlacementState()
+      );
+      const restoredBeams = cloneCrossStaffBeamState(
+        next.crossStaffBeams ?? emptyCrossStaffBeamState()
       );
       verifyStaffRoutingHistoryRestore({
         expected: next.noteRouting ?? emptyNoteRoutingState(),
@@ -1667,7 +1702,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           scoreEvents,
           restoredRouting,
           restoredVoiceRouting,
-          restoredPlacements
+          restoredPlacements,
+          restoredBeams
         ),
       };
     });
@@ -2442,6 +2478,75 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     get().runValidation();
   },
 
+  applyCrossStaffBeamCommand: (kind) => {
+    const state = get();
+    const availability = resolveCrossStaffBeamCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      activeInstrument: state.activeInstrument,
+      selectedNoteIds: state.selectedNoteIds,
+      scoreEditorFocused: true,
+      orchestralDocument: state.orchestralDocument,
+    });
+    const command = kind === "create" ? availability.create : availability.remove;
+    if (!command.enabled) return;
+
+    const document = state.orchestralDocument;
+    if (!document) return;
+
+    const beams = document.crossStaffBeams ?? emptyCrossStaffBeamState();
+
+    if (kind === "remove") {
+      const result = removeCrossStaffBeamsForNotes({
+        noteIds: state.selectedNoteIds,
+        crossStaffBeams: beams,
+      });
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedNoteIds: [...state.selectedNoteIds],
+        orchestralDocument: {
+          ...document,
+          crossStaffBeams: result.crossStaffBeams,
+        },
+      });
+      get().runValidation();
+      return;
+    }
+
+    const catalog = resolvePartVoiceCatalog({
+      instrumentId: state.activeInstrument,
+      orchestralDocument: document,
+    });
+    if (!catalog) return;
+
+    const { measureBeats } = parseTimeSignature(state.timeSignature);
+    const result = createCrossStaffBeam({
+      noteIds: state.selectedNoteIds,
+      instrumentId: state.activeInstrument,
+      tracks: state.tracks,
+      noteRouting: document.noteRouting,
+      voiceRouting: document.voiceRouting ?? emptyVoiceRoutingState(),
+      voiceDefinitions: catalog.voices,
+      crossStaffPlacements:
+        document.crossStaffPlacements ?? emptyCrossStaffPlacementState(),
+      crossStaffBeams: beams,
+      document,
+      measureBeats,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedNoteIds: [...state.selectedNoteIds],
+      // tracks / noteRouting / voiceRouting / placements unchanged
+      orchestralDocument: {
+        ...document,
+        crossStaffBeams: result.crossStaffBeams,
+      },
+    });
+    get().runValidation();
+  },
+
   repairActiveTrackNotation: () => {
     const { activeTrack, activeInstrument, tracks, timeSignature, orchestralDocument } = get();
     const { measureBeats } = parseTimeSignature(timeSignature);
@@ -2597,6 +2702,13 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
             [noteId]
           )
         : null;
+      const nextBeams = state.orchestralDocument
+        ? pruneCrossStaffBeams(
+            state.orchestralDocument.crossStaffBeams ??
+              emptyCrossStaffBeamState(),
+            [noteId]
+          )
+        : null;
       return {
         tracks: {
           ...state.tracks,
@@ -2611,6 +2723,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
                 voiceRouting: nextVoiceRouting ?? emptyVoiceRoutingState(),
                 crossStaffPlacements:
                   nextPlacements ?? emptyCrossStaffPlacementState(),
+                crossStaffBeams: nextBeams ?? emptyCrossStaffBeamState(),
               }
             : state.orchestralDocument,
       };

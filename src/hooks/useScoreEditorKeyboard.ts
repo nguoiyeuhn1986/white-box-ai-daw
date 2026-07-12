@@ -5,6 +5,7 @@ import { isScoreEditorFocused, shouldHandleScoreEditorShortcut } from "@/lib/sco
 import { matchScoreShortcut, toggleInsertMode } from "@/lib/scoreEditorShortcuts";
 import { resolvePartStaffMoveCommands } from "@/lib/notation/partStaffMoveCommandPolicy";
 import { resolveCrossStaffPlacementCommands } from "@/lib/notation/crossStaffPlacementCommandPolicy";
+import { resolveCrossStaffBeamCommands } from "@/lib/notation/crossStaffBeamCommandPolicy";
 import { resolveVoiceAssignmentCommands } from "@/lib/notation/voices";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { useMusicStore } from "@/store/useMusicStore";
@@ -135,6 +136,21 @@ function executeScoreShortcut(action: ReturnType<typeof matchScoreShortcut>): bo
               ? 3
               : 4;
       store.assignSelectedNotesToVoice(ordinal);
+      return true;
+    }
+    case "createCrossStaffBeam":
+    case "removeCrossStaffBeam": {
+      const availability = resolveCrossStaffBeamCommands({
+        layoutMode: getScoreEditorViewSnapshot().layoutMode,
+        activeInstrument: store.activeInstrument,
+        selectedNoteIds: store.selectedNoteIds,
+        scoreEditorFocused: isScoreEditorFocused(),
+        orchestralDocument: store.orchestralDocument,
+      });
+      if (!availability.shortcutsEnabled) return false;
+      store.applyCrossStaffBeamCommand(
+        action.action === "createCrossStaffBeam" ? "create" : "remove"
+      );
       return true;
     }
     default:

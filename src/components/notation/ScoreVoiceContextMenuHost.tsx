@@ -9,13 +9,17 @@ import {
   listCrossStaffPlacementCommands,
   resolveCrossStaffPlacementCommands,
 } from "@/lib/notation/crossStaffPlacementCommandPolicy";
+import {
+  listCrossStaffBeamCommands,
+  resolveCrossStaffBeamCommands,
+} from "@/lib/notation/crossStaffBeamCommandPolicy";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useMusicStore } from "@/store/useMusicStore";
 
 type MenuState = { x: number; y: number } | null;
 
 /**
- * Compact score context menu: cross-staff display + Voice actions.
+ * Compact score context menu: cross-staff display, beams, and Voice actions.
  * Mounted on the notation editor root — not a permanent toolbar block.
  */
 export function ScoreVoiceContextMenuHost({
@@ -32,6 +36,9 @@ export function ScoreVoiceContextMenuHost({
   );
   const placeSelectedNotesOnDisplayStaff = useMusicStore(
     (s) => s.placeSelectedNotesOnDisplayStaff
+  );
+  const applyCrossStaffBeamCommand = useMusicStore(
+    (s) => s.applyCrossStaffBeamCommand
   );
   const { layoutMode } = useScoreEditorView();
 
@@ -50,6 +57,18 @@ export function ScoreVoiceContextMenuHost({
   const crossStaff = useMemo(
     () =>
       resolveCrossStaffPlacementCommands({
+        layoutMode,
+        activeInstrument,
+        selectedNoteIds,
+        scoreEditorFocused: true,
+        orchestralDocument,
+      }),
+    [layoutMode, activeInstrument, selectedNoteIds, orchestralDocument]
+  );
+
+  const crossStaffBeams = useMemo(
+    () =>
+      resolveCrossStaffBeamCommands({
         layoutMode,
         activeInstrument,
         selectedNoteIds,
@@ -90,6 +109,7 @@ export function ScoreVoiceContextMenuHost({
           data-score-voice-context-menu="true"
           data-score-voice-command-palette="true"
           data-score-cross-staff-menu="true"
+          data-score-cross-staff-beam-menu="true"
           className="fixed z-[60] min-w-[200px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-xl"
           style={{ left: menu.x, top: menu.y }}
           onMouseDown={(event) => event.stopPropagation()}
@@ -112,6 +132,37 @@ export function ScoreVoiceContextMenuHost({
                     className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
                     onClick={() => {
                       placeSelectedNotesOnDisplayStaff(command.target);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                    <span className="text-[9px] text-[#666]">
+                      {command.shortcut}
+                    </span>
+                  </button>
+                );
+              })}
+              <div className="my-1 border-t border-[#2a2a2a]" />
+            </>
+          ) : null}
+          {crossStaffBeams.anyEnabled ? (
+            <>
+              <div className="px-3 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#666]">
+                Cross-staff beam
+              </div>
+              {listCrossStaffBeamCommands().map((command) => {
+                const state = crossStaffBeams[command.kind];
+                return (
+                  <button
+                    key={command.kind}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`cross-staff-beam-${command.kind}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      applyCrossStaffBeamCommand(command.kind);
                       setMenu(null);
                     }}
                   >

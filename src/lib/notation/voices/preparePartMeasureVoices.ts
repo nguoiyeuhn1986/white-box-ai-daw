@@ -9,6 +9,8 @@ import type {
 import { asNoteId, asStaffId } from "@/types/orchestralScore";
 import type { CrossStaffPlacementState } from "@/types/crossStaffPlacement";
 import { emptyCrossStaffPlacementState } from "@/types/crossStaffPlacement";
+import type { CrossStaffBeamState } from "@/types/crossStaffBeam";
+import { emptyCrossStaffBeamState } from "@/types/crossStaffBeam";
 import {
   beatsToNotationDuration,
   durationToBeats,
@@ -35,6 +37,7 @@ import { validateMeasureVoiceDurations } from "@/lib/notation/voices/validateMea
 import type {
   PartVoiceTickable,
   PreparePartMeasureVoicesResult,
+  PreparedCrossStaffBeam,
   PreparedPartVoiceMeasure,
   VoiceRenderDiagnostic,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
@@ -50,6 +53,8 @@ export type PreparePartMeasureVoicesInput = {
   voiceRouting: VoiceRoutingState;
   voiceDefinitions: readonly NotationVoiceDefinition[];
   crossStaffPlacements?: CrossStaffPlacementState | null;
+  /** Explicit beam groups only — never inferred during preparation. */
+  crossStaffBeams?: CrossStaffBeamState | null;
   document?: Pick<
     OrchestralScoreDocument,
     "instruments" | "staves" | "staffTrackMappings"
@@ -492,11 +497,37 @@ export function preparePartMeasureVoices(
       a.measureIndex - b.measureIndex
   );
 
+  const noteMeasure = new Map<string, number>();
+  for (const voice of prepared) {
+    for (const noteId of voice.sourceNoteIds) {
+      noteMeasure.set(String(noteId), voice.measureIndex);
+    }
+  }
+
+  const beamState = input.crossStaffBeams ?? emptyCrossStaffBeamState();
+  const preparedBeams: PreparedCrossStaffBeam[] = [];
+  for (const group of Object.values(beamState.groups)) {
+    const memberMeasures = group.noteIds
+      .map((noteId) => noteMeasure.get(String(noteId)))
+      .filter((measure): measure is number => measure != null);
+    if (memberMeasures.length < 2) continue;
+    const measureIndex = memberMeasures[0]!;
+    if (!memberMeasures.every((measure) => measure === measureIndex)) continue;
+    preparedBeams.push({
+      groupId: String(group.id),
+      voiceId: group.voiceId,
+      measureIndex,
+      noteIds: group.noteIds.map(String),
+      stemDirection: group.stemDirection,
+    });
+  }
+
   return {
     voices: prepared,
     measureCount,
     tickableCountsByMeasure,
     diagnostics,
+    crossStaffBeams: preparedBeams,
   };
 }
 
