@@ -30,6 +30,11 @@ export type SystemContentHashInput = {
   /** Notes already scoped (or will be filtered) to the system measure range. */
   notes: readonly Note[];
   measureBeats: number;
+  /**
+   * Resolved Full Score staff placement per note id (Phase 2F.2E).
+   * Staff assignment moves must change content hash even when pitch is unchanged.
+   */
+  staffIdByNoteId?: Readonly<Record<string, string>>;
 };
 
 export type SystemLayoutHashInput = {
@@ -61,7 +66,7 @@ export type ScoreEventStateHashInput = {
 };
 
 /** Stable projection of a note for content hashing (ignores object identity). */
-function noteFingerprint(note: Note) {
+function noteFingerprint(note: Note, staffId?: string | null) {
   return {
     id: note.id,
     pitch: note.pitch,
@@ -71,6 +76,7 @@ function noteFingerprint(note: Note) {
     instrument: note.instrument,
     track: note.track ?? null,
     staffClef: note.staffClef ?? null,
+    staffId: staffId ?? null,
     writtenDuration: note.writtenDuration ?? null,
     dotted: note.dotted ?? false,
     dynamic: note.dynamic ?? null,
@@ -93,7 +99,9 @@ export function buildSystemContentHash(input: SystemContentHashInput): string {
   const measureSet = new Set(input.measureIndices);
   const notes = input.notes
     .filter((note) => noteInSystemMeasures(note, measureSet, input.measureBeats))
-    .map(noteFingerprint)
+    .map((note) =>
+      noteFingerprint(note, input.staffIdByNoteId?.[note.id] ?? null)
+    )
     .sort((a, b) => {
       if (a.time !== b.time) return a.time - b.time;
       if (a.id !== b.id) return a.id < b.id ? -1 : 1;

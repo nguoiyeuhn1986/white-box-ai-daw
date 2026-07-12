@@ -82,13 +82,29 @@ function flattenNotes(notesByStaff: Map<StaffId, Note[]>): Note[] {
   return notes;
 }
 
+/** Map note id → resolved Full Score staff id from the staff bucketing. */
+export function staffIdByNoteIdFromNotesByStaff(
+  notesByStaff: Map<StaffId, Note[]>
+): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const [staffId, notes] of notesByStaff) {
+    for (const note of notes) {
+      map[note.id] = staffId;
+    }
+  }
+  return map;
+}
+
 function measureBeatsFromTimeSignature(timeSignature: string | undefined): number {
   if (!timeSignature) return 4;
   const [numerator] = timeSignature.split("/").map(Number);
   return Number.isFinite(numerator) && numerator > 0 ? numerator : 4;
 }
 
-function buildNotesStamp(notes: readonly Note[]): string {
+function buildNotesStamp(
+  notes: readonly Note[],
+  staffIdByNoteId?: Readonly<Record<string, string>>
+): string {
   return contentHash({
     kind: "epoch-notes",
     notes: notes
@@ -98,6 +114,8 @@ function buildNotesStamp(notes: readonly Note[]): string {
         duration: note.duration,
         time: note.time,
         velocity: note.velocity,
+        staffClef: note.staffClef ?? null,
+        staffId: staffIdByNoteId?.[note.id] ?? null,
         writtenDuration: note.writtenDuration ?? null,
         dotted: note.dotted ?? false,
       }))
@@ -147,12 +165,14 @@ export function buildSystemRenderFingerprint(input: {
   pitchMode: PitchDisplayMode;
   pageMargins?: Partial<PageMargins>;
   documentMeasures?: readonly MeasureDefinition[];
+  staffIdByNoteId?: Readonly<Record<string, string>>;
 }): SystemRenderFingerprint {
   const contentHashValue = buildSystemContentHash({
     systemId: input.engraved.systemId,
     measureIndices: input.engraved.measureIndices,
     notes: input.notes,
     measureBeats: input.measureBeats,
+    staffIdByNoteId: input.staffIdByNoteId,
   });
   const layoutHash = buildSystemLayoutHash({
     engraved: input.engraved,
@@ -183,11 +203,13 @@ export function buildScoreRenderEpoch(
   input: BuildScoreRenderEpochInput
 ): ScoreRenderEpoch {
   const notes = flattenNotes(input.notesByStaff);
+  const staffIdByNoteId = staffIdByNoteIdFromNotesByStaff(input.notesByStaff);
   const measureBeats =
     input.measureBeats ??
     measureBeatsFromTimeSignature(input.timeSignature);
-  const scoreEventsRevision =
-    input.scoreEventsRevision ?? input.model.revision;
+  // Do NOT default to model.revision — that couples every routing/staff move
+  // into scoreEventState and forces all-system invalidation (Phase 2F.2E).
+  const scoreEventsRevision = input.scoreEventsRevision;
 
   const systems = input.systemPlans.map((engraved) =>
     buildSystemRenderFingerprint({
@@ -200,6 +222,7 @@ export function buildScoreRenderEpoch(
       pitchMode: input.model.pitchDisplay,
       pageMargins: input.pageMargins,
       documentMeasures: input.documentMeasures,
+      staffIdByNoteId,
     })
   );
 
@@ -209,10 +232,10 @@ export function buildScoreRenderEpoch(
       : 0,
     pitchMode: input.model.pitchDisplay,
     zoom: input.zoom,
-    notesStamp: buildNotesStamp(notes),
+    notesStamp: buildNotesStamp(notes, staffIdByNoteId),
     keyStamp: buildKeyStamp(input.model.scoreEvents),
     meterStamp: buildMeterStamp(input.model.scoreEvents, input.documentMeasures),
-    scoreEventsRevision,
+    scoreEventsRevision: scoreEventsRevision ?? "",
     systems,
   };
 }

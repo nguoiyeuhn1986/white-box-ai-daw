@@ -149,7 +149,7 @@ export function VirtualizedContinuousScoreSurface({
       zoom: 1,
       pageMargins,
       timeSignature: resolveOrchestralTimeSignature(model),
-      scoreEventsRevision: renderRevision,
+      // Score-event state only — staff routing lives in contentHash (2F.2E).
     });
     const map = new Map(
       epoch.systems.map((fingerprint) => [fingerprint.systemId, fingerprint])
@@ -161,7 +161,6 @@ export function VirtualizedContinuousScoreSurface({
     model,
     notesByStaff,
     pageMargins,
-    renderRevision,
     systemPlans,
   ]);
 

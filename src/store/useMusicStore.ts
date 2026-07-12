@@ -204,6 +204,11 @@ import {
 import { migrateLegacyToPersistedProject } from "@/lib/orchestralScore/migration/migrateLegacyToDocument";
 import { refreshDerivedOrchestralScoreEvents } from "@/lib/orchestralScore/sync/refreshDerivedOrchestralScoreEvents";
 import { applyCanonicalGlobalsPatch } from "@/lib/orchestralScore/sync/canonicalGlobalSettings";
+import {
+  cloneTracksForHistory,
+  verifyExplicitRoutingPreserved,
+  verifyStaffRoutingHistoryRestore,
+} from "@/lib/engraving/partStaffHistoryDiagnostics";
 
 export const DEFAULT_VISIBLE_INSTRUMENTS = [
   "Violin",
@@ -501,10 +506,39 @@ function syncOrchestralDerivedScoreEvents(
 }
 
 function cloneNoteRouting(routing: NoteRoutingState): NoteRoutingState {
+  const assignments: NoteRoutingState["assignments"] = {};
+  for (const [noteId, assignment] of Object.entries(routing.assignments)) {
+    assignments[noteId] = { ...assignment };
+  }
   return {
-    assignments: { ...routing.assignments },
+    assignments,
     contentFingerprint: routing.contentFingerprint,
     staleHeuristicNoteIds: [...routing.staleHeuristicNoteIds],
+  };
+}
+
+function pruneNoteRoutingAssignments(
+  routing: NoteRoutingState,
+  noteIds: readonly string[]
+): NoteRoutingState {
+  if (noteIds.length === 0) return routing;
+  const remove = new Set(noteIds);
+  let changed = false;
+  const assignments: NoteRoutingState["assignments"] = {};
+  for (const [noteId, assignment] of Object.entries(routing.assignments)) {
+    if (remove.has(noteId)) {
+      changed = true;
+      continue;
+    }
+    assignments[noteId] = { ...assignment };
+  }
+  if (!changed) return routing;
+  return {
+    assignments,
+    contentFingerprint: routing.contentFingerprint,
+    staleHeuristicNoteIds: routing.staleHeuristicNoteIds.filter(
+      (id) => !remove.has(id)
+    ),
   };
 }
 
@@ -514,12 +548,21 @@ function snapshotNotationHistory(state: {
   orchestralDocument: OrchestralScoreDocument | null;
 }): NotationHistorySnapshot {
   return {
-    tracks: state.tracks,
+    tracks: cloneTracksForHistory(state.tracks),
     scoreEvents: cloneScoreEvents(state.scoreEvents),
     noteRouting: cloneNoteRouting(
       state.orchestralDocument?.noteRouting ?? emptyNoteRoutingState()
     ),
   };
+}
+
+function collectTrackNoteIds(tracks: Tracks): string[] {
+  return [
+    ...tracks.strings,
+    ...tracks.woodwinds,
+    ...tracks.brass,
+    ...tracks.percussion,
+  ].map((note) => note.id);
 }
 
 function restoreOrchestralAfterHistory(
@@ -720,15 +763,25 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   deleteSelectedMaterial: () => {
-    const { selectedNoteIds, activeTrack, tracks } = get();
+    const { selectedNoteIds, activeTrack, tracks, orchestralDocument } = get();
     if (selectedNoteIds.length === 0) return;
     get().pushHistory();
+    const nextRouting = orchestralDocument
+      ? pruneNoteRoutingAssignments(
+          orchestralDocument.noteRouting,
+          selectedNoteIds
+        )
+      : null;
     set({
       tracks: {
         ...tracks,
         [activeTrack]: tracks[activeTrack].filter((n) => !selectedNoteIds.includes(n.id)),
       },
       selectedNoteIds: [],
+      orchestralDocument:
+        orchestralDocument && nextRouting
+          ? { ...orchestralDocument, noteRouting: nextRouting }
+          : orchestralDocument,
     });
     get().runValidation();
   },
@@ -1455,8 +1508,17 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       const prev = state.historyPast[state.historyPast.length - 1]!;
       const scoreEvents = cloneScoreEvents(prev.scoreEvents);
       const legacy = legacyGlobalsFromScoreEvents(scoreEvents);
+      const restoredTracks = cloneTracksForHistory(prev.tracks);
+      const restoredRouting = cloneNoteRouting(
+        prev.noteRouting ?? emptyNoteRoutingState()
+      );
+      verifyStaffRoutingHistoryRestore({
+        expected: prev.noteRouting ?? emptyNoteRoutingState(),
+        actual: restoredRouting,
+        noteIds: collectTrackNoteIds(restoredTracks),
+      });
       return {
-        tracks: prev.tracks,
+        tracks: restoredTracks,
         scoreEvents,
         historyPast: state.historyPast.slice(0, -1),
         historyFuture: [
@@ -1475,7 +1537,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         orchestralDocument: restoreOrchestralAfterHistory(
           state.orchestralDocument,
           scoreEvents,
-          prev.noteRouting ?? emptyNoteRoutingState()
+          restoredRouting
         ),
       };
     });
@@ -1488,8 +1550,17 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       const next = state.historyFuture[0]!;
       const scoreEvents = cloneScoreEvents(next.scoreEvents);
       const legacy = legacyGlobalsFromScoreEvents(scoreEvents);
+      const restoredTracks = cloneTracksForHistory(next.tracks);
+      const restoredRouting = cloneNoteRouting(
+        next.noteRouting ?? emptyNoteRoutingState()
+      );
+      verifyStaffRoutingHistoryRestore({
+        expected: next.noteRouting ?? emptyNoteRoutingState(),
+        actual: restoredRouting,
+        noteIds: collectTrackNoteIds(restoredTracks),
+      });
       return {
-        tracks: next.tracks,
+        tracks: restoredTracks,
         scoreEvents,
         historyFuture: state.historyFuture.slice(1),
         historyPast: [
@@ -1508,7 +1579,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         orchestralDocument: restoreOrchestralAfterHistory(
           state.orchestralDocument,
           scoreEvents,
-          next.noteRouting ?? emptyNoteRoutingState()
+          restoredRouting
         ),
       };
     });
@@ -2155,25 +2226,44 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     const state = get();
     const note = state.tracks[track].find((entry) => entry.id === noteId);
     if (!note) return;
+    if (note.pitch === nextPitch) return;
     const routing =
       state.orchestralDocument?.noteRouting ?? emptyNoteRoutingState();
-    const { notePatch } = noteUpdatesForPartRepitch({
+    const beforeAssignment = routing.assignments[noteId];
+    const { notePatch, noteRouting } = noteUpdatesForPartRepitch({
       note,
       nextPitch,
       noteRouting: routing,
     });
+    get().pushHistory();
     // Pitch only — noteRouting and staffClef stay untouched.
     get().updateNote(track, noteId, notePatch);
+    verifyExplicitRoutingPreserved({
+      before: beforeAssignment,
+      after: noteRouting.assignments[noteId] ?? beforeAssignment,
+      noteId,
+    });
   },
 
   removeNote: (track, noteId) => {
-    set((state) => ({
-      tracks: {
-        ...state.tracks,
-        [track]: state.tracks[track].filter((n) => n.id !== noteId),
-      },
-      selectedNoteIds: state.selectedNoteIds.filter((id) => id !== noteId),
-    }));
+    set((state) => {
+      const nextRouting = state.orchestralDocument
+        ? pruneNoteRoutingAssignments(state.orchestralDocument.noteRouting, [
+            noteId,
+          ])
+        : null;
+      return {
+        tracks: {
+          ...state.tracks,
+          [track]: state.tracks[track].filter((n) => n.id !== noteId),
+        },
+        selectedNoteIds: state.selectedNoteIds.filter((id) => id !== noteId),
+        orchestralDocument:
+          state.orchestralDocument && nextRouting
+            ? { ...state.orchestralDocument, noteRouting: nextRouting }
+            : state.orchestralDocument,
+      };
+    });
     get().runValidation();
   },
 

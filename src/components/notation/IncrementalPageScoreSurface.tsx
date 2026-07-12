@@ -156,7 +156,7 @@ export function IncrementalPageScoreSurface({
         zoom: 1,
         pageMargins,
         timeSignature,
-        scoreEventsRevision: renderRevision,
+        // Score-event state only — staff routing lives in contentHash (2F.2E).
       }),
     [
       allSystemPlans,
@@ -164,7 +164,6 @@ export function IncrementalPageScoreSurface({
       model,
       notesByStaff,
       pageMargins,
-      renderRevision,
       timeSignature,
     ]
   );
@@ -339,7 +338,6 @@ export function IncrementalPageScoreSurface({
           layoutWidth: ORCHESTRAL_PAGE_WIDTH,
           title,
           composer,
-          scoreEventsRevision: renderRevision,
           timeSignature,
         });
       }
