@@ -31,7 +31,7 @@ export function caretFromStaffHit(
   hit: {
     measure: number;
     beatInMeasure: number;
-    clef: "treble" | "bass";
+    clef: ScoreInputCaret["clef"];
     pitch: string;
   },
   voice: ScoreInputCaret["voice"] = 1

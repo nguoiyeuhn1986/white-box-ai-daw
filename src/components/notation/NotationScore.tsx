@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useCachedScoreLayout } from "@/modules/performance";
 import {
   Formatter,
   Renderer,
@@ -11,13 +10,11 @@ import {
   Voice,
 } from "vexflow";
 import {
-  BASS_STAVE_Y,
   buildMeasureStaveNotes,
   deriveChordSymbol,
   specsBeatTotalForMeasure,
-  findNoteAtStaffHit,
-  getDisplayNotationNotes,
-  measureStaveWidthsForScore,
+  layoutScoreVoicesForPart,
+  measureStaveWidthsForPart,
   measureIndexFromX,
   measureXContent,
   beatFromMeasureX,
@@ -26,15 +23,19 @@ import {
   parseTimeSignature,
   SCORE_PADDING_LEFT,
   specToStaveNote,
-  staffHitFromCoordinates,
+  staffHitFromPartLayout,
   staffYFromPitch,
   stemGoesUp,
   STAVE_WIDTH,
   STAVE_MARGIN_PX,
   xFromBeatInMeasure,
-  TREBLE_STAVE_Y,
   type StaffHit,
 } from "@/lib/notationUtils";
+import { parsePitch } from "@/lib/pitchUtils";
+import {
+  pinNoteClefForPartLayout,
+  resolveLegacyPartStaffLayout,
+} from "@/lib/notation/legacyPartStaffLayout";
 import { vexKeyFromStore } from "@/lib/keyOptions";
 import {
   findEventsStartingAtMeasure,
@@ -54,22 +55,26 @@ import { ScoreInputCaretOverlay } from "./ScoreInputCaret";
 
 const STAFF_LABEL_WIDTH = 68;
 
-const TREBLE_Y = TREBLE_STAVE_Y;
-const BASS_Y = BASS_STAVE_Y;
 const PADDING_LEFT = SCORE_PADDING_LEFT;
-const SCORE_CONTENT_HEIGHT = BASS_STAVE_Y + 110;
 
-function StaffLabelMargin({ label }: { label: string }) {
-  const labelY = (TREBLE_Y + BASS_Y) / 2 + 8;
+function StaffLabelMargin({
+  label,
+  contentHeight,
+  staffY,
+}: {
+  label: string;
+  contentHeight: number;
+  staffY: number;
+}) {
   return (
     <div
       className="relative shrink-0 border-r border-[#e0dbd2] bg-[#faf6ef]"
-      style={{ width: STAFF_LABEL_WIDTH, height: SCORE_CONTENT_HEIGHT }}
+      style={{ width: STAFF_LABEL_WIDTH, height: contentHeight }}
       aria-hidden
     >
       <span
         className="absolute right-2 text-[11px] font-semibold italic text-[#444]"
-        style={{ top: labelY, transform: "translateY(-50%)" }}
+        style={{ top: staffY + 28, transform: "translateY(-50%)" }}
       >
         {label}
       </span>
@@ -135,7 +140,6 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [staffHover, setStaffHover] = useState<StaffHit | null>(null);
   const notationZoom = useMusicStore((s) => s.notationZoom);
-  const scoreDisplayHeight = Math.round(SCORE_CONTENT_HEIGHT * notationZoom);
 
   const tracks = useMusicStore((s) => s.tracks);
   const activeTrack = useMusicStore((s) => s.activeTrack);
@@ -152,6 +156,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
   const editorFocusNonce = useMusicStore((s) => s.editorFocusNonce);
   const globalSettings = useMusicStore((s) => s.globalSettings);
   const activeInstrument = useMusicStore((s) => s.activeInstrument);
+  const orchestralDocument = useMusicStore((s) => s.orchestralDocument);
   const setActiveInstrument = useMusicStore((s) => s.setActiveInstrument);
   const selectedNoteIds = useMusicStore((s) => s.selectedNoteIds);
   const notationDuration = useMusicStore((s) => s.notationDuration);
@@ -175,25 +180,40 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
 
   const notes = tracks[activeTrack];
   const { measureBeats } = parseTimeSignature(timeSignature);
-  const displayNotes = useMemo(
-    () => getDisplayNotationNotes(notes, measureBeats),
-    [notes, measureBeats]
+  const partStaffLayout = useMemo(
+    () =>
+      resolveLegacyPartStaffLayout({
+        activeInstrument,
+        orchestralDocument,
+      }),
+    [activeInstrument, orchestralDocument]
   );
-  const scoreLayout = useCachedScoreLayout(displayNotes, measureBeats, 8);
+  const scoreContentHeight = partStaffLayout.contentHeight;
+  const scoreDisplayHeight = Math.round(scoreContentHeight * notationZoom);
+  const labelStaffY =
+    partStaffLayout.staves.reduce((sum, staff) => sum + staff.y, 0) /
+    Math.max(partStaffLayout.staves.length, 1);
+  const partNotes = useMemo(
+    () => notes.filter((note) => note.instrument === activeInstrument),
+    [notes, activeInstrument]
+  );
+  const scoreLayout = useMemo(
+    () => layoutScoreVoicesForPart(partNotes, measureBeats, partStaffLayout, 8),
+    [partNotes, measureBeats, partStaffLayout]
+  );
   const showHarmonyLane = useScoreSubPanelVisible("harmonyLane");
   const showTrackControlLane = useScoreSubPanelVisible("trackControlLane");
   const measureCount = scoreLayout.measureCount;
   const measureWidths = useMemo(
-    () =>
-      measureStaveWidthsForScore(
-        scoreLayout.treble,
-        scoreLayout.bass,
-        measureBeats
-      ),
+    () => measureStaveWidthsForPart(scoreLayout.byStaff, measureBeats),
     [scoreLayout, measureBeats]
   );
   const totalWidth =
     PADDING_LEFT + measureWidths.reduce((sum, w) => sum + w, 0) + 40;
+  const displayCaret = {
+    ...inputCaret,
+    clef: pinNoteClefForPartLayout(inputCaret.clef, partStaffLayout),
+  };
 
   const scoreEventOverlays = useMemo(() => {
     const tempoMarks = scoreEvents.tempoEvents
@@ -232,7 +252,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     if (!containerRef.current) return;
     containerRef.current.innerHTML = "";
 
-    const height = SCORE_CONTENT_HEIGHT;
+    const height = scoreContentHeight;
     const renderer = new Renderer(containerRef.current, Renderer.Backends.SVG);
     renderer.resize(totalWidth, height);
     const ctx = renderer.getContext();
@@ -242,9 +262,6 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     for (let m = 0; m < measureCount; m++) {
       const x = measureXContent(m, measureWidths, PADDING_LEFT);
       const staveWidth = measureWidths[m] ?? STAVE_WIDTH;
-      const trebleNotes = scoreLayout.treble[m]?.filter((n) => n.velocity !== 0) ?? [];
-      const bassNotes = scoreLayout.bass[m]?.filter((n) => n.velocity !== 0) ?? [];
-
       const measureStart = m * measureBeats;
       const effectiveKey = getEffectiveKeyAt(scoreEvents, m, 0, globalSettings.key);
       const effectiveMeter = getEffectiveTimeSignatureAt(scoreEvents, m, 0, timeSignature);
@@ -256,67 +273,50 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       const meterChanges = findEventsStartingAtMeasure(scoreEvents.timeSignatureEvents, m);
       const clefChanges = findEventsStartingAtMeasure(scoreEvents.clefEvents, m);
 
-      const treble = new Stave(x, TREBLE_Y, staveWidth);
-      if (m === 0) {
-        treble.addClef("treble");
-      } else {
-        const trebleClefChange = clefChanges.find((event) => event.clef !== "bass");
-        if (trebleClefChange) treble.addClef(trebleClefChange.clef);
-      }
-      if (m === 0 || keyChanges.length > 0) {
-        treble.addKeySignature(vexKeyFromStore(effectiveKey.key));
-      }
-      if (m === 0 || meterChanges.length > 0) {
-        treble.addTimeSignature(measureMeter);
-      }
-      treble.setContext(ctx).draw();
+      const staves = partStaffLayout.staves.map((slot) => {
+        const stave = new Stave(x, slot.y, staveWidth);
+        if (m === 0) {
+          stave.addClef(slot.clef);
+        } else if (clefChanges.some((event) => event.clef === slot.clef)) {
+          stave.addClef(slot.clef);
+        }
+        if (m === 0 || keyChanges.length > 0) {
+          stave.addKeySignature(vexKeyFromStore(effectiveKey.key));
+        }
+        if (m === 0 || meterChanges.length > 0) {
+          stave.addTimeSignature(measureMeter);
+        }
+        stave.setContext(ctx).draw();
+        return stave;
+      });
 
-      const bass = new Stave(x, BASS_Y, staveWidth);
-      if (m === 0) {
-        bass.addClef("bass");
-      } else {
-        const bassClefChange = clefChanges.find((event) => event.clef === "bass");
-        if (bassClefChange) bass.addClef("bass");
-      }
-      if (m === 0 || meterChanges.length > 0) {
-        bass.addTimeSignature(measureMeter);
-      }
-      bass.setContext(ctx).draw();
-
-      if (m === 0) {
-        const brace = new StaveConnector(treble, bass);
+      if (partStaffLayout.showBrace && staves.length === 2 && m === 0) {
+        const brace = new StaveConnector(staves[0]!, staves[1]!);
         brace.setType(StaveConnector.type.BRACE);
         brace.setContext(ctx).draw();
       }
 
-      const bar = new StaveConnector(treble, bass);
-      bar.setType(StaveConnector.type.SINGLE);
-      bar.setContext(ctx).draw();
+      if (partStaffLayout.showBrace && staves.length === 2) {
+        const bar = new StaveConnector(staves[0]!, staves[1]!);
+        bar.setType(StaveConnector.type.SINGLE);
+        bar.setContext(ctx).draw();
+      }
 
       const drawMeasureVoices = () => {
-        const trebleSpecs = buildMeasureStaveNotes(trebleNotes, measureStart, measureBeats);
-        const bassSpecs = buildMeasureStaveNotes(bassNotes, measureStart, measureBeats);
-
-        const trebleStaveNotes = trebleSpecs.map((s) => specToStaveNote(s, StaveNote, "treble"));
-        const bassStaveNotes = bassSpecs.map((s) => specToStaveNote(s, StaveNote, "bass"));
-
         const voices: { voice: Voice; stave: Stave }[] = [];
-
-        if (trebleStaveNotes.length > 0) {
-          const trebleVoice = new Voice(measureMeter);
-          const trebleBeats = specsBeatTotalForMeasure(trebleSpecs, measureBeats);
-          trebleVoice.setStrict(trebleBeats >= measureBeats - 0.05);
-          trebleVoice.addTickables(trebleStaveNotes);
-          voices.push({ voice: trebleVoice, stave: treble });
-        }
-
-        if (bassStaveNotes.length > 0) {
-          const bassVoice = new Voice(measureMeter);
-          const bassBeats = specsBeatTotalForMeasure(bassSpecs, measureBeats);
-          bassVoice.setStrict(bassBeats >= measureBeats - 0.05);
-          bassVoice.addTickables(bassStaveNotes);
-          voices.push({ voice: bassVoice, stave: bass });
-        }
+        partStaffLayout.staves.forEach((slot, staffIndex) => {
+          const specs = buildMeasureStaveNotes(
+            scoreLayout.byStaff[staffIndex]?.[m] ?? [],
+            measureStart,
+            measureBeats
+          );
+          const staveNotes = specs.map((spec) => specToStaveNote(spec, StaveNote, slot.clef));
+          if (staveNotes.length === 0) return;
+          const voice = new Voice(measureMeter);
+          voice.setStrict(specsBeatTotalForMeasure(specs, measureBeats) >= measureBeats - 0.05);
+          voice.addTickables(staveNotes);
+          voices.push({ voice, stave: staves[staffIndex]! });
+        });
 
         if (voices.length === 0) return;
 
@@ -335,8 +335,9 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       drawMeasureVoices();
     }
   }, [
-    displayNotes,
     scoreLayout,
+    partStaffLayout,
+    scoreContentHeight,
     measureCount,
     measureWidths,
     totalWidth,
@@ -363,6 +364,20 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       );
     }
   };
+  const findPartNoteAtHit = (hit: StaffHit) => {
+    const candidates = notesInMeasure(partNotes, hit.measure, measureBeats).filter(
+      (note) =>
+        note.velocity !== 0 &&
+        pinNoteClefForPartLayout(noteStaffClef(note), partStaffLayout) === hit.clef
+    );
+    if (candidates.length === 0) return undefined;
+    return candidates.reduce((closest, note) =>
+      Math.abs(parsePitch(note.pitch) - parsePitch(hit.pitch)) <
+      Math.abs(parsePitch(closest.pitch) - parsePitch(hit.pitch))
+        ? note
+        : closest
+    );
+  };
 
   const overlayCoords = (e: React.MouseEvent) => {
     if (!overlayRef.current) return null;
@@ -377,11 +392,12 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     const coords = overlayCoords(e);
     if (!coords) return;
 
-    const hit = staffHitFromCoordinates(
+    const hit = staffHitFromPartLayout(
       coords.x,
       coords.y,
       measureCount,
       measureBeats,
+      partStaffLayout,
       PADDING_LEFT,
       measureWidths
     );
@@ -429,11 +445,11 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     if (scoreEditMode === "select" || scoreEditMode === "insert" || scoreEditMode === "repitch" || scoreEditMode === "chordInput") {
       setActiveMeasure(measure);
       if (!hit) {
-        const inMeasure = notesInMeasure(notes, measure, measureBeats);
+        const inMeasure = notesInMeasure(partNotes, measure, measureBeats);
         setSelectedNoteIds(inMeasure.filter((n) => n.velocity > 0).map((n) => n.id));
         return;
       }
-      const note = findNoteAtStaffHit(notes, hit, measureBeats);
+      const note = findPartNoteAtHit(hit);
       if (note) {
         toggleSelectNote(note.id, e.shiftKey);
       } else {
@@ -445,7 +461,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     if (notationTool === "eraser") {
       setActiveMeasure(measure);
       if (hit) {
-        const note = findNoteAtStaffHit(notes, hit, measureBeats);
+        const note = findPartNoteAtHit(hit);
         if (note) {
           pushHistory();
           deleteNote(activeTrack, note.id);
@@ -453,7 +469,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
           return;
         }
       }
-      const inMeasure = notesInMeasure(notes, measure, measureBeats);
+      const inMeasure = notesInMeasure(partNotes, measure, measureBeats);
       if (inMeasure.length > 0) {
         pushHistory();
         deleteNote(activeTrack, inMeasure[inMeasure.length - 1].id);
@@ -462,7 +478,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
   };
 
   const handleMeasureDoubleClick = (measure: number) => {
-    const derived = deriveChordSymbol(notesInMeasure(notes, measure, measureBeats));
+    const derived = deriveChordSymbol(notesInMeasure(partNotes, measure, measureBeats));
     const current = measureChords[measure] ?? derived ?? "C";
     const next = window.prompt(`Hợp âm ô ${measure + 1}:`, current);
     if (next !== null) setMeasureChord(measure, next.trim() || current);
@@ -480,6 +496,8 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     >
       <StaffLabelMargin
         label={getOrchestraInstrument(activeInstrument)?.label ?? activeInstrument}
+        contentHeight={scoreContentHeight}
+        staffY={labelStaffY}
       />
       <div
         className="relative min-w-0 flex-1 overflow-x-auto overflow-y-hidden"
@@ -498,21 +516,21 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         >
           <div
             className="relative"
-            style={{ width: totalWidth, height: SCORE_CONTENT_HEIGHT }}
+            style={{ width: totalWidth, height: scoreContentHeight }}
           >
             <div ref={containerRef} />
             {scoreEventOverlays.length > 0 && (
               <svg
                 className="pointer-events-none absolute left-0 top-0 z-[4]"
                 width={totalWidth}
-                height={SCORE_CONTENT_HEIGHT}
+                height={scoreContentHeight}
               >
                 {scoreEventOverlays.map((mark) =>
                   mark.kind === "tempo" ? (
                     <text
                       key={`tempo-${mark.measure}-${mark.label}`}
                       x={mark.x}
-                      y={TREBLE_Y - 18}
+                      y={(partStaffLayout.staves[0]?.y ?? 90) - 18}
                       fill="#444"
                       fontSize={11}
                       fontStyle="italic"
@@ -524,7 +542,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
                     <g key={`rehearsal-${mark.measure}-${mark.label}`}>
                       <rect
                         x={mark.x - 4}
-                        y={TREBLE_Y - 42}
+                        y={(partStaffLayout.staves[0]?.y ?? 90) - 42}
                         width={Math.max(18, mark.label.length * 8 + 8)}
                         height={16}
                         fill="#faf6ef"
@@ -533,7 +551,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
                       />
                       <text
                         x={mark.x}
-                        y={TREBLE_Y - 30}
+                        y={(partStaffLayout.staves[0]?.y ?? 90) - 30}
                         fill="#222"
                         fontSize={11}
                         fontWeight="600"
@@ -555,18 +573,19 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
                     ? "cursor-pointer"
                     : "cursor-default"
               }`}
-              style={{ width: totalWidth, height: SCORE_CONTENT_HEIGHT }}
+              style={{ width: totalWidth, height: scoreContentHeight }}
               onClick={handleOverlayClick}
               onMouseMove={(e) => {
                 const coords = overlayCoords(e);
                 if (!coords) return;
 
                 if (scoreEditMode === "noteInput") {
-                  const hoverHit = staffHitFromCoordinates(
+                  const hoverHit = staffHitFromPartLayout(
                     coords.x,
                     coords.y,
                     measureCount,
                     measureBeats,
+                    partStaffLayout,
                     PADDING_LEFT,
                     measureWidths
                   );
@@ -575,11 +594,12 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
                 }
 
                 if (scoreEditMode === "select" || notationTool === "eraser") {
-                  const hoverHit = staffHitFromCoordinates(
+                  const hoverHit = staffHitFromPartLayout(
                     coords.x,
                     coords.y,
                     measureCount,
                     measureBeats,
+                    partStaffLayout,
                     PADDING_LEFT,
                     measureWidths
                   );
@@ -595,7 +615,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
               <svg
                 className="pointer-events-none absolute left-0 top-0 z-10"
                 width={totalWidth}
-                height={SCORE_CONTENT_HEIGHT}
+                height={scoreContentHeight}
               >
                 <NoteCursorGhost hit={effectiveStaffHover} />
               </svg>
@@ -604,7 +624,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
               <svg
                 className="pointer-events-none absolute left-0 top-0 z-10"
                 width={totalWidth}
-                height={SCORE_CONTENT_HEIGHT}
+                height={scoreContentHeight}
               >
                 <RestCursorGhost hit={effectiveStaffHover} />
               </svg>
@@ -626,16 +646,20 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
               <svg
                 className="pointer-events-none absolute left-0 top-0 z-[6]"
                 width={totalWidth}
-                height={SCORE_CONTENT_HEIGHT}
+                height={scoreContentHeight}
               >
                 <ScoreInputCaretOverlay
-                  caret={inputCaret}
+                  caret={displayCaret}
                   duration={notationDuration}
                   dotted={notationDotted}
                   measureBeats={measureBeats}
                   paddingLeft={PADDING_LEFT}
                   measureWidths={measureWidths}
-                  contentHeight={SCORE_CONTENT_HEIGHT}
+                  contentHeight={scoreContentHeight}
+                  staveY={
+                    partStaffLayout.staves.find((staff) => staff.clef === displayCaret.clef)?.y ??
+                    partStaffLayout.staves[0]?.y
+                  }
                 />
               </svg>
             )}
@@ -643,14 +667,17 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
               <svg
                 className="pointer-events-none absolute left-0 top-0 z-[5]"
                 width={totalWidth}
-                height={SCORE_CONTENT_HEIGHT}
+                height={scoreContentHeight}
               >
-                {notes
+                {partNotes
                   .filter((n) => selectedNoteIds.includes(n.id) && n.velocity > 0)
                   .map((n) => {
                     const measure = Math.floor(n.time / measureBeats);
-                    const clef = noteStaffClef(n);
-                    const snapY = staffYFromPitch(n.pitch, clef);
+                    const clef = pinNoteClefForPartLayout(noteStaffClef(n), partStaffLayout);
+                    const staveY =
+                      partStaffLayout.staves.find((staff) => staff.clef === clef)?.y ??
+                      partStaffLayout.staves[0]?.y;
+                    const snapY = staffYFromPitch(n.pitch, clef, staveY);
                     const beatInMeasure = n.time - measure * measureBeats;
                     const x = xFromBeatInMeasure(
                       measure,
@@ -718,7 +745,11 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
                   onSelect={() => setActiveInstrument(inst.id)}
                 />
               ) : (
-                <StaffLabelMargin label={inst.label} />
+                <StaffLabelMargin
+                  label={inst.label}
+                  contentHeight={scoreContentHeight}
+                  staffY={labelStaffY}
+                />
               )}
               {isActive ? (
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col">{staffPanel}</div>

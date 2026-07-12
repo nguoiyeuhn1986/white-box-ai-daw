@@ -1,7 +1,9 @@
 import { parsePitch, midiToPitch } from "@/lib/pitchUtils";
+import type { LegacyPartStaffLayout } from "@/lib/notation/legacyPartStaffLayout";
 import type { Note, NotationDuration, Tracks } from "@/types/music";
 
 export const STAVE_WIDTH = 170;
+export type NotationStaffClef = "treble" | "bass" | "alto";
 /** Khoảng tối thiểu giữa các đầu nốt khi format (tránh chồng ngang) */
 export const MIN_NOTE_HEAD_PX = 12;
 export const STAVE_MARGIN_PX = 36;
@@ -280,12 +282,40 @@ export function repairSequentialGrandStaff(notes: Note[], measureBeats: number):
   });
 }
 
+/** Reflow one Current Part voice without creating a second grand-staff voice. */
+export function repairSequentialSingleStaff(
+  notes: Note[],
+  measureBeats: number,
+  instrumentId: string
+): Note[] {
+  const timeById = new Map<string, number>();
+  const pitched = notes
+    .map((note, index) => ({ note, index }))
+    .filter(({ note }) => note.velocity > 0 && note.instrument === instrumentId)
+    .sort((a, b) => a.note.time - b.note.time || a.index - b.index);
+  let cursor = 0;
+  for (const { note } of pitched) {
+    const duration = noteNotatedDurationBeats(note, measureBeats);
+    const measureStart = Math.floor(cursor / measureBeats) * measureBeats;
+    if (cursor - measureStart + duration > measureBeats + 0.001) {
+      cursor = measureStart + measureBeats;
+    }
+    timeById.set(note.id, cursor);
+    cursor += duration;
+  }
+  return notes.map((note) =>
+    timeById.has(note.id)
+      ? { ...note, time: timeById.get(note.id)!, duration: noteNotatedDurationBeats(note, measureBeats) }
+      : note
+  );
+}
+
 /** Xếp nốt liền nhau trong một khuông — không chồng, tối đa measureBeats phách */
 export function layoutVoicePackedForMeasure(
   notes: Note[],
   measure: number,
   measureBeats: number,
-  clef: "treble" | "bass"
+  clef: NotationStaffClef
 ): Note[] {
   const start = measure * measureBeats;
   const voiceNotes = notesInMeasure(notes, measure, measureBeats)
@@ -374,6 +404,70 @@ export function layoutScoreVoicesForRender(
   return { treble, bass, measureCount };
 }
 
+/** Layout Current Part against its instrument-template staff configuration. */
+export function layoutScoreVoicesForPart(
+  notes: Note[],
+  measureBeats: number,
+  partLayout: LegacyPartStaffLayout,
+  minMeasures = 8
+): { byStaff: Note[][][]; measureCount: number } {
+  let measureCount = getMeasureCount(notes, measureBeats, minMeasures);
+  const byStaff = partLayout.staves.map(() =>
+    Array.from({ length: measureCount }, () => [] as Note[])
+  );
+  const ensureMeasure = (measure: number) => {
+    while (measure >= measureCount) {
+      for (const staff of byStaff) staff.push([]);
+      measureCount++;
+    }
+  };
+
+  const placeSequentially = (voice: Note[], staffIndex: number, clef: NotationStaffClef) => {
+    let cursor = 0;
+    for (const note of voice) {
+      const duration = noteNotatedDurationBeats(note, measureBeats);
+      const measureStart = Math.floor(cursor / measureBeats) * measureBeats;
+      if (cursor - measureStart + duration > measureBeats + 0.001) {
+        cursor = measureStart + measureBeats;
+      }
+      const measure = Math.floor(cursor / measureBeats);
+      ensureMeasure(measure);
+      byStaff[staffIndex]![measure]!.push({
+        ...note,
+        time: cursor,
+        duration,
+        staffClef: clef,
+      });
+      cursor += duration;
+    }
+  };
+
+  const pitched = notes
+    .map((note, index) => ({ note, index }))
+    .filter(({ note }) => note.velocity > 0)
+    .sort((a, b) => a.note.time - b.note.time || a.index - b.index);
+
+  if (partLayout.isPaired) {
+    const treble = pitched
+      .filter(({ note }) => noteStaffClef(note) !== "bass")
+      .map(({ note }) => note);
+    const bass = pitched
+      .filter(({ note }) => noteStaffClef(note) === "bass")
+      .map(({ note }) => note);
+    placeSequentially(treble, 0, "treble");
+    placeSequentially(bass, 1, "bass");
+  } else {
+    const clef = partLayout.staves[0]?.clef ?? "treble";
+    placeSequentially(
+      pitched.map(({ note }) => note),
+      0,
+      clef
+    );
+  }
+
+  return { byStaff, measureCount };
+}
+
 export function measureStaveWidthForTickables(tickableCount: number): number {
   if (tickableCount <= 0) return STAVE_WIDTH;
   const content = Math.max(
@@ -405,6 +499,27 @@ export function measureStaveWidthsForScore(
       Math.max(trebleSpecs.length, bassSpecs.length)
     );
   });
+}
+
+export function measureStaveWidthsForPart(
+  byStaff: Note[][][],
+  measureBeats: number
+): number[] {
+  const count = Math.max(...byStaff.map((staff) => staff.length), 1);
+  return Array.from({ length: count }, (_, measure) =>
+    measureStaveWidthForTickables(
+      Math.max(
+        ...byStaff.map((staff) =>
+          buildMeasureStaveNotes(
+            staff[measure] ?? [],
+            measure * measureBeats,
+            measureBeats
+          ).length
+        ),
+        0
+      )
+    )
+  );
 }
 
 export function measureXContent(
@@ -466,7 +581,7 @@ export function layoutVoiceNotesForMeasure(
   notes: Note[],
   measure: number,
   measureBeats: number,
-  clef: "treble" | "bass",
+  clef: NotationStaffClef,
   includeRests = false
 ): Note[] {
   const start = measure * measureBeats;
@@ -511,7 +626,7 @@ export function notesFittingMeasureForVoice(
   notes: Note[],
   measure: number,
   measureBeats: number,
-  clef: "treble" | "bass",
+  clef: NotationStaffClef,
   includeRests = false
 ): Note[] {
   return layoutVoiceNotesForMeasure(notes, measure, measureBeats, clef, includeRests);
@@ -523,7 +638,7 @@ export function measureBeatUsage(
   measureBeats: number
 ): number {
   const start = measure * measureBeats;
-  const usageForClef = (clef: "treble" | "bass") => {
+  const usageForClef = (clef: NotationStaffClef) => {
     const laid = layoutVoicePackedForMeasure(notes, measure, measureBeats, clef);
     if (laid.length === 0) return 0;
     return Math.max(...laid.map((n) => n.time - start + n.duration));
@@ -535,7 +650,7 @@ export function canPlaceAtVoice(
   notes: Note[],
   time: number,
   duration: number,
-  staffClef: "treble" | "bass",
+  staffClef: NotationStaffClef,
   measureBeats = 4
 ): boolean {
   const voiceNotes = notes.filter((n) => n.velocity > 0 && noteStaffClef(n) === staffClef);
@@ -551,7 +666,7 @@ export function nextBeatInMeasure(
   notes: Note[],
   measure: number,
   measureBeats: number,
-  staffClef?: "treble" | "bass"
+  staffClef?: NotationStaffClef
 ): number {
   const start = measure * measureBeats;
   const end = start + measureBeats;
@@ -573,7 +688,7 @@ export function findSlotForNote(
   duration: number,
   measureBeats: number,
   maxSearch = 32,
-  staffClef?: "treble" | "bass",
+  staffClef?: NotationStaffClef,
   preferredBeatInMeasure?: number,
   globalCursor = false,
   writtenDuration?: NotationDuration,
@@ -646,7 +761,7 @@ export const STAFF_LINE_SPACING = 10;
 export const STAFF_HEIGHT = 40;
 
 export type StaffHit = {
-  clef: "treble" | "bass";
+  clef: NotationStaffClef;
   pitch: string;
   snapY: number;
   measure: number;
@@ -737,9 +852,42 @@ const BASS_STAFF_PITCH: Record<number, string> = {
   7: "A1",
 };
 
+/** Alto clef: the centre line (staff line 2) is C4. */
+const ALTO_STAFF_PITCH: Record<number, string> = {
+  [-2]: "D5",
+  [-1.5]: "C5",
+  [-1]: "B4",
+  [-0.5]: "A4",
+  0: "G4",
+  0.5: "F4",
+  1: "E4",
+  1.5: "D4",
+  2: "C4",
+  2.5: "B3",
+  3: "A3",
+  3.5: "G3",
+  4: "F3",
+  4.5: "E3",
+  5: "D3",
+  5.5: "C3",
+  6: "B2",
+  6.5: "A2",
+  7: "G2",
+};
+
+function staffPitchMap(clef: NotationStaffClef): Record<number, string> {
+  if (clef === "bass") return BASS_STAFF_PITCH;
+  if (clef === "alto") return ALTO_STAFF_PITCH;
+  return TREBLE_STAFF_PITCH;
+}
+
+function defaultStaveY(clef: NotationStaffClef): number {
+  return clef === "bass" ? BASS_STAVE_Y : TREBLE_STAVE_Y;
+}
+
 /** Đổi dòng khuông → cao độ (dòng kẻ và khe giữa dòng) */
-export function pitchFromStaffLine(staffLine: number, clef: "treble" | "bass"): string {
-  const map = clef === "treble" ? TREBLE_STAFF_PITCH : BASS_STAFF_PITCH;
+export function pitchFromStaffLine(staffLine: number, clef: NotationStaffClef): string {
+  const map = staffPitchMap(clef);
   if (staffLine in map) return map[staffLine];
 
   const anchors = Object.keys(map)
@@ -824,9 +972,64 @@ export function staffHitFromCoordinates(
   return { clef, pitch, snapY, measure, x: snapX, beatInMeasure };
 }
 
+export function staffHitFromPartLayout(
+  x: number,
+  y: number,
+  measureCount: number,
+  measureBeats: number,
+  partLayout: LegacyPartStaffLayout,
+  paddingLeft = SCORE_PADDING_LEFT,
+  measureWidths?: number[]
+): StaffHit | null {
+  const measure = measureWidths
+    ? measureIndexFromX(x, measureCount, measureWidths, paddingLeft)
+    : Math.floor((x - paddingLeft) / STAVE_WIDTH);
+  if (measure < 0 || measure >= measureCount) return null;
+
+  const margin = 35;
+  const staff = partLayout.staves
+    .filter((slot) => {
+      const line0 = slot.y + STAFF_LINE0_OFFSET;
+      return y >= line0 - margin && y <= line0 + STAFF_HEIGHT + margin;
+    })
+    .sort((a, b) => {
+      const aCenter = a.y + STAFF_LINE0_OFFSET + STAFF_HEIGHT / 2;
+      const bCenter = b.y + STAFF_LINE0_OFFSET + STAFF_HEIGHT / 2;
+      return Math.abs(y - aCenter) - Math.abs(y - bCenter);
+    })[0];
+  if (!staff) return null;
+
+  const { staffLine, snapY } = snapStaffPosition(staff.y, y);
+  const beatInMeasure = beatFromMeasureX(
+    x,
+    measure,
+    measureBeats,
+    paddingLeft,
+    measureWidths
+  );
+  return {
+    clef: staff.clef,
+    pitch: pitchFromStaffLine(staffLine, staff.clef),
+    snapY,
+    measure,
+    x: xFromBeatInMeasure(
+      measure,
+      beatInMeasure,
+      measureBeats,
+      paddingLeft,
+      measureWidths
+    ),
+    beatInMeasure,
+  };
+}
+
 /** Y trên khuông từ cao độ nốt */
-export function staffYFromPitch(pitch: string, clef: "treble" | "bass"): number {
-  const map = clef === "treble" ? TREBLE_STAFF_PITCH : BASS_STAFF_PITCH;
+export function staffYFromPitch(
+  pitch: string,
+  clef: NotationStaffClef,
+  staveY = defaultStaveY(clef)
+): number {
+  const map = staffPitchMap(clef);
   const targetMidi = parsePitch(pitch);
   let bestLine = 2;
   let bestDist = Infinity;
@@ -837,7 +1040,6 @@ export function staffYFromPitch(pitch: string, clef: "treble" | "bass"): number 
       bestLine = Number(line);
     }
   }
-  const staveY = clef === "treble" ? TREBLE_STAVE_Y : BASS_STAVE_Y;
   return staveY + STAFF_LINE0_OFFSET + bestLine * STAFF_LINE_SPACING;
 }
 
@@ -845,14 +1047,17 @@ export function staffYFromPitch(pitch: string, clef: "treble" | "bass"): number 
 export function pitchFromStaffClick(
   y: number,
   staveTop: number,
-  clef: "treble" | "bass"
+  clef: NotationStaffClef
 ): string {
   const { staffLine } = snapStaffPosition(staveTop, y);
   return pitchFromStaffLine(staffLine, clef);
 }
 
-export function stemGoesUp(snapY: number, clef: "treble" | "bass"): boolean {
-  const staveY = clef === "treble" ? TREBLE_STAVE_Y : BASS_STAVE_Y;
+export function stemGoesUp(
+  snapY: number,
+  clef: NotationStaffClef,
+  staveY = defaultStaveY(clef)
+): boolean {
   const middleY = staveY + STAFF_LINE0_OFFSET + 2 * STAFF_LINE_SPACING;
   return snapY >= middleY - 1;
 }
@@ -880,7 +1085,7 @@ export function findNoteAtStaffHit(
   return best;
 }
 
-export function noteStaffClef(note: Note): "treble" | "bass" {
+export function noteStaffClef(note: Note): NotationStaffClef {
   return note.staffClef ?? clefForPitch(note.pitch);
 }
 
@@ -920,7 +1125,7 @@ export function specsBeatTotalForMeasure(
   return specsBeatTotal(specs, measureBeats);
 }
 
-export function clampPitchForClef(pitch: string, _clef: "treble" | "bass"): string {
+export function clampPitchForClef(pitch: string, _clef: NotationStaffClef): string {
   const midi = parsePitch(pitch);
   return midiToPitch(Math.max(21, Math.min(108, midi)));
 }
@@ -995,7 +1200,7 @@ export type StaveNoteSpec =
 export function specToStaveNote(
   spec: StaveNoteSpec,
   StaveNoteCtor: typeof import("vexflow").StaveNote,
-  clef: "treble" | "bass" = "treble"
+  clef: NotationStaffClef = "treble"
 ): import("vexflow").StaveNote {
   if (spec.kind === "rest") {
     return new StaveNoteCtor({

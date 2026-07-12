@@ -26,7 +26,7 @@ export interface Note {
   instrument: string;
   track?: TrackFamily;
   /** Khuông ghi nhạc khi đặt bằng bút viết */
-  staffClef?: "treble" | "bass";
+  staffClef?: "treble" | "bass" | "alto";
   /** Trường độ ghi nhạc (đen, móc, …) */
   writtenDuration?: NotationDuration;
   dotted?: boolean;

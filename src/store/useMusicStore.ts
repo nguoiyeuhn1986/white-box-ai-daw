@@ -10,6 +10,7 @@ import {
   findSlotForNote,
   notesEqualForNotation,
   repairSequentialGrandStaff,
+  repairSequentialSingleStaff,
   repairTracksNotation,
   trackNeedsNotationRepair,
   noteStaffClef,
@@ -17,6 +18,7 @@ import {
   parseTimeSignature,
   quantizeBeat,
 } from "@/lib/notationUtils";
+import { resolveLegacyPartStaffLayout } from "@/lib/notation/legacyPartStaffLayout";
 import {
   applyAddScoreEventCommand,
   applyDeleteScoreEventCommand,
@@ -401,10 +403,10 @@ export interface MusicStore {
     measure: number,
     pitch: string,
     isRest?: boolean,
-    staffClef?: "treble" | "bass",
+    staffClef?: "treble" | "bass" | "alto",
     preferredBeatInMeasure?: number
   ) => void;
-  addPianoInputNote: (pitch: string, staffClef: "treble" | "bass") => void;
+  addPianoInputNote: (pitch: string, staffClef: "treble" | "bass" | "alto") => void;
   repairActiveTrackNotation: () => void;
 }
 
@@ -1576,6 +1578,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       tracks,
       timeSignature,
       notationSnapGrid,
+      orchestralDocument,
     } = get();
     const { measureBeats } = parseTimeSignature(timeSignature);
     get().pushHistory();
@@ -1602,6 +1605,10 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       notationDotted
     );
     if (!slot) return;
+    const partLayout = resolveLegacyPartStaffLayout({
+      activeInstrument,
+      orchestralDocument,
+    });
 
     const time = slot.time;
     let finalPitch = pitch;
@@ -1645,7 +1652,14 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           dynamic: dynamicMarking ?? undefined,
         }),
       ];
-      const repaired = repairSequentialGrandStaff(withNewNote, measureBeats);
+      const activePartNotes = withNewNote.filter(
+        (note) => note.instrument === activeInstrument
+      );
+      const repairedPart = partLayout.isPaired
+        ? repairSequentialGrandStaff(activePartNotes, measureBeats)
+        : repairSequentialSingleStaff(withNewNote, measureBeats, activeInstrument);
+      const repairedById = new Map(repairedPart.map((note) => [note.id, note]));
+      const repaired = withNewNote.map((note) => repairedById.get(note.id) ?? note);
       const clefNotes = isRest
         ? []
         : repaired.filter(
@@ -1700,6 +1714,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         dynamicMarking,
         timeSignature,
         activeMeasure,
+        orchestralDocument,
       } = state;
       const { measureBeats } = parseTimeSignature(timeSignature);
 
@@ -1722,6 +1737,10 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         notationDotted
       );
       if (!slot) return state;
+      const partLayout = resolveLegacyPartStaffLayout({
+        activeInstrument,
+        orchestralDocument,
+      });
 
       const velocity = dynamicToVelocity(dynamicMarking);
       const withNewNote = [
@@ -1739,7 +1758,14 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           dynamic: dynamicMarking ?? undefined,
         }),
       ];
-      const repaired = repairSequentialGrandStaff(withNewNote, measureBeats);
+      const activePartNotes = withNewNote.filter(
+        (note) => note.instrument === activeInstrument
+      );
+      const repairedPart = partLayout.isPaired
+        ? repairSequentialGrandStaff(activePartNotes, measureBeats)
+        : repairSequentialSingleStaff(withNewNote, measureBeats, activeInstrument);
+      const repairedById = new Map(repairedPart.map((note) => [note.id, note]));
+      const repaired = withNewNote.map((note) => repairedById.get(note.id) ?? note);
       const clefNotes = repaired.filter(
         (n) => n.velocity > 0 && noteStaffClef(n) === staffClef
       );
@@ -1759,13 +1785,22 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   repairActiveTrackNotation: () => {
-    const { activeTrack, tracks, timeSignature } = get();
+    const { activeTrack, activeInstrument, tracks, timeSignature, orchestralDocument } = get();
     const { measureBeats } = parseTimeSignature(timeSignature);
     const notes = tracks[activeTrack];
     if (notes.filter((n) => n.velocity > 0).length === 0) return;
     if (!trackNeedsNotationRepair(notes, measureBeats)) return;
 
-    const repaired = repairSequentialGrandStaff(notes, measureBeats);
+    const partLayout = resolveLegacyPartStaffLayout({
+      activeInstrument,
+      orchestralDocument,
+    });
+    const activePartNotes = notes.filter((note) => note.instrument === activeInstrument);
+    const repairedPart = partLayout.isPaired
+      ? repairSequentialGrandStaff(activePartNotes, measureBeats)
+      : repairSequentialSingleStaff(notes, measureBeats, activeInstrument);
+    const repairedById = new Map(repairedPart.map((note) => [note.id, note]));
+    const repaired = notes.map((note) => repairedById.get(note.id) ?? note);
     if (notesEqualForNotation(notes, repaired)) return;
 
     set((state) => ({

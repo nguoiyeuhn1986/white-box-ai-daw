@@ -11,7 +11,7 @@ export type ScoreVoice = 1 | 2 | 3 | 4;
 export interface ScoreInputCaret {
   measure: number;
   beatInMeasure: number;
-  clef: "treble" | "bass";
+  clef: "treble" | "bass" | "alto";
   pitch: string;
   voice: ScoreVoice;
 }

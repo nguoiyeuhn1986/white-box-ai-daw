@@ -50,8 +50,22 @@ const BASS_STAFF_LINES: Record<string, number> = {
   A1: 7,
 };
 
-function staffLineForPitch(pitch: string, clef: "treble" | "bass"): number {
-  const map = clef === "treble" ? TREBLE_STAFF_LINES : BASS_STAFF_LINES;
+const ALTO_STAFF_LINES: Record<string, number> = {
+  D5: -2, C5: -1.5, B4: -1, A4: -0.5, G4: 0, F4: 0.5, E4: 1,
+  D4: 1.5, C4: 2, B3: 2.5, A3: 3, G3: 3.5, F3: 4, E3: 4.5,
+  D3: 5, C3: 5.5, B2: 6, A2: 6.5, G2: 7,
+};
+
+function staffLineForPitch(
+  pitch: string,
+  clef: ScoreInputCaret["clef"]
+): number {
+  const map =
+    clef === "treble"
+      ? TREBLE_STAFF_LINES
+      : clef === "bass"
+        ? BASS_STAFF_LINES
+        : ALTO_STAFF_LINES;
   if (pitch in map) return map[pitch]!;
   const target = parsePitch(pitch);
   let bestLine = 2;
@@ -131,7 +145,8 @@ export function caretDisplayPosition(
   caret: ScoreInputCaret,
   measureBeats: number,
   paddingLeft: number,
-  measureWidths: number[]
+  measureWidths: number[],
+  staveY?: number
 ): { x: number; y: number } {
   return {
     x: xFromBeatInMeasure(
@@ -141,6 +156,6 @@ export function caretDisplayPosition(
       paddingLeft,
       measureWidths
     ),
-    y: staffYFromPitch(caret.pitch, caret.clef),
+    y: staffYFromPitch(caret.pitch, caret.clef, staveY),
   };
 }

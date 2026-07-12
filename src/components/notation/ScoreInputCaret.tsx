@@ -22,6 +22,7 @@ export function ScoreInputCaretOverlay({
   paddingLeft,
   measureWidths,
   contentHeight,
+  staveY,
 }: {
   caret: ScoreInputCaret;
   duration: NotationDuration;
@@ -30,14 +31,16 @@ export function ScoreInputCaretOverlay({
   paddingLeft: number;
   measureWidths: number[];
   contentHeight: number;
+  staveY?: number;
 }) {
   const { x, y } = caretDisplayPosition(
     caret,
     measureBeats,
     paddingLeft,
-    measureWidths
+    measureWidths,
+    staveY
   );
-  const stemUp = stemGoesUp(y, caret.clef);
+  const stemUp = stemGoesUp(y, caret.clef, staveY);
   const stemLen = 32;
   const headRx = 8;
   const headRy = 6;
