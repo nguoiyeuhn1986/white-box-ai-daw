@@ -17,6 +17,8 @@ export interface NotationHistorySnapshot {
   noteRouting: import("@/types/noteRouting").NoteRoutingState;
   /** Phase 2F.3B — voice membership restored with tracks (optional on older snapshots). */
   voiceRouting?: import("@/lib/notation/voices/types").VoiceRoutingState;
+  /** Phase 2F.3E — cross-staff display placements (optional on older snapshots). */
+  crossStaffPlacements?: import("@/types/crossStaffPlacement").CrossStaffPlacementState;
 }
 
 export type AddScoreEventPayload =

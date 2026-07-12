@@ -229,6 +229,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     return {
       document: orchestralDocument,
       routing: orchestralDocument.noteRouting,
+      crossStaffPlacements: orchestralDocument.crossStaffPlacements ?? null,
     };
   }, [orchestralDocument]);
   const scoreContentHeight = partStaffLayout.contentHeight;
@@ -267,6 +268,10 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     () => orchestralDocument?.noteRouting ?? emptyNoteRoutingState(),
     [orchestralDocument]
   );
+  const crossStaffPlacements = useMemo(
+    () => orchestralDocument?.crossStaffPlacements ?? null,
+    [orchestralDocument]
+  );
   const voiceRenderPlan = useMemo(
     () =>
       preparePartMeasureVoices({
@@ -277,6 +282,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         noteRouting,
         voiceRouting,
         voiceDefinitions: voiceCatalog.voices,
+        crossStaffPlacements,
         document: orchestralDocument,
       }),
     [
@@ -287,6 +293,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       noteRouting,
       voiceRouting,
       voiceCatalog,
+      crossStaffPlacements,
       orchestralDocument,
     ]
   );

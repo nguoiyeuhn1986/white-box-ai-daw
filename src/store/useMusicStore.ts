@@ -44,6 +44,20 @@ import {
   type VoiceOrdinal,
   type VoiceRoutingState,
 } from "@/lib/notation/voices";
+import {
+  placeNotesOnDisplayStaff,
+  returnNotesToHomeStaff,
+} from "@/lib/notation/crossStaffPlacementCommands";
+import {
+  resolveCrossStaffPlacementCommands,
+  type CrossStaffPlacementTarget,
+} from "@/lib/notation/crossStaffPlacementCommandPolicy";
+import {
+  cloneCrossStaffPlacementState,
+  emptyCrossStaffPlacementState,
+  pruneCrossStaffPlacements,
+  type CrossStaffPlacementState,
+} from "@/types/crossStaffPlacement";
 import { noteUpdatesForPartRepitch } from "@/lib/notation/partStaffAwareRepitch";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
@@ -469,6 +483,8 @@ export interface MusicStore {
   assignSelectedNotesToVoice: (ordinal: VoiceOrdinal) => void;
   /** Set active input voice without changing staff (Current Part). */
   setInputVoice: (ordinal: VoiceOrdinal) => void;
+  /** Explicit cross-staff display placement (Piano/Harp; voice ownership unchanged). */
+  placeSelectedNotesOnDisplayStaff: (target: CrossStaffPlacementTarget) => void;
   repairActiveTrackNotation: () => void;
 }
 
@@ -580,6 +596,10 @@ function snapshotNotationHistory(state: {
     voiceRouting: cloneVoiceRouting(
       state.orchestralDocument?.voiceRouting ?? emptyVoiceRoutingState()
     ),
+    crossStaffPlacements: cloneCrossStaffPlacementState(
+      state.orchestralDocument?.crossStaffPlacements ??
+        emptyCrossStaffPlacementState()
+    ),
   };
 }
 
@@ -596,7 +616,8 @@ function restoreOrchestralAfterHistory(
   orchestralDocument: OrchestralScoreDocument | null,
   scoreEvents: ScoreEventsState,
   noteRouting: NoteRoutingState,
-  voiceRouting: VoiceRoutingState = emptyVoiceRoutingState()
+  voiceRouting: VoiceRoutingState = emptyVoiceRoutingState(),
+  crossStaffPlacements: CrossStaffPlacementState = emptyCrossStaffPlacementState()
 ): OrchestralScoreDocument | null {
   const synced = syncOrchestralDerivedScoreEvents(orchestralDocument, scoreEvents);
   if (!synced) return null;
@@ -604,6 +625,7 @@ function restoreOrchestralAfterHistory(
     ...synced,
     noteRouting: cloneNoteRouting(noteRouting),
     voiceRouting: cloneVoiceRouting(voiceRouting),
+    crossStaffPlacements: cloneCrossStaffPlacementState(crossStaffPlacements),
   };
 }
 
@@ -809,6 +831,13 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           selectedNoteIds
         )
       : null;
+    const nextPlacements = orchestralDocument
+      ? pruneCrossStaffPlacements(
+          orchestralDocument.crossStaffPlacements ??
+            emptyCrossStaffPlacementState(),
+          selectedNoteIds
+        )
+      : null;
     set({
       tracks: {
         ...tracks,
@@ -821,6 +850,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
               ...orchestralDocument,
               noteRouting: nextRouting,
               voiceRouting: nextVoiceRouting ?? emptyVoiceRoutingState(),
+              crossStaffPlacements:
+                nextPlacements ?? emptyCrossStaffPlacementState(),
             }
           : orchestralDocument,
     });
@@ -1556,6 +1587,9 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       const restoredVoiceRouting = cloneVoiceRouting(
         prev.voiceRouting ?? emptyVoiceRoutingState()
       );
+      const restoredPlacements = cloneCrossStaffPlacementState(
+        prev.crossStaffPlacements ?? emptyCrossStaffPlacementState()
+      );
       verifyStaffRoutingHistoryRestore({
         expected: prev.noteRouting ?? emptyNoteRoutingState(),
         actual: restoredRouting,
@@ -1582,7 +1616,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           state.orchestralDocument,
           scoreEvents,
           restoredRouting,
-          restoredVoiceRouting
+          restoredVoiceRouting,
+          restoredPlacements
         ),
       };
     });
@@ -1601,6 +1636,9 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       );
       const restoredVoiceRouting = cloneVoiceRouting(
         next.voiceRouting ?? emptyVoiceRoutingState()
+      );
+      const restoredPlacements = cloneCrossStaffPlacementState(
+        next.crossStaffPlacements ?? emptyCrossStaffPlacementState()
       );
       verifyStaffRoutingHistoryRestore({
         expected: next.noteRouting ?? emptyNoteRoutingState(),
@@ -1628,7 +1666,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           state.orchestralDocument,
           scoreEvents,
           restoredRouting,
-          restoredVoiceRouting
+          restoredVoiceRouting,
+          restoredPlacements
         ),
       };
     });
@@ -2332,6 +2371,77 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     });
   },
 
+  placeSelectedNotesOnDisplayStaff: (target) => {
+    const state = get();
+    const availability = resolveCrossStaffPlacementCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      activeInstrument: state.activeInstrument,
+      selectedNoteIds: state.selectedNoteIds,
+      scoreEditorFocused: true,
+      orchestralDocument: state.orchestralDocument,
+    });
+    const command =
+      target === "upper"
+        ? availability.upper
+        : target === "lower"
+          ? availability.lower
+          : availability.home;
+    if (!command.enabled) return;
+
+    const document = state.orchestralDocument;
+    if (!document) return;
+
+    const catalog = resolvePartVoiceCatalog({
+      instrumentId: state.activeInstrument,
+      orchestralDocument: document,
+    });
+    if (!catalog) return;
+
+    const placements =
+      document.crossStaffPlacements ?? emptyCrossStaffPlacementState();
+    const voiceRouting = document.voiceRouting ?? emptyVoiceRoutingState();
+
+    const result =
+      target === "home"
+        ? returnNotesToHomeStaff({
+            noteIds: state.selectedNoteIds,
+            instrumentId: state.activeInstrument,
+            tracks: state.tracks,
+            noteRouting: document.noteRouting,
+            voiceRouting,
+            voiceDefinitions: catalog.voices,
+            crossStaffPlacements: placements,
+            document,
+          })
+        : placeNotesOnDisplayStaff({
+            noteIds: state.selectedNoteIds,
+            displayStaffId: command.targetStaffId!,
+            instrumentId: state.activeInstrument,
+            tracks: state.tracks,
+            noteRouting: document.noteRouting,
+            voiceRouting,
+            voiceDefinitions: catalog.voices,
+            crossStaffPlacements: placements,
+            document,
+          });
+
+    if (!result.changed) return;
+
+    get().pushHistory();
+    const selection = [...state.selectedNoteIds];
+    set({
+      selectedNoteIds: selection,
+      // tracks / noteRouting / voiceRouting unchanged — display only
+      orchestralDocument: {
+        ...document,
+        noteRouting: document.noteRouting,
+        voiceRouting,
+        crossStaffPlacements: result.crossStaffPlacements,
+      },
+    });
+    get().runValidation();
+  },
+
   repairActiveTrackNotation: () => {
     const { activeTrack, activeInstrument, tracks, timeSignature, orchestralDocument } = get();
     const { measureBeats } = parseTimeSignature(timeSignature);
@@ -2480,6 +2590,13 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
             [noteId]
           )
         : null;
+      const nextPlacements = state.orchestralDocument
+        ? pruneCrossStaffPlacements(
+            state.orchestralDocument.crossStaffPlacements ??
+              emptyCrossStaffPlacementState(),
+            [noteId]
+          )
+        : null;
       return {
         tracks: {
           ...state.tracks,
@@ -2492,6 +2609,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
                 ...state.orchestralDocument,
                 noteRouting: nextRouting,
                 voiceRouting: nextVoiceRouting ?? emptyVoiceRoutingState(),
+                crossStaffPlacements:
+                  nextPlacements ?? emptyCrossStaffPlacementState(),
               }
             : state.orchestralDocument,
       };

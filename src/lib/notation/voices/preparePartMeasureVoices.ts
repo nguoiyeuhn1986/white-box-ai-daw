@@ -7,12 +7,15 @@ import type {
   VoiceId,
 } from "@/types/orchestralScore";
 import { asNoteId, asStaffId } from "@/types/orchestralScore";
+import type { CrossStaffPlacementState } from "@/types/crossStaffPlacement";
+import { emptyCrossStaffPlacementState } from "@/types/crossStaffPlacement";
 import {
   beatsToNotationDuration,
   durationToBeats,
 } from "@/lib/notationUtils";
 import { parsePitch } from "@/lib/pitchUtils";
 import { resolveStaffForNote } from "@/lib/orchestralScore/routing/noteStaffRouting";
+import { resolveDisplayStaffForNote } from "@/lib/notation/crossStaffPlacement";
 import type { LegacyPartStaffLayout } from "@/lib/notation/legacyPartStaffLayout";
 import {
   resolveStaffClefForPartNote,
@@ -46,6 +49,7 @@ export type PreparePartMeasureVoicesInput = {
   noteRouting: NoteRoutingState;
   voiceRouting: VoiceRoutingState;
   voiceDefinitions: readonly NotationVoiceDefinition[];
+  crossStaffPlacements?: CrossStaffPlacementState | null;
   document?: Pick<
     OrchestralScoreDocument,
     "instruments" | "staves" | "staffTrackMappings"
@@ -56,6 +60,8 @@ type SourceEvent = {
   note: Note;
   noteId: NoteId;
   staffId: StaffId;
+  displayStaffId: StaffId;
+  homeStaffId: StaffId;
   staffIndex: number;
   voiceId: VoiceId;
   voiceOrdinal: VoiceOrdinal;
@@ -137,12 +143,24 @@ function resolveStaffIndex(
   return 0;
 }
 
-function resolvePhysicalStaffId(
+function resolveStaffForEngraving(
   note: Note,
   input: PreparePartMeasureVoicesInput
-): { staffId: StaffId; staffIndex: number; clef: NotationStaffClef } {
+): {
+  displayStaffId: StaffId;
+  baselineStaffId: StaffId;
+  homePreferredStaffId: StaffId;
+  staffIndex: number;
+  clef: NotationStaffClef;
+} {
+  const placements =
+    input.crossStaffPlacements ?? emptyCrossStaffPlacementState();
   const routingContext: PartNoteRoutingContext | null = input.document
-    ? { document: input.document, routing: input.noteRouting }
+    ? {
+        document: input.document,
+        routing: input.noteRouting,
+        crossStaffPlacements: placements,
+      }
     : null;
   const clef = resolveStaffClefForPartNote(
     note,
@@ -150,53 +168,48 @@ function resolvePhysicalStaffId(
     routingContext
   ) as NotationStaffClef;
 
+  let baselineStaffId: StaffId | undefined;
   if (input.document) {
-    const fromRouting = resolveStaffForNote(
+    baselineStaffId = resolveStaffForNote(
       note,
       input.document,
       input.noteRouting
     );
-    if (fromRouting) {
-      return {
-        staffId: fromRouting,
-        staffIndex: resolveStaffIndex(
-          fromRouting,
-          input.partStaffLayout,
-          input.document,
-          clef
-        ),
-        clef,
-      };
-    }
   }
 
-  const slotIndex = input.partStaffLayout.staves.findIndex(
-    (slot) => slot.clef === clef
-  );
-  const index = slotIndex >= 0 ? slotIndex : 0;
-  const slot = input.partStaffLayout.staves[index];
-
+  let displayStaffId = baselineStaffId;
   if (input.document) {
-    const instrument = input.document.instruments.find(
-      (entry) =>
-        entry.legacyTrackId === input.instrumentId ||
-        entry.templateKey === input.instrumentId
-    );
-    if (instrument) {
-      const match = input.document.staves.find(
-        (staff) =>
-          staff.instrumentId === instrument.id &&
-          staff.staffIndex === (slot?.staffIndex ?? index)
-      );
-      if (match) {
-        return { staffId: match.id, staffIndex: index, clef };
-      }
-    }
+    const resolved = resolveDisplayStaffForNote({
+      note,
+      document: input.document,
+      noteRouting: input.noteRouting,
+      crossStaffPlacements: placements,
+    });
+    if (resolved.baselineStaffId) baselineStaffId = resolved.baselineStaffId;
+    displayStaffId = resolved.staffId;
   }
+
+  if (!displayStaffId) {
+    const slotIndex = input.partStaffLayout.staves.findIndex(
+      (slot) => slot.clef === clef
+    );
+    const index = slotIndex >= 0 ? slotIndex : 0;
+    displayStaffId = asStaffId(`legacy-staff-${input.instrumentId}-${index}`);
+  }
+  if (!baselineStaffId) baselineStaffId = displayStaffId;
+
+  const staffIndex = resolveStaffIndex(
+    displayStaffId,
+    input.partStaffLayout,
+    input.document,
+    clef
+  );
 
   return {
-    staffId: asStaffId(`legacy-staff-${input.instrumentId}-${index}`),
-    staffIndex: index,
+    displayStaffId,
+    baselineStaffId,
+    homePreferredStaffId: baselineStaffId,
+    staffIndex,
     clef,
   };
 }
@@ -309,19 +322,20 @@ export function preparePartMeasureVoices(
     if (note.velocity === 0) continue;
     if (!note.pitch) continue;
 
-    const physical = resolvePhysicalStaffId(note, input);
+    const physical = resolveStaffForEngraving(note, input);
     const resolved = resolveNoteVoice({
       noteId: note.id,
       voiceRouting: input.voiceRouting,
       voices: input.voiceDefinitions,
-      preferredHomeStaffId: physical.staffId,
+      // Voice ownership prefers baseline staff — never display override.
+      preferredHomeStaffId: physical.homePreferredStaffId,
     });
     if (!resolved) {
       diagnostics.push({
         code: "VOICE_RENDER_ASSIGNMENT_MISSING",
         message: `Could not resolve voice for note ${note.id}`,
         noteId: note.id,
-        staffId: String(physical.staffId),
+        staffId: String(physical.displayStaffId),
       });
       continue;
     }
@@ -331,7 +345,7 @@ export function preparePartMeasureVoices(
       input.voiceDefinitions.filter(
         (voice) =>
           voice.enabled &&
-          String(voice.homeStaffId) === String(physical.staffId)
+          String(voice.homeStaffId) === String(resolved.voice.homeStaffId)
       ).length > 1
     ) {
       diagnostics.push({
@@ -339,7 +353,7 @@ export function preparePartMeasureVoices(
         message: `Note ${note.id} has no explicit voice assignment; using Voice ${resolved.voice.ordinal}`,
         noteId: note.id,
         voiceId: String(resolved.voice.id),
-        staffId: String(physical.staffId),
+        staffId: String(physical.displayStaffId),
       });
     }
 
@@ -353,7 +367,9 @@ export function preparePartMeasureVoices(
     events.push({
       note,
       noteId: asNoteId(note.id),
-      staffId: physical.staffId,
+      staffId: physical.displayStaffId,
+      displayStaffId: physical.displayStaffId,
+      homeStaffId: resolved.voice.homeStaffId,
       staffIndex: physical.staffIndex,
       voiceId: resolved.voice.id,
       voiceOrdinal: resolved.voice.ordinal,
@@ -438,7 +454,9 @@ export function preparePartMeasureVoices(
 
     prepared.push({
       instrumentId: input.instrumentId,
-      staffId: sample.staffId,
+      staffId: sample.displayStaffId,
+      displayStaffId: sample.displayStaffId,
+      homeStaffId: sample.homeStaffId,
       staffIndex: sample.staffIndex,
       voiceId: sample.voiceId,
       voiceOrdinal: sample.voiceOrdinal,

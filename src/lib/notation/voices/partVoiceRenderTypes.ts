@@ -51,7 +51,11 @@ export type PartVoiceTickable = PartVoiceNoteTickable | PartVoiceRestTickable;
 
 export type PreparedPartVoiceMeasure = {
   instrumentId: string;
+  /** Engraved / display staff (may diverge from home). */
   staffId: StaffId;
+  displayStaffId: StaffId;
+  /** Voice home staff — unchanged by cross-staff display placement. */
+  homeStaffId: StaffId;
   staffIndex: number;
   voiceId: VoiceId;
   voiceOrdinal: VoiceOrdinal;

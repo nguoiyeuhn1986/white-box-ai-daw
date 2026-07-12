@@ -140,10 +140,11 @@ export function resolveLegacyPartStaffLayout(input: {
   return slotsFromTemplates(instrumentId, instrumentId, fallback);
 }
 
-/** Optional routing context so Piano/Harp can honor NoteStaffAssignment. */
+/** Optional routing context so Piano/Harp can honor NoteStaffAssignment + placements. */
 export type PartNoteRoutingContext = {
   document: Pick<OrchestralScoreDocument, "staves">;
   routing: NoteRoutingState;
+  crossStaffPlacements?: import("@/types/crossStaffPlacement").CrossStaffPlacementState | null;
 };
 
 function clefFromAssignedStaff(
@@ -167,9 +168,10 @@ function isValidHeuristicAssignment(
 }
 
 /**
- * Resolve the display staff from the Current Part topology.
+ * Resolve the display staff clef from the Current Part topology.
  *
  * Piano/Harp order (must stay stable across re-renders):
+ * 0. explicit CrossStaffPlacement (display override)
  * 1. explicit NoteStaffAssignment
  * 2. existing valid routing (heuristic assignment or note.staffClef)
  * 3. pitch-split heuristic — only when the note has no assignment yet
@@ -189,6 +191,17 @@ export function resolveStaffClefForPartNote(
   const noteId = "id" in note ? note.id : undefined;
   const routing = routingContext?.routing;
   const document = routingContext?.document;
+  const placement =
+    noteId && routingContext?.crossStaffPlacements
+      ? routingContext.crossStaffPlacements.placements[noteId]
+      : undefined;
+
+  // 0. Explicit cross-staff display placement
+  if (placement && document) {
+    const clef = clefFromAssignedStaff(layout, document, placement.displayStaffId);
+    if (clef) return clef;
+  }
+
   const assignment = noteId && routing ? routing.assignments[noteId] : undefined;
 
   // 1. Explicit NoteStaffAssignment

@@ -5,13 +5,17 @@ import {
   listScoreVoiceCommands,
   resolveVoiceAssignmentCommands,
 } from "@/lib/notation/voices";
+import {
+  listCrossStaffPlacementCommands,
+  resolveCrossStaffPlacementCommands,
+} from "@/lib/notation/crossStaffPlacementCommandPolicy";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useMusicStore } from "@/store/useMusicStore";
 
 type MenuState = { x: number; y: number } | null;
 
 /**
- * Compact score context menu + command-palette style Voice actions (Phase 2F.3B).
+ * Compact score context menu: cross-staff display + Voice actions.
  * Mounted on the notation editor root — not a permanent toolbar block.
  */
 export function ScoreVoiceContextMenuHost({
@@ -26,11 +30,26 @@ export function ScoreVoiceContextMenuHost({
   const assignSelectedNotesToVoice = useMusicStore(
     (s) => s.assignSelectedNotesToVoice
   );
+  const placeSelectedNotesOnDisplayStaff = useMusicStore(
+    (s) => s.placeSelectedNotesOnDisplayStaff
+  );
   const { layoutMode } = useScoreEditorView();
 
   const voiceAssign = useMemo(
     () =>
       resolveVoiceAssignmentCommands({
+        layoutMode,
+        activeInstrument,
+        selectedNoteIds,
+        scoreEditorFocused: true,
+        orchestralDocument,
+      }),
+    [layoutMode, activeInstrument, selectedNoteIds, orchestralDocument]
+  );
+
+  const crossStaff = useMemo(
+    () =>
+      resolveCrossStaffPlacementCommands({
         layoutMode,
         activeInstrument,
         selectedNoteIds,
@@ -67,13 +86,45 @@ export function ScoreVoiceContextMenuHost({
       {menu ? (
         <div
           role="menu"
-          aria-label="Score voice commands"
+          aria-label="Score note commands"
           data-score-voice-context-menu="true"
           data-score-voice-command-palette="true"
-          className="fixed z-[60] min-w-[180px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-xl"
+          data-score-cross-staff-menu="true"
+          className="fixed z-[60] min-w-[200px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-xl"
           style={{ left: menu.x, top: menu.y }}
           onMouseDown={(event) => event.stopPropagation()}
         >
+          {crossStaff.anyEnabled ? (
+            <>
+              <div className="px-3 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#666]">
+                Staff placement
+              </div>
+              {listCrossStaffPlacementCommands().map((command) => {
+                const state = crossStaff[command.target];
+                return (
+                  <button
+                    key={command.target}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`cross-staff-${command.target}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      placeSelectedNotesOnDisplayStaff(command.target);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                    <span className="text-[9px] text-[#666]">
+                      {command.shortcut}
+                    </span>
+                  </button>
+                );
+              })}
+              <div className="my-1 border-t border-[#2a2a2a]" />
+            </>
+          ) : null}
           <div className="px-3 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#666]">
             Voice
           </div>

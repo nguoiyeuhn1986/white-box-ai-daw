@@ -35,6 +35,9 @@ export type ScoreShortcutAction =
   | "paste"
   | "moveSelectionToUpperStaff"
   | "moveSelectionToLowerStaff"
+  | "placeSelectionOnUpperStaff"
+  | "placeSelectionOnLowerStaff"
+  | "returnSelectionToHomeStaff"
   | "assignSelectionToVoice1"
   | "assignSelectionToVoice2"
   | "assignSelectionToVoice3"
@@ -81,9 +84,19 @@ export function matchScoreShortcut(
     return null;
   }
 
-  // Paired-staff move: Alt/Option + Arrow — only matched here; caller must
-  // enforce Current Part + focus + selection before executing.
-  if (event.altKey && !event.ctrlKey && !event.metaKey) {
+  // Cross-staff display placement: Shift + Alt/Option + Up/Down/0
+  // Piano/Harp Current Part only — caller enforces gating.
+  if (event.shiftKey && event.altKey && !event.ctrlKey && !event.metaKey) {
+    if (key === "ArrowUp") return { action: "placeSelectionOnUpperStaff" };
+    if (key === "ArrowDown") return { action: "placeSelectionOnLowerStaff" };
+    if (key === "0" || event.code === "Digit0") {
+      return { action: "returnSelectionToHomeStaff" };
+    }
+    return null;
+  }
+
+  // Paired-staff ownership move: Alt/Option + Arrow (no Shift)
+  if (event.altKey && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
     if (key === "ArrowUp") return { action: "moveSelectionToUpperStaff" };
     if (key === "ArrowDown") return { action: "moveSelectionToLowerStaff" };
     return null;

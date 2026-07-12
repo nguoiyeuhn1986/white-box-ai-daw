@@ -120,6 +120,11 @@ export type OrchestralScoreDocument = {
    * Absent on legacy schema-1 payloads — treat as empty.
    */
   voiceRouting?: import("@/lib/notation/voices/types").VoiceRoutingState;
+  /**
+   * Optional Phase 2F.3E+ explicit cross-staff display placements.
+   * Separate from voice ownership and baseline NoteStaffAssignment.
+   */
+  crossStaffPlacements?: import("@/types/crossStaffPlacement").CrossStaffPlacementState;
   retiredMeasureIds: MeasureId[];
 };
 

@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { isScoreEditorFocused, shouldHandleScoreEditorShortcut } from "@/lib/scoreEditorFocus";
 import { matchScoreShortcut, toggleInsertMode } from "@/lib/scoreEditorShortcuts";
 import { resolvePartStaffMoveCommands } from "@/lib/notation/partStaffMoveCommandPolicy";
+import { resolveCrossStaffPlacementCommands } from "@/lib/notation/crossStaffPlacementCommandPolicy";
 import { resolveVoiceAssignmentCommands } from "@/lib/notation/voices";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { useMusicStore } from "@/store/useMusicStore";
@@ -91,6 +92,26 @@ function executeScoreShortcut(action: ReturnType<typeof matchScoreShortcut>): bo
       store.moveSelectedNotesToPartStaff(
         action.action === "moveSelectionToUpperStaff" ? "upper" : "lower"
       );
+      return true;
+    }
+    case "placeSelectionOnUpperStaff":
+    case "placeSelectionOnLowerStaff":
+    case "returnSelectionToHomeStaff": {
+      const availability = resolveCrossStaffPlacementCommands({
+        layoutMode: getScoreEditorViewSnapshot().layoutMode,
+        activeInstrument: store.activeInstrument,
+        selectedNoteIds: store.selectedNoteIds,
+        scoreEditorFocused: isScoreEditorFocused(),
+        orchestralDocument: store.orchestralDocument,
+      });
+      if (!availability.shortcutsEnabled) return false;
+      const target =
+        action.action === "placeSelectionOnUpperStaff"
+          ? "upper"
+          : action.action === "placeSelectionOnLowerStaff"
+            ? "lower"
+            : "home";
+      store.placeSelectedNotesOnDisplayStaff(target);
       return true;
     }
     case "assignSelectionToVoice1":
