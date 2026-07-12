@@ -15,6 +15,10 @@ export interface ScoreInputCaret {
   clef: ScoreInputClef;
   pitch: string;
   voice: ScoreVoice;
+  /** Physical Current Part staff identity (Phase 2F.2D). */
+  staffId?: import("@/types/orchestralScore").StaffId;
+  staffIndex?: number;
+  instrumentId?: string;
 }
 
 export const SCORE_EDIT_MODE_LABELS: Record<ScoreEditMode, string> = {

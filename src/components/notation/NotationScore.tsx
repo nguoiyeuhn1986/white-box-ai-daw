@@ -38,6 +38,12 @@ import {
   resolveStaffClefForPartNote,
   type PartNoteRoutingContext,
 } from "@/lib/notation/legacyPartStaffLayout";
+import {
+  enrichStaffHitWithNote,
+  findPartNoteAtStaffHit,
+} from "@/lib/notation/partStaffHitTesting";
+import { defaultScoreInputCaretForPart } from "@/lib/notation/partCaretContext";
+import { caretFromStaffHit } from "@/lib/scoreEditMode";
 import { vexKeyFromStore } from "@/lib/keyOptions";
 import {
   findEventsStartingAtMeasure,
@@ -53,7 +59,6 @@ import { TrackControlLane } from "./TrackControlLane";
 import { ScoreHarmonyLane } from "./ScoreHarmonyLane";
 import { useScoreSubPanelVisible } from "@/hooks/useWorkspaceMenuPanel";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
-import { caretFromStaffHit } from "@/lib/scoreEditMode";
 import { ScoreInputCaretOverlay } from "./ScoreInputCaret";
 
 const STAFF_LABEL_WIDTH = 68;
@@ -172,6 +177,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
   const deleteNote = useMusicStore((s) => s.deleteNote);
   const pushHistory = useMusicStore((s) => s.pushHistory);
   const setSelectedNoteIds = useMusicStore((s) => s.setSelectedNoteIds);
+  const repitchNote = useMusicStore((s) => s.repitchNote);
 
   const familyInstruments = useMemo(
     () =>
@@ -289,20 +295,23 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
   }, [editorFocusNonce, activeMeasure, measureWidths, notationZoom]);
 
   useEffect(() => {
-    const primaryStaff = partStaffLayout.staves[0];
-    if (!primaryStaff) return;
     const timer = window.setTimeout(() => {
       setStaffHover(null);
-      setInputCaret({
-        measure: 0,
-        beatInMeasure: 0,
-        clef: primaryStaff.clef,
-        pitch: pitchFromStaffLine(2, primaryStaff.clef),
-        voice: 1,
-      });
+      setInputCaret(
+        defaultScoreInputCaretForPart(
+          activeInstrument,
+          partStaffLayout,
+          orchestralDocument
+        )
+      );
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [activeInstrument, partStaffLayout, setInputCaret]);
+  }, [activeInstrument, partStaffLayout, orchestralDocument, setInputCaret]);
+
+  // Invalidate stale hover geometry when topology / layout widths change.
+  useEffect(() => {
+    setStaffHover(null);
+  }, [partStaffLayout, measureWidths, scoreContentHeight]);
 
   const renderScore = useCallback(() => {
     if (!containerRef.current) return;
@@ -413,6 +422,14 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     renderScore();
   }, [renderScore]);
 
+  const hitOptions = useMemo(
+    () => ({
+      instrumentId: activeInstrument,
+      document: orchestralDocument,
+    }),
+    [activeInstrument, orchestralDocument]
+  );
+
   const toggleSelectNote = (noteId: string, additive: boolean) => {
     if (additive) {
       const next = selectedNoteIds.includes(noteId)
@@ -425,22 +442,30 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       );
     }
   };
-  const findPartNoteAtHit = (hit: StaffHit) => {
-    const candidates = notesInMeasure(partNotes, hit.measure, measureBeats).filter(
-      (note) =>
-        note.velocity !== 0 &&
-        resolveStaffClefForPartNote(note, partStaffLayout, partRoutingContext) === hit.clef &&
-        (hit.staffIndex === undefined ||
-          partStaffLayout.staves.find((staff) => staff.clef === hit.clef)?.staffIndex ===
-            hit.staffIndex)
+
+  const findPartNoteAtHit = (hit: StaffHit) =>
+    findPartNoteAtStaffHit(
+      partNotes,
+      hit,
+      measureBeats,
+      partStaffLayout,
+      partRoutingContext
     );
-    if (candidates.length === 0) return undefined;
-    return candidates.reduce((closest, note) =>
-      Math.abs(parsePitch(note.pitch) - parsePitch(hit.pitch)) <
-      Math.abs(parsePitch(closest.pitch) - parsePitch(hit.pitch))
-        ? note
-        : closest
+
+  const resolveStaffHit = (x: number, y: number): StaffHit | null => {
+    const hit = staffHitFromPartLayout(
+      x,
+      y,
+      measureCount,
+      measureBeats,
+      partStaffLayout,
+      PADDING_LEFT,
+      measureWidths,
+      hitOptions
     );
+    if (!hit) return null;
+    const note = findPartNoteAtHit(hit);
+    return enrichStaffHitWithNote(hit, note);
   };
 
   const overlayCoords = (e: React.MouseEvent) => {
@@ -456,15 +481,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     const coords = overlayCoords(e);
     if (!coords) return;
 
-    const hit = staffHitFromPartLayout(
-      coords.x,
-      coords.y,
-      measureCount,
-      measureBeats,
-      partStaffLayout,
-      PADDING_LEFT,
-      measureWidths
-    );
+    const hit = resolveStaffHit(coords.x, coords.y);
     const measure = hit
       ? hit.measure
       : Math.max(
@@ -479,7 +496,14 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       if (hit) {
         setActiveMeasure(hit.measure);
         setInputCaret(caretFromStaffHit(hit));
-        addNotationAt(hit.measure, hit.pitch, false, hit.clef, hit.beatInMeasure);
+        addNotationAt(
+          hit.measure,
+          hit.pitch,
+          false,
+          hit.clef,
+          hit.beatInMeasure,
+          hit.staffId
+        );
       } else {
         const beatInMeasure = beatFromMeasureX(
           coords.x,
@@ -502,12 +526,52 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       if (!hit) return;
       setActiveMeasure(hit.measure);
       setInputCaret(caretFromStaffHit(hit));
-      addNotationAt(hit.measure, hit.pitch, true, hit.clef, hit.beatInMeasure);
+      addNotationAt(
+        hit.measure,
+        hit.pitch,
+        true,
+        hit.clef,
+        hit.beatInMeasure,
+        hit.staffId
+      );
       return;
     }
 
-    if (scoreEditMode === "select" || scoreEditMode === "insert" || scoreEditMode === "repitch" || scoreEditMode === "chordInput") {
+    if (scoreEditMode === "repitch") {
       setActiveMeasure(measure);
+      if (hit) {
+        setInputCaret(caretFromStaffHit(hit));
+      }
+      if (hit && selectedNoteIds.length > 0) {
+        // Re-pitch selected notes to the clicked pitch on the same physical staff
+        // only — never auto-move across staves.
+        for (const noteId of selectedNoteIds) {
+          const note = partNotes.find((entry) => entry.id === noteId);
+          if (!note || note.velocity === 0) continue;
+          const noteStaffIndex =
+            partStaffLayout.staves.find(
+              (slot) =>
+                slot.clef ===
+                resolveStaffClefForPartNote(note, partStaffLayout, partRoutingContext)
+            )?.staffIndex ?? 0;
+          if (hit.staffIndex !== noteStaffIndex) continue;
+          repitchNote(activeTrack, noteId, hit.pitch);
+        }
+        return;
+      }
+      if (hit?.noteId) {
+        toggleSelectNote(hit.noteId, e.shiftKey);
+      } else if (!hit) {
+        setSelectedNoteIds([]);
+      }
+      return;
+    }
+
+    if (scoreEditMode === "select" || scoreEditMode === "insert" || scoreEditMode === "chordInput") {
+      setActiveMeasure(measure);
+      if (hit) {
+        setInputCaret(caretFromStaffHit(hit));
+      }
       if (!hit) {
         const inMeasure = notesInMeasure(partNotes, measure, measureBeats);
         setSelectedNoteIds(inMeasure.filter((n) => n.velocity > 0).map((n) => n.id));
@@ -517,6 +581,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       if (note) {
         toggleSelectNote(note.id, e.shiftKey);
       } else {
+        // Empty space on a physical staff — place caret, clear selection.
         setSelectedNoteIds([]);
       }
       return;
@@ -644,29 +709,13 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
                 if (!coords) return;
 
                 if (scoreEditMode === "noteInput") {
-                  const hoverHit = staffHitFromPartLayout(
-                    coords.x,
-                    coords.y,
-                    measureCount,
-                    measureBeats,
-                    partStaffLayout,
-                    PADDING_LEFT,
-                    measureWidths
-                  );
+                  const hoverHit = resolveStaffHit(coords.x, coords.y);
                   setStaffHover(hoverHit);
                   return;
                 }
 
-                if (scoreEditMode === "select" || notationTool === "eraser") {
-                  const hoverHit = staffHitFromPartLayout(
-                    coords.x,
-                    coords.y,
-                    measureCount,
-                    measureBeats,
-                    partStaffLayout,
-                    PADDING_LEFT,
-                    measureWidths
-                  );
+                if (scoreEditMode === "select" || scoreEditMode === "repitch" || notationTool === "eraser") {
+                  const hoverHit = resolveStaffHit(coords.x, coords.y);
                   setStaffHover(hoverHit);
                   return;
                 }

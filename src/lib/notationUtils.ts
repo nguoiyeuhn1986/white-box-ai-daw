@@ -4,7 +4,10 @@ import {
   type LegacyPartStaffLayout,
   type PartNoteRoutingContext,
 } from "@/lib/notation/legacyPartStaffLayout";
+import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
 import type { Note, NotationDuration, NotationStaffClef as NoteStaffClef, Tracks } from "@/types/music";
+import type { StaffId } from "@/types/orchestralScore";
+import type { OrchestralScoreDocument } from "@/types/orchestralScore";
 
 export const STAVE_WIDTH = 170;
 export type NotationStaffClef = NoteStaffClef;
@@ -771,16 +774,40 @@ export const STAFF_LINE0_OFFSET = 40;
 export const STAFF_LINE_SPACING = 10;
 export const STAFF_HEIGHT = 40;
 
+export type StaffHitBounds = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
 export type StaffHit = {
   clef: NotationStaffClef;
+  /** Alias of clef — physical staff clef at hit time. */
+  staffClef: NotationStaffClef;
   /** Staff definition index from the resolved Current Part topology. */
-  staffIndex?: number;
+  staffIndex: number;
+  staffId?: StaffId;
+  instrumentId?: string;
+  /** Set when a pitched note under the pointer is resolved. */
+  noteId?: string;
   pitch: string;
   snapY: number;
+  /** Measure index (0-based). */
   measure: number;
   x: number;
   /** Phách trong ô (0 … measureBeats) từ vị trí click ngang */
   beatInMeasure: number;
+  /** Visual stave cell bounds for hitbox invalidation / debugging. */
+  bounds: StaffHitBounds;
+};
+
+export type StaffHitLayoutOptions = {
+  instrumentId?: string;
+  document?: Pick<
+    OrchestralScoreDocument,
+    "instruments" | "staves" | "staffTrackMappings"
+  > | null;
 };
 
 /** Vùng nốt trong ô (sau khóa/nhịp) — khớp Formatter width - margin */
@@ -998,7 +1025,24 @@ export function staffHitFromCoordinates(
     measureWidths
   );
 
-  return { clef, pitch, snapY, measure, x: snapX, beatInMeasure };
+  return {
+    clef,
+    staffClef: clef,
+    staffIndex: clef === "bass" ? 1 : 0,
+    pitch,
+    snapY,
+    measure,
+    x: snapX,
+    beatInMeasure,
+    bounds: {
+      x: measureWidths
+        ? measureXContent(measure, measureWidths, paddingLeft)
+        : paddingLeft + measure * STAVE_WIDTH,
+      y: defaultStaveY(clef),
+      width: measureWidths?.[measure] ?? STAVE_WIDTH,
+      height: STAFF_HEIGHT + STAFF_LINE0_OFFSET + 20,
+    },
+  };
 }
 
 export function staffHitFromPartLayout(
@@ -1008,7 +1052,8 @@ export function staffHitFromPartLayout(
   measureBeats: number,
   partLayout: LegacyPartStaffLayout,
   paddingLeft = SCORE_PADDING_LEFT,
-  measureWidths?: number[]
+  measureWidths?: number[],
+  options?: StaffHitLayoutOptions
 ): StaffHit | null {
   const measure = measureWidths
     ? measureIndexFromX(x, measureCount, measureWidths, paddingLeft)
@@ -1036,9 +1081,26 @@ export function staffHitFromPartLayout(
     paddingLeft,
     measureWidths
   );
+  const measureX = measureWidths
+    ? measureXContent(measure, measureWidths, paddingLeft)
+    : paddingLeft + measure * STAVE_WIDTH;
+  const staveWidth = measureWidths?.[measure] ?? STAVE_WIDTH;
+  const instrumentId = options?.instrumentId ?? partLayout.instrumentId;
+  const staffId =
+    options?.document && instrumentId
+      ? findStaffForLegacyInstrument(
+          options.document,
+          instrumentId,
+          staff.staffIndex
+        )
+      : undefined;
+
   return {
     clef: staff.clef,
+    staffClef: staff.clef,
     staffIndex: staff.staffIndex,
+    staffId,
+    instrumentId,
     pitch: pitchFromStaffLine(staffLine, staff.clef),
     snapY,
     measure,
@@ -1050,6 +1112,12 @@ export function staffHitFromPartLayout(
       measureWidths
     ),
     beatInMeasure,
+    bounds: {
+      x: measureX,
+      y: staff.y,
+      width: staveWidth,
+      height: STAFF_HEIGHT + STAFF_LINE0_OFFSET + margin,
+    },
   };
 }
 
@@ -1098,7 +1166,13 @@ export function findNoteAtStaffHit(
   measureBeats: number
 ): Note | undefined {
   const inMeasure = notesInMeasure(notes, hit.measure, measureBeats).filter(
-    (n) => n.velocity !== 0 && noteStaffClef(n) === hit.clef
+    (n) =>
+      n.velocity !== 0 &&
+      noteStaffClef(n) === hit.clef &&
+      (hit.staffIndex === undefined ||
+        (n.staffClef
+          ? n.staffClef === hit.clef
+          : clefForPitch(n.pitch) === hit.clef))
   );
   if (inMeasure.length === 0) return undefined;
 

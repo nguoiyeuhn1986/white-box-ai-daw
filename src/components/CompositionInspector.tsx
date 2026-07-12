@@ -316,6 +316,7 @@ export function CompositionInspector() {
   const tracks = useMusicStore((s) => s.tracks);
 
   const updateNote = useMusicStore((s) => s.updateNote);
+  const repitchNote = useMusicStore((s) => s.repitchNote);
   const setMeasureChord = useMusicStore((s) => s.setMeasureChord);
   const setLeitmotif = useMusicStore((s) => s.setLeitmotif);
   const undoNotation = useMusicStore((s) => s.undoNotation);
@@ -346,7 +347,7 @@ export function CompositionInspector() {
         if (!track) return;
         const noteId = selectedNoteIds[0]!;
         if (target.property === "pitch") {
-          updateNote(track, noteId, { pitch: nextValue });
+          repitchNote(track, noteId, nextValue);
         } else if (target.property === "velocity") {
           updateNote(track, noteId, { velocity: Number(nextValue) || 0 });
         } else if (target.property === "dynamic") {
@@ -376,6 +377,7 @@ export function CompositionInspector() {
       activeTrack,
       activeMeasure,
       updateNote,
+      repitchNote,
       setMeasureChord,
       setLeitmotif,
     ]

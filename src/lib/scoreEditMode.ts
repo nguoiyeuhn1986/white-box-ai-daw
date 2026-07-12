@@ -4,6 +4,7 @@ import {
   type ScoreEditMode,
   type ScoreInputCaret,
 } from "@/types/scoreEditMode";
+import type { StaffId } from "@/types/orchestralScore";
 
 /** Modes that permit note/rest insertion on the score surface. */
 export function allowsNoteEntry(mode: ScoreEditMode): boolean {
@@ -33,6 +34,9 @@ export function caretFromStaffHit(
     beatInMeasure: number;
     clef: ScoreInputCaret["clef"];
     pitch: string;
+    staffId?: StaffId;
+    staffIndex?: number;
+    instrumentId?: string;
   },
   voice: ScoreInputCaret["voice"] = 1
 ): ScoreInputCaret {
@@ -42,5 +46,8 @@ export function caretFromStaffHit(
     clef: hit.clef,
     pitch: hit.pitch,
     voice,
+    staffId: hit.staffId,
+    staffIndex: hit.staffIndex,
+    instrumentId: hit.instrumentId,
   };
 }

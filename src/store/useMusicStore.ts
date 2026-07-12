@@ -16,6 +16,7 @@ import {
   noteStaffClef,
   notesInMeasure,
   parseTimeSignature,
+  pitchFromStaffLine,
   quantizeBeat,
 } from "@/lib/notationUtils";
 import { resolveLegacyPartStaffLayout } from "@/lib/notation/legacyPartStaffLayout";
@@ -30,8 +31,10 @@ import {
   resolvePartStaffMoveCommands,
   type PartStaffMoveTarget,
 } from "@/lib/notation/partStaffMoveCommandPolicy";
+import { noteUpdatesForPartRepitch } from "@/lib/notation/partStaffAwareRepitch";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { isScoreEditorFocused } from "@/lib/scoreEditorFocus";
+import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
 import {
   pickFallbackVisibleInstrument,
   setDocumentInstrumentVisible,
@@ -223,6 +226,8 @@ export interface MusicStore {
   setGlobalSettings: (settings: Partial<GlobalSettings>) => void;
   setStep: (step: WorkflowStep) => void;
   updateNote: (track: TrackFamily, noteId: string, updates: Partial<Note>) => void;
+  /** Pitch-only edit that never rewrites staff routing / staffClef. */
+  repitchNote: (track: TrackFamily, noteId: string, nextPitch: string) => void;
   removeNote: (track: TrackFamily, noteId: string) => void;
   deleteNote: (track: TrackFamily, noteId: string) => void;
   getAllNotes: () => Note[];
@@ -1682,6 +1687,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       velocity: isRest ? 0 : 1,
       targetStaffId,
       inputStaffClef: staffClef,
+      // Caret stickiness is applied by callers that pass staffClef / targetStaffId
+      // (insertAtInputCaret, score hit). Bare addNotationAt keeps pitch-split.
     });
 
     if (partLayout.isPaired && !isRest && !resolved.staffId) return;
@@ -2021,9 +2028,13 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         ...document,
         noteRouting: moved.noteRouting,
       },
-      inputCaret: command.targetClef
-        ? { ...state.inputCaret, clef: command.targetClef }
-        : state.inputCaret,
+      inputCaret: {
+        ...state.inputCaret,
+        clef: command.targetClef ?? state.inputCaret.clef,
+        staffId: command.targetStaffId,
+        staffIndex: command.targetStaffIndex,
+        instrumentId: state.activeInstrument,
+      },
     });
     get().runValidation();
   },
@@ -2140,6 +2151,21 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     get().runValidation();
   },
 
+  repitchNote: (track, noteId, nextPitch) => {
+    const state = get();
+    const note = state.tracks[track].find((entry) => entry.id === noteId);
+    if (!note) return;
+    const routing =
+      state.orchestralDocument?.noteRouting ?? emptyNoteRoutingState();
+    const { notePatch } = noteUpdatesForPartRepitch({
+      note,
+      nextPitch,
+      noteRouting: routing,
+    });
+    // Pitch only — noteRouting and staffClef stay untouched.
+    get().updateNote(track, noteId, notePatch);
+  },
+
   removeNote: (track, noteId) => {
     set((state) => ({
       tracks: {
@@ -2175,12 +2201,39 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       const canonicalId = resolveCanonicalInstrumentId(instrumentId);
       const inst = getOrchestraInstrument(canonicalId);
       const family = inst?.storageFamily ?? inst?.family ?? state.activeTrack;
+      const layout = resolveLegacyPartStaffLayout({
+        activeInstrument: canonicalId,
+        orchestralDocument: state.orchestralDocument,
+      });
+      const primary = layout.staves[0];
+      const staffIndex = primary?.staffIndex ?? 0;
+      const staffId = state.orchestralDocument
+        ? findStaffForLegacyInstrument(
+            state.orchestralDocument,
+            canonicalId,
+            staffIndex
+          )
+        : undefined;
       return {
         activeInstrument: canonicalId,
         activeTrack: family,
         activeInstrumentsByFamily: {
           ...state.activeInstrumentsByFamily,
           [family]: canonicalId,
+        },
+        selectedNoteIds: [],
+        inputCaret: {
+          measure: 0,
+          beatInMeasure: 0,
+          clef: (primary?.clef ?? "treble") as typeof state.inputCaret.clef,
+          pitch: pitchFromStaffLine(
+            2,
+            (primary?.clef ?? "treble") as typeof state.inputCaret.clef
+          ),
+          voice: 1,
+          staffId,
+          staffIndex,
+          instrumentId: canonicalId,
         },
       };
     }),
