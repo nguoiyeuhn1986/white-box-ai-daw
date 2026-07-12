@@ -39,6 +39,16 @@ import {
 } from "@/lib/orchestralScore/validation/integrityCheck";
 import { defaultLayoutFeatureFlags } from "@/lib/orchestralScore/featureFlags";
 import { assertValidMigrationOutput } from "@/lib/orchestralScore/validation/validateMigration";
+import { emptyVoiceRoutingState } from "@/lib/notation/voices/buildDefaultVoices";
+import {
+  cloneCrossStaffPlacementState,
+  emptyCrossStaffPlacementState,
+} from "@/types/crossStaffPlacement";
+import {
+  cloneCrossStaffBeamState,
+  emptyCrossStaffBeamState,
+} from "@/types/crossStaffBeam";
+import type { VoiceRoutingState } from "@/lib/notation/voices/types";
 
 export type MigrationInput = {
   tracks: Tracks;
@@ -59,6 +69,35 @@ export type MigrationOutput = {
 function resolveProjectId(input: MigrationInput): ProjectId {
   if (input.projectId) return input.projectId;
   return asProjectId(stableHash("white-box-default-project", input.title ?? "Untitled"));
+}
+
+/** Preserve 2F.3 fields across remigration; default empty for legacy projects. */
+function preservePhase2F3DocumentFields(
+  existing?: Partial<PersistedScoreProject>
+): Pick<
+  OrchestralScoreDocument,
+  "voiceRouting" | "crossStaffPlacements" | "crossStaffBeams"
+> {
+  const prior = existing?.orchestralDocument;
+  const voiceRouting: VoiceRoutingState = prior?.voiceRouting
+    ? {
+        assignments: Object.fromEntries(
+          Object.entries(prior.voiceRouting.assignments).map(([id, assignment]) => [
+            id,
+            { ...assignment },
+          ])
+        ),
+      }
+    : emptyVoiceRoutingState();
+  return {
+    voiceRouting,
+    crossStaffPlacements: prior?.crossStaffPlacements
+      ? cloneCrossStaffPlacementState(prior.crossStaffPlacements)
+      : emptyCrossStaffPlacementState(),
+    crossStaffBeams: prior?.crossStaffBeams
+      ? cloneCrossStaffBeamState(prior.crossStaffBeams)
+      : emptyCrossStaffBeamState(),
+  };
 }
 
 export function migrateLegacyToPersistedProject(
@@ -158,6 +197,7 @@ export function migrateLegacyToPersistedProject(
 
   const eventEntries = migrateScoreEventTimeline(input.scoreEvents, timeline);
   const scoreEventsRevision = hashLegacyScoreEvents(input.scoreEvents);
+  const phase2f3 = preservePhase2F3DocumentFields(existing);
 
   const draftDocument: OrchestralScoreDocument = {
     schemaVersion: 1,
@@ -192,6 +232,9 @@ export function migrateLegacyToPersistedProject(
       staves: template.staves,
       staffTrackMappings: template.mappings,
     }),
+    voiceRouting: phase2f3.voiceRouting,
+    crossStaffPlacements: phase2f3.crossStaffPlacements,
+    crossStaffBeams: phase2f3.crossStaffBeams,
     retiredMeasureIds: [],
   };
 

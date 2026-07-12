@@ -18,6 +18,8 @@ import {
   type SystemRenderCacheKey,
   type SystemRenderCacheKeyParts,
 } from "@/lib/engraving/systemRenderCacheKey";
+import type { SystemEngravingMetaMaps } from "@/lib/engraving/systemEngravingMeta";
+import { emptySystemEngravingMetaMaps } from "@/lib/engraving/systemEngravingMeta";
 
 export type SystemInvalidationReason =
   | "notes"
@@ -72,6 +74,8 @@ export type BuildScoreRenderEpochInput = {
   /** Optional explicit document scoreEventsRevision. */
   scoreEventsRevision?: string;
   measureBeats?: number;
+  /** Phase 2F.3G — voice / placement / beam meta for content hashing. */
+  engravingMeta?: SystemEngravingMetaMaps;
 };
 
 function flattenNotes(notesByStaff: Map<StaffId, Note[]>): Note[] {
@@ -103,10 +107,12 @@ function measureBeatsFromTimeSignature(timeSignature: string | undefined): numbe
 
 function buildNotesStamp(
   notes: readonly Note[],
-  staffIdByNoteId?: Readonly<Record<string, string>>
+  staffIdByNoteId?: Readonly<Record<string, string>>,
+  engravingMeta?: SystemEngravingMetaMaps
 ): string {
+  const meta = engravingMeta ?? emptySystemEngravingMetaMaps();
   return contentHash({
-    kind: "epoch-notes",
+    kind: "epoch-notes-v2",
     notes: notes
       .map((note) => ({
         id: note.id,
@@ -116,6 +122,10 @@ function buildNotesStamp(
         velocity: note.velocity,
         staffClef: note.staffClef ?? null,
         staffId: staffIdByNoteId?.[note.id] ?? null,
+        voiceId: meta.voiceIdByNoteId[note.id] ?? null,
+        displayStaffId: meta.displayStaffIdByNoteId[note.id] ?? null,
+        beamGroupId: meta.beamGroupIdByNoteId[note.id] ?? null,
+        stemPolicy: meta.stemPolicyByNoteId[note.id] ?? null,
         writtenDuration: note.writtenDuration ?? null,
         dotted: note.dotted ?? false,
       }))
@@ -166,13 +176,19 @@ export function buildSystemRenderFingerprint(input: {
   pageMargins?: Partial<PageMargins>;
   documentMeasures?: readonly MeasureDefinition[];
   staffIdByNoteId?: Readonly<Record<string, string>>;
+  engravingMeta?: SystemEngravingMetaMaps;
 }): SystemRenderFingerprint {
+  const meta = input.engravingMeta ?? emptySystemEngravingMetaMaps();
   const contentHashValue = buildSystemContentHash({
     systemId: input.engraved.systemId,
     measureIndices: input.engraved.measureIndices,
     notes: input.notes,
     measureBeats: input.measureBeats,
     staffIdByNoteId: input.staffIdByNoteId,
+    voiceIdByNoteId: meta.voiceIdByNoteId,
+    displayStaffIdByNoteId: meta.displayStaffIdByNoteId,
+    beamGroupIdByNoteId: meta.beamGroupIdByNoteId,
+    stemPolicyByNoteId: meta.stemPolicyByNoteId,
   });
   const layoutHash = buildSystemLayoutHash({
     engraved: input.engraved,
@@ -204,6 +220,7 @@ export function buildScoreRenderEpoch(
 ): ScoreRenderEpoch {
   const notes = flattenNotes(input.notesByStaff);
   const staffIdByNoteId = staffIdByNoteIdFromNotesByStaff(input.notesByStaff);
+  const engravingMeta = input.engravingMeta ?? emptySystemEngravingMetaMaps();
   const measureBeats =
     input.measureBeats ??
     measureBeatsFromTimeSignature(input.timeSignature);
@@ -223,6 +240,7 @@ export function buildScoreRenderEpoch(
       pageMargins: input.pageMargins,
       documentMeasures: input.documentMeasures,
       staffIdByNoteId,
+      engravingMeta,
     })
   );
 
@@ -232,7 +250,7 @@ export function buildScoreRenderEpoch(
       : 0,
     pitchMode: input.model.pitchDisplay,
     zoom: input.zoom,
-    notesStamp: buildNotesStamp(notes, staffIdByNoteId),
+    notesStamp: buildNotesStamp(notes, staffIdByNoteId, engravingMeta),
     keyStamp: buildKeyStamp(input.model.scoreEvents),
     meterStamp: buildMeterStamp(input.model.scoreEvents, input.documentMeasures),
     scoreEventsRevision: scoreEventsRevision ?? "",

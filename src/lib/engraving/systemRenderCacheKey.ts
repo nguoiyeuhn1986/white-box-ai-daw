@@ -35,6 +35,14 @@ export type SystemContentHashInput = {
    * Staff assignment moves must change content hash even when pitch is unchanged.
    */
   staffIdByNoteId?: Readonly<Record<string, string>>;
+  /** Phase 2F.3 — voice ownership affecting multi-voice engraving. */
+  voiceIdByNoteId?: Readonly<Record<string, string>>;
+  /** Phase 2F.3E — explicit cross-staff display placement. */
+  displayStaffIdByNoteId?: Readonly<Record<string, string>>;
+  /** Phase 2F.3F — explicit cross-staff beam membership. */
+  beamGroupIdByNoteId?: Readonly<Record<string, string>>;
+  /** Stem policy / beam stem direction when geometry can change. */
+  stemPolicyByNoteId?: Readonly<Record<string, string>>;
 };
 
 export type SystemLayoutHashInput = {
@@ -66,7 +74,16 @@ export type ScoreEventStateHashInput = {
 };
 
 /** Stable projection of a note for content hashing (ignores object identity). */
-function noteFingerprint(note: Note, staffId?: string | null) {
+function noteFingerprint(
+  note: Note,
+  meta?: {
+    staffId?: string | null;
+    voiceId?: string | null;
+    displayStaffId?: string | null;
+    beamGroupId?: string | null;
+    stemPolicy?: string | null;
+  }
+) {
   return {
     id: note.id,
     pitch: note.pitch,
@@ -76,7 +93,11 @@ function noteFingerprint(note: Note, staffId?: string | null) {
     instrument: note.instrument,
     track: note.track ?? null,
     staffClef: note.staffClef ?? null,
-    staffId: staffId ?? null,
+    staffId: meta?.staffId ?? null,
+    voiceId: meta?.voiceId ?? null,
+    displayStaffId: meta?.displayStaffId ?? null,
+    beamGroupId: meta?.beamGroupId ?? null,
+    stemPolicy: meta?.stemPolicy ?? null,
     writtenDuration: note.writtenDuration ?? null,
     dotted: note.dotted ?? false,
     dynamic: note.dynamic ?? null,
@@ -100,7 +121,13 @@ export function buildSystemContentHash(input: SystemContentHashInput): string {
   const notes = input.notes
     .filter((note) => noteInSystemMeasures(note, measureSet, input.measureBeats))
     .map((note) =>
-      noteFingerprint(note, input.staffIdByNoteId?.[note.id] ?? null)
+      noteFingerprint(note, {
+        staffId: input.staffIdByNoteId?.[note.id] ?? null,
+        voiceId: input.voiceIdByNoteId?.[note.id] ?? null,
+        displayStaffId: input.displayStaffIdByNoteId?.[note.id] ?? null,
+        beamGroupId: input.beamGroupIdByNoteId?.[note.id] ?? null,
+        stemPolicy: input.stemPolicyByNoteId?.[note.id] ?? null,
+      })
     )
     .sort((a, b) => {
       if (a.time !== b.time) return a.time - b.time;
@@ -109,7 +136,7 @@ export function buildSystemContentHash(input: SystemContentHashInput): string {
     });
 
   return contentHash({
-    kind: "system-content",
+    kind: "system-content-v2",
     systemId: input.systemId,
     measureIndices: [...input.measureIndices],
     measureBeats: input.measureBeats,

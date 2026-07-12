@@ -25,6 +25,10 @@ import { resolveRenderGroups } from "@/lib/engraving/renderGroupResolver";
 import { resolveNotesForRender } from "@/lib/engraving/renderNoteResolver";
 import { resolveScoreEventsForRender } from "@/lib/engraving/renderScoreEventResolver";
 import { buildOrchestralRenderRevision } from "@/lib/engraving/renderRevision";
+import {
+  buildSystemEngravingMetaMaps,
+  type SystemEngravingMetaMaps,
+} from "@/lib/engraving/systemEngravingMeta";
 
 export type RendererMode = "legacy" | "orchestral";
 
@@ -96,6 +100,8 @@ export type OrchestralRenderModel = {
   scoreEvents: RenderScoreEvent[];
   revision: string;
   warnings: RenderWarning[];
+  /** Phase 2F.3G — voice / placement / beam maps for system content hashing. */
+  systemEngravingMeta: SystemEngravingMetaMaps;
 };
 
 export type OrchestralRenderProject = {
@@ -173,6 +179,7 @@ export function buildOrchestralRenderModel(
     scoreEvents: resolveScoreEventsForRender(document),
     revision: buildOrchestralRenderRevision(project, { ...options, mode, pitchDisplay }),
     warnings: eligibility.warnings,
+    systemEngravingMeta: buildSystemEngravingMetaMaps(document),
   };
 
   return { ok: true, model, eligibility };

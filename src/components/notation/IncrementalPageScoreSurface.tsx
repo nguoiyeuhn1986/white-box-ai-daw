@@ -156,7 +156,8 @@ export function IncrementalPageScoreSurface({
         zoom: 1,
         pageMargins,
         timeSignature,
-        // Score-event state only — staff routing lives in contentHash (2F.2E).
+        // Staff routing + 2F.3 voice/placement/beam live in contentHash.
+        engravingMeta: model.systemEngravingMeta,
       }),
     [
       allSystemPlans,

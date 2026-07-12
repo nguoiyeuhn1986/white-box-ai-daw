@@ -100,6 +100,7 @@ export function warmPageSystemsIntoCache(
       pitchMode: input.model.pitchDisplay,
       pageMargins: input.pageMargins,
       documentMeasures: input.documentMeasures,
+      engravingMeta: input.model.systemEngravingMeta,
     });
 
     if (input.cache.has(fingerprint.cacheKey)) {

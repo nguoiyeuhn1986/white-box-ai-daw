@@ -107,6 +107,12 @@ function model(overrides?: Partial<OrchestralRenderModel>): OrchestralRenderMode
     scoreEvents: [],
     revision: "rev-stable",
     warnings: [],
+    systemEngravingMeta: {
+      voiceIdByNoteId: {},
+      displayStaffIdByNoteId: {},
+      beamGroupIdByNoteId: {},
+      stemPolicyByNoteId: {},
+    },
     ...overrides,
   };
 }

@@ -142,6 +142,12 @@ describe("Phase 2E.6 — prefetch cancel + shared cache", () => {
       scoreEvents: [],
       revision: "rev",
       warnings: [],
+      systemEngravingMeta: {
+        voiceIdByNoteId: {},
+        displayStaffIdByNoteId: {},
+        beamGroupIdByNoteId: {},
+        stemPolicyByNoteId: {},
+      },
     };
 
     const result = warmPageSystemsIntoCache({

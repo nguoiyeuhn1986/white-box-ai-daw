@@ -136,6 +136,12 @@ function model(): OrchestralRenderModel {
     scoreEvents: [],
     revision: "rev-2f2f",
     warnings: [],
+    systemEngravingMeta: {
+      voiceIdByNoteId: {},
+      displayStaffIdByNoteId: {},
+      beamGroupIdByNoteId: {},
+      stemPolicyByNoteId: {},
+    },
   };
 }
 

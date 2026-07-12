@@ -61,6 +61,9 @@ export function buildOrchestralRenderRevision(
     measureZeroScoreLevel,
     routingFingerprint: document.noteRouting.contentFingerprint,
     routingAssignments: document.noteRouting.assignments,
+    voiceRoutingAssignments: document.voiceRouting?.assignments ?? {},
+    crossStaffPlacements: document.crossStaffPlacements?.placements ?? {},
+    crossStaffBeamGroups: document.crossStaffBeams?.groups ?? {},
     tracksFingerprint: computeTracksContentFingerprint(project.tracks),
     integrityFlags: {
       timelineConflictNoteIds: flags.timelineConflictNoteIds,
