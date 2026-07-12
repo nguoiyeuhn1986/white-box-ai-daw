@@ -134,7 +134,7 @@ export function OrchestralScoreRendererHost({
 
   const qaBadge = showDevQaBadge ? (
     <div
-      className={`pointer-events-none absolute right-2 top-2 z-50 rounded border px-2 py-1 font-mono text-[9px] shadow ${
+      className={`pointer-events-none absolute bottom-2 right-2 z-20 max-w-[min(280px,calc(100%-1rem))] rounded border px-2 py-1 font-mono text-[9px] shadow ${
         hostState.mode === "orchestral"
           ? "border-emerald-500/70 bg-emerald-950/90 text-emerald-200"
           : "border-amber-500/70 bg-amber-950/90 text-amber-200"

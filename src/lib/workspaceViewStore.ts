@@ -29,9 +29,7 @@ function readMode(): WorkspaceViewMode {
   }
 }
 
-if (typeof localStorage !== "undefined") {
-  mode = readMode();
-}
+// Do not read localStorage at module load — hydrateWorkspaceViewFromStorage() runs after mount.
 
 function syncCollapsiblePanels(next: WorkspaceViewMode) {
   const layout = WORKSPACE_VIEW_LAYOUTS[next];
@@ -82,8 +80,4 @@ export function setWorkspaceView(next: WorkspaceViewMode): void {
 
 export function getWorkspaceViewLayout(view: WorkspaceViewMode = mode) {
   return WORKSPACE_VIEW_LAYOUTS[view];
-}
-
-if (typeof localStorage !== "undefined") {
-  syncCollapsiblePanels(mode);
 }

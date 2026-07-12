@@ -17,6 +17,7 @@ import {
   getAiChatSnapshot,
   getChatPendingServerSnapshot,
   getChatPendingSnapshot,
+  hydrateAiChatFromStorage,
   subscribeAiChat,
 } from "@/lib/aiComposerChatStore";
 import { useMusicStore } from "@/store/useMusicStore";
@@ -101,6 +102,10 @@ export function AIComposerPanel() {
     getChatPendingSnapshot,
     getChatPendingServerSnapshot
   );
+
+  useEffect(() => {
+    hydrateAiChatFromStorage();
+  }, []);
 
   const settings = useMusicStore((s) => s.aiComposerSettings);
   const isGenerating = useMusicStore((s) => s.isGenerating);

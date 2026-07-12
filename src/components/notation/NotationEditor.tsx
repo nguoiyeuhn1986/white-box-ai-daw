@@ -20,12 +20,14 @@ export function NotationEditor() {
   return (
     <div
       id="notation-editor-root"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden border-b border-[#333]"
+      className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden border-b border-[#333]"
     >
-      <ScoreEditorHeader />
-      <NotationToolbar />
-      {showAiSuggestions && <ScoreHarmonySuggestions />}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="relative z-20 shrink-0">
+        <ScoreEditorHeader />
+        <NotationToolbar />
+        {showAiSuggestions && <ScoreHarmonySuggestions />}
+      </div>
+      <div className="relative z-0 flex min-h-0 flex-1 flex-col overflow-hidden">
         <ScoreEditorRendererBoundary focusScore={focusScore} />
       </div>
     </div>

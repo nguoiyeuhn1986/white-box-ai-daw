@@ -18,6 +18,11 @@ import {
 } from "@/lib/harmonyLanePreviewStore";
 import { runInspectorExplain } from "@/lib/inspectorAiActions";
 import { ACCENT, ACCENT_MUTED } from "@/lib/designTokens";
+import {
+  SCORE_POINTER_LAYER,
+  aiChromeContainerPointerClassName,
+  aiChromeInteractivePointerClassName,
+} from "@/lib/engraving/scorePointerOverlayPolicy";
 import { useAiSuggestionDismiss } from "@/hooks/useAiSuggestionDismiss";
 import { useMusicStore } from "@/store/useMusicStore";
 import type { AiSuggestion, AiSuggestionCategory } from "@/types/aiSuggestions";
@@ -304,10 +309,13 @@ export function ScoreHarmonySuggestions() {
 
   return (
     <section
-      className="shrink-0 border-b border-[#333] bg-[#121212]"
+      className={`shrink-0 border-b border-[#333] bg-[#121212] ${aiChromeContainerPointerClassName()}`}
       aria-label="Score harmony AI suggestions"
+      data-score-pointer-layer={SCORE_POINTER_LAYER.aiChrome}
     >
-      <div className="flex items-center justify-between gap-2 px-3 py-2">
+      <div
+        className={`flex items-center justify-between gap-2 px-3 py-2 ${aiChromeInteractivePointerClassName()}`}
+      >
         <div className="flex items-center gap-2">
           <span
             className="text-[10px] font-bold uppercase tracking-wider"
@@ -327,7 +335,9 @@ export function ScoreHarmonySuggestions() {
       </div>
 
       {!collapsed && (
-        <div className="max-h-[220px] overflow-y-auto px-3 pb-3">
+        <div
+          className={`max-h-[220px] overflow-y-auto overflow-x-hidden px-3 pb-3 ${aiChromeInteractivePointerClassName()}`}
+        >
           {CATEGORY_ORDER.map((category) => {
             const items = grouped.get(category) ?? [];
             if (items.length === 0) return null;

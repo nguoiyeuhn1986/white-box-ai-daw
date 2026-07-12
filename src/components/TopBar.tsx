@@ -36,8 +36,30 @@ export function TopBar() {
   const [exporting, setExporting] = useState<string | null>(null);
   const [sampleLoad, setSampleLoad] = useState<SampleLoadProgress | null>(null);
   const playingRef = useRef(false);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => subscribeSampleLoad(setSampleLoad), []);
+
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (
+        exportMenuRef.current &&
+        !exportMenuRef.current.contains(event.target as Node)
+      ) {
+        setExportOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setExportOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [exportOpen]);
 
   const handleStop = useCallback(() => {
     stopPlayback();
@@ -213,7 +235,7 @@ export function TopBar() {
         <Divider />
 
         {/* Export */}
-        <div className="relative">
+        <div className="relative" ref={exportMenuRef}>
           <button
             type="button"
             disabled={noteCount === 0 || !!exporting}
@@ -224,17 +246,11 @@ export function TopBar() {
           </button>
 
           {exportOpen && (
-            <>
-              <div
-                className="fixed inset-0 z-40"
-                onClick={() => setExportOpen(false)}
-              />
-              <div className="absolute right-0 top-full z-50 mt-1 min-w-[150px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-xl">
-                <ExportItem label="MIDI" onClick={() => handleExport("midi")} />
-                <ExportItem label="MusicXML" onClick={() => handleExport("xml")} />
-                <ExportItem label="Audio WAV" onClick={() => handleExport("wav")} />
-              </div>
-            </>
+            <div className="absolute right-0 top-full z-50 mt-1 min-w-[150px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-xl">
+              <ExportItem label="MIDI" onClick={() => handleExport("midi")} />
+              <ExportItem label="MusicXML" onClick={() => handleExport("xml")} />
+              <ExportItem label="Audio WAV" onClick={() => handleExport("wav")} />
+            </div>
           )}
         </div>
       </header>

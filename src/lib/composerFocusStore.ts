@@ -161,12 +161,16 @@ function exitFocus() {
   emit();
 }
 
-if (typeof localStorage !== "undefined" && readActive()) {
+export function hydrateComposerFocusFromStorage(): void {
+  if (typeof localStorage === "undefined") return;
+  if (!readActive()) return;
+  if (active) return;
   active = true;
   snapshot = readPersistedSnapshot();
   applyFocusPanels();
   applyFocusWorkspaceLayout();
   setWorkspaceView("compose");
+  emit();
 }
 
 export function getComposerFocusSnapshot(): boolean {

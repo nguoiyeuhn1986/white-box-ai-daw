@@ -26,9 +26,7 @@ function readLayout(): PanelLayoutState {
   return loadPanelLayout();
 }
 
-if (typeof localStorage !== "undefined") {
-  layout = readLayout();
-}
+// Do not read localStorage at module load — hydratePanelLayoutFromStorage() runs after mount.
 
 export function getPanelLayoutSnapshot(): PanelLayoutState {
   return layout;

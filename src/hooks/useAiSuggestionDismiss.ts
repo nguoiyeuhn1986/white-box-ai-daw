@@ -1,10 +1,11 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import {
   dismissAiSuggestion,
   getAiSuggestionDismissServerSnapshot,
   getAiSuggestionDismissSnapshot,
+  hydrateAiSuggestionDismissFromStorage,
   subscribeAiSuggestionDismiss,
 } from "@/lib/aiSuggestionDismissStore";
 
@@ -14,6 +15,10 @@ export function useAiSuggestionDismiss() {
     getAiSuggestionDismissSnapshot,
     getAiSuggestionDismissServerSnapshot
   );
+
+  useEffect(() => {
+    hydrateAiSuggestionDismissFromStorage();
+  }, []);
 
   return {
     history,

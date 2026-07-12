@@ -32,12 +32,22 @@ function persist() {
   }
 }
 
-if (typeof localStorage !== "undefined") {
-  messages = readMessages();
-}
+// Do not read localStorage at module load — hydrate after mount.
 
 export function getAiChatSnapshot(): AiChatMessage[] {
   return messages;
+}
+
+export function hydrateAiChatFromStorage(): void {
+  const next = readMessages();
+  if (
+    next.length === messages.length &&
+    next.every((msg, i) => msg.id === messages[i]?.id)
+  ) {
+    return;
+  }
+  messages = next;
+  emit();
 }
 
 export function getChatPendingSnapshot(): boolean {

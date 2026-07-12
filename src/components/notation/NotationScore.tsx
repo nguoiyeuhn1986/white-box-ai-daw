@@ -695,7 +695,8 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
             )}
             <div
               ref={overlayRef}
-              className={`absolute left-0 top-0 ${
+              data-score-pointer-layer="hit-target"
+              className={`absolute left-0 top-0 z-[8] ${
                 scoreEditMode === "noteInput" && effectiveStaffHover
                   ? "cursor-none"
                   : scoreEditMode === "select" || notationTool === "eraser"

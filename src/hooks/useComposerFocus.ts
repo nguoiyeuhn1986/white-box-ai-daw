@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { COMPOSER_FOCUS_LAYOUT } from "@/types/composerFocus";
 import {
   getComposerFocusServerSnapshot,
   getComposerFocusSnapshot,
   getComposerFocusSuggestionsExpanded,
+  hydrateComposerFocusFromStorage,
   setComposerFocus,
   setComposerFocusSuggestionsExpanded,
   subscribeComposerFocus,
@@ -16,6 +17,10 @@ import { getWorkspaceViewLayout } from "@/lib/workspaceViewStore";
 import { useWorkspaceView } from "@/hooks/useWorkspaceView";
 
 export function useComposerFocus() {
+  useEffect(() => {
+    hydrateComposerFocusFromStorage();
+  }, []);
+
   const active = useSyncExternalStore(
     subscribeComposerFocus,
     getComposerFocusSnapshot,

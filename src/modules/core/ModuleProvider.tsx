@@ -7,6 +7,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
 import type { KeyboardShortcut, ModuleProviderValue } from "./types";
@@ -21,9 +22,16 @@ const ShortcutContext = createContext<{
 } | null>(null);
 
 export function ModuleProvider({ children }: { children: ReactNode }) {
-  const reducedMotion = useMemo(() => {
-    if (typeof window === "undefined") return false;
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Defer matchMedia to an effect so SSR + first client paint stay identical
+  // (avoids Next.js hydration overlay covering the Score Editor).
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReducedMotion(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
   }, []);
 
   const shortcutsRef = useRef<Map<string, KeyboardShortcut>>(new Map());

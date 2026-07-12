@@ -27,10 +27,7 @@ function emit(): void {
   for (const listener of listeners) listener();
 }
 
-if (typeof localStorage !== "undefined") {
-  layout = loadWorkspaceLayout();
-  cachedSnapshot = structuredClone(layout);
-}
+// Do not read localStorage at module load — hydrateWorkspaceLayout() runs after mount.
 
 export function getWorkspaceLayoutSnapshot(): WorkspaceLayoutState {
   return cachedSnapshot;

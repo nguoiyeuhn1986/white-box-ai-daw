@@ -34,12 +34,22 @@ function persist(): void {
   }
 }
 
-if (typeof localStorage !== "undefined") {
-  dismissed = readFromStorage();
-}
+// Do not read localStorage at module load — hydrate after mount.
 
 export function getAiSuggestionDismissSnapshot(): AiSuggestionDismissEntry[] {
   return dismissed;
+}
+
+export function hydrateAiSuggestionDismissFromStorage(): void {
+  const next = readFromStorage();
+  if (
+    next.length === dismissed.length &&
+    next.every((entry, i) => entry.id === dismissed[i]?.id)
+  ) {
+    return;
+  }
+  dismissed = next;
+  emit();
 }
 
 export function getAiSuggestionDismissServerSnapshot(): AiSuggestionDismissEntry[] {

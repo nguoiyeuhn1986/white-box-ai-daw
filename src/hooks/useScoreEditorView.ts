@@ -1,9 +1,10 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import {
   getScoreEditorViewServerSnapshot,
   getScoreEditorViewSnapshot,
+  hydrateScoreEditorViewFromStorage,
   setAiSuggestionsVisible,
   setFocusInspectorVisible,
   setHarmonyAnalysisMode,
@@ -21,6 +22,10 @@ import {
 import type { HarmonyDisplayMode } from "@/types/harmonyTimeline";
 
 export function useScoreEditorView() {
+  useEffect(() => {
+    hydrateScoreEditorViewFromStorage();
+  }, []);
+
   const view = useSyncExternalStore(
     subscribeScoreEditorView,
     getScoreEditorViewSnapshot,

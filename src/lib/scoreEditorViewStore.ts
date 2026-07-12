@@ -72,12 +72,22 @@ function persistState(): void {
   }
 }
 
-let state: ScoreEditorViewState = readPersistedState();
+let state: ScoreEditorViewState = { ...DEFAULT_STATE };
+let hydratedFromStorage = false;
 
 const listeners = new Set<() => void>();
 
 function emit() {
   listeners.forEach((l) => l());
+}
+
+/** Apply localStorage after mount so SSR/hydration snapshots stay DEFAULT. */
+export function hydrateScoreEditorViewFromStorage(): void {
+  if (hydratedFromStorage) return;
+  hydratedFromStorage = true;
+  const next = readPersistedState();
+  state = next;
+  emit();
 }
 
 export function getScoreEditorViewSnapshot(): ScoreEditorViewState {
@@ -95,6 +105,7 @@ export function subscribeScoreEditorView(listener: () => void): () => void {
 
 export function resetScoreEditorViewForTests(): void {
   state = { ...DEFAULT_STATE };
+  hydratedFromStorage = false;
   emit();
 }
 
