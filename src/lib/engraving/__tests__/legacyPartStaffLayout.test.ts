@@ -3,6 +3,9 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import { getOrchestralFixture } from "@/lib/engraving/fixtures/orchestralRendererFixtures";
 import { resolveLegacyPartStaffLayout } from "@/lib/notation/legacyPartStaffLayout";
+import { layoutScoreVoicesForPart } from "@/lib/notationUtils";
+import { createNote, emptyTracks } from "@/types/music";
+import { useMusicStore } from "@/store/useMusicStore";
 
 describe("resolveLegacyPartStaffLayout", () => {
   it("uses a single treble staff for violins", () => {
@@ -31,6 +34,55 @@ describe("resolveLegacyPartStaffLayout", () => {
     expect(layout.showBrace).toBe(true);
   });
 
+  it("uses a single percussion-clef staff for timpani", () => {
+    const layout = resolveLegacyPartStaffLayout({ activeInstrument: "timpani" });
+    expect(layout.staves).toHaveLength(1);
+    expect(layout.staves[0]?.clef).toBe("percussion");
+    expect(layout.showBrace).toBe(false);
+  });
+
+  it("preserves a tenor template clef", () => {
+    const { orchestralDocument } = getOrchestralFixture("string-orchestra");
+    const document = structuredClone(orchestralDocument);
+    const cello = document.instruments.find((instrument) => instrument.legacyTrackId === "cello");
+    expect(cello).toBeDefined();
+    if (!cello) return;
+    cello.staffTemplates = [{ staffIndex: 0, defaultClef: "tenor", role: "main" }];
+
+    expect(
+      resolveLegacyPartStaffLayout({ activeInstrument: "cello", orchestralDocument: document })
+        .staves[0]?.clef
+    ).toBe("tenor");
+  });
+
+  it("routes unassigned low piano notes to the lower staff", () => {
+    const layout = resolveLegacyPartStaffLayout({ activeInstrument: "piano" });
+    const notes = [
+      createNote({
+        pitch: "C3", duration: 1, velocity: 80, time: 0, instrument: "piano", track: "strings",
+      }),
+      createNote({
+        pitch: "C5", duration: 1, velocity: 80, time: 0, instrument: "piano", track: "strings",
+      }),
+    ];
+    const score = layoutScoreVoicesForPart(notes, 4, layout, 1);
+    expect(score.byStaff[0]?.[0]?.map((note) => note.pitch)).toEqual(["C5"]);
+    expect(score.byStaff[1]?.[0]?.map((note) => note.pitch)).toEqual(["C3"]);
+  });
+
+  it("pins single-staff parts to their template clef", () => {
+    const layout = resolveLegacyPartStaffLayout({ activeInstrument: "violin1" });
+    const score = layoutScoreVoicesForPart(
+      [createNote({
+        pitch: "C2", duration: 1, velocity: 80, time: 0, instrument: "violin1", track: "strings",
+      })],
+      4,
+      layout,
+      1
+    );
+    expect(score.byStaff[0]?.[0]?.[0]?.staffClef).toBe("treble");
+  });
+
   it("honors the string-orchestra document template for violin I", () => {
     const { orchestralDocument } = getOrchestralFixture("string-orchestra");
     const layout = resolveLegacyPartStaffLayout({
@@ -50,6 +102,34 @@ describe("resolveLegacyPartStaffLayout", () => {
     expect(source).toContain("resolveLegacyPartStaffLayout");
     expect(source).toContain("partStaffLayout.showBrace");
     expect(source).toContain("layoutScoreVoicesForPart");
+    expect(source).toContain("key={activeInstrument}");
+    expect(source).toContain("staffHitFromPartLayout");
     expect(source).not.toContain("const bass = new Stave");
+  });
+
+  it("keeps an entered viola note's instrument and clef through undo and redo", () => {
+    const store = useMusicStore;
+    const before = store.getState();
+    store.setState({
+      tracks: emptyTracks(),
+      activeTrack: "strings",
+      activeInstrument: "viola",
+      scoreEditMode: "noteInput",
+      notationTool: "pen",
+      historyPast: [],
+      historyFuture: [],
+    });
+
+    store.getState().addNotationAt(0, "C4");
+    let note = store.getState().tracks.strings[0];
+    expect(note).toMatchObject({ instrument: "viola", staffClef: "alto" });
+
+    store.getState().undoNotation();
+    expect(store.getState().tracks.strings).toHaveLength(0);
+    store.getState().redoNotation();
+    note = store.getState().tracks.strings[0];
+    expect(note).toMatchObject({ instrument: "viola", staffClef: "alto" });
+
+    store.setState(before);
   });
 });

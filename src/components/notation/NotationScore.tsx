@@ -18,9 +18,9 @@ import {
   measureIndexFromX,
   measureXContent,
   beatFromMeasureX,
-  noteStaffClef,
   notesInMeasure,
   parseTimeSignature,
+  pitchFromStaffLine,
   SCORE_PADDING_LEFT,
   specToStaveNote,
   staffHitFromPartLayout,
@@ -35,6 +35,7 @@ import { parsePitch } from "@/lib/pitchUtils";
 import {
   pinNoteClefForPartLayout,
   resolveLegacyPartStaffLayout,
+  resolveStaffClefForPartNote,
 } from "@/lib/notation/legacyPartStaffLayout";
 import { vexKeyFromStore } from "@/lib/keyOptions";
 import {
@@ -248,9 +249,26 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     });
   }, [editorFocusNonce, activeMeasure, measureWidths, notationZoom]);
 
+  useEffect(() => {
+    const primaryStaff = partStaffLayout.staves[0];
+    if (!primaryStaff) return;
+    const timer = window.setTimeout(() => {
+      setStaffHover(null);
+      setInputCaret({
+        measure: 0,
+        beatInMeasure: 0,
+        clef: primaryStaff.clef,
+        pitch: pitchFromStaffLine(2, primaryStaff.clef),
+        voice: 1,
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [activeInstrument, partStaffLayout, setInputCaret]);
+
   const renderScore = useCallback(() => {
     if (!containerRef.current) return;
     containerRef.current.innerHTML = "";
+    containerRef.current.dataset.instrument = activeInstrument;
 
     const height = scoreContentHeight;
     const renderer = new Renderer(containerRef.current, Renderer.Backends.SVG);
@@ -277,8 +295,12 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         const stave = new Stave(x, slot.y, staveWidth);
         if (m === 0) {
           stave.addClef(slot.clef);
-        } else if (clefChanges.some((event) => event.clef === slot.clef)) {
-          stave.addClef(slot.clef);
+        } else {
+          const clefChange = clefChanges.find((event) => {
+            if (!partStaffLayout.isPaired) return true;
+            return slot.role === "lower" ? event.clef === "bass" : event.clef !== "bass";
+          });
+          if (clefChange) stave.addClef(clefChange.clef);
         }
         if (m === 0 || keyChanges.length > 0) {
           stave.addKeySignature(vexKeyFromStore(effectiveKey.key));
@@ -345,7 +367,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     measureBeats,
     globalSettings.key,
     scoreEvents,
-    notationZoom,
+    activeInstrument,
   ]);
 
   useEffect(() => {
@@ -368,7 +390,10 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     const candidates = notesInMeasure(partNotes, hit.measure, measureBeats).filter(
       (note) =>
         note.velocity !== 0 &&
-        pinNoteClefForPartLayout(noteStaffClef(note), partStaffLayout) === hit.clef
+        resolveStaffClefForPartNote(note, partStaffLayout) === hit.clef &&
+        (hit.staffIndex === undefined ||
+          partStaffLayout.staves.find((staff) => staff.clef === hit.clef)?.staffIndex ===
+            hit.staffIndex)
     );
     if (candidates.length === 0) return undefined;
     return candidates.reduce((closest, note) =>
@@ -518,7 +543,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
             className="relative"
             style={{ width: totalWidth, height: scoreContentHeight }}
           >
-            <div ref={containerRef} />
+            <div key={activeInstrument} ref={containerRef} />
             {scoreEventOverlays.length > 0 && (
               <svg
                 className="pointer-events-none absolute left-0 top-0 z-[4]"
@@ -673,7 +698,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
                   .filter((n) => selectedNoteIds.includes(n.id) && n.velocity > 0)
                   .map((n) => {
                     const measure = Math.floor(n.time / measureBeats);
-                    const clef = pinNoteClefForPartLayout(noteStaffClef(n), partStaffLayout);
+                    const clef = resolveStaffClefForPartNote(n, partStaffLayout);
                     const staveY =
                       partStaffLayout.staves.find((staff) => staff.clef === clef)?.y ??
                       partStaffLayout.staves[0]?.y;

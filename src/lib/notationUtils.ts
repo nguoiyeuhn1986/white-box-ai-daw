@@ -1,9 +1,12 @@
 import { parsePitch, midiToPitch } from "@/lib/pitchUtils";
-import type { LegacyPartStaffLayout } from "@/lib/notation/legacyPartStaffLayout";
-import type { Note, NotationDuration, Tracks } from "@/types/music";
+import {
+  resolveStaffClefForPartNote,
+  type LegacyPartStaffLayout,
+} from "@/lib/notation/legacyPartStaffLayout";
+import type { Note, NotationDuration, NotationStaffClef as NoteStaffClef, Tracks } from "@/types/music";
 
 export const STAVE_WIDTH = 170;
-export type NotationStaffClef = "treble" | "bass" | "alto";
+export type NotationStaffClef = NoteStaffClef;
 /** Khoảng tối thiểu giữa các đầu nốt khi format (tránh chồng ngang) */
 export const MIN_NOTE_HEAD_PX = 12;
 export const STAVE_MARGIN_PX = 36;
@@ -449,10 +452,10 @@ export function layoutScoreVoicesForPart(
 
   if (partLayout.isPaired) {
     const treble = pitched
-      .filter(({ note }) => noteStaffClef(note) !== "bass")
+      .filter(({ note }) => resolveStaffClefForPartNote(note, partLayout) === "treble")
       .map(({ note }) => note);
     const bass = pitched
-      .filter(({ note }) => noteStaffClef(note) === "bass")
+      .filter(({ note }) => resolveStaffClefForPartNote(note, partLayout) === "bass")
       .map(({ note }) => note);
     placeSequentially(treble, 0, "treble");
     placeSequentially(bass, 1, "bass");
@@ -762,6 +765,8 @@ export const STAFF_HEIGHT = 40;
 
 export type StaffHit = {
   clef: NotationStaffClef;
+  /** Staff definition index from the resolved Current Part topology. */
+  staffIndex?: number;
   pitch: string;
   snapY: number;
   measure: number;
@@ -875,9 +880,25 @@ const ALTO_STAFF_PITCH: Record<number, string> = {
   7: "G2",
 };
 
+/** Tenor clef: the fourth line is C4. */
+const TENOR_STAFF_PITCH: Record<number, string> = {
+  [-2]: "B4", [-1.5]: "A4", [-1]: "G4", [-0.5]: "F4", 0: "E4", 0.5: "D4",
+  1: "C4", 1.5: "B3", 2: "A3", 2.5: "G3", 3: "F3", 3.5: "E3", 4: "D3",
+  4.5: "C3", 5: "B2", 5.5: "A2", 6: "G2", 6.5: "F2", 7: "E2",
+};
+
+/** Percussion input uses a neutral, readable middle-register staff mapping. */
+const PERCUSSION_STAFF_PITCH: Record<number, string> = {
+  [-2]: "E5", [-1.5]: "D5", [-1]: "C5", [-0.5]: "B4", 0: "A4", 0.5: "G4",
+  1: "F4", 1.5: "E4", 2: "D4", 2.5: "C4", 3: "B3", 3.5: "A3", 4: "G3",
+  4.5: "F3", 5: "E3", 5.5: "D3", 6: "C3", 6.5: "B2", 7: "A2",
+};
+
 function staffPitchMap(clef: NotationStaffClef): Record<number, string> {
   if (clef === "bass") return BASS_STAFF_PITCH;
   if (clef === "alto") return ALTO_STAFF_PITCH;
+  if (clef === "tenor") return TENOR_STAFF_PITCH;
+  if (clef === "percussion") return PERCUSSION_STAFF_PITCH;
   return TREBLE_STAFF_PITCH;
 }
 
@@ -1009,6 +1030,7 @@ export function staffHitFromPartLayout(
   );
   return {
     clef: staff.clef,
+    staffIndex: staff.staffIndex,
     pitch: pitchFromStaffLine(staffLine, staff.clef),
     snapY,
     measure,

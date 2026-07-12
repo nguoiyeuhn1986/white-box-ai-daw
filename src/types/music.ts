@@ -4,6 +4,7 @@ export type NotationTool = "pen" | "rest" | "select" | "eraser";
 export type NotationDuration = "w" | "h" | "q" | "8" | "16" | "32";
 export type NotationAccidental = "#" | "b" | "n" | null;
 export type TupletMode = "normal" | "triplet" | "duplet" | "quintuplet";
+export type NotationStaffClef = "treble" | "bass" | "alto" | "tenor" | "percussion";
 
 export type WorkflowStep =
   | "INSPIRATION"
@@ -26,7 +27,7 @@ export interface Note {
   instrument: string;
   track?: TrackFamily;
   /** Khuông ghi nhạc khi đặt bằng bút viết */
-  staffClef?: "treble" | "bass" | "alto";
+  staffClef?: NotationStaffClef;
   /** Trường độ ghi nhạc (đen, móc, …) */
   writtenDuration?: NotationDuration;
   dotted?: boolean;

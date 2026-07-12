@@ -60,6 +60,9 @@ function staffLineForPitch(
   pitch: string,
   clef: ScoreInputCaret["clef"]
 ): number {
+  if (clef === "tenor" || clef === "percussion") {
+    return (staffYFromPitch(pitch, clef) - 90 - 40) / 10;
+  }
   const map =
     clef === "treble"
       ? TREBLE_STAFF_LINES

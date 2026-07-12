@@ -18,7 +18,11 @@ import {
   parseTimeSignature,
   quantizeBeat,
 } from "@/lib/notationUtils";
-import { resolveLegacyPartStaffLayout } from "@/lib/notation/legacyPartStaffLayout";
+import {
+  resolveLegacyPartStaffLayout,
+  resolveStaffClefForPartNote,
+} from "@/lib/notation/legacyPartStaffLayout";
+import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
 import {
   applyAddScoreEventCommand,
   applyDeleteScoreEventCommand,
@@ -65,6 +69,7 @@ import {
   type Note,
   type NotationAccidental,
   type NotationDuration,
+  type NotationStaffClef,
   type NotationTool,
   type TrackFamily,
   type Tracks,
@@ -165,7 +170,7 @@ import {
 } from "@/lib/aiPipeline";
 import type { AiPipelineStage } from "@/types/aiPipeline";
 import { notifyGenerateComplete } from "@/lib/notifyGenerateComplete";
-import type { OrchestralScoreDocument } from "@/types/orchestralScore";
+import { asNoteId, type OrchestralScoreDocument } from "@/types/orchestralScore";
 import type {
   DerivedScorePosition,
   IntegrityFlags,
@@ -403,10 +408,10 @@ export interface MusicStore {
     measure: number,
     pitch: string,
     isRest?: boolean,
-    staffClef?: "treble" | "bass" | "alto",
+    staffClef?: NotationStaffClef,
     preferredBeatInMeasure?: number
   ) => void;
-  addPianoInputNote: (pitch: string, staffClef: "treble" | "bass" | "alto") => void;
+  addPianoInputNote: (pitch: string, staffClef: NotationStaffClef) => void;
   repairActiveTrackNotation: () => void;
 }
 
@@ -457,6 +462,28 @@ function syncOrchestralDerivedScoreEvents(
     orchestralDocument,
     scoreEvents,
   }).orchestralDocument;
+}
+
+function assignNoteToPartStaff(
+  document: OrchestralScoreDocument | null,
+  noteId: string,
+  instrument: string,
+  staffIndex: number
+): OrchestralScoreDocument | null {
+  if (!document) return document;
+  const staffId = findStaffForLegacyInstrument(document, instrument, staffIndex);
+  if (!staffId) return document;
+  const typedNoteId = asNoteId(noteId);
+  return {
+    ...document,
+    noteRouting: {
+      ...document.noteRouting,
+      assignments: {
+        ...document.noteRouting.assignments,
+        [noteId]: { noteId: typedNoteId, staffId, origin: "explicit" },
+      },
+    },
+  };
 }
 
 export const useMusicStore = create<MusicStore>((set, get) => ({
@@ -1592,23 +1619,29 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       snappedBeat = quantizeBeat(snappedBeat, notationSnapGrid);
     }
 
+    const partLayout = resolveLegacyPartStaffLayout({
+      activeInstrument,
+      orchestralDocument,
+    });
+    const finalStaffClef =
+      staffClef ??
+      resolveStaffClefForPartNote(
+        { pitch, velocity: isRest ? 0 : 1, staffClef: undefined },
+        partLayout
+      );
     const slot = findSlotForNote(
       tracks[activeTrack],
       measure,
       duration,
       measureBeats,
       32,
-      isRest ? undefined : staffClef,
+      finalStaffClef,
       snappedBeat,
       false,
-      isRest ? undefined : notationDuration,
+      notationDuration,
       notationDotted
     );
     if (!slot) return;
-    const partLayout = resolveLegacyPartStaffLayout({
-      activeInstrument,
-      orchestralDocument,
-    });
 
     const time = slot.time;
     let finalPitch = pitch;
@@ -1616,13 +1649,13 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       finalPitch = applyAccidental(pitch, notationAccidental);
     }
 
-    if (!isRest && tieEnabled && staffClef) {
+    if (!isRest && tieEnabled) {
       const inMeasure = notesInMeasure(tracks[activeTrack], slot.measure, measureBeats);
       const prev = [...inMeasure]
         .filter(
           (n) =>
             n.velocity > 0 &&
-            noteStaffClef(n) === staffClef &&
+            noteStaffClef(n) === finalStaffClef &&
             n.time < time + 0.001
         )
         .sort((a, b) => b.time - a.time)[0];
@@ -1635,22 +1668,23 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     }
 
     const velocity = isRest ? 0 : dynamicToVelocity(dynamicMarking);
+    const newNote = createNote({
+      pitch: finalPitch,
+      duration,
+      velocity,
+      time,
+      instrument: activeInstrument,
+      track: activeTrack,
+      staffClef: finalStaffClef,
+      writtenDuration: notationDuration,
+      dotted: notationDotted,
+      dynamic: dynamicMarking ?? undefined,
+    });
 
     set((state) => {
       const withNewNote = [
         ...state.tracks[activeTrack],
-        createNote({
-          pitch: finalPitch,
-          duration,
-          velocity,
-          time,
-          instrument: isRest ? "piano" : activeInstrument,
-          track: activeTrack,
-          staffClef: isRest ? undefined : staffClef,
-          writtenDuration: notationDuration,
-          dotted: notationDotted,
-          dynamic: dynamicMarking ?? undefined,
-        }),
+        newNote,
       ];
       const activePartNotes = withNewNote.filter(
         (note) => note.instrument === activeInstrument
@@ -1663,7 +1697,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       const clefNotes = isRest
         ? []
         : repaired.filter(
-            (n) => n.velocity > 0 && noteStaffClef(n) === staffClef
+            (n) => n.velocity > 0 && noteStaffClef(n) === finalStaffClef
           );
       const lastClefNote = clefNotes[clefNotes.length - 1];
 
@@ -1675,6 +1709,14 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         activeMeasure: lastClefNote
           ? Math.floor(lastClefNote.time / measureBeats)
           : slot.measure,
+        orchestralDocument: isRest
+          ? state.orchestralDocument
+          : assignNoteToPartStaff(
+              state.orchestralDocument,
+              newNote.id,
+              activeInstrument,
+              partLayout.isPaired && finalStaffClef === "bass" ? 1 : 0
+            ),
       };
     });
     get().runValidation();
@@ -1688,7 +1730,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
             ...after.inputCaret,
             measure: slot.measure,
             beatInMeasure: slot.time - slot.measure * measureBeats,
-            clef: staffClef ?? after.inputCaret.clef,
+            clef: finalStaffClef,
             pitch: isRest ? after.inputCaret.pitch : finalPitch,
           },
           after.notationDuration,
@@ -1741,22 +1783,29 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         activeInstrument,
         orchestralDocument,
       });
+      const finalStaffClef =
+        staffClef ??
+        resolveStaffClefForPartNote(
+          { pitch, velocity: 1, staffClef: undefined },
+          partLayout
+        );
 
       const velocity = dynamicToVelocity(dynamicMarking);
+      const newNote = createNote({
+        pitch,
+        duration,
+        velocity,
+        time: slot.time,
+        instrument: activeInstrument,
+        track: activeTrack,
+        staffClef: finalStaffClef,
+        writtenDuration: notationDuration,
+        dotted: notationDotted,
+        dynamic: dynamicMarking ?? undefined,
+      });
       const withNewNote = [
         ...trackNotes,
-        createNote({
-          pitch,
-          duration,
-          velocity,
-          time: slot.time,
-          instrument: activeInstrument,
-          track: activeTrack,
-          staffClef,
-          writtenDuration: notationDuration,
-          dotted: notationDotted,
-          dynamic: dynamicMarking ?? undefined,
-        }),
+        newNote,
       ];
       const activePartNotes = withNewNote.filter(
         (note) => note.instrument === activeInstrument
@@ -1767,7 +1816,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       const repairedById = new Map(repairedPart.map((note) => [note.id, note]));
       const repaired = withNewNote.map((note) => repairedById.get(note.id) ?? note);
       const clefNotes = repaired.filter(
-        (n) => n.velocity > 0 && noteStaffClef(n) === staffClef
+        (n) => n.velocity > 0 && noteStaffClef(n) === finalStaffClef
       );
       const lastClefNote = clefNotes[clefNotes.length - 1];
 
@@ -1779,6 +1828,12 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         activeMeasure: lastClefNote
           ? Math.floor(lastClefNote.time / measureBeats)
           : slot.measure,
+        orchestralDocument: assignNoteToPartStaff(
+          state.orchestralDocument,
+          newNote.id,
+          activeInstrument,
+          partLayout.isPaired && finalStaffClef === "bass" ? 1 : 0
+        ),
       };
     });
     get().runValidation();

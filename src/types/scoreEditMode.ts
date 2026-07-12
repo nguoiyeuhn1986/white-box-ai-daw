@@ -6,12 +6,13 @@ export type ScoreEditMode =
   | "chordInput";
 
 export type ScoreVoice = 1 | 2 | 3 | 4;
+export type ScoreInputClef = "treble" | "bass" | "alto" | "tenor" | "percussion";
 
 /** Rhythmic insertion caret for Note Input Mode. */
 export interface ScoreInputCaret {
   measure: number;
   beatInMeasure: number;
-  clef: "treble" | "bass" | "alto";
+  clef: ScoreInputClef;
   pitch: string;
   voice: ScoreVoice;
 }

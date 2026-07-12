@@ -5,9 +5,14 @@ import {
   grandStaffPair,
   singleStaff,
 } from "@/lib/orchestralScore/templates/instrumentStaffTemplates";
+import { pianoSplitStaffIndex } from "@/lib/orchestralScore/routing/noteStaffRouting";
+import type { Note } from "@/types/music";
 
 /** Clefs the legacy Current Part editor can draw / edit. */
-export type LegacyPartClef = Extract<ClefType, "treble" | "bass" | "alto">;
+export type LegacyPartClef = Extract<
+  ClefType,
+  "treble" | "bass" | "alto" | "tenor" | "percussion"
+>;
 
 export type LegacyPartStaffSlot = {
   staffIndex: number;
@@ -49,7 +54,7 @@ const FALLBACK_TEMPLATES: Record<
   trumpet: singleStaff("treble"),
   trombone: singleStaff("bass"),
   tuba: singleStaff("bass"),
-  timpani: singleStaff("bass", "percussion"),
+  timpani: singleStaff("percussion"),
   piano: grandStaffPair(),
   harp: grandStaffPair(),
   celesta: grandStaffPair(),
@@ -57,9 +62,7 @@ const FALLBACK_TEMPLATES: Record<
 };
 
 function asLegacyPartClef(clef: ClefType): LegacyPartClef {
-  if (clef === "alto") return "alto";
-  if (clef === "bass" || clef === "percussion") return "bass";
-  return "treble";
+  return clef;
 }
 
 function slotsFromTemplates(
@@ -132,14 +135,31 @@ export function resolveLegacyPartStaffLayout(input: {
   return slotsFromTemplates(instrumentId, instrumentId, fallback);
 }
 
-/** Pin a note onto the part's staff clef (no pitch-based grand-staff split). */
+/**
+ * Resolve the display staff from the Current Part topology.
+ * Explicit grand-staff clefs take precedence; legacy notes without one use the
+ * same pitch split as orchestral note-routing.
+ */
+export function resolveStaffClefForPartNote(
+  note: Pick<Note, "pitch" | "velocity" | "staffClef">,
+  layout: LegacyPartStaffLayout
+): LegacyPartClef {
+  const primary = layout.staves[0]?.clef ?? "treble";
+  if (!layout.isPaired) return primary;
+
+  if (note.staffClef === "treble" || note.staffClef === "bass") {
+    return note.staffClef;
+  }
+  return layout.staves[pianoSplitStaffIndex(note as Note)]?.clef ?? primary;
+}
+
+/** Pin a note onto the part's resolved staff clef. */
 export function pinNoteClefForPartLayout(
   noteClef: string | undefined,
   layout: LegacyPartStaffLayout
 ): LegacyPartClef {
-  if (layout.isPaired) {
-    if (noteClef === "bass") return "bass";
-    return "treble";
-  }
-  return layout.staves[0]?.clef ?? "treble";
+  return resolveStaffClefForPartNote(
+    { pitch: "C4", velocity: 1, staffClef: noteClef as Note["staffClef"] },
+    layout
+  );
 }
