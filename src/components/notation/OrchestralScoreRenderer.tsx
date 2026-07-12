@@ -373,16 +373,79 @@ export function OrchestralScoreRenderer({
   const refreshScrollMetrics = useCallback(() => {
     const node = viewportRef.current;
     if (!node) return;
-    setScrollMetrics({
-      scrollTop: node.scrollTop,
-      scrollLeft: node.scrollLeft,
-      scrollWidth: node.scrollWidth,
-      scrollHeight: node.scrollHeight,
-      clientWidth: node.clientWidth,
-      clientHeight: node.clientHeight,
+    setScrollMetrics((prev) => {
+      const next = {
+        scrollTop: node.scrollTop,
+        scrollLeft: node.scrollLeft,
+        scrollWidth: node.scrollWidth,
+        scrollHeight: node.scrollHeight,
+        clientWidth: node.clientWidth,
+        clientHeight: node.clientHeight,
+      };
+      if (
+        prev.scrollTop === next.scrollTop &&
+        prev.scrollLeft === next.scrollLeft &&
+        prev.scrollWidth === next.scrollWidth &&
+        prev.scrollHeight === next.scrollHeight &&
+        prev.clientWidth === next.clientWidth &&
+        prev.clientHeight === next.clientHeight
+      ) {
+        return prev;
+      }
+      return next;
     });
   }, []);
 
+  const clearContinuousFailed = useCallback(() => {
+    setContinuousFailed((prev) => (prev ? false : prev));
+  }, []);
+
+  const handleContinuousDiagnostic = useCallback(
+    (diagnostic: import("@/lib/engraving/vexflow/vexflowDiagnostics").OrchestralRenderDiagnostic) => {
+      logOrchestralDiagnostic({
+        ...diagnostic,
+        requestedViewMode: "continuous",
+        resolvedViewMode: "continuous",
+        renderRevision: model.revision,
+      });
+      setContinuousFailed(true);
+      if (diagnostic.code !== "CONTINUOUS_RENDER_ERROR") {
+        onRenderFailure?.(diagnostic);
+      }
+    },
+    [model.revision, onRenderFailure]
+  );
+
+  const handlePageDiagnostic = useCallback(
+    (diagnostic: import("@/lib/engraving/vexflow/vexflowDiagnostics").OrchestralRenderDiagnostic) => {
+      logOrchestralDiagnostic({
+        ...diagnostic,
+        eligibilityReason: diagnostic.eligibilityReason ?? diagnostic.code,
+        category: diagnostic.category,
+        requestedViewMode: viewState.requestedMode,
+        resolvedViewMode: "page",
+        pageIndex: safePage,
+        pageCount,
+        renderRevision: model.revision,
+      });
+      onRenderFailure?.(diagnostic);
+    },
+    [
+      model.revision,
+      onRenderFailure,
+      pageCount,
+      safePage,
+      viewState.requestedMode,
+    ]
+  );
+
+  const handlePageHeightChange = useCallback(
+    (height: number) => {
+      setPageContentHeight((prev) => (prev === height ? prev : height));
+      requestAnimationFrame(refreshScrollMetrics);
+    },
+    [refreshScrollMetrics]
+  );
   useEffect(() => {
     onViewStateChange?.({
       resolvedMode,
@@ -879,24 +942,8 @@ export function OrchestralScoreRenderer({
                 systemCache={sharedSystemCacheRef.current}
                 performanceTracker={performanceTrackerRef.current}
                 onPerformanceSample={onPerformanceSample}
-                onPageHeightChange={(height) => {
-                  setPageContentHeight(height);
-                  requestAnimationFrame(refreshScrollMetrics);
-                }}
-                onDiagnostic={(diagnostic) => {
-                  logOrchestralDiagnostic({
-                    ...diagnostic,
-                    eligibilityReason:
-                      diagnostic.eligibilityReason ?? diagnostic.code,
-                    category: diagnostic.category,
-                    requestedViewMode: viewState.requestedMode,
-                    resolvedViewMode: "page",
-                    pageIndex: safePage,
-                    pageCount,
-                    renderRevision: model.revision,
-                  });
-                  onRenderFailure?.(diagnostic);
-                }}
+                onPageHeightChange={handlePageHeightChange}
+                onDiagnostic={handlePageDiagnostic}
               />
             ) : (
               <VirtualizedContinuousScoreSurface
@@ -916,19 +963,8 @@ export function OrchestralScoreRenderer({
                 onPerformanceSample={onPerformanceSample}
                 onVisibleSystemChange={setSystemIndex}
                 onScrollMetrics={refreshScrollMetrics}
-                onDiagnostic={(diagnostic) => {
-                  logOrchestralDiagnostic({
-                    ...diagnostic,
-                    requestedViewMode: "continuous",
-                    resolvedViewMode: "continuous",
-                    renderRevision: model.revision,
-                  });
-                  setContinuousFailed(true);
-                  if (diagnostic.code !== "CONTINUOUS_RENDER_ERROR") {
-                    onRenderFailure?.(diagnostic);
-                  }
-                }}
-                onPaintComplete={() => setContinuousFailed(false)}
+                onDiagnostic={handleContinuousDiagnostic}
+                onPaintComplete={clearContinuousFailed}
               />
             )}
           </div>

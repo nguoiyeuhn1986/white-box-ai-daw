@@ -116,6 +116,13 @@ export function VirtualizedContinuousScoreSurface({
   const cacheRef = useRef<SystemRenderCache | null>(null);
   const generationRef = useRef<RenderGenerationClock | null>(null);
   const epochRef = useRef<ScoreRenderEpoch | null>(null);
+  const onDiagnosticRef = useRef(onDiagnostic);
+  const onPaintCompleteRef = useRef(onPaintComplete);
+  const onPerformanceSampleRef = useRef(onPerformanceSample);
+  onDiagnosticRef.current = onDiagnostic;
+  onPaintCompleteRef.current = onPaintComplete;
+  onPerformanceSampleRef.current = onPerformanceSample;
+
   if (!cacheRef.current) {
     cacheRef.current =
       systemCache ?? getSharedOrchestralSystemRenderCache();
@@ -303,7 +310,7 @@ export function VirtualizedContinuousScoreSurface({
     }
 
     if (discardedStale) {
-      onDiagnostic?.(
+      onDiagnosticRef.current?.(
         createOrchestralDiagnostic(
           "STALE_VIEW_RENDER",
           "Discarded stale orchestral system render output",
@@ -314,12 +321,12 @@ export function VirtualizedContinuousScoreSurface({
       return;
     }
 
-    if (failed) onDiagnostic?.(failed);
-    else onPaintComplete?.();
+    if (failed) onDiagnosticRef.current?.(failed);
+    else onPaintCompleteRef.current?.();
 
     const paintEnded =
       typeof performance !== "undefined" ? performance.now() : Date.now();
-    if (performanceTracker || onPerformanceSample) {
+    if (performanceTracker || onPerformanceSampleRef.current) {
       const durationMs = paintEnded - paintStarted;
       const sample = performanceTracker
         ? performanceTracker.recordPaint({
@@ -336,7 +343,7 @@ export function VirtualizedContinuousScoreSurface({
             lastPaintMs: durationMs,
             paintCount: 1,
           });
-      onPerformanceSample?.(sample);
+      onPerformanceSampleRef.current?.(sample);
     }
   }, [
     cache,
@@ -347,9 +354,6 @@ export function VirtualizedContinuousScoreSurface({
     model,
     mountedPlacements,
     notesByStaff,
-    onDiagnostic,
-    onPaintComplete,
-    onPerformanceSample,
     pageMargins,
     performanceTracker,
     plansById,

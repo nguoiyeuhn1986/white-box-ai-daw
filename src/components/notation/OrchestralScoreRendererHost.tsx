@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect, type ReactNode } from "react";
+import { useMemo, useState, useEffect, useCallback, type ReactNode } from "react";
 import { useMusicStore } from "@/store/useMusicStore";
 import { emptyIntegrityFlags } from "@/types/legacyTimelineMigration";
 import {
@@ -187,6 +187,26 @@ export function OrchestralScoreRendererHost({
     </div>
   ) : null;
 
+  const handlePerformanceSample = useCallback(
+    (metrics: OrchestralRenderPerformanceMetrics) => {
+      setPerfMetrics((prev) => {
+        if (
+          prev &&
+          prev.mountedSystemCount === metrics.mountedSystemCount &&
+          prev.systemCount === metrics.systemCount &&
+          prev.cacheHitRate === metrics.cacheHitRate &&
+          prev.cacheEntries === metrics.cacheEntries &&
+          Math.abs(prev.lastPaintMs - metrics.lastPaintMs) < 1 &&
+          prev.viewMode === metrics.viewMode
+        ) {
+          return prev;
+        }
+        return metrics;
+      });
+    },
+    []
+  );
+
   if (hostState.mode === "orchestral") {
     return (
       <div
@@ -198,7 +218,7 @@ export function OrchestralScoreRendererHost({
           hostState={hostState}
           onViewStateChange={setViewMeta}
           performanceScenario={performanceScenario}
-          onPerformanceSample={setPerfMetrics}
+          onPerformanceSample={handlePerformanceSample}
           onRenderFailure={(diagnostic) => {
             if (diagnostic) {
               logOrchestralDiagnostic(

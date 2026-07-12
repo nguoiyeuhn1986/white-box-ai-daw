@@ -95,6 +95,14 @@ export function IncrementalPageScoreSurface({
   const prefetchClockRef = useRef<RenderGenerationClock | null>(null);
   const epochRef = useRef<ScoreRenderEpoch | null>(null);
   const slotRefs = useRef(new Map<string, HTMLDivElement>());
+  const onDiagnosticRef = useRef(onDiagnostic);
+  const onPaintCompleteRef = useRef(onPaintComplete);
+  const onPerformanceSampleRef = useRef(onPerformanceSample);
+  const onPageHeightChangeRef = useRef(onPageHeightChange);
+  onDiagnosticRef.current = onDiagnostic;
+  onPaintCompleteRef.current = onPaintComplete;
+  onPerformanceSampleRef.current = onPerformanceSample;
+  onPageHeightChangeRef.current = onPageHeightChange;
 
   if (!paintClockRef.current) paintClockRef.current = new RenderGenerationClock();
   if (!prefetchClockRef.current) {
@@ -243,7 +251,7 @@ export function IncrementalPageScoreSurface({
     }
 
     if (discardedStale) {
-      onDiagnostic?.(
+      onDiagnosticRef.current?.(
         createOrchestralDiagnostic(
           "STALE_VIEW_RENDER",
           "Discarded stale page system render output",
@@ -258,14 +266,14 @@ export function IncrementalPageScoreSurface({
       return;
     }
 
-    onPageHeightChange?.(Math.max(pageLayout.pageHeight, maxHeight));
+    onPageHeightChangeRef.current?.(Math.max(pageLayout.pageHeight, maxHeight));
 
-    if (failed) onDiagnostic?.(failed);
-    else onPaintComplete?.();
+    if (failed) onDiagnosticRef.current?.(failed);
+    else onPaintCompleteRef.current?.();
 
     const paintEnded =
       typeof performance !== "undefined" ? performance.now() : Date.now();
-    if (performanceTracker || onPerformanceSample) {
+    if (performanceTracker || onPerformanceSampleRef.current) {
       const durationMs = paintEnded - paintStarted;
       const sample = performanceTracker
         ? performanceTracker.recordPaint({
@@ -282,7 +290,7 @@ export function IncrementalPageScoreSurface({
             lastPaintMs: durationMs,
             paintCount: 1,
           });
-      onPerformanceSample?.(sample);
+      onPerformanceSampleRef.current?.(sample);
     }
   }, [
     allSystemPlans.length,
@@ -294,10 +302,6 @@ export function IncrementalPageScoreSurface({
     mountedPage,
     mountWindow.mountedPageIndex,
     notesByStaff,
-    onDiagnostic,
-    onPageHeightChange,
-    onPaintComplete,
-    onPerformanceSample,
     pageLayout,
     pageMargins,
     performanceTracker,
