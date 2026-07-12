@@ -346,6 +346,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     const timer = window.setTimeout(() => {
       setStaffHover(null);
       clearVoiceHitboxes(voiceHitboxesRef.current);
+      // Part switch only — do not reset caret on every routing mutation.
       setInputCaret(
         defaultScoreInputCaretForPart(
           activeInstrument,
@@ -355,7 +356,8 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       );
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [activeInstrument, partStaffLayout, orchestralDocument, setInputCaret]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Voice/staff stickiness: reset only on part change
+  }, [activeInstrument, setInputCaret]);
 
   // Invalidate stale hover geometry when topology / layout widths change.
   useEffect(() => {
@@ -533,7 +535,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     if (scoreEditMode === "noteInput" && notationTool === "pen") {
       if (hit) {
         setActiveMeasure(hit.measure);
-        setInputCaret(caretFromStaffHit(hit));
+        setInputCaret(caretFromStaffHit(hit, inputCaret.voice));
         addNotationAt(
           hit.measure,
           hit.pitch,
@@ -563,7 +565,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     if (scoreEditMode === "noteInput" && notationTool === "rest") {
       if (!hit) return;
       setActiveMeasure(hit.measure);
-      setInputCaret(caretFromStaffHit(hit));
+      setInputCaret(caretFromStaffHit(hit, inputCaret.voice));
       addNotationAt(
         hit.measure,
         hit.pitch,
@@ -578,7 +580,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     if (scoreEditMode === "repitch") {
       setActiveMeasure(measure);
       if (hit) {
-        setInputCaret(caretFromStaffHit(hit));
+        setInputCaret(caretFromStaffHit(hit, inputCaret.voice));
       }
       if (hit && selectedNoteIds.length > 0) {
         // Re-pitch selected notes to the clicked pitch on the same physical staff
@@ -608,7 +610,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     if (scoreEditMode === "select" || scoreEditMode === "insert" || scoreEditMode === "chordInput") {
       setActiveMeasure(measure);
       if (hit) {
-        setInputCaret(caretFromStaffHit(hit));
+        setInputCaret(caretFromStaffHit(hit, inputCaret.voice));
       }
       if (!hit) {
         const inMeasure = notesInMeasure(partNotes, measure, measureBeats);

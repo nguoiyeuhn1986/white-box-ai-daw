@@ -8,6 +8,8 @@ import { resolveEditScope } from "@/lib/workstation/editScope";
 import { resolvePartStaffMoveCommands } from "@/lib/notation/partStaffMoveCommandPolicy";
 import {
   listScoreVoiceCommands,
+  listValidVoiceOrdinalsForStaff,
+  resolvePartVoiceCatalog,
   resolveVoiceAssignmentCommands,
   type VoiceOrdinal,
 } from "@/lib/notation/voices";
@@ -100,10 +102,28 @@ function CompactVoiceSelector({
   const activeInstrument = useMusicStore((s) => s.activeInstrument);
   const orchestralDocument = useMusicStore((s) => s.orchestralDocument);
   const inputCaret = useMusicStore((s) => s.inputCaret);
+  const setInputVoice = useMusicStore((s) => s.setInputVoice);
   const assignSelectedNotesToVoice = useMusicStore(
     (s) => s.assignSelectedNotesToVoice
   );
   const { layoutMode } = useScoreEditorView();
+
+  const catalog = useMemo(
+    () =>
+      resolvePartVoiceCatalog({
+        instrumentId: activeInstrument,
+        orchestralDocument,
+      }),
+    [activeInstrument, orchestralDocument]
+  );
+
+  const validOrdinals = useMemo(() => {
+    if (!catalog || !inputCaret.staffId) return [1, 2, 3, 4] as VoiceOrdinal[];
+    return listValidVoiceOrdinalsForStaff({
+      staffId: inputCaret.staffId,
+      voiceDefinitions: catalog.voices,
+    });
+  }, [catalog, inputCaret.staffId]);
 
   const voiceAssign = useMemo(
     () =>
@@ -120,36 +140,47 @@ function CompactVoiceSelector({
   if (layoutMode !== "part") return null;
 
   const ordinals: VoiceOrdinal[] = [1, 2, 3, 4];
+  const hasSelection = selectedNoteIds.length > 0;
+
   return (
     <div
       className="flex h-[34px] min-h-[34px] shrink-0 items-center gap-0.5 rounded border border-[#333] bg-[#111] px-1"
       role="group"
-      aria-label="Voice"
+      aria-label="Active voice"
       data-score-voice-selector="true"
-      title="Assign selection to Voice 1–4"
+      title="Active input Voice 1–4"
     >
       <span className="px-1 text-[9px] font-semibold uppercase tracking-wide text-[#666]">
         Voice
       </span>
       {ordinals.map((ordinal) => {
-        const state = voiceAssign.byOrdinal[ordinal];
-        const disabled = editCommandsDisabled || !state.enabled;
+        const validOnStaff = validOrdinals.includes(ordinal);
+        const assignState = voiceAssign.byOrdinal[ordinal];
+        const disabled = editCommandsDisabled || !validOnStaff;
         const active = inputCaret.voice === ordinal;
+        const tooltip = editCommandsDisabled
+          ? editReason
+          : !validOnStaff
+            ? `Voice ${ordinal} is not available on this staff`
+            : hasSelection && assignState.enabled
+              ? `Assign selection + set active Voice ${ordinal} (Ctrl+Alt+${ordinal})`
+              : `Set active input Voice ${ordinal}`;
         return (
           <button
             key={ordinal}
             type="button"
             disabled={disabled}
-            title={
-              editCommandsDisabled
-                ? editReason
-                : state.enabled
-                  ? `${state.tooltip} (Ctrl+Alt+${ordinal})`
-                  : state.disabledReason
+            title={tooltip}
+            data-command-name={
+              hasSelection ? `assign-voice-${ordinal}` : `active-voice-${ordinal}`
             }
-            data-command-name={`assign-voice-${ordinal}`}
             data-command-policy={disabled ? "disabled" : "enabled"}
-            onClick={() => assignSelectedNotesToVoice(ordinal)}
+            onClick={() => {
+              setInputVoice(ordinal);
+              if (hasSelection && assignState.enabled) {
+                assignSelectedNotesToVoice(ordinal);
+              }
+            }}
             className={`flex h-6 w-6 items-center justify-center rounded text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-40 ${
               active
                 ? "bg-[#2a2a2a] text-white"

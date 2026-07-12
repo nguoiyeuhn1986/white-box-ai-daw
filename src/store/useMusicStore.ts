@@ -21,8 +21,6 @@ import {
 } from "@/lib/notationUtils";
 import { resolveLegacyPartStaffLayout } from "@/lib/notation/legacyPartStaffLayout";
 import {
-  createStaffAwarePartNote,
-  insertStaffAwareChordNotes,
   resolvePartInputStaff,
   type StaffAwareChordNoteInput,
 } from "@/lib/notation/partStaffAwareInput";
@@ -33,10 +31,16 @@ import {
 } from "@/lib/notation/partStaffMoveCommandPolicy";
 import {
   assignNotesToVoiceOrdinal,
+  createVoiceAwarePartNote,
   emptyVoiceRoutingState,
+  insertVoiceAwareChordNotes,
+  notesCollidingInActiveVoice,
   pruneVoiceRoutingAssignments,
+  reconcileVoiceOrdinalForStaff,
   resolvePartVoiceCatalog,
+  resolvePartVoiceInputContext,
   resolveVoiceAssignmentCommands,
+  type VoiceAwareChordNoteInput,
   type VoiceOrdinal,
   type VoiceRoutingState,
 } from "@/lib/notation/voices";
@@ -451,9 +455,9 @@ export interface MusicStore {
     targetStaffId?: StaffId
   ) => void;
   addPianoInputNote: (pitch: string, staffClef: NotationStaffClef) => void;
-  /** One-transaction Piano/Harp chord insert with per-note staff routing. */
+  /** One-transaction Piano/Harp chord insert with per-note staff + voice routing. */
   insertStaffAwareChord: (
-    notes: readonly StaffAwareChordNoteInput[],
+    notes: readonly VoiceAwareChordNoteInput[],
     options?: {
       onsetTime?: number;
       chordDefaultStaffId?: StaffId;
@@ -463,6 +467,8 @@ export interface MusicStore {
   moveSelectedNotesToPartStaff: (target: PartStaffMoveTarget) => void;
   /** Assign selected Current Part notes to Voice 1–4 (one transaction; staff unchanged). */
   assignSelectedNotesToVoice: (ordinal: VoiceOrdinal) => void;
+  /** Set active input voice without changing staff (Current Part). */
+  setInputVoice: (ordinal: VoiceOrdinal) => void;
   repairActiveTrackNotation: () => void;
 }
 
@@ -745,7 +751,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       state.inputCaret.pitch,
       false,
       state.inputCaret.clef,
-      state.inputCaret.beatInMeasure
+      state.inputCaret.beatInMeasure,
+      state.inputCaret.staffId
     );
     const after = get();
     if (after.tracks[after.activeTrack].length > beforeCount) {
@@ -770,7 +777,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       state.inputCaret.pitch,
       true,
       state.inputCaret.clef,
-      state.inputCaret.beatInMeasure
+      state.inputCaret.beatInMeasure,
+      state.inputCaret.staffId
     );
     const after = get();
     const { measureBeats } = parseTimeSignature(after.timeSignature);
@@ -1773,6 +1781,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       timeSignature,
       notationSnapGrid,
       orchestralDocument,
+      inputCaret,
     } = get();
     const { measureBeats } = parseTimeSignature(timeSignature);
 
@@ -1790,6 +1799,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       orchestralDocument,
     });
     const routing = orchestralDocument?.noteRouting ?? emptyNoteRoutingState();
+    const voiceRouting =
+      orchestralDocument?.voiceRouting ?? emptyVoiceRoutingState();
+    const catalog = resolvePartVoiceCatalog({
+      instrumentId: activeInstrument,
+      orchestralDocument,
+    });
+    const voiceDefinitions = catalog?.voices ?? [];
+    const voiceOrdinal = (inputCaret.voice ?? 1) as VoiceOrdinal;
+
     const resolved = resolvePartInputStaff({
       instrumentId: activeInstrument,
       layout: partLayout,
@@ -1799,15 +1817,48 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       velocity: isRest ? 0 : 1,
       targetStaffId,
       inputStaffClef: staffClef,
-      // Caret stickiness is applied by callers that pass staffClef / targetStaffId
-      // (insertAtInputCaret, score hit). Bare addNotationAt keeps pitch-split.
+      // Caret stickiness only when the caller supplies staff context
+      // (insertAtInputCaret / score hit). Bare addNotationAt keeps pitch-split.
+      caretStaffId:
+        targetStaffId || staffClef ? inputCaret.staffId : undefined,
+      caretClef: targetStaffId || staffClef ? inputCaret.clef : undefined,
     });
 
     if (partLayout.isPaired && !isRest && !resolved.staffId) return;
 
     const finalStaffClef = resolved.staffClef;
+    const activeVoiceId =
+      !isRest && resolved.staffId && voiceDefinitions.length > 0
+        ? resolvePartVoiceInputContext({
+            instrumentId: activeInstrument,
+            staffId: resolved.staffId,
+            voiceOrdinal,
+            voiceDefinitions,
+          })
+        : null;
+    if (!isRest && voiceDefinitions.length > 0 && activeVoiceId && !activeVoiceId.ok) {
+      return;
+    }
+
+    const collisionPool =
+      activeVoiceId && activeVoiceId.ok
+        ? notesCollidingInActiveVoice({
+            notes: tracks[activeTrack],
+            instrumentId: activeInstrument,
+            voiceId: activeVoiceId.context.voiceId,
+            voiceRouting,
+            voiceDefinitions,
+            preferredHomeStaffId: resolved.staffId ?? undefined,
+          })
+        : tracks[activeTrack].filter(
+            (note) =>
+              note.instrument === activeInstrument &&
+              note.velocity > 0 &&
+              noteStaffClef(note) === finalStaffClef
+          );
+
     const slot = findSlotForNote(
-      tracks[activeTrack],
+      collisionPool,
       measure,
       duration,
       measureBeats,
@@ -1827,7 +1878,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     }
 
     if (!isRest && tieEnabled) {
-      const inMeasure = notesInMeasure(tracks[activeTrack], slot.measure, measureBeats);
+      const inMeasure = notesInMeasure(collisionPool, slot.measure, measureBeats);
       const prev = [...inMeasure]
         .filter(
           (n) =>
@@ -1846,7 +1897,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     }
 
     const velocity = isRest ? 0 : dynamicToVelocity(dynamicMarking);
-    const created = createStaffAwarePartNote({
+    const created = createVoiceAwarePartNote({
       pitch: finalPitch,
       duration,
       time,
@@ -1859,9 +1910,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       isRest,
       targetStaffId: targetStaffId ?? resolved.staffId ?? undefined,
       inputStaffClef: staffClef,
+      caretStaffId:
+        targetStaffId || staffClef ? inputCaret.staffId : undefined,
+      caretClef: targetStaffId || staffClef ? inputCaret.clef : undefined,
       layout: partLayout,
       document: orchestralDocument,
       noteRouting: routing,
+      voiceRouting,
+      voiceDefinitions,
+      voiceOrdinal,
     });
     if (!created.ok) return;
 
@@ -1869,34 +1926,19 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
     set((state) => {
       const withNewNote = [...state.tracks[activeTrack], created.note];
-      const activePartNotes = withNewNote.filter(
-        (note) => note.instrument === activeInstrument
-      );
-      const repairedPart = partLayout.isPaired
-        ? repairSequentialGrandStaff(activePartNotes, measureBeats)
-        : repairSequentialSingleStaff(withNewNote, measureBeats, activeInstrument);
-      const repairedById = new Map(repairedPart.map((note) => [note.id, note]));
-      const repaired = withNewNote.map((note) => repairedById.get(note.id) ?? note);
-      const clefNotes = isRest
-        ? []
-        : repaired.filter(
-            (n) => n.velocity > 0 && noteStaffClef(n) === finalStaffClef
-          );
-      const lastClefNote = clefNotes[clefNotes.length - 1];
-
+      // Interactive voice-aware input must not reflow other voices' onsets.
       return {
         tracks: {
           ...state.tracks,
-          [activeTrack]: repaired,
+          [activeTrack]: withNewNote,
         },
-        activeMeasure: lastClefNote
-          ? Math.floor(lastClefNote.time / measureBeats)
-          : slot.measure,
+        activeMeasure: slot.measure,
         orchestralDocument:
           state.orchestralDocument && !isRest
             ? {
                 ...state.orchestralDocument,
                 noteRouting: created.noteRouting,
+                voiceRouting: created.voiceRouting,
               }
             : state.orchestralDocument,
       };
@@ -1914,6 +1956,10 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
             beatInMeasure: slot.time - slot.measure * beats,
             clef: finalStaffClef,
             pitch: isRest ? after.inputCaret.pitch : finalPitch,
+            staffId: resolved.staffId ?? after.inputCaret.staffId,
+            staffIndex: resolved.staffIndex,
+            instrumentId: activeInstrument,
+            voice: voiceOrdinal,
           },
           after.notationDuration,
           beats,
@@ -1939,6 +1985,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       activeMeasure,
       orchestralDocument,
       tracks,
+      inputCaret,
     } = state;
     const { measureBeats } = parseTimeSignature(timeSignature);
 
@@ -1951,6 +1998,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       orchestralDocument,
     });
     const routing = orchestralDocument?.noteRouting ?? emptyNoteRoutingState();
+    const voiceRouting =
+      orchestralDocument?.voiceRouting ?? emptyVoiceRoutingState();
+    const catalog = resolvePartVoiceCatalog({
+      instrumentId: activeInstrument,
+      orchestralDocument,
+    });
+    const voiceDefinitions = catalog?.voices ?? [];
+    const voiceOrdinal = (inputCaret.voice ?? 1) as VoiceOrdinal;
+
     const resolved = resolvePartInputStaff({
       instrumentId: activeInstrument,
       layout: partLayout,
@@ -1959,12 +2015,42 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       pitch,
       velocity: 1,
       inputStaffClef: staffClef,
+      caretStaffId: inputCaret.staffId,
+      caretClef: inputCaret.clef,
     });
     if (partLayout.isPaired && !resolved.staffId) return;
 
     const finalStaffClef = resolved.staffClef;
+    const activeVoice =
+      resolved.staffId && voiceDefinitions.length > 0
+        ? resolvePartVoiceInputContext({
+            instrumentId: activeInstrument,
+            staffId: resolved.staffId,
+            voiceOrdinal,
+            voiceDefinitions,
+          })
+        : null;
+    if (voiceDefinitions.length > 0 && activeVoice && !activeVoice.ok) return;
+
+    const collisionPool =
+      activeVoice && activeVoice.ok
+        ? notesCollidingInActiveVoice({
+            notes: tracks[activeTrack],
+            instrumentId: activeInstrument,
+            voiceId: activeVoice.context.voiceId,
+            voiceRouting,
+            voiceDefinitions,
+            preferredHomeStaffId: resolved.staffId ?? undefined,
+          })
+        : tracks[activeTrack].filter(
+            (note) =>
+              note.instrument === activeInstrument &&
+              note.velocity > 0 &&
+              noteStaffClef(note) === finalStaffClef
+          );
+
     const slot = findSlotForNote(
-      tracks[activeTrack],
+      collisionPool,
       activeMeasure ?? 0,
       duration,
       measureBeats,
@@ -1978,7 +2064,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     if (!slot) return;
 
     const velocity = dynamicToVelocity(dynamicMarking);
-    const created = createStaffAwarePartNote({
+    const created = createVoiceAwarePartNote({
       pitch,
       duration,
       time: slot.time,
@@ -1990,45 +2076,33 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       dynamic: dynamicMarking ?? undefined,
       inputStaffClef: staffClef,
       targetStaffId: resolved.staffId ?? undefined,
+      caretStaffId: inputCaret.staffId,
+      caretClef: inputCaret.clef,
       layout: partLayout,
       document: orchestralDocument,
       noteRouting: routing,
+      voiceRouting,
+      voiceDefinitions,
+      voiceOrdinal,
     });
     if (!created.ok) return;
 
     get().pushHistory();
 
-    set((current) => {
-      const withNewNote = [...current.tracks[activeTrack], created.note];
-      const activePartNotes = withNewNote.filter(
-        (note) => note.instrument === activeInstrument
-      );
-      const repairedPart = partLayout.isPaired
-        ? repairSequentialGrandStaff(activePartNotes, measureBeats)
-        : repairSequentialSingleStaff(withNewNote, measureBeats, activeInstrument);
-      const repairedById = new Map(repairedPart.map((note) => [note.id, note]));
-      const repaired = withNewNote.map((note) => repairedById.get(note.id) ?? note);
-      const clefNotes = repaired.filter(
-        (n) => n.velocity > 0 && noteStaffClef(n) === finalStaffClef
-      );
-      const lastClefNote = clefNotes[clefNotes.length - 1];
-
-      return {
-        tracks: {
-          ...current.tracks,
-          [activeTrack]: repaired,
-        },
-        activeMeasure: lastClefNote
-          ? Math.floor(lastClefNote.time / measureBeats)
-          : slot.measure,
-        orchestralDocument: current.orchestralDocument
-          ? {
-              ...current.orchestralDocument,
-              noteRouting: created.noteRouting,
-            }
-          : current.orchestralDocument,
-      };
-    });
+    set((current) => ({
+      tracks: {
+        ...current.tracks,
+        [activeTrack]: [...current.tracks[activeTrack], created.note],
+      },
+      activeMeasure: slot.measure,
+      orchestralDocument: current.orchestralDocument
+        ? {
+            ...current.orchestralDocument,
+            noteRouting: created.noteRouting,
+            voiceRouting: created.voiceRouting,
+          }
+        : current.orchestralDocument,
+    }));
     get().runValidation();
   },
 
@@ -2054,22 +2128,34 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       orchestralDocument,
     });
     const routing = orchestralDocument?.noteRouting ?? emptyNoteRoutingState();
+    const voiceRouting =
+      orchestralDocument?.voiceRouting ?? emptyVoiceRoutingState();
+    const catalog = resolvePartVoiceCatalog({
+      instrumentId: activeInstrument,
+      orchestralDocument,
+    });
     const onsetTime =
       options?.onsetTime ?? (activeMeasure ?? 0) * measureBeats;
+    const voiceOrdinal = (inputCaret.voice ?? 1) as VoiceOrdinal;
 
-    const inserted = insertStaffAwareChordNotes({
+    const inserted = insertVoiceAwareChordNotes({
       notes,
       onsetTime,
       instrumentId: activeInstrument,
       track: activeTrack,
       velocity: dynamicToVelocity(dynamicMarking),
-      chordDefaultStaffId: options?.chordDefaultStaffId,
+      chordDefaultStaffId:
+        options?.chordDefaultStaffId ?? inputCaret.staffId,
+      caretStaffId: inputCaret.staffId,
       caretClef: inputCaret.clef,
       writtenDuration: notationDuration,
       dotted: notationDotted,
       dynamic: dynamicMarking ?? undefined,
       tracks,
       noteRouting: routing,
+      voiceRouting,
+      voiceDefinitions: catalog?.voices ?? [],
+      voiceOrdinal,
       layout: partLayout,
       document: orchestralDocument,
     });
@@ -2077,31 +2163,20 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
     get().pushHistory();
 
-    set((state) => {
-      const withChord = inserted.tracks[activeTrack];
-      const activePartNotes = withChord.filter(
-        (note) => note.instrument === activeInstrument
-      );
-      const repairedPart = partLayout.isPaired
-        ? repairSequentialGrandStaff(activePartNotes, measureBeats)
-        : repairSequentialSingleStaff(withChord, measureBeats, activeInstrument);
-      const repairedById = new Map(repairedPart.map((note) => [note.id, note]));
-      const repaired = withChord.map((note) => repairedById.get(note.id) ?? note);
-
-      return {
-        tracks: {
-          ...state.tracks,
-          [activeTrack]: repaired,
-        },
-        activeMeasure: Math.floor(onsetTime / measureBeats),
-        orchestralDocument: state.orchestralDocument
-          ? {
-              ...state.orchestralDocument,
-              noteRouting: inserted.noteRouting,
-            }
-          : state.orchestralDocument,
-      };
-    });
+    set((state) => ({
+      tracks: {
+        ...state.tracks,
+        [activeTrack]: inserted.tracks[activeTrack],
+      },
+      activeMeasure: Math.floor(onsetTime / measureBeats),
+      orchestralDocument: state.orchestralDocument
+        ? {
+            ...state.orchestralDocument,
+            noteRouting: inserted.noteRouting,
+            voiceRouting: inserted.voiceRouting,
+          }
+        : state.orchestralDocument,
+    }));
     get().runValidation();
   },
 
@@ -2133,6 +2208,17 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     get().pushHistory();
 
     const selection = [...state.selectedNoteIds];
+    const catalog = resolvePartVoiceCatalog({
+      instrumentId: state.activeInstrument,
+      orchestralDocument: document,
+    });
+    const nextVoice = catalog
+      ? reconcileVoiceOrdinalForStaff({
+          ordinal: state.inputCaret.voice as VoiceOrdinal,
+          staffId: command.targetStaffId,
+          voiceDefinitions: catalog.voices,
+        })
+      : state.inputCaret.voice;
     set({
       tracks: moved.tracks,
       selectedNoteIds: selection,
@@ -2146,6 +2232,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         staffId: command.targetStaffId,
         staffIndex: command.targetStaffIndex,
         instrumentId: state.activeInstrument,
+        voice: nextVoice,
       },
     });
     get().runValidation();
@@ -2201,6 +2288,48 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       },
     });
     get().runValidation();
+  },
+
+  setInputVoice: (ordinal) => {
+    const state = get();
+    const catalog = resolvePartVoiceCatalog({
+      instrumentId: state.activeInstrument,
+      orchestralDocument: state.orchestralDocument,
+    });
+    if (!catalog) {
+      set({
+        inputCaret: {
+          ...state.inputCaret,
+          voice: ordinal,
+        },
+      });
+      return;
+    }
+    const staffId = state.inputCaret.staffId;
+    if (!staffId) {
+      set({
+        inputCaret: {
+          ...state.inputCaret,
+          voice: ordinal,
+        },
+      });
+      return;
+    }
+    const reconciled = reconcileVoiceOrdinalForStaff({
+      ordinal,
+      staffId,
+      voiceDefinitions: catalog.voices,
+    });
+    // Changing active voice never moves physical staff.
+    set({
+      inputCaret: {
+        ...state.inputCaret,
+        voice: reconciled,
+        staffId: state.inputCaret.staffId,
+        staffIndex: state.inputCaret.staffIndex,
+        clef: state.inputCaret.clef,
+      },
+    });
   },
 
   repairActiveTrackNotation: () => {

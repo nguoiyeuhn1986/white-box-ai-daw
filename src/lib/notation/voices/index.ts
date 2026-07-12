@@ -2,6 +2,7 @@
  * Phase 2F.3A — Canonical multi-voice data model.
  * Phase 2F.3B — Explicit voice assignment commands.
  * Phase 2F.3C — Multi-voice Current Part rendering preparation.
+ * Phase 2F.3D — Voice-aware note and chord input.
  */
 
 export type {
@@ -70,6 +71,28 @@ export {
   type ResolveVoiceAssignmentCommandsInput,
   type ScoreVoiceCommandDescriptor,
 } from "@/lib/notation/voices/voiceAssignmentCommandPolicy";
+
+export type {
+  PartVoiceInputContext,
+  VoiceAwareChordNoteInput,
+  ResolvePartVoiceInputContextInput,
+  ResolvePartVoiceInputContextResult,
+  CreateVoiceAwarePartNoteInput,
+  CreateVoiceAwarePartNoteResult,
+  InsertVoiceAwareChordInput,
+  InsertVoiceAwareChordResult,
+} from "@/lib/notation/voices/partVoiceAwareInput";
+
+export {
+  resolvePartVoiceInputContext,
+  reconcileVoiceOrdinalForStaff,
+  withInputContextVoiceAssignment,
+  notesCollidingInActiveVoice,
+  createVoiceAwarePartNote,
+  insertVoiceAwareChordNotes,
+  listValidVoiceOrdinalsForStaff,
+  buildPartVoiceInputContextFromCaret,
+} from "@/lib/notation/voices/partVoiceAwareInput";
 
 export type {
   VoiceRenderStemDirection,
