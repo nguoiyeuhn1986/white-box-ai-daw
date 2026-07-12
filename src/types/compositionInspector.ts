@@ -20,6 +20,7 @@ export type InspectorFieldEditKind = "text" | "number" | "toggle";
 
 export type InspectorFieldEditTarget =
   | { type: "note"; property: "pitch" | "velocity" | "dynamic" | "accent" | "duration" }
+  | { type: "voice"; property: "ordinal" }
   | { type: "chord"; property: "symbol" }
   | { type: "leitmotif" };
 

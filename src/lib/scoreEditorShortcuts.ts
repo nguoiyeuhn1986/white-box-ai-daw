@@ -34,7 +34,11 @@ export type ScoreShortcutAction =
   | "insertAtCaret"
   | "paste"
   | "moveSelectionToUpperStaff"
-  | "moveSelectionToLowerStaff";
+  | "moveSelectionToLowerStaff"
+  | "assignSelectionToVoice1"
+  | "assignSelectionToVoice2"
+  | "assignSelectionToVoice3"
+  | "assignSelectionToVoice4";
 
 export interface ScoreShortcutMatch {
   action: ScoreShortcutAction;
@@ -55,6 +59,26 @@ export function matchScoreShortcut(
   }
   if ((event.ctrlKey || event.metaKey) && lower === "z") {
     return { action: "undo" };
+  }
+
+  // Voice assignment: Ctrl/Cmd + Alt + 1–4 — matched here only; caller enforces
+  // Current Part + focus + selection before executing.
+  if ((event.ctrlKey || event.metaKey) && event.altKey) {
+    const digit =
+      event.code === "Digit1"
+        ? 1
+        : event.code === "Digit2"
+          ? 2
+          : event.code === "Digit3"
+            ? 3
+            : event.code === "Digit4"
+              ? 4
+              : null;
+    if (digit === 1) return { action: "assignSelectionToVoice1" };
+    if (digit === 2) return { action: "assignSelectionToVoice2" };
+    if (digit === 3) return { action: "assignSelectionToVoice3" };
+    if (digit === 4) return { action: "assignSelectionToVoice4" };
+    return null;
   }
 
   // Paired-staff move: Alt/Option + Arrow — only matched here; caller must

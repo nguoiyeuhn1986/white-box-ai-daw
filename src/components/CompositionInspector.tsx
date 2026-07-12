@@ -361,6 +361,14 @@ export function CompositionInspector() {
         return;
       }
 
+      if (target.type === "voice") {
+        const ordinal = Number(nextValue.replace(/\D/g, "")) as 1 | 2 | 3 | 4;
+        if (ordinal >= 1 && ordinal <= 4) {
+          useMusicStore.getState().assignSelectedNotesToVoice(ordinal);
+        }
+        return;
+      }
+
       if (target.type === "chord" && activeMeasure !== null) {
         setMeasureChord(activeMeasure, nextValue);
         return;

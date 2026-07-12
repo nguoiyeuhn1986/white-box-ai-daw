@@ -15,6 +15,8 @@ export interface NotationHistorySnapshot {
   scoreEvents: ScoreEventsState;
   /** Restored with tracks so Piano/Harp staff routing survives undo/redo. */
   noteRouting: import("@/types/noteRouting").NoteRoutingState;
+  /** Phase 2F.3B — voice membership restored with tracks (optional on older snapshots). */
+  voiceRouting?: import("@/lib/notation/voices/types").VoiceRoutingState;
 }
 
 export type AddScoreEventPayload =

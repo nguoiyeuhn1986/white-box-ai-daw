@@ -215,10 +215,11 @@ function noteOctaveLabel(pitch: string): string {
   return match ? match[1]! : "—";
 }
 
-function noteVoiceLabel(note: Note, track: TrackFamily): string {
-  if (note.staffClef === "bass") return "Bass staff";
-  if (note.staffClef === "treble") return "Treble staff";
-  return track.charAt(0).toUpperCase() + track.slice(1);
+function noteVoiceLabel(_note: Note, _track: TrackFamily): string {
+  void _note;
+  void _track;
+  // Default display until voice routing is surfaced in inspector values.
+  return "Voice 1";
 }
 
 function microtonalLabel(pitch: string): string {
@@ -279,7 +280,11 @@ function buildNoteFields(input: CompositionInspectorInput): InspectorFieldDef[] 
           editTarget: { type: "note", property: "duration" },
         }
       ),
-      field("voice", "Voice", noteVoiceLabel(note, track)),
+      field("voice", "Voice", noteVoiceLabel(note, track), {
+        editable: true,
+        editKind: "number",
+        editTarget: { type: "voice", property: "ordinal" },
+      }),
       field("velocity", "Playback Velocity", String(note.velocity), {
         editable: true,
         editKind: "number",
@@ -329,7 +334,11 @@ function buildRestFields(input: CompositionInspectorInput): InspectorFieldDef[] 
           ? `${note.writtenDuration}${note.dotted ? "." : ""}`
           : `${note.duration} beats`
       ),
-      field("voice", "Voice", noteVoiceLabel(note, track)),
+      field("voice", "Voice", noteVoiceLabel(note, track), {
+        editable: true,
+        editKind: "number",
+        editTarget: { type: "voice", property: "ordinal" },
+      }),
       field("measure", "Measure", `m${measure + 1}`),
       field("position", "Beat", String((note.time % measureBeats).toFixed(2))),
     ];

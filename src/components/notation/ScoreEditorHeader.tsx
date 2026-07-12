@@ -6,6 +6,11 @@ import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useOrchestralToolbarSurface } from "@/hooks/useOrchestralToolbarSurface";
 import { resolveEditScope } from "@/lib/workstation/editScope";
 import { resolvePartStaffMoveCommands } from "@/lib/notation/partStaffMoveCommandPolicy";
+import {
+  listScoreVoiceCommands,
+  resolveVoiceAssignmentCommands,
+  type VoiceOrdinal,
+} from "@/lib/notation/voices";
 import { useMusicStore } from "@/store/useMusicStore";
 import {
   SCORE_EDIT_MODE_LABELS,
@@ -84,6 +89,81 @@ function SegmentedControl<T extends string>({
   );
 }
 
+function CompactVoiceSelector({
+  editCommandsDisabled,
+  editReason,
+}: {
+  editCommandsDisabled: boolean;
+  editReason?: string;
+}) {
+  const selectedNoteIds = useMusicStore((s) => s.selectedNoteIds);
+  const activeInstrument = useMusicStore((s) => s.activeInstrument);
+  const orchestralDocument = useMusicStore((s) => s.orchestralDocument);
+  const inputCaret = useMusicStore((s) => s.inputCaret);
+  const assignSelectedNotesToVoice = useMusicStore(
+    (s) => s.assignSelectedNotesToVoice
+  );
+  const { layoutMode } = useScoreEditorView();
+
+  const voiceAssign = useMemo(
+    () =>
+      resolveVoiceAssignmentCommands({
+        layoutMode,
+        activeInstrument,
+        selectedNoteIds,
+        scoreEditorFocused: true,
+        orchestralDocument,
+      }),
+    [layoutMode, activeInstrument, selectedNoteIds, orchestralDocument]
+  );
+
+  if (layoutMode !== "part") return null;
+
+  const ordinals: VoiceOrdinal[] = [1, 2, 3, 4];
+  return (
+    <div
+      className="flex h-[34px] min-h-[34px] shrink-0 items-center gap-0.5 rounded border border-[#333] bg-[#111] px-1"
+      role="group"
+      aria-label="Voice"
+      data-score-voice-selector="true"
+      title="Assign selection to Voice 1–4"
+    >
+      <span className="px-1 text-[9px] font-semibold uppercase tracking-wide text-[#666]">
+        Voice
+      </span>
+      {ordinals.map((ordinal) => {
+        const state = voiceAssign.byOrdinal[ordinal];
+        const disabled = editCommandsDisabled || !state.enabled;
+        const active = inputCaret.voice === ordinal;
+        return (
+          <button
+            key={ordinal}
+            type="button"
+            disabled={disabled}
+            title={
+              editCommandsDisabled
+                ? editReason
+                : state.enabled
+                  ? `${state.tooltip} (Ctrl+Alt+${ordinal})`
+                  : state.disabledReason
+            }
+            data-command-name={`assign-voice-${ordinal}`}
+            data-command-policy={disabled ? "disabled" : "enabled"}
+            onClick={() => assignSelectedNotesToVoice(ordinal)}
+            className={`flex h-6 w-6 items-center justify-center rounded text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-40 ${
+              active
+                ? "bg-[#2a2a2a] text-white"
+                : "text-[#aaa] hover:bg-[#1f1f1f] hover:text-[#eee]"
+            }`}
+          >
+            {ordinal}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function ViewOptionsMenu({
   editCommandsDisabled,
   editReason,
@@ -116,11 +196,26 @@ function ViewOptionsMenu({
   const moveSelectedNotesToPartStaff = useMusicStore(
     (s) => s.moveSelectedNotesToPartStaff
   );
+  const assignSelectedNotesToVoice = useMusicStore(
+    (s) => s.assignSelectedNotesToVoice
+  );
   const { layoutMode } = useScoreEditorView();
 
   const staffMove = useMemo(
     () =>
       resolvePartStaffMoveCommands({
+        layoutMode,
+        activeInstrument,
+        selectedNoteIds,
+        scoreEditorFocused: true,
+        orchestralDocument,
+      }),
+    [layoutMode, activeInstrument, selectedNoteIds, orchestralDocument]
+  );
+
+  const voiceAssign = useMemo(
+    () =>
+      resolveVoiceAssignmentCommands({
         layoutMode,
         activeInstrument,
         selectedNoteIds,
@@ -243,6 +338,25 @@ function ViewOptionsMenu({
                 ? staffMove.lower.tooltip
                 : staffMove.lower.disabledReason
           )}
+          <div className="my-1 border-t border-[#333]" />
+          {listScoreVoiceCommands().map((command) => {
+            const state = voiceAssign.byOrdinal[command.ordinal];
+            return (
+              <div key={command.id}>
+                {item(
+                  `${command.label} · ${command.shortcutHint}`,
+                  () => assignSelectedNotesToVoice(command.ordinal),
+                  undefined,
+                  editCommandsDisabled || !state.enabled,
+                  editCommandsDisabled
+                    ? editReason
+                    : state.enabled
+                      ? state.tooltip
+                      : state.disabledReason
+                )}
+              </div>
+            );
+          })}
           <div className="my-1 border-t border-[#333]" />
           {item(
             "Dotted note",
@@ -385,6 +499,11 @@ export function ScoreEditorHeader() {
       </span>
 
       <div className="flex-1" />
+
+      <CompactVoiceSelector
+        editCommandsDisabled={surface.policy.editCommands === "disabled"}
+        editReason={surface.reasons.editCommands}
+      />
 
       <button
         type="button"

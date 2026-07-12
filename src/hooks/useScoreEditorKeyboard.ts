@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { isScoreEditorFocused, shouldHandleScoreEditorShortcut } from "@/lib/scoreEditorFocus";
 import { matchScoreShortcut, toggleInsertMode } from "@/lib/scoreEditorShortcuts";
 import { resolvePartStaffMoveCommands } from "@/lib/notation/partStaffMoveCommandPolicy";
+import { resolveVoiceAssignmentCommands } from "@/lib/notation/voices";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { useMusicStore } from "@/store/useMusicStore";
 
@@ -90,6 +91,29 @@ function executeScoreShortcut(action: ReturnType<typeof matchScoreShortcut>): bo
       store.moveSelectedNotesToPartStaff(
         action.action === "moveSelectionToUpperStaff" ? "upper" : "lower"
       );
+      return true;
+    }
+    case "assignSelectionToVoice1":
+    case "assignSelectionToVoice2":
+    case "assignSelectionToVoice3":
+    case "assignSelectionToVoice4": {
+      const availability = resolveVoiceAssignmentCommands({
+        layoutMode: getScoreEditorViewSnapshot().layoutMode,
+        activeInstrument: store.activeInstrument,
+        selectedNoteIds: store.selectedNoteIds,
+        scoreEditorFocused: isScoreEditorFocused(),
+        orchestralDocument: store.orchestralDocument,
+      });
+      if (!availability.shortcutsEnabled) return false;
+      const ordinal =
+        action.action === "assignSelectionToVoice1"
+          ? 1
+          : action.action === "assignSelectionToVoice2"
+            ? 2
+            : action.action === "assignSelectionToVoice3"
+              ? 3
+              : 4;
+      store.assignSelectedNotesToVoice(ordinal);
       return true;
     }
     default:

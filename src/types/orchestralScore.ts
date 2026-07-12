@@ -115,6 +115,11 @@ export type OrchestralScoreDocument = {
   scoreEvents: import("@/types/scoreEventsScoped").ScoreEvent[];
   scoreEventsRevision: string;
   noteRouting: import("@/types/noteRouting").NoteRoutingState;
+  /**
+   * Optional Phase 2F.3A+ voice membership (separate from staff routing).
+   * Absent on legacy schema-1 payloads — treat as empty.
+   */
+  voiceRouting?: import("@/lib/notation/voices/types").VoiceRoutingState;
   retiredMeasureIds: MeasureId[];
 };
 

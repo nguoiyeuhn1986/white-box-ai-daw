@@ -1,0 +1,104 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import {
+  listScoreVoiceCommands,
+  resolveVoiceAssignmentCommands,
+} from "@/lib/notation/voices";
+import { useScoreEditorView } from "@/hooks/useScoreEditorView";
+import { useMusicStore } from "@/store/useMusicStore";
+
+type MenuState = { x: number; y: number } | null;
+
+/**
+ * Compact score context menu + command-palette style Voice actions (Phase 2F.3B).
+ * Mounted on the notation editor root — not a permanent toolbar block.
+ */
+export function ScoreVoiceContextMenuHost({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const [menu, setMenu] = useState<MenuState>(null);
+  const selectedNoteIds = useMusicStore((s) => s.selectedNoteIds);
+  const activeInstrument = useMusicStore((s) => s.activeInstrument);
+  const orchestralDocument = useMusicStore((s) => s.orchestralDocument);
+  const assignSelectedNotesToVoice = useMusicStore(
+    (s) => s.assignSelectedNotesToVoice
+  );
+  const { layoutMode } = useScoreEditorView();
+
+  const voiceAssign = useMemo(
+    () =>
+      resolveVoiceAssignmentCommands({
+        layoutMode,
+        activeInstrument,
+        selectedNoteIds,
+        scoreEditorFocused: true,
+        orchestralDocument,
+      }),
+    [layoutMode, activeInstrument, selectedNoteIds, orchestralDocument]
+  );
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menu]);
+
+  return (
+    <div
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+      onContextMenu={(event) => {
+        if (layoutMode !== "part" || selectedNoteIds.length === 0) return;
+        event.preventDefault();
+        setMenu({ x: event.clientX, y: event.clientY });
+      }}
+    >
+      {children}
+      {menu ? (
+        <div
+          role="menu"
+          aria-label="Score voice commands"
+          data-score-voice-context-menu="true"
+          data-score-voice-command-palette="true"
+          className="fixed z-[60] min-w-[180px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-xl"
+          style={{ left: menu.x, top: menu.y }}
+          onMouseDown={(event) => event.stopPropagation()}
+        >
+          <div className="px-3 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#666]">
+            Voice
+          </div>
+          {listScoreVoiceCommands().map((command) => {
+            const state = voiceAssign.byOrdinal[command.ordinal];
+            return (
+              <button
+                key={command.id}
+                type="button"
+                role="menuitem"
+                disabled={!state.enabled}
+                title={state.enabled ? state.tooltip : state.disabledReason}
+                className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => {
+                  assignSelectedNotesToVoice(command.ordinal);
+                  setMenu(null);
+                }}
+              >
+                <span>{command.label}</span>
+                <span className="text-[9px] text-[#666]">{command.shortcutHint}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}

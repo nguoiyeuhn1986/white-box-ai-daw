@@ -4,6 +4,7 @@ import { NotationToolbar } from "./NotationToolbar";
 import { ScoreEditorRendererBoundary } from "./ScoreEditorRendererBoundary";
 import { ScoreEditorHeader } from "./ScoreEditorHeader";
 import { ScoreHarmonySuggestions } from "./ScoreHarmonySuggestions";
+import { ScoreVoiceContextMenuHost } from "./ScoreVoiceContextMenuHost";
 import { useScoreSubPanelVisible } from "@/hooks/useWorkspaceMenuPanel";
 import { useComposerFocus } from "@/hooks/useComposerFocus";
 import { useMixerModeKeyboard } from "@/hooks/useMixerModeKeyboard";
@@ -27,9 +28,11 @@ export function NotationEditor() {
         <NotationToolbar />
         {showAiSuggestions && <ScoreHarmonySuggestions />}
       </div>
-      <div className="relative z-0 flex min-h-0 flex-1 flex-col overflow-hidden">
-        <ScoreEditorRendererBoundary focusScore={focusScore} />
-      </div>
+      <ScoreVoiceContextMenuHost>
+        <div className="relative z-0 flex min-h-0 flex-1 flex-col overflow-hidden">
+          <ScoreEditorRendererBoundary focusScore={focusScore} />
+        </div>
+      </ScoreVoiceContextMenuHost>
     </div>
   );
 }

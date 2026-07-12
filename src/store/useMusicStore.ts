@@ -31,9 +31,17 @@ import {
   resolvePartStaffMoveCommands,
   type PartStaffMoveTarget,
 } from "@/lib/notation/partStaffMoveCommandPolicy";
+import {
+  assignNotesToVoiceOrdinal,
+  emptyVoiceRoutingState,
+  pruneVoiceRoutingAssignments,
+  resolvePartVoiceCatalog,
+  resolveVoiceAssignmentCommands,
+  type VoiceOrdinal,
+  type VoiceRoutingState,
+} from "@/lib/notation/voices";
 import { noteUpdatesForPartRepitch } from "@/lib/notation/partStaffAwareRepitch";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
-import { isScoreEditorFocused } from "@/lib/scoreEditorFocus";
 import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
 import {
   pickFallbackVisibleInstrument,
@@ -453,6 +461,8 @@ export interface MusicStore {
   ) => void;
   /** Move selected Current Part notes to upper/lower paired staff (one transaction). */
   moveSelectedNotesToPartStaff: (target: PartStaffMoveTarget) => void;
+  /** Assign selected Current Part notes to Voice 1–4 (one transaction; staff unchanged). */
+  assignSelectedNotesToVoice: (ordinal: VoiceOrdinal) => void;
   repairActiveTrackNotation: () => void;
 }
 
@@ -542,6 +552,14 @@ function pruneNoteRoutingAssignments(
   };
 }
 
+function cloneVoiceRouting(routing: VoiceRoutingState): VoiceRoutingState {
+  const assignments: VoiceRoutingState["assignments"] = {};
+  for (const [noteId, assignment] of Object.entries(routing.assignments)) {
+    assignments[noteId] = { ...assignment };
+  }
+  return { assignments };
+}
+
 function snapshotNotationHistory(state: {
   tracks: Tracks;
   scoreEvents: ScoreEventsState;
@@ -552,6 +570,9 @@ function snapshotNotationHistory(state: {
     scoreEvents: cloneScoreEvents(state.scoreEvents),
     noteRouting: cloneNoteRouting(
       state.orchestralDocument?.noteRouting ?? emptyNoteRoutingState()
+    ),
+    voiceRouting: cloneVoiceRouting(
+      state.orchestralDocument?.voiceRouting ?? emptyVoiceRoutingState()
     ),
   };
 }
@@ -568,13 +589,15 @@ function collectTrackNoteIds(tracks: Tracks): string[] {
 function restoreOrchestralAfterHistory(
   orchestralDocument: OrchestralScoreDocument | null,
   scoreEvents: ScoreEventsState,
-  noteRouting: NoteRoutingState
+  noteRouting: NoteRoutingState,
+  voiceRouting: VoiceRoutingState = emptyVoiceRoutingState()
 ): OrchestralScoreDocument | null {
   const synced = syncOrchestralDerivedScoreEvents(orchestralDocument, scoreEvents);
   if (!synced) return null;
   return {
     ...synced,
     noteRouting: cloneNoteRouting(noteRouting),
+    voiceRouting: cloneVoiceRouting(voiceRouting),
   };
 }
 
@@ -772,6 +795,12 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           selectedNoteIds
         )
       : null;
+    const nextVoiceRouting = orchestralDocument
+      ? pruneVoiceRoutingAssignments(
+          orchestralDocument.voiceRouting ?? emptyVoiceRoutingState(),
+          selectedNoteIds
+        )
+      : null;
     set({
       tracks: {
         ...tracks,
@@ -780,7 +809,11 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedNoteIds: [],
       orchestralDocument:
         orchestralDocument && nextRouting
-          ? { ...orchestralDocument, noteRouting: nextRouting }
+          ? {
+              ...orchestralDocument,
+              noteRouting: nextRouting,
+              voiceRouting: nextVoiceRouting ?? emptyVoiceRoutingState(),
+            }
           : orchestralDocument,
     });
     get().runValidation();
@@ -1512,6 +1545,9 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       const restoredRouting = cloneNoteRouting(
         prev.noteRouting ?? emptyNoteRoutingState()
       );
+      const restoredVoiceRouting = cloneVoiceRouting(
+        prev.voiceRouting ?? emptyVoiceRoutingState()
+      );
       verifyStaffRoutingHistoryRestore({
         expected: prev.noteRouting ?? emptyNoteRoutingState(),
         actual: restoredRouting,
@@ -1537,7 +1573,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         orchestralDocument: restoreOrchestralAfterHistory(
           state.orchestralDocument,
           scoreEvents,
-          restoredRouting
+          restoredRouting,
+          restoredVoiceRouting
         ),
       };
     });
@@ -1553,6 +1590,9 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       const restoredTracks = cloneTracksForHistory(next.tracks);
       const restoredRouting = cloneNoteRouting(
         next.noteRouting ?? emptyNoteRoutingState()
+      );
+      const restoredVoiceRouting = cloneVoiceRouting(
+        next.voiceRouting ?? emptyVoiceRoutingState()
       );
       verifyStaffRoutingHistoryRestore({
         expected: next.noteRouting ?? emptyNoteRoutingState(),
@@ -1579,7 +1619,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         orchestralDocument: restoreOrchestralAfterHistory(
           state.orchestralDocument,
           scoreEvents,
-          restoredRouting
+          restoredRouting,
+          restoredVoiceRouting
         ),
       };
     });
@@ -2110,6 +2151,58 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     get().runValidation();
   },
 
+  assignSelectedNotesToVoice: (ordinal) => {
+    const state = get();
+    const availability = resolveVoiceAssignmentCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      activeInstrument: state.activeInstrument,
+      selectedNoteIds: state.selectedNoteIds,
+      scoreEditorFocused: true, // UI path; shortcuts gate focus separately
+      orchestralDocument: state.orchestralDocument,
+    });
+    const command = availability.byOrdinal[ordinal];
+    if (!command.enabled) return;
+
+    const document = state.orchestralDocument;
+    if (!document) return;
+
+    const catalog = resolvePartVoiceCatalog({
+      instrumentId: state.activeInstrument,
+      orchestralDocument: document,
+    });
+    if (!catalog) return;
+
+    const assigned = assignNotesToVoiceOrdinal({
+      noteIds: state.selectedNoteIds,
+      targetOrdinal: ordinal,
+      instrumentId: state.activeInstrument,
+      tracks: state.tracks,
+      noteRouting: document.noteRouting,
+      voiceRouting: document.voiceRouting ?? emptyVoiceRoutingState(),
+      voiceDefinitions: catalog.voices,
+      document,
+    });
+    if (!assigned.changed) return;
+
+    get().pushHistory();
+
+    const selection = [...state.selectedNoteIds];
+    set({
+      selectedNoteIds: selection,
+      orchestralDocument: {
+        ...document,
+        // staff routing untouched
+        noteRouting: document.noteRouting,
+        voiceRouting: assigned.voiceRouting,
+      },
+      inputCaret: {
+        ...state.inputCaret,
+        voice: ordinal,
+      },
+    });
+    get().runValidation();
+  },
+
   repairActiveTrackNotation: () => {
     const { activeTrack, activeInstrument, tracks, timeSignature, orchestralDocument } = get();
     const { measureBeats } = parseTimeSignature(timeSignature);
@@ -2252,6 +2345,12 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
             noteId,
           ])
         : null;
+      const nextVoiceRouting = state.orchestralDocument
+        ? pruneVoiceRoutingAssignments(
+            state.orchestralDocument.voiceRouting ?? emptyVoiceRoutingState(),
+            [noteId]
+          )
+        : null;
       return {
         tracks: {
           ...state.tracks,
@@ -2260,7 +2359,11 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         selectedNoteIds: state.selectedNoteIds.filter((id) => id !== noteId),
         orchestralDocument:
           state.orchestralDocument && nextRouting
-            ? { ...state.orchestralDocument, noteRouting: nextRouting }
+            ? {
+                ...state.orchestralDocument,
+                noteRouting: nextRouting,
+                voiceRouting: nextVoiceRouting ?? emptyVoiceRoutingState(),
+              }
             : state.orchestralDocument,
       };
     });
