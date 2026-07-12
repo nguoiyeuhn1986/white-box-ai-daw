@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { isScoreEditorFocused, shouldHandleScoreEditorShortcut } from "@/lib/scoreEditorFocus";
 import { matchScoreShortcut, toggleInsertMode } from "@/lib/scoreEditorShortcuts";
+import { resolvePartStaffMoveCommands } from "@/lib/notation/partStaffMoveCommandPolicy";
+import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { useMusicStore } from "@/store/useMusicStore";
 
 function executeScoreShortcut(action: ReturnType<typeof matchScoreShortcut>): boolean {
@@ -75,6 +77,21 @@ function executeScoreShortcut(action: ReturnType<typeof matchScoreShortcut>): bo
     case "extendUp":
     case "extendDown":
       return true;
+    case "moveSelectionToUpperStaff":
+    case "moveSelectionToLowerStaff": {
+      const availability = resolvePartStaffMoveCommands({
+        layoutMode: getScoreEditorViewSnapshot().layoutMode,
+        activeInstrument: store.activeInstrument,
+        selectedNoteIds: store.selectedNoteIds,
+        scoreEditorFocused: isScoreEditorFocused(),
+        orchestralDocument: store.orchestralDocument,
+      });
+      if (!availability.shortcutsEnabled) return false;
+      store.moveSelectedNotesToPartStaff(
+        action.action === "moveSelectionToUpperStaff" ? "upper" : "lower"
+      );
+      return true;
+    }
     default:
       return false;
   }

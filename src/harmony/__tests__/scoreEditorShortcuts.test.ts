@@ -73,4 +73,16 @@ describe("scoreEditorShortcuts", () => {
     expect(matchScoreShortcut(keyEvent({ key: "r" }), "select")).toBeNull();
     expect(matchScoreShortcut(keyEvent({ key: "t" }), "select")).toBeNull();
   });
+
+  it("maps Alt+Arrow to paired-staff move actions", () => {
+    expect(
+      matchScoreShortcut(keyEvent({ key: "ArrowUp", altKey: true }), "select")
+    ).toEqual({ action: "moveSelectionToUpperStaff" });
+    expect(
+      matchScoreShortcut(keyEvent({ key: "ArrowDown", altKey: true }), "noteInput")
+    ).toEqual({ action: "moveSelectionToLowerStaff" });
+    expect(
+      matchScoreShortcut(keyEvent({ key: "ArrowUp", altKey: true, ctrlKey: true }), "select")
+    ).toBeNull();
+  });
 });

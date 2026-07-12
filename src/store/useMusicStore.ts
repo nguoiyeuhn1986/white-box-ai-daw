@@ -25,6 +25,13 @@ import {
   resolvePartInputStaff,
   type StaffAwareChordNoteInput,
 } from "@/lib/notation/partStaffAwareInput";
+import { moveNotesToPartStaff } from "@/lib/notation/partStaffMoveCommands";
+import {
+  resolvePartStaffMoveCommands,
+  type PartStaffMoveTarget,
+} from "@/lib/notation/partStaffMoveCommandPolicy";
+import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
+import { isScoreEditorFocused } from "@/lib/scoreEditorFocus";
 import {
   pickFallbackVisibleInstrument,
   setDocumentInstrumentVisible,
@@ -434,6 +441,8 @@ export interface MusicStore {
       chordDefaultStaffId?: StaffId;
     }
   ) => void;
+  /** Move selected Current Part notes to upper/lower paired staff (one transaction). */
+  moveSelectedNotesToPartStaff: (target: PartStaffMoveTarget) => void;
   repairActiveTrackNotation: () => void;
 }
 
@@ -1973,6 +1982,48 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
             }
           : state.orchestralDocument,
       };
+    });
+    get().runValidation();
+  },
+
+  moveSelectedNotesToPartStaff: (target) => {
+    const state = get();
+    const availability = resolvePartStaffMoveCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      activeInstrument: state.activeInstrument,
+      selectedNoteIds: state.selectedNoteIds,
+      scoreEditorFocused: true, // UI path; shortcuts gate focus separately
+      orchestralDocument: state.orchestralDocument,
+    });
+    const command = target === "upper" ? availability.upper : availability.lower;
+    if (!command.enabled || !command.targetStaffId) return;
+
+    const document = state.orchestralDocument;
+    if (!document) return;
+
+    const moved = moveNotesToPartStaff({
+      noteIds: state.selectedNoteIds,
+      instrumentId: state.activeInstrument,
+      targetStaffId: command.targetStaffId,
+      tracks: state.tracks,
+      noteRouting: document.noteRouting,
+      document,
+    });
+    if (!moved.changed) return;
+
+    get().pushHistory();
+
+    const selection = [...state.selectedNoteIds];
+    set({
+      tracks: moved.tracks,
+      selectedNoteIds: selection,
+      orchestralDocument: {
+        ...document,
+        noteRouting: moved.noteRouting,
+      },
+      inputCaret: command.targetClef
+        ? { ...state.inputCaret, clef: command.targetClef }
+        : state.inputCaret,
     });
     get().runValidation();
   },

@@ -32,7 +32,9 @@ export type ScoreShortcutAction =
   | "extendDown"
   | "duration"
   | "insertAtCaret"
-  | "paste";
+  | "paste"
+  | "moveSelectionToUpperStaff"
+  | "moveSelectionToLowerStaff";
 
 export interface ScoreShortcutMatch {
   action: ScoreShortcutAction;
@@ -55,8 +57,16 @@ export function matchScoreShortcut(
     return { action: "undo" };
   }
 
-  if (event.ctrlKey || event.metaKey || event.altKey) {
-    if ((event.ctrlKey || event.metaKey) && lower === "v" && mode === "noteInput") {
+  // Paired-staff move: Alt/Option + Arrow — only matched here; caller must
+  // enforce Current Part + focus + selection before executing.
+  if (event.altKey && !event.ctrlKey && !event.metaKey) {
+    if (key === "ArrowUp") return { action: "moveSelectionToUpperStaff" };
+    if (key === "ArrowDown") return { action: "moveSelectionToLowerStaff" };
+    return null;
+  }
+
+  if (event.ctrlKey || event.metaKey) {
+    if (lower === "v" && mode === "noteInput") {
       return { action: "paste" };
     }
     return null;

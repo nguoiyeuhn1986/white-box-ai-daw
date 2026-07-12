@@ -5,6 +5,7 @@ import { useComposerFocus } from "@/hooks/useComposerFocus";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useOrchestralToolbarSurface } from "@/hooks/useOrchestralToolbarSurface";
 import { resolveEditScope } from "@/lib/workstation/editScope";
+import { resolvePartStaffMoveCommands } from "@/lib/notation/partStaffMoveCommandPolicy";
 import { useMusicStore } from "@/store/useMusicStore";
 import {
   SCORE_EDIT_MODE_LABELS,
@@ -98,6 +99,9 @@ function ViewOptionsMenu({
   const historyPast = useMusicStore((s) => s.historyPast);
   const historyFuture = useMusicStore((s) => s.historyFuture);
   const activeMeasure = useMusicStore((s) => s.activeMeasure);
+  const selectedNoteIds = useMusicStore((s) => s.selectedNoteIds);
+  const activeInstrument = useMusicStore((s) => s.activeInstrument);
+  const orchestralDocument = useMusicStore((s) => s.orchestralDocument);
 
   const setNotationDotted = useMusicStore((s) => s.setNotationDotted);
   const setShowMeasureNumbers = useMusicStore((s) => s.setShowMeasureNumbers);
@@ -109,6 +113,22 @@ function ViewOptionsMenu({
   const clearActiveTrack = useMusicStore((s) => s.clearActiveTrack);
   const quickSaveScore = useMusicStore((s) => s.quickSaveScore);
   const quickLoadScore = useMusicStore((s) => s.quickLoadScore);
+  const moveSelectedNotesToPartStaff = useMusicStore(
+    (s) => s.moveSelectedNotesToPartStaff
+  );
+  const { layoutMode } = useScoreEditorView();
+
+  const staffMove = useMemo(
+    () =>
+      resolvePartStaffMoveCommands({
+        layoutMode,
+        activeInstrument,
+        selectedNoteIds,
+        scoreEditorFocused: true,
+        orchestralDocument,
+      }),
+    [layoutMode, activeInstrument, selectedNoteIds, orchestralDocument]
+  );
 
   useEffect(() => {
     const onDoc = (e: MouseEvent) => {
@@ -156,7 +176,7 @@ function ViewOptionsMenu({
         View ▾
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-1 w-[180px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-lg">
+        <div className="absolute right-0 top-full z-50 mt-1 w-[220px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-lg">
           {item(
             "Undo",
             undoNotation,
@@ -199,6 +219,29 @@ function ViewOptionsMenu({
             undefined,
             editCommandsDisabled,
             editCommandsDisabled ? editReason : undefined
+          )}
+          <div className="my-1 border-t border-[#333]" />
+          {item(
+            "Move to upper staff",
+            () => moveSelectedNotesToPartStaff("upper"),
+            undefined,
+            editCommandsDisabled || !staffMove.upper.enabled,
+            editCommandsDisabled
+              ? editReason
+              : staffMove.upper.enabled
+                ? staffMove.upper.tooltip
+                : staffMove.upper.disabledReason
+          )}
+          {item(
+            "Move to lower staff",
+            () => moveSelectedNotesToPartStaff("lower"),
+            undefined,
+            editCommandsDisabled || !staffMove.lower.enabled,
+            editCommandsDisabled
+              ? editReason
+              : staffMove.lower.enabled
+                ? staffMove.lower.tooltip
+                : staffMove.lower.disabledReason
           )}
           <div className="my-1 border-t border-[#333]" />
           {item(
