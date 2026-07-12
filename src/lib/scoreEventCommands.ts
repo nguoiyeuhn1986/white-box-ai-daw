@@ -13,6 +13,8 @@ import {
 export interface NotationHistorySnapshot {
   tracks: import("@/types/music").Tracks;
   scoreEvents: ScoreEventsState;
+  /** Restored with tracks so Piano/Harp staff routing survives undo/redo. */
+  noteRouting: import("@/types/noteRouting").NoteRoutingState;
 }
 
 export type AddScoreEventPayload =

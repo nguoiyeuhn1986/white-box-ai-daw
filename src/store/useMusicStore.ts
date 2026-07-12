@@ -31,6 +31,10 @@ import {
   type NotationHistorySnapshot,
 } from "@/lib/scoreEventCommands";
 import {
+  emptyNoteRoutingState,
+  type NoteRoutingState,
+} from "@/types/noteRouting";
+import {
   cloneScoreEvents,
   ensureScoreEventsMigrated,
   formatTimeSignatureParts,
@@ -462,6 +466,41 @@ function syncOrchestralDerivedScoreEvents(
     orchestralDocument,
     scoreEvents,
   }).orchestralDocument;
+}
+
+function cloneNoteRouting(routing: NoteRoutingState): NoteRoutingState {
+  return {
+    assignments: { ...routing.assignments },
+    contentFingerprint: routing.contentFingerprint,
+    staleHeuristicNoteIds: [...routing.staleHeuristicNoteIds],
+  };
+}
+
+function snapshotNotationHistory(state: {
+  tracks: Tracks;
+  scoreEvents: ScoreEventsState;
+  orchestralDocument: OrchestralScoreDocument | null;
+}): NotationHistorySnapshot {
+  return {
+    tracks: state.tracks,
+    scoreEvents: cloneScoreEvents(state.scoreEvents),
+    noteRouting: cloneNoteRouting(
+      state.orchestralDocument?.noteRouting ?? emptyNoteRoutingState()
+    ),
+  };
+}
+
+function restoreOrchestralAfterHistory(
+  orchestralDocument: OrchestralScoreDocument | null,
+  scoreEvents: ScoreEventsState,
+  noteRouting: NoteRoutingState
+): OrchestralScoreDocument | null {
+  const synced = syncOrchestralDerivedScoreEvents(orchestralDocument, scoreEvents);
+  if (!synced) return null;
+  return {
+    ...synced,
+    noteRouting: cloneNoteRouting(noteRouting),
+  };
 }
 
 function assignNoteToPartStaff(
@@ -1395,10 +1434,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     set((state) => ({
       historyPast: [
         ...state.historyPast.slice(-30),
-        {
-          tracks: state.tracks,
-          scoreEvents: cloneScoreEvents(state.scoreEvents),
-        },
+        snapshotNotationHistory(state),
       ],
       historyFuture: [],
     })),
@@ -1414,7 +1450,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         scoreEvents,
         historyPast: state.historyPast.slice(0, -1),
         historyFuture: [
-          { tracks: state.tracks, scoreEvents: cloneScoreEvents(state.scoreEvents) },
+          snapshotNotationHistory(state),
           ...state.historyFuture,
         ],
         globalSettings: {
@@ -1426,9 +1462,10 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         tempoWord: legacy.tempoText
           ? (legacy.tempoText as TempoWord)
           : tempoWordFromBpm(legacy.tempo),
-        orchestralDocument: syncOrchestralDerivedScoreEvents(
+        orchestralDocument: restoreOrchestralAfterHistory(
           state.orchestralDocument,
-          scoreEvents
+          scoreEvents,
+          prev.noteRouting ?? emptyNoteRoutingState()
         ),
       };
     });
@@ -1447,7 +1484,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         historyFuture: state.historyFuture.slice(1),
         historyPast: [
           ...state.historyPast,
-          { tracks: state.tracks, scoreEvents: cloneScoreEvents(state.scoreEvents) },
+          snapshotNotationHistory(state),
         ],
         globalSettings: {
           ...state.globalSettings,
@@ -1458,9 +1495,10 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         tempoWord: legacy.tempoText
           ? (legacy.tempoText as TempoWord)
           : tempoWordFromBpm(legacy.tempo),
-        orchestralDocument: syncOrchestralDerivedScoreEvents(
+        orchestralDocument: restoreOrchestralAfterHistory(
           state.orchestralDocument,
-          scoreEvents
+          scoreEvents,
+          next.noteRouting ?? emptyNoteRoutingState()
         ),
       };
     });

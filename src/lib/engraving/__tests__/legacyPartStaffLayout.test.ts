@@ -2,9 +2,14 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { getOrchestralFixture } from "@/lib/engraving/fixtures/orchestralRendererFixtures";
-import { resolveLegacyPartStaffLayout } from "@/lib/notation/legacyPartStaffLayout";
+import {
+  resolveLegacyPartStaffLayout,
+  resolveStaffClefForPartNote,
+} from "@/lib/notation/legacyPartStaffLayout";
 import { layoutScoreVoicesForPart } from "@/lib/notationUtils";
+import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
 import { createNote, emptyTracks } from "@/types/music";
+import { asNoteId } from "@/types/orchestralScore";
 import { useMusicStore } from "@/store/useMusicStore";
 
 describe("resolveLegacyPartStaffLayout", () => {
@@ -70,6 +75,53 @@ describe("resolveLegacyPartStaffLayout", () => {
     expect(score.byStaff[1]?.[0]?.map((note) => note.pitch)).toEqual(["C3"]);
   });
 
+  it("does not re-split a note that already has staffClef when pitch changes", () => {
+    const layout = resolveLegacyPartStaffLayout({ activeInstrument: "piano" });
+    const note = createNote({
+      pitch: "C5",
+      duration: 1,
+      velocity: 80,
+      time: 0,
+      instrument: "piano",
+      track: "strings",
+      staffClef: "bass",
+    });
+    expect(resolveStaffClefForPartNote(note, layout)).toBe("bass");
+    expect(
+      resolveStaffClefForPartNote({ ...note, pitch: "C6" }, layout)
+    ).toBe("bass");
+  });
+
+  it("honors explicit NoteStaffAssignment over pitch-split", () => {
+    const { orchestralDocument } = getOrchestralFixture("grand-staff");
+    const document = structuredClone(orchestralDocument);
+    const layout = resolveLegacyPartStaffLayout({
+      activeInstrument: "piano",
+      orchestralDocument: document,
+    });
+    const lowerStaffId = findStaffForLegacyInstrument(document, "piano", 1);
+    expect(lowerStaffId).toBeTruthy();
+    const note = createNote({
+      pitch: "C5",
+      duration: 1,
+      velocity: 80,
+      time: 0,
+      instrument: "piano",
+      track: "strings",
+    });
+    document.noteRouting.assignments[note.id] = {
+      noteId: asNoteId(note.id),
+      staffId: lowerStaffId!,
+      origin: "explicit",
+    };
+    const score = layoutScoreVoicesForPart([note], 4, layout, 1, {
+      document,
+      routing: document.noteRouting,
+    });
+    expect(score.byStaff[0]?.[0]).toEqual([]);
+    expect(score.byStaff[1]?.[0]?.map((n) => n.pitch)).toEqual(["C5"]);
+  });
+
   it("pins single-staff parts to their template clef", () => {
     const layout = resolveLegacyPartStaffLayout({ activeInstrument: "violin1" });
     const score = layoutScoreVoicesForPart(
@@ -104,6 +156,7 @@ describe("resolveLegacyPartStaffLayout", () => {
     expect(source).toContain("layoutScoreVoicesForPart");
     expect(source).toContain("key={activeInstrument}");
     expect(source).toContain("staffHitFromPartLayout");
+    expect(source).toContain("partRoutingContext");
     expect(source).not.toContain("const bass = new Stave");
   });
 
@@ -129,6 +182,61 @@ describe("resolveLegacyPartStaffLayout", () => {
     store.getState().redoNotation();
     note = store.getState().tracks.strings[0];
     expect(note).toMatchObject({ instrument: "viola", staffClef: "alto" });
+
+    store.setState(before);
+  });
+
+  it("restores piano NoteStaffAssignment with instrument and staffClef on undo/redo", () => {
+    const store = useMusicStore;
+    const before = store.getState();
+    const document = before.orchestralDocument
+      ? structuredClone(before.orchestralDocument)
+      : null;
+    expect(document).toBeTruthy();
+    store.setState({
+      tracks: emptyTracks(),
+      activeTrack: "strings",
+      activeInstrument: "piano",
+      scoreEditMode: "noteInput",
+      notationTool: "pen",
+      historyPast: [],
+      historyFuture: [],
+      orchestralDocument: document
+        ? {
+            ...document,
+            noteRouting: {
+              ...document.noteRouting,
+              assignments: {},
+            },
+          }
+        : null,
+    });
+
+    store.getState().addNotationAt(0, "C3");
+    const note = store.getState().tracks.strings[0]!;
+    expect(note).toMatchObject({ instrument: "piano", staffClef: "bass" });
+    const assignmentAfterAdd =
+      store.getState().orchestralDocument?.noteRouting.assignments[note.id];
+    expect(assignmentAfterAdd?.origin).toBe("explicit");
+    const staffId = assignmentAfterAdd?.staffId;
+    expect(staffId).toBeTruthy();
+
+    store.getState().undoNotation();
+    expect(store.getState().tracks.strings).toHaveLength(0);
+    expect(
+      store.getState().orchestralDocument?.noteRouting.assignments[note.id]
+    ).toBeUndefined();
+
+    store.getState().redoNotation();
+    const restored = store.getState().tracks.strings[0]!;
+    expect(restored).toMatchObject({
+      instrument: "piano",
+      staffClef: "bass",
+      pitch: "C3",
+    });
+    expect(
+      store.getState().orchestralDocument?.noteRouting.assignments[restored.id]
+    ).toMatchObject({ origin: "explicit", staffId });
 
     store.setState(before);
   });

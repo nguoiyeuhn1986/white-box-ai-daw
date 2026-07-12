@@ -2,6 +2,7 @@ import { parsePitch, midiToPitch } from "@/lib/pitchUtils";
 import {
   resolveStaffClefForPartNote,
   type LegacyPartStaffLayout,
+  type PartNoteRoutingContext,
 } from "@/lib/notation/legacyPartStaffLayout";
 import type { Note, NotationDuration, NotationStaffClef as NoteStaffClef, Tracks } from "@/types/music";
 
@@ -412,7 +413,8 @@ export function layoutScoreVoicesForPart(
   notes: Note[],
   measureBeats: number,
   partLayout: LegacyPartStaffLayout,
-  minMeasures = 8
+  minMeasures = 8,
+  routingContext?: PartNoteRoutingContext | null
 ): { byStaff: Note[][][]; measureCount: number } {
   let measureCount = getMeasureCount(notes, measureBeats, minMeasures);
   const byStaff = partLayout.staves.map(() =>
@@ -452,10 +454,16 @@ export function layoutScoreVoicesForPart(
 
   if (partLayout.isPaired) {
     const treble = pitched
-      .filter(({ note }) => resolveStaffClefForPartNote(note, partLayout) === "treble")
+      .filter(
+        ({ note }) =>
+          resolveStaffClefForPartNote(note, partLayout, routingContext) === "treble"
+      )
       .map(({ note }) => note);
     const bass = pitched
-      .filter(({ note }) => resolveStaffClefForPartNote(note, partLayout) === "bass")
+      .filter(
+        ({ note }) =>
+          resolveStaffClefForPartNote(note, partLayout, routingContext) === "bass"
+      )
       .map(({ note }) => note);
     placeSequentially(treble, 0, "treble");
     placeSequentially(bass, 1, "bass");

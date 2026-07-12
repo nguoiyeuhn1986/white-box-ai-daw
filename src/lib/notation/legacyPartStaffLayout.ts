@@ -1,4 +1,5 @@
-import type { ClefType, OrchestralScoreDocument } from "@/types/orchestralScore";
+import type { ClefType, OrchestralScoreDocument, StaffId } from "@/types/orchestralScore";
+import { asNoteId } from "@/types/orchestralScore";
 import { findInstrumentByLegacyId } from "@/lib/orchestralScore/selectors/documentSelectors";
 import {
   TWO_STAFF_TEMPLATE_KEYS,
@@ -7,6 +8,10 @@ import {
 } from "@/lib/orchestralScore/templates/instrumentStaffTemplates";
 import { pianoSplitStaffIndex } from "@/lib/orchestralScore/routing/noteStaffRouting";
 import type { Note } from "@/types/music";
+import {
+  CURRENT_HEURISTIC_VERSION,
+  type NoteRoutingState,
+} from "@/types/noteRouting";
 
 /** Clefs the legacy Current Part editor can draw / edit. */
 export type LegacyPartClef = Extract<
@@ -135,22 +140,81 @@ export function resolveLegacyPartStaffLayout(input: {
   return slotsFromTemplates(instrumentId, instrumentId, fallback);
 }
 
+/** Optional routing context so Piano/Harp can honor NoteStaffAssignment. */
+export type PartNoteRoutingContext = {
+  document: Pick<OrchestralScoreDocument, "staves">;
+  routing: NoteRoutingState;
+};
+
+function clefFromAssignedStaff(
+  layout: LegacyPartStaffLayout,
+  document: Pick<OrchestralScoreDocument, "staves">,
+  staffId: StaffId
+): LegacyPartClef | undefined {
+  const staff = document.staves.find((slot) => slot.id === staffId);
+  if (!staff) return undefined;
+  return layout.staves.find((slot) => slot.staffIndex === staff.staffIndex)?.clef;
+}
+
+function isValidHeuristicAssignment(
+  routing: NoteRoutingState,
+  noteId: string
+): boolean {
+  const assignment = routing.assignments[noteId];
+  if (!assignment || assignment.origin !== "heuristic") return false;
+  if (assignment.heuristicVersion !== CURRENT_HEURISTIC_VERSION) return false;
+  return !routing.staleHeuristicNoteIds.includes(asNoteId(noteId));
+}
+
 /**
  * Resolve the display staff from the Current Part topology.
- * Explicit grand-staff clefs take precedence; legacy notes without one use the
- * same pitch split as orchestral note-routing.
+ *
+ * Piano/Harp order (must stay stable across re-renders):
+ * 1. explicit NoteStaffAssignment
+ * 2. existing valid routing (heuristic assignment or note.staffClef)
+ * 3. pitch-split heuristic — only when the note has no assignment yet
+ * 4. primary staff fallback
+ *
+ * Pitch split must not move a note that already has an assignment or staffClef
+ * just because pitch or the split threshold changed on a later render.
  */
 export function resolveStaffClefForPartNote(
-  note: Pick<Note, "pitch" | "velocity" | "staffClef">,
-  layout: LegacyPartStaffLayout
+  note: Pick<Note, "id" | "pitch" | "velocity" | "staffClef"> | Pick<Note, "pitch" | "velocity" | "staffClef">,
+  layout: LegacyPartStaffLayout,
+  routingContext?: PartNoteRoutingContext | null
 ): LegacyPartClef {
   const primary = layout.staves[0]?.clef ?? "treble";
   if (!layout.isPaired) return primary;
 
-  if (note.staffClef === "treble" || note.staffClef === "bass") {
+  const noteId = "id" in note ? note.id : undefined;
+  const routing = routingContext?.routing;
+  const document = routingContext?.document;
+  const assignment = noteId && routing ? routing.assignments[noteId] : undefined;
+
+  // 1. Explicit NoteStaffAssignment
+  if (assignment?.origin === "explicit" && document) {
+    const clef = clefFromAssignedStaff(layout, document, assignment.staffId);
+    if (clef) return clef;
+  }
+
+  // 2. Existing valid routing
+  if (noteId && routing && document && isValidHeuristicAssignment(routing, noteId)) {
+    const clef = clefFromAssignedStaff(layout, document, routing.assignments[noteId]!.staffId);
+    if (clef) return clef;
+  }
+  if (
+    note.staffClef &&
+    layout.staves.some((staff) => staff.clef === note.staffClef)
+  ) {
     return note.staffClef;
   }
-  return layout.staves[pianoSplitStaffIndex(note as Note)]?.clef ?? primary;
+
+  // 3. Pitch-split heuristic — only when note has no assignment / sticky clef
+  const splitClef = layout.staves[pianoSplitStaffIndex(note as Note)]?.clef;
+  if (splitClef) return splitClef;
+
+  // 4. Primary staff fallback
+  return primary;
 }
 
 /** Pin a note onto the part's resolved staff clef. */

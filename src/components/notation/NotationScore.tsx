@@ -36,6 +36,7 @@ import {
   pinNoteClefForPartLayout,
   resolveLegacyPartStaffLayout,
   resolveStaffClefForPartNote,
+  type PartNoteRoutingContext,
 } from "@/lib/notation/legacyPartStaffLayout";
 import { vexKeyFromStore } from "@/lib/keyOptions";
 import {
@@ -189,6 +190,13 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       }),
     [activeInstrument, orchestralDocument]
   );
+  const partRoutingContext = useMemo((): PartNoteRoutingContext | null => {
+    if (!orchestralDocument) return null;
+    return {
+      document: orchestralDocument,
+      routing: orchestralDocument.noteRouting,
+    };
+  }, [orchestralDocument]);
   const scoreContentHeight = partStaffLayout.contentHeight;
   const scoreDisplayHeight = Math.round(scoreContentHeight * notationZoom);
   const labelStaffY =
@@ -199,8 +207,15 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     [notes, activeInstrument]
   );
   const scoreLayout = useMemo(
-    () => layoutScoreVoicesForPart(partNotes, measureBeats, partStaffLayout, 8),
-    [partNotes, measureBeats, partStaffLayout]
+    () =>
+      layoutScoreVoicesForPart(
+        partNotes,
+        measureBeats,
+        partStaffLayout,
+        8,
+        partRoutingContext
+      ),
+    [partNotes, measureBeats, partStaffLayout, partRoutingContext]
   );
   const showHarmonyLane = useScoreSubPanelVisible("harmonyLane");
   const showTrackControlLane = useScoreSubPanelVisible("trackControlLane");
@@ -390,7 +405,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     const candidates = notesInMeasure(partNotes, hit.measure, measureBeats).filter(
       (note) =>
         note.velocity !== 0 &&
-        resolveStaffClefForPartNote(note, partStaffLayout) === hit.clef &&
+        resolveStaffClefForPartNote(note, partStaffLayout, partRoutingContext) === hit.clef &&
         (hit.staffIndex === undefined ||
           partStaffLayout.staves.find((staff) => staff.clef === hit.clef)?.staffIndex ===
             hit.staffIndex)
@@ -698,7 +713,11 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
                   .filter((n) => selectedNoteIds.includes(n.id) && n.velocity > 0)
                   .map((n) => {
                     const measure = Math.floor(n.time / measureBeats);
-                    const clef = resolveStaffClefForPartNote(n, partStaffLayout);
+                    const clef = resolveStaffClefForPartNote(
+                      n,
+                      partStaffLayout,
+                      partRoutingContext
+                    );
                     const staveY =
                       partStaffLayout.staves.find((staff) => staff.clef === clef)?.y ??
                       partStaffLayout.staves[0]?.y;
