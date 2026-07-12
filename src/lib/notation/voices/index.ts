@@ -1,6 +1,7 @@
 /**
  * Phase 2F.3A — Canonical multi-voice data model.
- * Phase 2F.3B — Explicit voice assignment commands (no VexFlow yet).
+ * Phase 2F.3B — Explicit voice assignment commands.
+ * Phase 2F.3C — Multi-voice Current Part rendering preparation.
  */
 
 export type {
@@ -69,3 +70,49 @@ export {
   type ResolveVoiceAssignmentCommandsInput,
   type ScoreVoiceCommandDescriptor,
 } from "@/lib/notation/voices/voiceAssignmentCommandPolicy";
+
+export type {
+  VoiceRenderStemDirection,
+  VoiceRenderDiagnosticCode,
+  VoiceRenderDiagnostic,
+  PartVoiceNoteTickable,
+  PartVoiceRestTickable,
+  PartVoiceTickable,
+  PreparedPartVoiceMeasure,
+  PreparePartMeasureVoicesResult,
+} from "@/lib/notation/voices/partVoiceRenderTypes";
+
+export {
+  resolveVoiceStemPolicy,
+  detectStemPolicyConflicts,
+  type ResolveVoiceStemPolicyInput,
+  type ResolveVoiceStemPolicyResult,
+} from "@/lib/notation/voices/resolveVoiceStemPolicy";
+
+export {
+  validateMeasureVoiceDurations,
+  type ValidateMeasureVoiceDurationsInput,
+} from "@/lib/notation/voices/validateMeasureVoiceDurations";
+
+export {
+  preparePartMeasureVoices,
+  measureWidthsFromVoicePlan,
+  type PreparePartMeasureVoicesInput,
+} from "@/lib/notation/voices/preparePartMeasureVoices";
+
+export {
+  createEmptyVoiceHitboxRegistry,
+  clearVoiceHitboxes,
+  rebuildVoiceHitboxesForPart,
+  type PartVoiceHitbox,
+  type PartVoiceHitboxRegistry,
+} from "@/lib/notation/voices/partVoiceHitboxes";
+
+export {
+  tickableToStaveNoteSpec,
+  applyStemDirection,
+  preparedTickableToStaveNote,
+  tickablesBeatTotal,
+  formatAndDrawPreparedMeasureVoices,
+  type FormatPreparedMeasureVoicesInput,
+} from "@/lib/notation/voices/partVoiceVexflow";

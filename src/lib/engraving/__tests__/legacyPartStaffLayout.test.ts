@@ -153,7 +153,8 @@ describe("resolveLegacyPartStaffLayout", () => {
     );
     expect(source).toContain("resolveLegacyPartStaffLayout");
     expect(source).toContain("partStaffLayout.showBrace");
-    expect(source).toContain("layoutScoreVoicesForPart");
+    expect(source).toContain("preparePartMeasureVoices");
+    expect(source).toContain("formatAndDrawPreparedMeasureVoices");
     expect(source).toContain("key={activeInstrument}");
     expect(source).toContain("staffHitFromPartLayout");
     expect(source).toContain("partRoutingContext");

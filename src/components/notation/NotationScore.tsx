@@ -2,27 +2,19 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Formatter,
   Renderer,
   Stave,
   StaveConnector,
-  StaveNote,
-  Voice,
 } from "vexflow";
 import {
-  buildMeasureStaveNotes,
   deriveChordSymbol,
-  specsBeatTotalForMeasure,
-  layoutScoreVoicesForPart,
-  measureStaveWidthsForPart,
   measureIndexFromX,
+  measureStaveWidthForTickables,
   measureXContent,
   beatFromMeasureX,
   notesInMeasure,
   parseTimeSignature,
-  pitchFromStaffLine,
   SCORE_PADDING_LEFT,
-  specToStaveNote,
   staffHitFromPartLayout,
   staffYFromPitch,
   stemGoesUp,
@@ -31,7 +23,6 @@ import {
   xFromBeatInMeasure,
   type StaffHit,
 } from "@/lib/notationUtils";
-import { parsePitch } from "@/lib/pitchUtils";
 import {
   pinNoteClefForPartLayout,
   resolveLegacyPartStaffLayout,
@@ -54,6 +45,19 @@ import {
 } from "@/lib/scoreEvents";
 import { getOrchestraInstrument } from "@/lib/orchestraInstruments";
 import { resolveProjectPartInstruments } from "@/lib/instrumentRegistry/projectPartInstruments";
+import { emptyNoteRoutingState } from "@/types/noteRouting";
+import {
+  buildDefaultVoicesForPartLayout,
+  createEmptyVoiceHitboxRegistry,
+  clearVoiceHitboxes,
+  emptyVoiceRoutingState,
+  formatAndDrawPreparedMeasureVoices,
+  measureWidthsFromVoicePlan,
+  preparePartMeasureVoices,
+  rebuildVoiceHitboxesForPart,
+  resolvePartVoiceCatalog,
+} from "@/lib/notation/voices";
+import { asStaffId } from "@/types/orchestralScore";
 import { useMusicStore } from "@/store/useMusicStore";
 import { TrackControlLane } from "./TrackControlLane";
 import { ScoreHarmonyLane } from "./ScoreHarmonyLane";
@@ -236,23 +240,67 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     () => notes.filter((note) => note.instrument === activeInstrument),
     [notes, activeInstrument]
   );
-  const scoreLayout = useMemo(
+  const voiceCatalog = useMemo(() => {
+    const fromDocument = resolvePartVoiceCatalog({
+      instrumentId: activeInstrument,
+      orchestralDocument,
+    });
+    if (fromDocument) return fromDocument;
+    return buildDefaultVoicesForPartLayout({
+      instrumentId: activeInstrument,
+      staves: partStaffLayout.staves.map((slot, index) => ({
+        staffId: asStaffId(`legacy-staff-${activeInstrument}-${index}`),
+        role:
+          partStaffLayout.isPaired && index === 0
+            ? "upper"
+            : partStaffLayout.isPaired
+              ? "lower"
+              : "main",
+      })),
+    });
+  }, [activeInstrument, orchestralDocument, partStaffLayout]);
+  const voiceRouting = useMemo(
+    () => orchestralDocument?.voiceRouting ?? emptyVoiceRoutingState(),
+    [orchestralDocument]
+  );
+  const noteRouting = useMemo(
+    () => orchestralDocument?.noteRouting ?? emptyNoteRoutingState(),
+    [orchestralDocument]
+  );
+  const voiceRenderPlan = useMemo(
     () =>
-      layoutScoreVoicesForPart(
-        partNotes,
+      preparePartMeasureVoices({
+        notes: partNotes,
+        instrumentId: activeInstrument,
         measureBeats,
         partStaffLayout,
-        8,
-        partRoutingContext
-      ),
-    [partNotes, measureBeats, partStaffLayout, partRoutingContext]
+        noteRouting,
+        voiceRouting,
+        voiceDefinitions: voiceCatalog.voices,
+        document: orchestralDocument,
+      }),
+    [
+      partNotes,
+      activeInstrument,
+      measureBeats,
+      partStaffLayout,
+      noteRouting,
+      voiceRouting,
+      voiceCatalog,
+      orchestralDocument,
+    ]
   );
+  const voiceHitboxesRef = useRef(createEmptyVoiceHitboxRegistry());
   const showHarmonyLane = useScoreSubPanelVisible("harmonyLane");
   const showTrackControlLane = useScoreSubPanelVisible("trackControlLane");
-  const measureCount = scoreLayout.measureCount;
+  const measureCount = voiceRenderPlan.measureCount;
   const measureWidths = useMemo(
-    () => measureStaveWidthsForPart(scoreLayout.byStaff, measureBeats),
-    [scoreLayout, measureBeats]
+    () =>
+      measureWidthsFromVoicePlan(
+        voiceRenderPlan.tickableCountsByMeasure,
+        measureStaveWidthForTickables
+      ),
+    [voiceRenderPlan]
   );
   const totalWidth =
     PADDING_LEFT + measureWidths.reduce((sum, w) => sum + w, 0) + 40;
@@ -297,6 +345,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setStaffHover(null);
+      clearVoiceHitboxes(voiceHitboxesRef.current);
       setInputCaret(
         defaultScoreInputCaretForPart(
           activeInstrument,
@@ -318,6 +367,12 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     containerRef.current.innerHTML = "";
     containerRef.current.dataset.instrument = activeInstrument;
 
+    rebuildVoiceHitboxesForPart({
+      registry: voiceHitboxesRef.current,
+      instrumentId: activeInstrument,
+      voices: voiceRenderPlan.voices,
+    });
+
     const height = scoreContentHeight;
     const renderer = new Renderer(containerRef.current, Renderer.Backends.SVG);
     renderer.resize(totalWidth, height);
@@ -328,7 +383,6 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     for (let m = 0; m < measureCount; m++) {
       const x = measureXContent(m, measureWidths, PADDING_LEFT);
       const staveWidth = measureWidths[m] ?? STAVE_WIDTH;
-      const measureStart = m * measureBeats;
       const effectiveKey = getEffectiveKeyAt(scoreEvents, m, 0, globalSettings.key);
       const effectiveMeter = getEffectiveTimeSignatureAt(scoreEvents, m, 0, timeSignature);
       const measureMeter = formatTimeSignatureParts(
@@ -372,40 +426,24 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         bar.setContext(ctx).draw();
       }
 
-      const drawMeasureVoices = () => {
-        const voices: { voice: Voice; stave: Stave }[] = [];
-        partStaffLayout.staves.forEach((slot, staffIndex) => {
-          const specs = buildMeasureStaveNotes(
-            scoreLayout.byStaff[staffIndex]?.[m] ?? [],
-            measureStart,
-            measureBeats
-          );
-          const staveNotes = specs.map((spec) => specToStaveNote(spec, StaveNote, slot.clef));
-          if (staveNotes.length === 0) return;
-          const voice = new Voice(measureMeter);
-          voice.setStrict(specsBeatTotalForMeasure(specs, measureBeats) >= measureBeats - 0.05);
-          voice.addTickables(staveNotes);
-          voices.push({ voice, stave: staves[staffIndex]! });
-        });
-
-        if (voices.length === 0) return;
-
-        const formatter = new Formatter();
-        formatter.joinVoices(voices.map((v) => v.voice));
-        const formatWidth = staveWidth - STAVE_MARGIN_PX;
-        formatter.format(
-          voices.map((v) => v.voice),
-          formatWidth
-        );
-        for (const { voice, stave } of voices) {
-          voice.draw(ctx, stave);
-        }
-      };
-
-      drawMeasureVoices();
+      const measureVoices = voiceRenderPlan.voices.filter(
+        (voice) => voice.measureIndex === m
+      );
+      const formatError = formatAndDrawPreparedMeasureVoices({
+        voices: measureVoices,
+        staves,
+        clefs: partStaffLayout.staves.map((slot) => slot.clef),
+        measureMeter,
+        measureBeats,
+        formatWidth: staveWidth - STAVE_MARGIN_PX,
+        ctx,
+      });
+      if (formatError && typeof console !== "undefined") {
+        console.warn("[notation]", formatError.code, formatError.message);
+      }
     }
   }, [
-    scoreLayout,
+    voiceRenderPlan,
     partStaffLayout,
     scoreContentHeight,
     measureCount,

@@ -1,0 +1,493 @@
+import type { Note, NotationDuration, NotationStaffClef } from "@/types/music";
+import type { NoteRoutingState } from "@/types/noteRouting";
+import type {
+  NoteId,
+  OrchestralScoreDocument,
+  StaffId,
+  VoiceId,
+} from "@/types/orchestralScore";
+import { asNoteId, asStaffId } from "@/types/orchestralScore";
+import {
+  beatsToNotationDuration,
+  durationToBeats,
+} from "@/lib/notationUtils";
+import { parsePitch } from "@/lib/pitchUtils";
+import { resolveStaffForNote } from "@/lib/orchestralScore/routing/noteStaffRouting";
+import type { LegacyPartStaffLayout } from "@/lib/notation/legacyPartStaffLayout";
+import {
+  resolveStaffClefForPartNote,
+  type PartNoteRoutingContext,
+} from "@/lib/notation/legacyPartStaffLayout";
+import { resolveNoteVoice } from "@/lib/notation/voices/resolveNoteVoice";
+import type {
+  NotationVoiceDefinition,
+  VoiceOrdinal,
+  VoiceRoutingState,
+} from "@/lib/notation/voices/types";
+import {
+  detectStemPolicyConflicts,
+  resolveVoiceStemPolicy,
+} from "@/lib/notation/voices/resolveVoiceStemPolicy";
+import { validateMeasureVoiceDurations } from "@/lib/notation/voices/validateMeasureVoiceDurations";
+import type {
+  PartVoiceTickable,
+  PreparePartMeasureVoicesResult,
+  PreparedPartVoiceMeasure,
+  VoiceRenderDiagnostic,
+} from "@/lib/notation/voices/partVoiceRenderTypes";
+
+const ONSET_EPS = 0.001;
+
+export type PreparePartMeasureVoicesInput = {
+  notes: readonly Note[];
+  instrumentId: string;
+  measureBeats: number;
+  partStaffLayout: LegacyPartStaffLayout;
+  noteRouting: NoteRoutingState;
+  voiceRouting: VoiceRoutingState;
+  voiceDefinitions: readonly NotationVoiceDefinition[];
+  document?: Pick<
+    OrchestralScoreDocument,
+    "instruments" | "staves" | "staffTrackMappings"
+  > | null;
+};
+
+type SourceEvent = {
+  note: Note;
+  noteId: NoteId;
+  staffId: StaffId;
+  staffIndex: number;
+  voiceId: VoiceId;
+  voiceOrdinal: VoiceOrdinal;
+  stemPolicy: NotationVoiceDefinition["stemPolicy"];
+  measureIndex: number;
+  onsetInMeasure: number;
+  missingAssignment: boolean;
+};
+
+function bucketKey(
+  staffId: string,
+  voiceId: string,
+  measureIndex: number
+): string {
+  return `${staffId}::${voiceId}::${measureIndex}`;
+}
+
+function restsForGap(
+  gapBeats: number,
+  measureBeats: number
+): { duration: NotationDuration; dotted?: boolean; beats: number }[] {
+  if (gapBeats <= ONSET_EPS) return [];
+  if (gapBeats >= measureBeats - ONSET_EPS) {
+    const duration = beatsToNotationDuration(measureBeats, measureBeats);
+    return [
+      {
+        duration,
+        beats: durationToBeats(duration, measureBeats),
+      },
+    ];
+  }
+
+  const out: { duration: NotationDuration; dotted?: boolean; beats: number }[] =
+    [];
+  let remaining = gapBeats;
+  const order: NotationDuration[] = ["h", "q", "8", "16", "32"];
+  for (const dur of order) {
+    const beats = durationToBeats(dur, measureBeats);
+    while (remaining >= beats - ONSET_EPS) {
+      out.push({ duration: dur, beats });
+      remaining -= beats;
+    }
+  }
+  return out;
+}
+
+function tickableBeats(
+  tickable: Pick<PartVoiceTickable, "duration" | "dotted">,
+  measureBeats: number
+): number {
+  return (
+    durationToBeats(tickable.duration, measureBeats) *
+    (tickable.dotted ? 1.5 : 1)
+  );
+}
+
+function resolveStaffIndex(
+  staffId: StaffId,
+  layout: LegacyPartStaffLayout,
+  document?: PreparePartMeasureVoicesInput["document"],
+  clefFallback?: NotationStaffClef
+): number {
+  if (document) {
+    const staff = document.staves.find(
+      (slot) => String(slot.id) === String(staffId)
+    );
+    if (staff) {
+      const layoutIndex = layout.staves.findIndex(
+        (slot) => slot.staffIndex === staff.staffIndex
+      );
+      if (layoutIndex >= 0) return layoutIndex;
+      return Math.min(staff.staffIndex, Math.max(layout.staves.length - 1, 0));
+    }
+  }
+  if (clefFallback) {
+    const byClef = layout.staves.findIndex((slot) => slot.clef === clefFallback);
+    if (byClef >= 0) return byClef;
+  }
+  return 0;
+}
+
+function resolvePhysicalStaffId(
+  note: Note,
+  input: PreparePartMeasureVoicesInput
+): { staffId: StaffId; staffIndex: number; clef: NotationStaffClef } {
+  const routingContext: PartNoteRoutingContext | null = input.document
+    ? { document: input.document, routing: input.noteRouting }
+    : null;
+  const clef = resolveStaffClefForPartNote(
+    note,
+    input.partStaffLayout,
+    routingContext
+  ) as NotationStaffClef;
+
+  if (input.document) {
+    const fromRouting = resolveStaffForNote(
+      note,
+      input.document,
+      input.noteRouting
+    );
+    if (fromRouting) {
+      return {
+        staffId: fromRouting,
+        staffIndex: resolveStaffIndex(
+          fromRouting,
+          input.partStaffLayout,
+          input.document,
+          clef
+        ),
+        clef,
+      };
+    }
+  }
+
+  const slotIndex = input.partStaffLayout.staves.findIndex(
+    (slot) => slot.clef === clef
+  );
+  const index = slotIndex >= 0 ? slotIndex : 0;
+  const slot = input.partStaffLayout.staves[index];
+
+  if (input.document) {
+    const instrument = input.document.instruments.find(
+      (entry) =>
+        entry.legacyTrackId === input.instrumentId ||
+        entry.templateKey === input.instrumentId
+    );
+    if (instrument) {
+      const match = input.document.staves.find(
+        (staff) =>
+          staff.instrumentId === instrument.id &&
+          staff.staffIndex === (slot?.staffIndex ?? index)
+      );
+      if (match) {
+        return { staffId: match.id, staffIndex: index, clef };
+      }
+    }
+  }
+
+  return {
+    staffId: asStaffId(`legacy-staff-${input.instrumentId}-${index}`),
+    staffIndex: index,
+    clef,
+  };
+}
+
+/**
+ * Build onset-preserving tickables for one voice/measure.
+ * Generated rests fill gaps / trailing space for VexFlow only.
+ */
+function buildTickablesForBucket(
+  events: SourceEvent[],
+  measureBeats: number
+): {
+  tickables: PartVoiceTickable[];
+  sourceBeats: number;
+} {
+  const sorted = [...events].sort(
+    (a, b) =>
+      a.onsetInMeasure - b.onsetInMeasure ||
+      parsePitch(a.note.pitch) - parsePitch(b.note.pitch)
+  );
+
+  const tickables: PartVoiceTickable[] = [];
+  let cursor = 0;
+  let idx = 0;
+  let sourceBeats = 0;
+
+  while (idx < sorted.length) {
+    const head = sorted[idx]!;
+    const onset = Math.max(0, head.onsetInMeasure);
+
+    if (onset > cursor + ONSET_EPS) {
+      for (const rest of restsForGap(onset - cursor, measureBeats)) {
+        tickables.push({
+          kind: "rest",
+          duration: rest.duration,
+          dotted: rest.dotted,
+          onsetInMeasure: cursor,
+          generated: true,
+          noteIds: [],
+        });
+        cursor += rest.beats;
+      }
+    }
+
+    const chord: SourceEvent[] = [head];
+    while (
+      idx + 1 < sorted.length &&
+      Math.abs(sorted[idx + 1]!.onsetInMeasure - onset) < ONSET_EPS
+    ) {
+      idx += 1;
+      chord.push(sorted[idx]!);
+    }
+
+    const primary = chord[0]!;
+    const duration =
+      primary.note.writtenDuration ??
+      beatsToNotationDuration(primary.note.duration, measureBeats);
+    const dotted = primary.note.dotted ?? false;
+    const beats = durationToBeats(duration, measureBeats) * (dotted ? 1.5 : 1);
+
+    tickables.push({
+      kind: "note",
+      pitches: chord
+        .map((event) => event.note.pitch)
+        .sort((a, b) => parsePitch(a) - parsePitch(b)),
+      duration,
+      dotted,
+      noteIds: chord.map((event) => String(event.noteId)),
+      onsetInMeasure: onset,
+      generated: false,
+    });
+    sourceBeats += beats;
+    cursor = Math.max(cursor, onset + beats);
+    idx += 1;
+  }
+
+  // Do not silently truncate overfull material — skip trailing rest padding when overfull.
+  if (sourceBeats <= measureBeats + ONSET_EPS && cursor < measureBeats - ONSET_EPS) {
+    for (const rest of restsForGap(measureBeats - cursor, measureBeats)) {
+      tickables.push({
+        kind: "rest",
+        duration: rest.duration,
+        dotted: rest.dotted,
+        onsetInMeasure: cursor,
+        generated: true,
+        noteIds: [],
+      });
+      cursor += rest.beats;
+    }
+  }
+
+  return { tickables, sourceBeats };
+}
+
+/**
+ * Prepare Current Part measure voices for VexFlow:
+ * instrument → staff → voice → measure, preserving source onsets.
+ * Rendering-only rests are tagged `generated: true` and never mutate notes.
+ */
+export function preparePartMeasureVoices(
+  input: PreparePartMeasureVoicesInput
+): PreparePartMeasureVoicesResult {
+  const diagnostics: VoiceRenderDiagnostic[] = [];
+  const events: SourceEvent[] = [];
+
+  let maxMeasure = 0;
+  for (const note of input.notes) {
+    if (note.instrument !== input.instrumentId) continue;
+    // Match Current Part legacy: velocity 0 is not engraved as musical content.
+    if (note.velocity === 0) continue;
+    if (!note.pitch) continue;
+
+    const physical = resolvePhysicalStaffId(note, input);
+    const resolved = resolveNoteVoice({
+      noteId: note.id,
+      voiceRouting: input.voiceRouting,
+      voices: input.voiceDefinitions,
+      preferredHomeStaffId: physical.staffId,
+    });
+    if (!resolved) {
+      diagnostics.push({
+        code: "VOICE_RENDER_ASSIGNMENT_MISSING",
+        message: `Could not resolve voice for note ${note.id}`,
+        noteId: note.id,
+        staffId: String(physical.staffId),
+      });
+      continue;
+    }
+
+    if (
+      (resolved.synthesized || !input.voiceRouting.assignments[note.id]) &&
+      input.voiceDefinitions.filter(
+        (voice) =>
+          voice.enabled &&
+          String(voice.homeStaffId) === String(physical.staffId)
+      ).length > 1
+    ) {
+      diagnostics.push({
+        code: "VOICE_RENDER_ASSIGNMENT_MISSING",
+        message: `Note ${note.id} has no explicit voice assignment; using Voice ${resolved.voice.ordinal}`,
+        noteId: note.id,
+        voiceId: String(resolved.voice.id),
+        staffId: String(physical.staffId),
+      });
+    }
+
+    const measureIndex = Math.max(
+      0,
+      Math.floor(note.time / input.measureBeats + 1e-9)
+    );
+    maxMeasure = Math.max(maxMeasure, measureIndex);
+    const onsetInMeasure = note.time - measureIndex * input.measureBeats;
+
+    events.push({
+      note,
+      noteId: asNoteId(note.id),
+      staffId: physical.staffId,
+      staffIndex: physical.staffIndex,
+      voiceId: resolved.voice.id,
+      voiceOrdinal: resolved.voice.ordinal,
+      stemPolicy: resolved.voice.stemPolicy,
+      measureIndex,
+      onsetInMeasure,
+      missingAssignment: resolved.synthesized,
+    });
+  }
+
+  const measureCount = Math.max(maxMeasure + 1, 1);
+  const buckets = new Map<string, SourceEvent[]>();
+  for (const event of events) {
+    const key = bucketKey(
+      String(event.staffId),
+      String(event.voiceId),
+      event.measureIndex
+    );
+    const list = buckets.get(key) ?? [];
+    list.push(event);
+    buckets.set(key, list);
+  }
+
+  const voicesPerStaffMeasure = new Map<string, Set<string>>();
+  for (const event of events) {
+    const groupKey = `${event.staffId}::${event.measureIndex}`;
+    const set = voicesPerStaffMeasure.get(groupKey) ?? new Set<string>();
+    set.add(String(event.voiceId));
+    voicesPerStaffMeasure.set(groupKey, set);
+  }
+
+  const prepared: PreparedPartVoiceMeasure[] = [];
+  const metaForConflict: {
+    voiceId: string;
+    ordinal: VoiceOrdinal;
+    stemPolicy: NotationVoiceDefinition["stemPolicy"];
+    staffId: string;
+    measureIndex: number;
+  }[] = [];
+
+  for (const key of [...buckets.keys()].sort()) {
+    const bucketEvents = buckets.get(key)!;
+    const sample = bucketEvents[0]!;
+    const { tickables, sourceBeats } = buildTickablesForBucket(
+      bucketEvents,
+      input.measureBeats
+    );
+    const activeVoices =
+      voicesPerStaffMeasure.get(
+        `${sample.staffId}::${sample.measureIndex}`
+      )?.size ?? 1;
+    const stem = resolveVoiceStemPolicy({
+      ordinal: sample.voiceOrdinal,
+      stemPolicy: sample.stemPolicy,
+      activeVoiceCountOnStaff: activeVoices,
+      voiceId: String(sample.voiceId),
+      staffId: String(sample.staffId),
+      measureIndex: sample.measureIndex,
+    });
+
+    const durationDiag = validateMeasureVoiceDurations({
+      filledBeats: sourceBeats,
+      measureBeats: input.measureBeats,
+      voiceId: sample.voiceId,
+      measureIndex: sample.measureIndex,
+      staffId: String(sample.staffId),
+    });
+    if (durationDiag) diagnostics.push(durationDiag);
+
+    metaForConflict.push({
+      voiceId: String(sample.voiceId),
+      ordinal: sample.voiceOrdinal,
+      stemPolicy: sample.stemPolicy,
+      staffId: String(sample.staffId),
+      measureIndex: sample.measureIndex,
+    });
+
+    const filledBeats = tickables.reduce(
+      (sum, tickable) => sum + tickableBeats(tickable, input.measureBeats),
+      0
+    );
+
+    prepared.push({
+      instrumentId: input.instrumentId,
+      staffId: sample.staffId,
+      staffIndex: sample.staffIndex,
+      voiceId: sample.voiceId,
+      voiceOrdinal: sample.voiceOrdinal,
+      stemPolicy: sample.stemPolicy,
+      stemDirection: stem.direction,
+      measureIndex: sample.measureIndex,
+      measureBeats: input.measureBeats,
+      tickables,
+      sourceNoteIds: bucketEvents.map((event) => event.noteId),
+      filledBeats,
+      durationValid: !durationDiag,
+    });
+  }
+
+  diagnostics.push(...detectStemPolicyConflicts({ voices: metaForConflict }));
+
+  const tickableCountsByMeasure = Array.from(
+    { length: measureCount },
+    (_, measure) => {
+      let max = 0;
+      for (const voice of prepared) {
+        if (voice.measureIndex !== measure) continue;
+        max = Math.max(max, voice.tickables.length);
+      }
+      return max;
+    }
+  );
+
+  prepared.sort(
+    (a, b) =>
+      a.staffIndex - b.staffIndex ||
+      a.voiceOrdinal - b.voiceOrdinal ||
+      a.measureIndex - b.measureIndex
+  );
+
+  return {
+    voices: prepared,
+    measureCount,
+    tickableCountsByMeasure,
+    diagnostics,
+  };
+}
+
+/** Width helper: tickable counts → stave widths. */
+export function measureWidthsFromVoicePlan(
+  tickableCountsByMeasure: readonly number[],
+  measureStaveWidthForTickables: (count: number) => number
+): number[] {
+  return tickableCountsByMeasure.map((count) =>
+    measureStaveWidthForTickables(count)
+  );
+}

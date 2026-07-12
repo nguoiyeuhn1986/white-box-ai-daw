@@ -1,0 +1,74 @@
+/**
+ * Phase 2F.3C — Current Part multi-voice render preparation (pure).
+ */
+
+import type { NoteId, StaffId, VoiceId } from "@/types/orchestralScore";
+import type { NotationDuration } from "@/types/music";
+import type { VoiceOrdinal, VoiceStemPolicy } from "@/lib/notation/voices/types";
+
+export type VoiceRenderStemDirection = "auto" | "up" | "down";
+
+export type VoiceRenderDiagnosticCode =
+  | "VOICE_DURATION_UNDERFULL"
+  | "VOICE_DURATION_OVERFULL"
+  | "VOICE_RENDER_ASSIGNMENT_MISSING"
+  | "VOICE_STEM_POLICY_CONFLICT"
+  | "VEXFLOW_MULTI_VOICE_FORMAT_ERROR";
+
+export type VoiceRenderDiagnostic = {
+  code: VoiceRenderDiagnosticCode;
+  message: string;
+  noteId?: string;
+  voiceId?: string;
+  staffId?: string;
+  measureIndex?: number;
+  filledBeats?: number;
+  measureBeats?: number;
+};
+
+/** Source-backed note/chord — never a fabricated musical note. */
+export type PartVoiceNoteTickable = {
+  kind: "note";
+  pitches: string[];
+  duration: NotationDuration;
+  dotted?: boolean;
+  noteIds: string[];
+  onsetInMeasure: number;
+  generated: false;
+};
+
+/** Rendering-only rest — must never enter persisted tracks / voiceRouting. */
+export type PartVoiceRestTickable = {
+  kind: "rest";
+  duration: NotationDuration;
+  dotted?: boolean;
+  onsetInMeasure: number;
+  generated: true;
+  noteIds: [];
+};
+
+export type PartVoiceTickable = PartVoiceNoteTickable | PartVoiceRestTickable;
+
+export type PreparedPartVoiceMeasure = {
+  instrumentId: string;
+  staffId: StaffId;
+  staffIndex: number;
+  voiceId: VoiceId;
+  voiceOrdinal: VoiceOrdinal;
+  stemPolicy: VoiceStemPolicy;
+  stemDirection: VoiceRenderStemDirection;
+  measureIndex: number;
+  measureBeats: number;
+  tickables: PartVoiceTickable[];
+  sourceNoteIds: NoteId[];
+  filledBeats: number;
+  durationValid: boolean;
+};
+
+export type PreparePartMeasureVoicesResult = {
+  voices: PreparedPartVoiceMeasure[];
+  measureCount: number;
+  /** Max tickables across voices for each measure (width heuristic). */
+  tickableCountsByMeasure: number[];
+  diagnostics: VoiceRenderDiagnostic[];
+};
