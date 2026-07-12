@@ -1,10 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ORCHESTRA_BY_FAMILY,
-  getOrchestraInstrument,
-} from "@/lib/orchestraInstruments";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getOrchestraInstrument } from "@/lib/orchestraInstruments";
+import { resolveProjectPartInstruments } from "@/lib/instrumentRegistry/projectPartInstruments";
 import { FAMILY_LABELS } from "@/services/sampleManifest";
 import { previewInstrument } from "@/services/audioEngine";
 import { useMusicStore } from "@/store/useMusicStore";
@@ -12,6 +10,7 @@ import { useMusicStore } from "@/store/useMusicStore";
 export function InstrumentPicker({ compact = false }: { compact?: boolean }) {
   const activeTrack = useMusicStore((s) => s.activeTrack);
   const activeInstrument = useMusicStore((s) => s.activeInstrument);
+  const orchestralDocument = useMusicStore((s) => s.orchestralDocument);
   const setActiveInstrument = useMusicStore((s) => s.setActiveInstrument);
   const setInstrumentInspectorOpen = useMusicStore(
     (s) => s.setInstrumentInspectorOpen
@@ -19,7 +18,16 @@ export function InstrumentPicker({ compact = false }: { compact?: boolean }) {
 
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const instruments = ORCHESTRA_BY_FAMILY[activeTrack];
+  const instruments = useMemo(
+    () =>
+      resolveProjectPartInstruments({
+        activeTrack,
+        activeInstrument,
+        orchestralDocument,
+        partMode: false,
+      }),
+    [activeTrack, activeInstrument, orchestralDocument]
+  );
   const active = getOrchestraInstrument(activeInstrument);
 
   useEffect(() => {

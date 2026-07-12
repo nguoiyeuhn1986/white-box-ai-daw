@@ -46,7 +46,8 @@ import {
   getEffectiveTimeSignatureAt,
   measureIndexFromId,
 } from "@/lib/scoreEvents";
-import { getOrchestraInstrument, ORCHESTRA_BY_FAMILY } from "@/lib/orchestraInstruments";
+import { getOrchestraInstrument } from "@/lib/orchestraInstruments";
+import { resolveProjectPartInstruments } from "@/lib/instrumentRegistry/projectPartInstruments";
 import { useMusicStore } from "@/store/useMusicStore";
 import { TrackControlLane } from "./TrackControlLane";
 import { ScoreHarmonyLane } from "./ScoreHarmonyLane";
@@ -172,13 +173,36 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
   const pushHistory = useMusicStore((s) => s.pushHistory);
   const setSelectedNoteIds = useMusicStore((s) => s.setSelectedNoteIds);
 
-  const familyInstruments = ORCHESTRA_BY_FAMILY[activeTrack];
+  const familyInstruments = useMemo(
+    () =>
+      resolveProjectPartInstruments({
+        activeTrack,
+        activeInstrument,
+        orchestralDocument,
+        partMode: false,
+      }),
+    [activeTrack, activeInstrument, orchestralDocument]
+  );
   const { layoutMode } = useScoreEditorView();
 
-  const visibleInstruments =
-    layoutMode === "part"
-      ? familyInstruments.filter((inst) => inst.id === activeInstrument)
-      : familyInstruments;
+  const visibleInstruments = useMemo(
+    () =>
+      layoutMode === "part"
+        ? resolveProjectPartInstruments({
+            activeTrack,
+            activeInstrument,
+            orchestralDocument,
+            partMode: true,
+          })
+        : familyInstruments,
+    [
+      layoutMode,
+      activeTrack,
+      activeInstrument,
+      orchestralDocument,
+      familyInstruments,
+    ]
+  );
 
   const notes = tracks[activeTrack];
   const { measureBeats } = parseTimeSignature(timeSignature);

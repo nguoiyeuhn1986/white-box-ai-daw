@@ -15,6 +15,7 @@ import { CURRENT_HEURISTIC_VERSION } from "@/types/noteRouting";
 import { createNote, emptyTracks } from "@/types/music";
 import { asNoteId } from "@/types/orchestralScore";
 import { useMusicStore } from "@/store/useMusicStore";
+import { resolveProjectPartInstruments } from "@/lib/instrumentRegistry/projectPartInstruments";
 
 const PART_SEQUENCE = [
   { id: "violin1", clef: "treble", paired: false },
@@ -232,5 +233,28 @@ describe("Phase 2F smoke gate", () => {
     expect(cache.get(key)?.svgMarkup).toContain("data-smoke");
     expect(cache.get(key)?.svgMarkup).toContain("data-smoke");
     cache.clear();
+  });
+
+  it("Piano Current Part availability is non-empty and grand-staff", () => {
+    const store = useMusicStore;
+    const before = store.getState();
+    store.setState({
+      activeTrack: "strings",
+      activeInstrument: "piano",
+    });
+    const { activeTrack, activeInstrument, orchestralDocument } = store.getState();
+    const visible = resolveProjectPartInstruments({
+      activeTrack,
+      activeInstrument,
+      orchestralDocument,
+      partMode: true,
+    });
+    expect(visible.map((instrument) => instrument.id)).toEqual(["piano"]);
+    const layout = resolveLegacyPartStaffLayout({
+      activeInstrument: "piano",
+      orchestralDocument,
+    });
+    expect(layout.isPaired).toBe(true);
+    store.setState(before);
   });
 });

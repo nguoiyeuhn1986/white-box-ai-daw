@@ -140,7 +140,6 @@ const CHOIR_TRACKS: OrchestraTrackDef[] = [
 const KEYBOARD_TRACKS: OrchestraTrackDef[] = [
   track("piano", "Piano", "keyboard", "strings", "K", "acoustic_grand_piano"),
   track("celesta", "Celesta", "keyboard", "strings", "C", "tubular_bells"),
-  track("harp_kb", "Concert Harp", "keyboard", "strings", "H", "orchestral_harp"),
   track("organ", "Organ", "keyboard", "strings", "O", "string_ensemble_1"),
   track("harpsichord", "Harpsichord", "keyboard", "strings", "H", "acoustic_grand_piano"),
   track("keyboard_pad", "Keyboard Pad", "keyboard", "strings", "P", "string_ensemble_2"),
@@ -184,6 +183,10 @@ export const ORCHESTRA_TRACK_CATALOG: OrchestraTrackDef[] = [
 const byId = new Map(ORCHESTRA_TRACK_CATALOG.map((t) => [t.id, t]));
 
 export function getOrchestraTrackDef(id: string): OrchestraTrackDef | undefined {
+  if (id === "harp_kb") {
+    // Deprecated alias — Concert Harp is canonical `harp` under strings.
+    return byId.get("harp");
+  }
   return byId.get(id);
 }
 

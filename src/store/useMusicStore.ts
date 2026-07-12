@@ -24,6 +24,11 @@ import {
 } from "@/lib/notation/legacyPartStaffLayout";
 import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
 import {
+  pickFallbackVisibleInstrument,
+  setDocumentInstrumentVisible,
+} from "@/lib/instrumentRegistry/projectPartInstruments";
+import { resolveCanonicalInstrumentId } from "@/lib/instrumentRegistry/canonicalInstruments";
+import {
   applyAddScoreEventCommand,
   applyDeleteScoreEventCommand,
   applyUpdateScoreEventCommand,
@@ -241,6 +246,8 @@ export interface MusicStore {
 
   setActiveTrack: (track: TrackFamily) => void;
   setActiveInstrument: (instrumentId: string) => void;
+  /** Enable/disable a project instrument for Full Score + Current Part together. */
+  setProjectInstrumentVisible: (legacyOrTemplateId: string, visible: boolean) => void;
   setInstrumentInspectorOpen: (open: boolean) => void;
   setAiConductor: (on: boolean) => void;
   setPlaying: (playing: boolean) => void;
@@ -2021,17 +2028,62 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   setActiveInstrument: (instrumentId) =>
     set((state) => {
-      const inst = getOrchestraInstrument(instrumentId);
-      const family = inst?.family ?? state.activeTrack;
+      const canonicalId = resolveCanonicalInstrumentId(instrumentId);
+      const inst = getOrchestraInstrument(canonicalId);
+      const family = inst?.storageFamily ?? inst?.family ?? state.activeTrack;
       return {
-        activeInstrument: instrumentId,
+        activeInstrument: canonicalId,
         activeTrack: family,
         activeInstrumentsByFamily: {
           ...state.activeInstrumentsByFamily,
-          [family]: instrumentId,
+          [family]: canonicalId,
         },
       };
     }),
+
+  setProjectInstrumentVisible: (legacyOrTemplateId, visible) =>
+    set((state) => {
+      if (!state.orchestralDocument) return state;
+      const priorRouting = state.orchestralDocument.noteRouting;
+      const orchestralDocument = setDocumentInstrumentVisible(
+        state.orchestralDocument,
+        legacyOrTemplateId,
+        visible
+      );
+      const canonicalId = resolveCanonicalInstrumentId(legacyOrTemplateId);
+      if (!visible && state.activeInstrument === canonicalId) {
+        const hidden = state.orchestralDocument.instruments.find(
+          (instrument) =>
+            resolveCanonicalInstrumentId(instrument.legacyTrackId ?? "") ===
+              canonicalId ||
+            resolveCanonicalInstrumentId(instrument.templateKey) === canonicalId
+        );
+        const fallback = pickFallbackVisibleInstrument(orchestralDocument, {
+          preferredStorageFamily: state.activeTrack,
+          previousScoreOrder: hidden?.scoreOrder,
+        });
+        const next = getOrchestraInstrument(fallback);
+        return {
+          orchestralDocument: {
+            ...orchestralDocument,
+            noteRouting: priorRouting,
+          },
+          activeInstrument: fallback,
+          activeTrack: next?.storageFamily ?? next?.family ?? state.activeTrack,
+          activeInstrumentsByFamily: {
+            ...state.activeInstrumentsByFamily,
+            [next?.storageFamily ?? next?.family ?? state.activeTrack]: fallback,
+          },
+        };
+      }
+      return {
+        orchestralDocument: {
+          ...orchestralDocument,
+          noteRouting: priorRouting,
+        },
+      };
+    }),
+
   setInstrumentInspectorOpen: (open) => set({ instrumentInspectorOpen: open }),
   setAiConductor: (on) => set({ aiConductor: on }),
   setPlaying: (playing) => set({ isPlaying: playing }),

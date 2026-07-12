@@ -1,7 +1,8 @@
 "use client";
 
+import { useMemo } from "react";
 import type { OrchestraInstrument } from "@/lib/orchestraInstruments";
-import { ORCHESTRA_BY_FAMILY } from "@/lib/orchestraInstruments";
+import { resolveProjectPartInstruments } from "@/lib/instrumentRegistry/projectPartInstruments";
 import { useTrackChannel } from "@/hooks/useTrackChannel";
 import { useMusicStore } from "@/store/useMusicStore";
 import type { TrackChannelState } from "@/types/trackChannel";
@@ -151,5 +152,16 @@ export function TrackHeaderCard({
 
 export function useFamilyInstruments(): OrchestraInstrument[] {
   const activeTrack = useMusicStore((s) => s.activeTrack);
-  return ORCHESTRA_BY_FAMILY[activeTrack];
+  const activeInstrument = useMusicStore((s) => s.activeInstrument);
+  const orchestralDocument = useMusicStore((s) => s.orchestralDocument);
+  return useMemo(
+    () =>
+      resolveProjectPartInstruments({
+        activeTrack,
+        activeInstrument,
+        orchestralDocument,
+        partMode: false,
+      }),
+    [activeTrack, activeInstrument, orchestralDocument]
+  );
 }
