@@ -33,6 +33,7 @@ import {
 } from "@/lib/engraving/orchestralEffectiveScoreState";
 import { buildEngravedSystemPlans } from "@/lib/engraving/engravedSystemPlan";
 import { refreshDerivedOrchestralScoreEvents } from "@/lib/orchestralScore/sync/refreshDerivedOrchestralScoreEvents";
+import type { Note } from "@/types/music";
 
 function projectFromStore() {
   const state = useMusicStore.getState();
@@ -46,7 +47,7 @@ function projectFromStore() {
 function snapshotNoteIds(): string[] {
   const tracks = useMusicStore.getState().tracks;
   return Object.values(tracks)
-    .flatMap((notes) => notes.map((n) => n.id))
+    .flatMap((notes) => notes.map((n: Note) => n.id))
     .sort();
 }
 
@@ -225,7 +226,7 @@ describe("Phase 2D.4 — canonical meter wiring / timeline / modifiers", () => {
       clefChanged: false,
       keyChanged: false,
       timeChanged: false,
-      keySignaturePolicy: "concert",
+      keySignaturePolicy: "inherit",
     });
     expect(first).toEqual({
       showClef: true,
@@ -238,7 +239,7 @@ describe("Phase 2D.4 — canonical meter wiring / timeline / modifiers", () => {
       clefChanged: false,
       keyChanged: false,
       timeChanged: false,
-      keySignaturePolicy: "concert",
+      keySignaturePolicy: "inherit",
     });
     expect(later).toEqual({
       showClef: false,
@@ -297,7 +298,7 @@ describe("Phase 2D.4 — canonical meter wiring / timeline / modifiers", () => {
       clefChanged: false,
       keyChanged: true,
       timeChanged: false,
-      keySignaturePolicy: "concert",
+      keySignaturePolicy: "inherit",
     });
     expect(withKey.showKeySignature).toBe(true);
 

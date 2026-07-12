@@ -32,16 +32,15 @@ export function refreshDerivedOrchestralScoreEvents(
   const refreshed =
     input.orchestralDocument.scoreEventsRevision !== nextRevision;
 
-  let orchestralDocument = regenerateDocumentScoreEventsIfNeeded(
+  const regenerated = regenerateDocumentScoreEventsIfNeeded(
     input.orchestralDocument,
     input.scoreEvents,
     input.orchestralDocument.timeline
   );
 
-  orchestralDocument = syncTimelineMetersFromScoreEvents(
-    orchestralDocument,
-    input.scoreEvents
-  );
+  const orchestralDocument =
+    syncTimelineMetersFromScoreEvents(regenerated, input.scoreEvents) ??
+    regenerated;
 
   return {
     orchestralDocument,
