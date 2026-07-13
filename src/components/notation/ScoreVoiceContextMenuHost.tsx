@@ -44,6 +44,11 @@ import {
   listDynamicPlacementCommands,
   resolveDynamicCommands,
 } from "@/lib/notation/expressive/dynamicCommandPolicy";
+import {
+  listHairpinInsertCommands,
+  listHairpinPlacementCommands,
+  resolveHairpinCommands,
+} from "@/lib/notation/expressive/hairpinCommandPolicy";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useMusicStore } from "@/store/useMusicStore";
 
@@ -62,6 +67,9 @@ export function ScoreVoiceContextMenuHost({
   const selectedNoteIds = useMusicStore((s) => s.selectedNoteIds);
   const inputCaret = useMusicStore((s) => s.inputCaret);
   const selectedDynamicMarkId = useMusicStore((s) => s.selectedDynamicMarkId);
+  const selectedHairpinId = useMusicStore((s) => s.selectedHairpinId);
+  const hairpinRangeStart = useMusicStore((s) => s.hairpinRangeStart);
+  const tracks = useMusicStore((s) => s.tracks);
   const activeInstrument = useMusicStore((s) => s.activeInstrument);
   const orchestralDocument = useMusicStore((s) => s.orchestralDocument);
   const assignSelectedNotesToVoice = useMusicStore(
@@ -100,6 +108,12 @@ export function ScoreVoiceContextMenuHost({
   const replaceDynamicMark = useMusicStore((s) => s.replaceDynamicMark);
   const removeDynamicMark = useMusicStore((s) => s.removeDynamicMark);
   const setDynamicPlacement = useMusicStore((s) => s.setDynamicPlacement);
+  const createHairpin = useMusicStore((s) => s.createHairpin);
+  const removeHairpin = useMusicStore((s) => s.removeHairpin);
+  const setHairpinPlacement = useMusicStore((s) => s.setHairpinPlacement);
+  const setHairpinRangeStartFromCaret = useMusicStore(
+    (s) => s.setHairpinRangeStartFromCaret
+  );
   const { layoutMode } = useScoreEditorView();
 
   const voiceAssign = useMemo(
@@ -221,6 +235,35 @@ export function ScoreVoiceContextMenuHost({
     ]
   );
 
+  const hairpins = useMemo(
+    () =>
+      resolveHairpinCommands({
+        layoutMode,
+        start: hairpinRangeStart,
+        end: {
+          instrumentId: inputCaret.instrumentId ?? activeInstrument,
+          staffId: inputCaret.staffId,
+          measureIndex: inputCaret.measure,
+          beatInMeasure: inputCaret.beatInMeasure,
+        },
+        selectedNoteIds,
+        tracks,
+        selectedHairpinId,
+        scoreEditorFocused: true,
+        orchestralDocument,
+      }),
+    [
+      layoutMode,
+      hairpinRangeStart,
+      inputCaret,
+      selectedNoteIds,
+      tracks,
+      selectedHairpinId,
+      activeInstrument,
+      orchestralDocument,
+    ]
+  );
+
   useEffect(() => {
     if (!menu) return;
     const close = () => setMenu(null);
@@ -262,6 +305,7 @@ export function ScoreVoiceContextMenuHost({
           data-score-articulation-selector="true"
           data-score-dynamic-menu="true"
           data-score-dynamic-selector="true"
+          data-score-hairpin-menu="true"
           className="fixed z-[60] min-w-[200px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-xl"
           style={{ left: menu.x, top: menu.y }}
           onMouseDown={(event) => event.stopPropagation()}
@@ -628,6 +672,85 @@ export function ScoreVoiceContextMenuHost({
                     className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
                     onClick={() => {
                       setDynamicPlacement(command.placement);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                  </button>
+                );
+              })}
+              <div className="my-1 border-t border-[#2a2a2a]" />
+            </>
+          ) : null}
+          {hairpins.anyEnabled || inputCaret.staffId ? (
+            <>
+              <div className="px-3 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#666]">
+                Hairpins
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                title="Mark current caret as hairpin start"
+                data-command-name="hairpin-set-start"
+                className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a]"
+                onClick={() => {
+                  setHairpinRangeStartFromCaret();
+                  setMenu(null);
+                }}
+              >
+                <span>Set Hairpin Start</span>
+              </button>
+              {listHairpinInsertCommands().map((command) => {
+                const state = hairpins.add[command.kind];
+                return (
+                  <button
+                    key={command.kind}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`hairpin-add-${command.kind}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      createHairpin(command.kind);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!hairpins.remove.enabled}
+                title={
+                  hairpins.remove.enabled
+                    ? hairpins.remove.tooltip
+                    : hairpins.remove.disabledReason
+                }
+                data-command-name="hairpin-remove"
+                className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => {
+                  removeHairpin();
+                  setMenu(null);
+                }}
+              >
+                <span>Remove Hairpin</span>
+              </button>
+              {listHairpinPlacementCommands().map((command) => {
+                const state = hairpins.placement[command.placement];
+                return (
+                  <button
+                    key={command.placement}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`hairpin-placement-${command.placement}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      setHairpinPlacement(command.placement);
                       setMenu(null);
                     }}
                   >

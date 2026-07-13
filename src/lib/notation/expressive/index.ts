@@ -1,5 +1,5 @@
 /**
- * Phase 2F.5A/B/C — Canonical expressive mark surface + articulation/dynamic editing.
+ * Phase 2F.5A/B/C/D — Canonical expressive mark surface + editing.
  */
 
 export {
@@ -16,6 +16,7 @@ export {
   validateExpressionTextMark,
   validateExpressiveMarkState,
   findDuplicateExpressiveMarkIds,
+  hairpinSpansOverlap,
   type ExpressiveMarkContext,
 } from "@/lib/notation/expressive/validateExpressiveMarks";
 
@@ -89,3 +90,45 @@ export {
   type PreparedDynamicMark,
   type DynamicSide,
 } from "@/lib/notation/expressive/dynamicRender";
+
+export {
+  createHairpin,
+  removeHairpin,
+  setHairpinKind,
+  setHairpinPlacement,
+  updateHairpinRange,
+  resolveHairpinAnchor,
+  resolveHairpinRangeFromNotes,
+  compareHairpinAnchors,
+  hairpinsOverlap,
+  findOverlappingHairpin,
+  type HairpinCommandResult,
+  type HairpinAnchorInput,
+  type CreateHairpinInput,
+  type RemoveHairpinInput,
+  type SetHairpinKindInput,
+  type SetHairpinPlacementInput,
+  type UpdateHairpinRangeInput,
+} from "@/lib/notation/expressive/hairpinCommands";
+
+export {
+  resolveHairpinCommands,
+  resolveHairpinRangeValidity,
+  listHairpinInsertCommands,
+  listHairpinPlacementCommands,
+  type HairpinCommandsAvailability,
+  type HairpinCommandState,
+  type ResolveHairpinCommandsInput,
+} from "@/lib/notation/expressive/hairpinCommandPolicy";
+
+export {
+  prepareHairpinsFromState,
+  fragmentHairpinForMeasure,
+  hairpinFragmentsForMeasureStaff,
+  drawHairpinFragmentsOnStave,
+  resolveHairpinSide,
+  type PreparedHairpin,
+  type HairpinVisualFragment,
+  type HairpinFragmentKind,
+  type HairpinSide,
+} from "@/lib/notation/expressive/hairpinRender";

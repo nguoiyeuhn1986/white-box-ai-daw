@@ -163,6 +163,23 @@ export type PreparedDynamicMark = {
   beatInMeasure: number;
 };
 
+/** Explicit hairpin prepared for painting (canonical id; fragments computed at draw). */
+export type PreparedHairpinMark = {
+  id: string;
+  kind: "crescendo" | "diminuendo";
+  placement: "auto" | "above" | "below";
+  instrumentId: string;
+  staffId: string;
+  startMeasureId: string;
+  endMeasureId: string;
+  startMeasureIndex: number;
+  endMeasureIndex: number;
+  startPosition: { numerator: number; denominator: number };
+  endPosition: { numerator: number; denominator: number };
+  startBeatInMeasure: number;
+  endBeatInMeasure: number;
+};
+
 export type PreparePartMeasureVoicesResult = {
   voices: PreparedPartVoiceMeasure[];
   measureCount: number;
@@ -183,4 +200,6 @@ export type PreparePartMeasureVoicesResult = {
   articulations: PreparedArticulation[];
   /** Explicit staff-positioned dynamics intersecting this plan (never inferred). */
   dynamics: PreparedDynamicMark[];
+  /** Explicit hairpins intersecting this plan (never inferred). */
+  hairpins: PreparedHairpinMark[];
 };

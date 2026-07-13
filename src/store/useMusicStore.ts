@@ -98,6 +98,7 @@ import {
   type ArticulationKind,
   type DynamicKind,
   type ExpressiveMarkState,
+  type HairpinKind,
   type MarkPlacement,
 } from "@/types/expressiveMarks";
 import {
@@ -117,6 +118,16 @@ import {
 import {
   resolveDynamicCommands,
 } from "@/lib/notation/expressive/dynamicCommandPolicy";
+import {
+  createHairpin as createHairpinCommand,
+  removeHairpin as removeHairpinCommand,
+  setHairpinPlacement as setHairpinPlacementCommand,
+  resolveHairpinRangeFromNotes,
+  type HairpinAnchorInput,
+} from "@/lib/notation/expressive/hairpinCommands";
+import {
+  resolveHairpinCommands,
+} from "@/lib/notation/expressive/hairpinCommandPolicy";
 import {
   createCrossStaffBeam,
   removeCrossStaffBeamsForNotes,
@@ -397,6 +408,13 @@ export interface MusicStore {
   selectedNotationRelation: SelectedNotationRelation | null;
   /** Phase 2F.5C — selected staff-positioned dynamic mark. */
   selectedDynamicMarkId: string | null;
+  /** Phase 2F.5D — selected explicit hairpin. */
+  selectedHairpinId: string | null;
+  /**
+   * Phase 2F.5D — optional hairpin range start caret anchor.
+   * Combined with the current caret as end when creating without a note range.
+   */
+  hairpinRangeStart: HairpinAnchorInput | null;
   pianoRollZoom: number;
   notationZoom: number;
   notationSnapGrid: number;
@@ -628,6 +646,12 @@ export interface MusicStore {
   removeDynamicMark: () => void;
   setDynamicPlacement: (placement: MarkPlacement) => void;
   setSelectedDynamicMarkId: (id: string | null) => void;
+  createHairpin: (kind: HairpinKind) => void;
+  removeHairpin: () => void;
+  setHairpinPlacement: (placement: MarkPlacement) => void;
+  setSelectedHairpinId: (id: string | null) => void;
+  setHairpinRangeStartFromCaret: () => void;
+  clearHairpinRangeStart: () => void;
   applyTupletCommand: (
     kind: TupletCommandKind,
     ratio?: TupletRatio
@@ -832,6 +856,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   selectedNoteIds: [],
   selectedNotationRelation: null,
   selectedDynamicMarkId: null,
+  selectedHairpinId: null,
+  hairpinRangeStart: null,
   pianoRollZoom: 1,
   notationZoom: 1,
   notationSnapGrid: 0.125,
@@ -3359,6 +3385,153 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   setSelectedDynamicMarkId: (id) => set({ selectedDynamicMarkId: id }),
 
+  createHairpin: (kind) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const caretEnd: HairpinAnchorInput = {
+      instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
+      staffId: state.inputCaret.staffId,
+      measureIndex: state.inputCaret.measure,
+      beatInMeasure: state.inputCaret.beatInMeasure,
+    };
+    const availability = resolveHairpinCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      start: state.hairpinRangeStart,
+      end: caretEnd,
+      selectedNoteIds: state.selectedNoteIds,
+      tracks: state.tracks,
+      selectedHairpinId: state.selectedHairpinId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+    });
+    if (!availability.add[kind]?.enabled) return;
+
+    let start = state.hairpinRangeStart;
+    let end: HairpinAnchorInput | null = caretEnd;
+    if (state.selectedNoteIds.length >= 2) {
+      const fromNotes = resolveHairpinRangeFromNotes({
+        noteIds: state.selectedNoteIds,
+        tracks: state.tracks,
+        instrumentId: state.activeInstrument,
+        document,
+        noteRouting: document.noteRouting,
+      });
+      start = fromNotes.start;
+      end = fromNotes.end;
+    }
+    if (!start || !end) return;
+
+    const result = createHairpinCommand({
+      kind,
+      start,
+      end,
+      expressiveMarks: document.expressiveMarks ?? emptyExpressiveMarkState(),
+      document,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedHairpinId: result.selectedHairpinId,
+      hairpinRangeStart: null,
+      orchestralDocument: {
+        ...document,
+        expressiveMarks: result.expressiveMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  removeHairpin: () => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const caretEnd: HairpinAnchorInput = {
+      instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
+      staffId: state.inputCaret.staffId,
+      measureIndex: state.inputCaret.measure,
+      beatInMeasure: state.inputCaret.beatInMeasure,
+    };
+    const availability = resolveHairpinCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      start: state.hairpinRangeStart,
+      end: caretEnd,
+      selectedNoteIds: state.selectedNoteIds,
+      tracks: state.tracks,
+      selectedHairpinId: state.selectedHairpinId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+    });
+    if (!availability.remove.enabled) return;
+
+    const result = removeHairpinCommand({
+      hairpinId: state.selectedHairpinId,
+      expressiveMarks: document.expressiveMarks ?? emptyExpressiveMarkState(),
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedHairpinId: null,
+      orchestralDocument: {
+        ...document,
+        expressiveMarks: result.expressiveMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setHairpinPlacement: (placement) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (!state.selectedHairpinId) return;
+
+    const availability = resolveHairpinCommands({
+      layoutMode: "part",
+      selectedHairpinId: state.selectedHairpinId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+    });
+    if (!availability.placement[placement]?.enabled) return;
+
+    const result = setHairpinPlacementCommand({
+      hairpinId: state.selectedHairpinId,
+      placement,
+      expressiveMarks: document.expressiveMarks ?? emptyExpressiveMarkState(),
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedHairpinId: result.selectedHairpinId,
+      orchestralDocument: {
+        ...document,
+        expressiveMarks: result.expressiveMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setSelectedHairpinId: (id) => set({ selectedHairpinId: id }),
+
+  setHairpinRangeStartFromCaret: () => {
+    const state = get();
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    set({
+      hairpinRangeStart: {
+        instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
+        staffId: state.inputCaret.staffId,
+        measureIndex: state.inputCaret.measure,
+        beatInMeasure: state.inputCaret.beatInMeasure,
+      },
+    });
+  },
+
+  clearHairpinRangeStart: () => set({ hairpinRangeStart: null }),
+
   applyTupletCommand: (kind, ratio) => {
     const state = get();
     const availability = resolveTupletCommands({
@@ -3806,6 +3979,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         selectedNoteIds: [],
         selectedNotationRelation: null,
         selectedDynamicMarkId: null,
+        selectedHairpinId: null,
+        hairpinRangeStart: null,
         inputCaret: {
           measure: 0,
           beatInMeasure: 0,

@@ -40,7 +40,12 @@ import { vexKeyFromStore } from "@/lib/keyOptions";
 import {
   dynamicsForMeasureStaff,
   drawDynamicsOnStave,
+  resolveDynamicSide,
 } from "@/lib/notation/expressive/dynamicRender";
+import {
+  hairpinFragmentsForMeasureStaff,
+  drawHairpinFragmentsOnStave,
+} from "@/lib/notation/expressive/hairpinRender";
 import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
 import {
   findEventsStartingAtMeasure,
@@ -559,17 +564,46 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
           m,
           String(staffId)
         );
-        if (measureDynamics.length === 0) continue;
-        const dynamicDiagnostics = drawDynamicsOnStave({
-          dynamics: measureDynamics,
-          stave,
-          ctx,
-          measureBeats,
-          formatWidth: staveWidth - STAVE_MARGIN_PX,
-        });
-        for (const diagnostic of dynamicDiagnostics) {
-          if (typeof console !== "undefined") {
-            console.warn("[notation]", diagnostic.code, diagnostic.message);
+        const dynamicBeatsBySide: Partial<
+          Record<"above" | "below", Set<string>>
+        > = { above: new Set(), below: new Set() };
+        for (const mark of measureDynamics) {
+          const side = resolveDynamicSide(mark.placement);
+          dynamicBeatsBySide[side]!.add(mark.beatInMeasure.toFixed(6));
+        }
+        if (measureDynamics.length > 0) {
+          const dynamicDiagnostics = drawDynamicsOnStave({
+            dynamics: measureDynamics,
+            stave,
+            ctx,
+            measureBeats,
+            formatWidth: staveWidth - STAVE_MARGIN_PX,
+          });
+          for (const diagnostic of dynamicDiagnostics) {
+            if (typeof console !== "undefined") {
+              console.warn("[notation]", diagnostic.code, diagnostic.message);
+            }
+          }
+        }
+        const measureHairpins = hairpinFragmentsForMeasureStaff(
+          voiceRenderPlan.hairpins,
+          m,
+          String(staffId),
+          measureBeats
+        );
+        if (measureHairpins.length > 0) {
+          const hairpinDiagnostics = drawHairpinFragmentsOnStave({
+            fragments: measureHairpins,
+            stave,
+            ctx,
+            measureBeats,
+            formatWidth: staveWidth - STAVE_MARGIN_PX,
+            dynamicBeatsBySide,
+          });
+          for (const diagnostic of hairpinDiagnostics) {
+            if (typeof console !== "undefined") {
+              console.warn("[notation]", diagnostic.code, diagnostic.message);
+            }
           }
         }
       }

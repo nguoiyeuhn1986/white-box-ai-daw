@@ -203,20 +203,22 @@ export function validateHairpinSpan(
   ];
 
   if (
+    String(mark.start.instrumentId) !== String(mark.end.instrumentId) ||
     String(mark.start.instrumentId) !== String(mark.instrumentId) ||
-    String(mark.end.instrumentId) !== String(mark.instrumentId) ||
-    String(mark.start.staffId) !== String(mark.staffId) ||
-    String(mark.end.staffId) !== String(mark.staffId)
+    String(mark.end.instrumentId) !== String(mark.instrumentId)
   ) {
     diagnostics.push({
-      code: "HAIRPIN_STAFF_MISMATCH",
+      code: "HAIRPIN_INSTRUMENT_MISMATCH",
       markId,
-      message:
-        "Hairpin start/end anchors must match the hairpin instrument and staff.",
+      message: "Hairpin start and end must share the same instrument.",
     });
   }
 
-  if (String(mark.start.staffId) !== String(mark.end.staffId)) {
+  if (
+    String(mark.start.staffId) !== String(mark.staffId) ||
+    String(mark.end.staffId) !== String(mark.staffId) ||
+    String(mark.start.staffId) !== String(mark.end.staffId)
+  ) {
     diagnostics.push({
       code: "HAIRPIN_STAFF_MISMATCH",
       markId,
@@ -232,15 +234,50 @@ export function validateHairpinSpan(
       message:
         "Hairpin range cannot be ordered without a resolvable measure order.",
     });
-  } else if (order >= 0) {
+  } else if (order === 0) {
     diagnostics.push({
-      code: "HAIRPIN_RANGE_INVALID",
+      code: "HAIRPIN_RANGE_EMPTY",
+      markId,
+      message: "Hairpin duration must be non-zero.",
+    });
+  } else if (order > 0) {
+    diagnostics.push({
+      code: "HAIRPIN_RANGE_REVERSED",
       markId,
       message: "Hairpin start must be strictly before end.",
     });
   }
 
   return diagnostics;
+}
+
+function hairpinAbsoluteBeat(
+  anchor: StaffPositionAnchor,
+  ctx?: ExpressiveMarkContext,
+  measureBeats = 4
+): number | null {
+  const order = parseMeasureOrder(anchor.measureId, ctx);
+  if (order == null) return null;
+  const pos = normalizeRational(anchor.position);
+  const beatInMeasure = (pos.numerator / pos.denominator) * 4;
+  return order * measureBeats + beatInMeasure;
+}
+
+/** Open-interval overlap on the same staff/instrument; adjacent endpoints allowed. */
+export function hairpinSpansOverlap(
+  a: HairpinSpan,
+  b: HairpinSpan,
+  ctx?: ExpressiveMarkContext
+): boolean {
+  if (String(a.id) === String(b.id)) return false;
+  if (String(a.staffId) !== String(b.staffId)) return false;
+  if (String(a.instrumentId) !== String(b.instrumentId)) return false;
+  const a0 = hairpinAbsoluteBeat(a.start, ctx);
+  const a1 = hairpinAbsoluteBeat(a.end, ctx);
+  const b0 = hairpinAbsoluteBeat(b.start, ctx);
+  const b1 = hairpinAbsoluteBeat(b.end, ctx);
+  if (a0 == null || a1 == null || b0 == null || b1 == null) return false;
+  return a0 < b1 && b0 < a1;
 }
 
 export function validateExpressionTextMark(
@@ -338,9 +375,23 @@ export function validateExpressiveMarkState(
     }
   }
 
-  for (const [id, mark] of Object.entries(state.hairpins)) {
+  const hairpinList = Object.entries(state.hairpins);
+  for (const [id, mark] of hairpinList) {
     claimId(id);
     diagnostics.push(...validateHairpinSpan(mark, ctx));
+  }
+  for (let i = 0; i < hairpinList.length; i++) {
+    for (let j = i + 1; j < hairpinList.length; j++) {
+      const [, a] = hairpinList[i]!;
+      const [, b] = hairpinList[j]!;
+      if (hairpinSpansOverlap(a, b, ctx)) {
+        diagnostics.push({
+          code: "HAIRPIN_OVERLAP_CONFLICT",
+          markId: String(a.id),
+          message: `Hairpin ${String(a.id)} overlaps ${String(b.id)} on the same staff.`,
+        });
+      }
+    }
   }
 
   for (const [id, mark] of Object.entries(state.expressionTexts)) {

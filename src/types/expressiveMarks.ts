@@ -136,11 +136,26 @@ export type ExpressiveMarkDiagnosticCode =
   | "DYNAMIC_KIND_UNSUPPORTED"
   | "DYNAMIC_RENDER_ANCHOR_UNAVAILABLE"
   | "DYNAMIC_PLACEMENT_CONFLICT"
+  | "HAIRPIN_RANGE_EMPTY"
+  | "HAIRPIN_RANGE_REVERSED"
   | "HAIRPIN_RANGE_INVALID"
   | "HAIRPIN_STAFF_MISMATCH"
+  | "HAIRPIN_INSTRUMENT_MISMATCH"
+  | "HAIRPIN_OVERLAP_CONFLICT"
+  | "HAIRPIN_FRAGMENT_UNAVAILABLE"
+  | "HAIRPIN_RENDER_RANGE_INVALID"
   | "EXPRESSION_TEXT_EMPTY"
   | "EXPRESSION_TEXT_ANCHOR_INVALID"
   | "EXPRESSIVE_MARK_ID_DUPLICATE";
+
+export const SUPPORTED_HAIRPIN_KINDS: readonly HairpinKind[] = [
+  "crescendo",
+  "diminuendo",
+] as const;
+
+export function isSupportedHairpinKind(kind: string): kind is HairpinKind {
+  return (SUPPORTED_HAIRPIN_KINDS as readonly string[]).includes(kind);
+}
 
 export const SUPPORTED_DYNAMIC_KINDS: readonly DynamicKind[] = [
   "pppp",

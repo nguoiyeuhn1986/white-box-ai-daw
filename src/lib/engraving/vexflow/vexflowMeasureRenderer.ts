@@ -28,7 +28,13 @@ import {
   prepareDynamicsFromState,
   dynamicsForMeasureStaff,
   drawDynamicsOnStave,
+  resolveDynamicSide,
 } from "@/lib/notation/expressive/dynamicRender";
+import {
+  prepareHairpinsFromState,
+  hairpinFragmentsForMeasureStaff,
+  drawHairpinFragmentsOnStave,
+} from "@/lib/notation/expressive/hairpinRender";
 
 function restKeyForClef(clef: ClefType): string {
   if (clef === "bass") return "d/3";
@@ -195,12 +201,41 @@ export function drawMeasureNotesOnStave(input: {
         input.measureIndex,
         String(input.staffId)
       );
+      const dynamicBeatsBySide: Partial<
+        Record<"above" | "below", Set<string>>
+      > = { above: new Set(), below: new Set() };
+      for (const mark of measureDynamics) {
+        const side = resolveDynamicSide(mark.placement);
+        dynamicBeatsBySide[side]!.add(mark.beatInMeasure.toFixed(6));
+      }
       drawDynamicsOnStave({
         dynamics: measureDynamics,
         stave: input.stave,
         ctx: input.ctx,
         measureBeats,
         formatWidth: input.formatWidth,
+      });
+      const { prepared: preparedHairpins } = prepareHairpinsFromState(
+        input.expressiveMarks,
+        {
+          measureOrderById,
+          staffIds: new Set([String(input.staffId)]),
+          measureIndices: new Set([input.measureIndex]),
+        }
+      );
+      const measureHairpins = hairpinFragmentsForMeasureStaff(
+        preparedHairpins,
+        input.measureIndex,
+        String(input.staffId),
+        measureBeats
+      );
+      drawHairpinFragmentsOnStave({
+        fragments: measureHairpins,
+        stave: input.stave,
+        ctx: input.ctx,
+        measureBeats,
+        formatWidth: input.formatWidth,
+        dynamicBeatsBySide,
       });
     }
   } catch (error) {

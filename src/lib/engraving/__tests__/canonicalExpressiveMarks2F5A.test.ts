@@ -466,7 +466,7 @@ describe("Phase 2F.5A — canonical expressive mark model", () => {
       }),
       pianoContext()
     );
-    expect(reversed.some((d) => d.code === "HAIRPIN_RANGE_INVALID")).toBe(true);
+    expect(reversed.some((d) => d.code === "HAIRPIN_RANGE_REVERSED")).toBe(true);
 
     const staffMismatch = validateHairpinSpan(
       sampleHairpin({
@@ -590,7 +590,8 @@ describe("Phase 2F.5A — canonical expressive mark model", () => {
     expect(metaSource).not.toMatch(
       /articulationIdByNoteId|dynamicIdByNoteId|hairpinIdByNoteId|expressionTextId/
     );
-    // 2F.5C — staff-positioned dynamic stamps participate in system hashing.
+    // 2F.5C/D — staff-positioned dynamic/hairpin stamps participate in system hashing.
     expect(metaSource).toContain("dynamicMarkStamps");
+    expect(metaSource).toContain("hairpinMarkStamps");
   });
 });

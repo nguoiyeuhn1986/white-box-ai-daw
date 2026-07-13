@@ -56,6 +56,11 @@ export type SystemContentHashInput = {
    * (staffId|measureId|pos|kind|placement|id), sorted.
    */
   dynamicMarkStamps?: readonly string[];
+  /**
+   * Phase 2F.5D — explicit hairpins scoped to this system
+   * (staffId|startMeasure|startPos|endMeasure|endPos|kind|placement|id), sorted.
+   */
+  hairpinMarkStamps?: readonly string[];
 };
 
 export type SystemLayoutHashInput = {
@@ -167,6 +172,7 @@ export function buildSystemContentHash(input: SystemContentHashInput): string {
     measureBeats: input.measureBeats,
     notes,
     dynamicMarkStamps: [...(input.dynamicMarkStamps ?? [])].sort(),
+    hairpinMarkStamps: [...(input.hairpinMarkStamps ?? [])].sort(),
   });
 }
 
