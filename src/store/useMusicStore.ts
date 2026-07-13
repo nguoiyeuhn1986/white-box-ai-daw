@@ -65,6 +65,26 @@ import {
   type CrossStaffBeamState,
 } from "@/types/crossStaffBeam";
 import {
+  cloneTieRelationState,
+  emptyTieRelationState,
+  type TieRelationState,
+} from "@/types/notationTie";
+import {
+  cloneSlurRelationState,
+  emptySlurRelationState,
+  type SlurRelationState,
+} from "@/types/notationSlur";
+import {
+  cloneTupletGroupState,
+  emptyTupletGroupState,
+  type TupletGroupState,
+} from "@/types/notationTuplet";
+import {
+  cloneBeamOverrideState,
+  emptyBeamOverrideState,
+  type BeamOverrideState,
+} from "@/types/beamOverride";
+import {
   createCrossStaffBeam,
   removeCrossStaffBeamsForNotes,
 } from "@/lib/notation/crossStaffBeamCommands";
@@ -619,6 +639,18 @@ function snapshotNotationHistory(state: {
     crossStaffBeams: cloneCrossStaffBeamState(
       state.orchestralDocument?.crossStaffBeams ?? emptyCrossStaffBeamState()
     ),
+    ties: cloneTieRelationState(
+      state.orchestralDocument?.ties ?? emptyTieRelationState()
+    ),
+    slurs: cloneSlurRelationState(
+      state.orchestralDocument?.slurs ?? emptySlurRelationState()
+    ),
+    tuplets: cloneTupletGroupState(
+      state.orchestralDocument?.tuplets ?? emptyTupletGroupState()
+    ),
+    beamOverrides: cloneBeamOverrideState(
+      state.orchestralDocument?.beamOverrides ?? emptyBeamOverrideState()
+    ),
   };
 }
 
@@ -637,7 +669,11 @@ function restoreOrchestralAfterHistory(
   noteRouting: NoteRoutingState,
   voiceRouting: VoiceRoutingState = emptyVoiceRoutingState(),
   crossStaffPlacements: CrossStaffPlacementState = emptyCrossStaffPlacementState(),
-  crossStaffBeams: CrossStaffBeamState = emptyCrossStaffBeamState()
+  crossStaffBeams: CrossStaffBeamState = emptyCrossStaffBeamState(),
+  ties: TieRelationState = emptyTieRelationState(),
+  slurs: SlurRelationState = emptySlurRelationState(),
+  tuplets: TupletGroupState = emptyTupletGroupState(),
+  beamOverrides: BeamOverrideState = emptyBeamOverrideState()
 ): OrchestralScoreDocument | null {
   const synced = syncOrchestralDerivedScoreEvents(orchestralDocument, scoreEvents);
   if (!synced) return null;
@@ -647,6 +683,10 @@ function restoreOrchestralAfterHistory(
     voiceRouting: cloneVoiceRouting(voiceRouting),
     crossStaffPlacements: cloneCrossStaffPlacementState(crossStaffPlacements),
     crossStaffBeams: cloneCrossStaffBeamState(crossStaffBeams),
+    ties: cloneTieRelationState(ties),
+    slurs: cloneSlurRelationState(slurs),
+    tuplets: cloneTupletGroupState(tuplets),
+    beamOverrides: cloneBeamOverrideState(beamOverrides),
   };
 }
 
@@ -1621,6 +1661,18 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       const restoredBeams = cloneCrossStaffBeamState(
         prev.crossStaffBeams ?? emptyCrossStaffBeamState()
       );
+      const restoredTies = cloneTieRelationState(
+        prev.ties ?? emptyTieRelationState()
+      );
+      const restoredSlurs = cloneSlurRelationState(
+        prev.slurs ?? emptySlurRelationState()
+      );
+      const restoredTuplets = cloneTupletGroupState(
+        prev.tuplets ?? emptyTupletGroupState()
+      );
+      const restoredBeamOverrides = cloneBeamOverrideState(
+        prev.beamOverrides ?? emptyBeamOverrideState()
+      );
       verifyStaffRoutingHistoryRestore({
         expected: prev.noteRouting ?? emptyNoteRoutingState(),
         actual: restoredRouting,
@@ -1649,7 +1701,11 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           restoredRouting,
           restoredVoiceRouting,
           restoredPlacements,
-          restoredBeams
+          restoredBeams,
+          restoredTies,
+          restoredSlurs,
+          restoredTuplets,
+          restoredBeamOverrides
         ),
       };
     });
@@ -1674,6 +1730,18 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       );
       const restoredBeams = cloneCrossStaffBeamState(
         next.crossStaffBeams ?? emptyCrossStaffBeamState()
+      );
+      const restoredTies = cloneTieRelationState(
+        next.ties ?? emptyTieRelationState()
+      );
+      const restoredSlurs = cloneSlurRelationState(
+        next.slurs ?? emptySlurRelationState()
+      );
+      const restoredTuplets = cloneTupletGroupState(
+        next.tuplets ?? emptyTupletGroupState()
+      );
+      const restoredBeamOverrides = cloneBeamOverrideState(
+        next.beamOverrides ?? emptyBeamOverrideState()
       );
       verifyStaffRoutingHistoryRestore({
         expected: next.noteRouting ?? emptyNoteRoutingState(),
@@ -1703,7 +1771,11 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           restoredRouting,
           restoredVoiceRouting,
           restoredPlacements,
-          restoredBeams
+          restoredBeams,
+          restoredTies,
+          restoredSlurs,
+          restoredTuplets,
+          restoredBeamOverrides
         ),
       };
     });

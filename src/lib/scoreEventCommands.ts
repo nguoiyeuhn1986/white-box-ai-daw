@@ -21,6 +21,14 @@ export interface NotationHistorySnapshot {
   crossStaffPlacements?: import("@/types/crossStaffPlacement").CrossStaffPlacementState;
   /** Phase 2F.3F — explicit cross-staff beam groups (optional on older snapshots). */
   crossStaffBeams?: import("@/types/crossStaffBeam").CrossStaffBeamState;
+  /** Phase 2F.4A — explicit ties (optional on older snapshots). */
+  ties?: import("@/types/notationTie").TieRelationState;
+  /** Phase 2F.4A — explicit slurs (optional on older snapshots). */
+  slurs?: import("@/types/notationSlur").SlurRelationState;
+  /** Phase 2F.4A — explicit tuplets (optional on older snapshots). */
+  tuplets?: import("@/types/notationTuplet").TupletGroupState;
+  /** Phase 2F.4A — beam overrides (optional on older snapshots). */
+  beamOverrides?: import("@/types/beamOverride").BeamOverrideState;
 }
 
 export type AddScoreEventPayload =

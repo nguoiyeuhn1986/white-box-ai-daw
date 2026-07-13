@@ -48,6 +48,22 @@ import {
   cloneCrossStaffBeamState,
   emptyCrossStaffBeamState,
 } from "@/types/crossStaffBeam";
+import {
+  cloneTieRelationState,
+  emptyTieRelationState,
+} from "@/types/notationTie";
+import {
+  cloneSlurRelationState,
+  emptySlurRelationState,
+} from "@/types/notationSlur";
+import {
+  cloneTupletGroupState,
+  emptyTupletGroupState,
+} from "@/types/notationTuplet";
+import {
+  cloneBeamOverrideState,
+  emptyBeamOverrideState,
+} from "@/types/beamOverride";
 import type { VoiceRoutingState } from "@/lib/notation/voices/types";
 
 export type MigrationInput = {
@@ -97,6 +113,30 @@ function preservePhase2F3DocumentFields(
     crossStaffBeams: prior?.crossStaffBeams
       ? cloneCrossStaffBeamState(prior.crossStaffBeams)
       : emptyCrossStaffBeamState(),
+  };
+}
+
+/** Preserve 2F.4A relation maps across remigration; default empty for legacy projects. */
+function preservePhase2F4DocumentFields(
+  existing?: Partial<PersistedScoreProject>
+): Pick<
+  OrchestralScoreDocument,
+  "ties" | "slurs" | "tuplets" | "beamOverrides"
+> {
+  const prior = existing?.orchestralDocument;
+  return {
+    ties: prior?.ties
+      ? cloneTieRelationState(prior.ties)
+      : emptyTieRelationState(),
+    slurs: prior?.slurs
+      ? cloneSlurRelationState(prior.slurs)
+      : emptySlurRelationState(),
+    tuplets: prior?.tuplets
+      ? cloneTupletGroupState(prior.tuplets)
+      : emptyTupletGroupState(),
+    beamOverrides: prior?.beamOverrides
+      ? cloneBeamOverrideState(prior.beamOverrides)
+      : emptyBeamOverrideState(),
   };
 }
 
@@ -198,6 +238,7 @@ export function migrateLegacyToPersistedProject(
   const eventEntries = migrateScoreEventTimeline(input.scoreEvents, timeline);
   const scoreEventsRevision = hashLegacyScoreEvents(input.scoreEvents);
   const phase2f3 = preservePhase2F3DocumentFields(existing);
+  const phase2f4 = preservePhase2F4DocumentFields(existing);
 
   const draftDocument: OrchestralScoreDocument = {
     schemaVersion: 1,
@@ -235,6 +276,10 @@ export function migrateLegacyToPersistedProject(
     voiceRouting: phase2f3.voiceRouting,
     crossStaffPlacements: phase2f3.crossStaffPlacements,
     crossStaffBeams: phase2f3.crossStaffBeams,
+    ties: phase2f4.ties,
+    slurs: phase2f4.slurs,
+    tuplets: phase2f4.tuplets,
+    beamOverrides: phase2f4.beamOverrides,
     retiredMeasureIds: [],
   };
 

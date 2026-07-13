@@ -130,6 +130,26 @@ export type OrchestralScoreDocument = {
    * Never inferred automatically — only explicit create/remove commands.
    */
   crossStaffBeams?: import("@/types/crossStaffBeam").CrossStaffBeamState;
+  /**
+   * Optional Phase 2F.4A+ explicit ties (duration continuity).
+   * Separate model from slurs — never share a type or storage map.
+   * Semantic only — not included in Full Score system content hash in 2F.4A.
+   */
+  ties?: import("@/types/notationTie").TieRelationState;
+  /**
+   * Optional Phase 2F.4A+ explicit slurs (phrase curves).
+   * Separate model from ties — does not alter duration.
+   */
+  slurs?: import("@/types/notationSlur").SlurRelationState;
+  /**
+   * Optional Phase 2F.4A+ explicit tuplet groups (rhythmic ratios).
+   */
+  tuplets?: import("@/types/notationTuplet").TupletGroupState;
+  /**
+   * Optional Phase 2F.4A+ explicit beam / break overrides.
+   * Distinct from Phase 2F.3F `crossStaffBeams`, which remains the specialized path.
+   */
+  beamOverrides?: import("@/types/beamOverride").BeamOverrideState;
   retiredMeasureIds: MeasureId[];
 };
 
