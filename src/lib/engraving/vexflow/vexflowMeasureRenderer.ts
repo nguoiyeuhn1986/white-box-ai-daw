@@ -40,6 +40,11 @@ import {
   expressionTextsForMeasureStaff,
   drawExpressionTextsOnStave,
 } from "@/lib/notation/expressive/expressionTextRender";
+import {
+  preparePedalsFromState,
+  pedalFragmentsForMeasureStaff,
+  drawPedalFragmentsOnStave,
+} from "@/lib/notation/performance/pedalRender";
 
 function restKeyForClef(clef: ClefType): string {
   if (clef === "bass") return "d/3";
@@ -151,6 +156,8 @@ export function drawMeasureNotesOnStave(input: {
   formatWidth: number;
   /** Canonical articulations — rendered read-only in Full Score. */
   expressiveMarks?: ExpressiveMarkState | null;
+  /** Canonical performance marks (pedals) — read-only Full Score display. */
+  performanceMarks?: import("@/types/performanceMarks").PerformanceMarkState | null;
   /** Staff id for filtering staff-positioned dynamics. */
   staffId?: string | null;
   /** Optional measure id → order map for dynamics. */
@@ -263,6 +270,29 @@ export function drawMeasureNotesOnStave(input: {
         formatWidth: input.formatWidth,
         occupiedBeatsBySide: dynamicBeatsBySide,
       });
+      if (input.performanceMarks) {
+        const { prepared: preparedPedals } = preparePedalsFromState(
+          input.performanceMarks,
+          {
+            measureOrderById,
+            staffIds: new Set([String(input.staffId)]),
+            measureIndices: new Set([input.measureIndex]),
+          }
+        );
+        const measurePedals = pedalFragmentsForMeasureStaff(
+          preparedPedals,
+          input.measureIndex,
+          String(input.staffId),
+          measureBeats
+        );
+        drawPedalFragmentsOnStave({
+          fragments: measurePedals,
+          stave: input.stave,
+          ctx: input.ctx,
+          measureBeats,
+          formatWidth: input.formatWidth,
+        });
+      }
     }
   } catch (error) {
     return createOrchestralDiagnostic(

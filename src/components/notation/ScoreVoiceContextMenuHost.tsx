@@ -55,6 +55,11 @@ import {
   listExpressionTextStyleCommands,
   resolveExpressionTextCommands,
 } from "@/lib/notation/expressive/expressionTextCommandPolicy";
+import {
+  listPedalInsertCommands,
+  listPedalStyleCommands,
+  resolvePedalCommands,
+} from "@/lib/notation/performance/pedalCommandPolicy";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useMusicStore } from "@/store/useMusicStore";
 
@@ -75,6 +80,8 @@ export function ScoreVoiceContextMenuHost({
   const selectedDynamicMarkId = useMusicStore((s) => s.selectedDynamicMarkId);
   const selectedHairpinId = useMusicStore((s) => s.selectedHairpinId);
   const hairpinRangeStart = useMusicStore((s) => s.hairpinRangeStart);
+  const selectedPedalId = useMusicStore((s) => s.selectedPedalId);
+  const pedalRangeStart = useMusicStore((s) => s.pedalRangeStart);
   const selectedExpressionTextId = useMusicStore(
     (s) => s.selectedExpressionTextId
   );
@@ -122,6 +129,13 @@ export function ScoreVoiceContextMenuHost({
   const setHairpinPlacement = useMusicStore((s) => s.setHairpinPlacement);
   const setHairpinRangeStartFromCaret = useMusicStore(
     (s) => s.setHairpinRangeStartFromCaret
+  );
+  const createPedal = useMusicStore((s) => s.createPedal);
+  const removePedal = useMusicStore((s) => s.removePedal);
+  const setPedalStyle = useMusicStore((s) => s.setPedalStyle);
+  const addPedalChange = useMusicStore((s) => s.addPedalChange);
+  const setPedalRangeStartFromCaret = useMusicStore(
+    (s) => s.setPedalRangeStartFromCaret
   );
   const addExpressionText = useMusicStore((s) => s.addExpressionText);
   const updateExpressionText = useMusicStore((s) => s.updateExpressionText);
@@ -275,6 +289,32 @@ export function ScoreVoiceContextMenuHost({
       selectedNoteIds,
       tracks,
       selectedHairpinId,
+      activeInstrument,
+      orchestralDocument,
+    ]
+  );
+
+  const pedals = useMemo(
+    () =>
+      resolvePedalCommands({
+        layoutMode,
+        start: pedalRangeStart,
+        end: {
+          instrumentId: inputCaret.instrumentId ?? activeInstrument,
+          staffId: inputCaret.staffId,
+          measureIndex: inputCaret.measure,
+          beatInMeasure: inputCaret.beatInMeasure,
+        },
+        selectedPedalId,
+        scoreEditorFocused: true,
+        orchestralDocument,
+        activeInstrumentId: activeInstrument,
+      }),
+    [
+      layoutMode,
+      pedalRangeStart,
+      inputCaret,
+      selectedPedalId,
       activeInstrument,
       orchestralDocument,
     ]
@@ -791,6 +831,103 @@ export function ScoreVoiceContextMenuHost({
                     className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
                     onClick={() => {
                       setHairpinPlacement(command.placement);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                  </button>
+                );
+              })}
+              <div className="my-1 border-t border-[#2a2a2a]" />
+            </>
+          ) : null}
+          {pedals.anyEnabled || inputCaret.staffId ? (
+            <>
+              <div className="px-3 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#666]">
+                Pedals
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                title="Mark current caret as pedal start"
+                data-command-name="pedal-set-start"
+                className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a]"
+                onClick={() => {
+                  setPedalRangeStartFromCaret();
+                  setMenu(null);
+                }}
+              >
+                <span>Set Pedal Start</span>
+              </button>
+              {listPedalInsertCommands().map((command) => {
+                const state = pedals.add[command.kind];
+                return (
+                  <button
+                    key={command.kind}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`pedal-add-${command.kind}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      createPedal(command.kind);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!pedals.addChange.enabled}
+                title={
+                  pedals.addChange.enabled
+                    ? pedals.addChange.tooltip
+                    : pedals.addChange.disabledReason
+                }
+                data-command-name="pedal-add-change"
+                className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => {
+                  addPedalChange();
+                  setMenu(null);
+                }}
+              >
+                <span>Add Pedal Change</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!pedals.remove.enabled}
+                title={
+                  pedals.remove.enabled
+                    ? pedals.remove.tooltip
+                    : pedals.remove.disabledReason
+                }
+                data-command-name="pedal-remove"
+                className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => {
+                  removePedal();
+                  setMenu(null);
+                }}
+              >
+                <span>Remove Pedal</span>
+              </button>
+              {listPedalStyleCommands().map((command) => {
+                const state = pedals.style[command.style];
+                return (
+                  <button
+                    key={command.style}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`pedal-style-${command.style}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      setPedalStyle(command.style);
                       setMenu(null);
                     }}
                   >

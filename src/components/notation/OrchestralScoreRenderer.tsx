@@ -941,6 +941,7 @@ export function OrchestralScoreRenderer({
                 renderRevision={model.revision}
                 systemCache={sharedSystemCacheRef.current}
                 expressiveMarks={document.expressiveMarks ?? null}
+                performanceMarks={document.performanceMarks ?? null}
                 performanceTracker={performanceTrackerRef.current}
                 onPerformanceSample={onPerformanceSample}
                 onPageHeightChange={handlePageHeightChange}
@@ -959,6 +960,7 @@ export function OrchestralScoreRenderer({
                 zoom={zoom}
                 viewportRef={viewportRef}
                 expressiveMarks={document.expressiveMarks ?? null}
+                performanceMarks={document.performanceMarks ?? null}
                 renderRevision={model.revision}
                 systemCache={sharedSystemCacheRef.current}
                 performanceTracker={performanceTrackerRef.current}

@@ -204,9 +204,29 @@ export type PreparePartMeasureVoicesResult = {
   hairpins: PreparedHairpinMark[];
   /** Explicit expression / technique text intersecting this plan. */
   expressionTexts: PreparedExpressionTextMark[];
+  /** Explicit piano pedal spans intersecting this plan (never inferred). */
+  pedals: PreparedPedalMark[];
 };
 
-/** Explicit expression/technique text prepared for painting. */
+/** Explicit pedal span prepared for painting (fragments computed at draw). */
+export type PreparedPedalMark = {
+  id: string;
+  kind: "sustain" | "sostenuto" | "unaCorda";
+  style: "line" | "text" | "mixed";
+  instrumentId: string;
+  staffId: string;
+  startMeasureId: string;
+  endMeasureId: string;
+  startMeasureIndex: number;
+  endMeasureIndex: number;
+  startPosition: { numerator: number; denominator: number };
+  endPosition: { numerator: number; denominator: number };
+  startBeatInMeasure: number;
+  endBeatInMeasure: number;
+  startText: string;
+  endText: string;
+  changeBeatsByMeasure: ReadonlyMap<number, readonly number[]>;
+};
 export type PreparedExpressionTextMark = {
   id: string;
   category: "expression" | "technique";

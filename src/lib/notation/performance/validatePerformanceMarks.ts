@@ -213,6 +213,25 @@ export function validatePedalSpan(
 
   // Change anchors must be strictly increasing when order is known.
   const changes = mark.changeAnchors ?? [];
+  const fingerprints = new Set<string>();
+  for (const change of changes) {
+    const pos = normalizeRational(change.position);
+    const fingerprint = [
+      String(change.instrumentId),
+      String(change.staffId),
+      String(change.measureId),
+      `${pos.numerator}/${pos.denominator}`,
+    ].join("|");
+    if (fingerprints.has(fingerprint)) {
+      diagnostics.push({
+        code: "PEDAL_CHANGE_DUPLICATE",
+        markId,
+        message: "Duplicate pedal change anchors are invalid.",
+      });
+      break;
+    }
+    fingerprints.add(fingerprint);
+  }
   for (let i = 1; i < changes.length; i++) {
     const cmp = compareAnchors(changes[i - 1]!, changes[i]!, ctx);
     if (cmp != null && cmp >= 0) {

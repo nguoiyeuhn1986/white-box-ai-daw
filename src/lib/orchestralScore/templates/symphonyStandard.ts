@@ -177,6 +177,7 @@ export function symphonyStandardSeeds(): InstrumentTemplateSeed[] {
       staves: grandStaffPair(),
       visible: true,
       legacyTrackId: "piano",
+      supportsPedalNotation: true,
     },
     {
       templateKey: "organ",

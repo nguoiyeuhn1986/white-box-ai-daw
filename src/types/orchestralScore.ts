@@ -47,6 +47,12 @@ export type InstrumentDefinition = {
   transposition?: Transposition;
   supportsDivisi: boolean;
   supportsMultipleVoices: boolean;
+  /**
+   * Phase 2F.6B — explicit piano pedal notation eligibility.
+   * Do not infer from storageFamily; only instruments with this flag
+   * (or legacy piano templateKey when undefined) accept pedal spans.
+   */
+  supportsPedalNotation?: boolean;
   visible: boolean;
   legacyTrackId?: string;
 };

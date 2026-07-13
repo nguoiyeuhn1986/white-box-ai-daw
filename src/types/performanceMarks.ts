@@ -131,6 +131,13 @@ export type PerformanceMarkDiagnosticCode =
   | "PEDAL_RANGE_INVALID"
   | "PEDAL_CHANGE_OUTSIDE_RANGE"
   | "PEDAL_STAFF_MISMATCH"
+  | "PEDAL_UNSUPPORTED_INSTRUMENT"
+  | "PEDAL_RANGE_EMPTY"
+  | "PEDAL_RANGE_REVERSED"
+  | "PEDAL_OVERLAP_CONFLICT"
+  | "PEDAL_CHANGE_DUPLICATE"
+  | "PEDAL_FRAGMENT_UNAVAILABLE"
+  | "PEDAL_RENDER_STYLE_UNSUPPORTED"
   | "OTTAVA_RANGE_INVALID"
   | "OTTAVA_STAFF_MISMATCH"
   | "TREMOLO_TARGET_MISSING"
@@ -156,6 +163,20 @@ export const SUPPORTED_PEDAL_KINDS: readonly PedalKind[] = [
   "sostenuto",
   "unaCorda",
 ] as const;
+
+export const SUPPORTED_PEDAL_STYLES: readonly PedalStyle[] = [
+  "line",
+  "text",
+  "mixed",
+] as const;
+
+export function isSupportedPedalKind(kind: string): kind is PedalKind {
+  return (SUPPORTED_PEDAL_KINDS as readonly string[]).includes(kind);
+}
+
+export function isSupportedPedalStyle(style: string): style is PedalStyle {
+  return (SUPPORTED_PEDAL_STYLES as readonly string[]).includes(style);
+}
 
 export const SUPPORTED_OTTAVA_KINDS: readonly OttavaKind[] = [
   "8va",

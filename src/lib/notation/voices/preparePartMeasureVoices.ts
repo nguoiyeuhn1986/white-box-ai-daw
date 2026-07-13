@@ -65,8 +65,14 @@ import type {
   PreparedDynamicMark,
   PreparedHairpinMark,
   PreparedExpressionTextMark,
+  PreparedPedalMark,
   VoiceRenderDiagnostic,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
+import {
+  emptyPerformanceMarkState,
+  type PerformanceMarkState,
+} from "@/types/performanceMarks";
+import { preparePedalsFromState } from "@/lib/notation/performance/pedalRender";
 
 const ONSET_EPS = 0.001;
 
@@ -91,6 +97,8 @@ export type PreparePartMeasureVoicesInput = {
   beamOverrides?: BeamOverrideState | null;
   /** Explicit articulations only — never inferred. */
   expressiveMarks?: ExpressiveMarkState | null;
+  /** Explicit performance marks (pedals) — never inferred. */
+  performanceMarks?: PerformanceMarkState | null;
   document?: (Pick<
     OrchestralScoreDocument,
     "instruments" | "staves" | "staffTrackMappings"
@@ -802,6 +810,11 @@ export function preparePartMeasureVoices(
     articulationState,
     { measureOrderById }
   );
+  const performanceState =
+    input.performanceMarks ?? emptyPerformanceMarkState();
+  const { prepared: preparedPedals } = preparePedalsFromState(performanceState, {
+    measureOrderById,
+  });
 
   return {
     voices: prepared,
@@ -817,6 +830,7 @@ export function preparePartMeasureVoices(
     dynamics: preparedDynamics as PreparedDynamicMark[],
     hairpins: preparedHairpins as PreparedHairpinMark[],
     expressionTexts: preparedExpressionTexts as PreparedExpressionTextMark[],
+    pedals: preparedPedals as PreparedPedalMark[],
   };
 }
 

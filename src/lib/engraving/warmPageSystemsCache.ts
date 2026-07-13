@@ -35,6 +35,7 @@ export type WarmPageSystemsInput = {
   timeSignature?: string;
   measureBeats?: number;
   expressiveMarks?: import("@/types/expressiveMarks").ExpressiveMarkState | null;
+  performanceMarks?: import("@/types/performanceMarks").PerformanceMarkState | null;
 };
 
 export type WarmPageSystemsResult = {
@@ -120,6 +121,7 @@ export function warmPageSystemsIntoCache(
       timeSignature,
       isFirstSystemOnPage: placement.isFirstSystemOnPage,
       expressiveMarks: input.expressiveMarks,
+      performanceMarks: input.performanceMarks,
     });
 
     const commit = commitIfCurrentGeneration(

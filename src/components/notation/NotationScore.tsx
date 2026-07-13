@@ -50,6 +50,10 @@ import {
   expressionTextsForMeasureStaff,
   drawExpressionTextsOnStave,
 } from "@/lib/notation/expressive/expressionTextRender";
+import {
+  pedalFragmentsForMeasureStaff,
+  drawPedalFragmentsOnStave,
+} from "@/lib/notation/performance/pedalRender";
 import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
 import {
   findEventsStartingAtMeasure,
@@ -344,6 +348,10 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     () => orchestralDocument?.expressiveMarks ?? null,
     [orchestralDocument]
   );
+  const performanceMarks = useMemo(
+    () => orchestralDocument?.performanceMarks ?? null,
+    [orchestralDocument]
+  );
   const voiceRenderPlan = useMemo(
     () =>
       preparePartMeasureVoices({
@@ -361,6 +369,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         tuplets,
         beamOverrides,
         expressiveMarks,
+        performanceMarks,
         document: orchestralDocument,
       }),
     [
@@ -378,6 +387,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       tuplets,
       beamOverrides,
       expressiveMarks,
+      performanceMarks,
       orchestralDocument,
     ]
   );
@@ -672,6 +682,26 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
             occupiedBeatsBySide,
           });
           for (const diagnostic of textDiagnostics) {
+            if (typeof console !== "undefined") {
+              console.warn("[notation]", diagnostic.code, diagnostic.message);
+            }
+          }
+        }
+        const measurePedals = pedalFragmentsForMeasureStaff(
+          voiceRenderPlan.pedals,
+          m,
+          String(staffId),
+          measureBeats
+        );
+        if (measurePedals.length > 0) {
+          const pedalDiagnostics = drawPedalFragmentsOnStave({
+            fragments: measurePedals,
+            stave,
+            ctx,
+            measureBeats,
+            formatWidth: staveWidth - STAVE_MARGIN_PX,
+          });
+          for (const diagnostic of pedalDiagnostics) {
             if (typeof console !== "undefined") {
               console.warn("[notation]", diagnostic.code, diagnostic.message);
             }

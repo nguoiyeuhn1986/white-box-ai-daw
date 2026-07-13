@@ -34,6 +34,8 @@ export type RenderOrchestralSystemArtifactInput = {
   isFirstSystemOnPage?: boolean;
   /** Canonical articulations for Full Score display. */
   expressiveMarks?: import("@/types/expressiveMarks").ExpressiveMarkState | null;
+  /** Canonical performance marks (pedals) for Full Score display. */
+  performanceMarks?: import("@/types/performanceMarks").PerformanceMarkState | null;
 };
 
 function emptyArtifact(
@@ -138,6 +140,7 @@ export function renderOrchestralSystemArtifact(
       yStart: 0,
       geometry,
       expressiveMarks: input.expressiveMarks,
+      performanceMarks: input.performanceMarks,
       measureOrderById,
     });
 

@@ -67,6 +67,8 @@ export type VirtualizedContinuousScoreSurfaceProps = {
   systemCache?: SystemRenderCache;
   /** Canonical articulations — Full Score displays read-only. */
   expressiveMarks?: import("@/types/expressiveMarks").ExpressiveMarkState | null;
+  /** Canonical performance marks (pedals) — Full Score displays read-only. */
+  performanceMarks?: import("@/types/performanceMarks").PerformanceMarkState | null;
   overscan?: number;
   onDiagnostic?: (diagnostic: OrchestralRenderDiagnostic) => void;
   onPaintComplete?: () => void;
@@ -96,6 +98,7 @@ export function VirtualizedContinuousScoreSurface({
   renderRevision,
   systemCache,
   expressiveMarks,
+  performanceMarks,
   overscan = DEFAULT_SYSTEM_OVERSCAN,
   onDiagnostic,
   onPaintComplete,
@@ -294,6 +297,7 @@ export function VirtualizedContinuousScoreSurface({
           pageMargins,
           timeSignature,
           expressiveMarks,
+          performanceMarks,
         });
         const commit = commitIfCurrentGeneration(clock, pass, produced);
         if (!commit.ok) {
@@ -358,6 +362,7 @@ export function VirtualizedContinuousScoreSurface({
     cache,
     documentMeasures,
     expressiveMarks,
+    performanceMarks,
     fingerprintsById,
     generationClock,
     layout.systems.length,

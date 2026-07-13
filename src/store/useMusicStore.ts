@@ -106,6 +106,8 @@ import {
 import {
   clonePerformanceMarkState,
   emptyPerformanceMarkState,
+  type PedalKind,
+  type PedalStyle,
   type PerformanceMarkState,
 } from "@/types/performanceMarks";
 import {
@@ -146,6 +148,18 @@ import {
 import {
   resolveExpressionTextCommands,
 } from "@/lib/notation/expressive/expressionTextCommandPolicy";
+import {
+  createPedalSpan as createPedalSpanCommand,
+  removePedalSpan as removePedalSpanCommand,
+  setPedalKind as setPedalKindCommand,
+  setPedalStyle as setPedalStyleCommand,
+  addPedalChange as addPedalChangeCommand,
+  removePedalChange as removePedalChangeCommand,
+  type PedalAnchorInput,
+} from "@/lib/notation/performance/pedalCommands";
+import {
+  resolvePedalCommands,
+} from "@/lib/notation/performance/pedalCommandPolicy";
 import {
   createCrossStaffBeam,
   removeCrossStaffBeamsForNotes,
@@ -438,6 +452,13 @@ export interface MusicStore {
   hairpinRangeStart: HairpinAnchorInput | null;
   /** Phase 2F.5E — selected expression / technique text mark. */
   selectedExpressionTextId: string | null;
+  /** Phase 2F.6B — selected explicit pedal span. */
+  selectedPedalId: string | null;
+  /**
+   * Phase 2F.6B — optional pedal range start caret anchor.
+   * Combined with the current caret as end when creating without a note range.
+   */
+  pedalRangeStart: PedalAnchorInput | null;
   pianoRollZoom: number;
   notationZoom: number;
   notationSnapGrid: number;
@@ -681,6 +702,15 @@ export interface MusicStore {
   setSelectedHairpinId: (id: string | null) => void;
   setHairpinRangeStartFromCaret: () => void;
   clearHairpinRangeStart: () => void;
+  createPedal: (kind: PedalKind) => void;
+  removePedal: () => void;
+  setPedalKind: (kind: PedalKind) => void;
+  setPedalStyle: (style: PedalStyle) => void;
+  addPedalChange: () => void;
+  removePedalChange: (changeIndex: number) => void;
+  setSelectedPedalId: (id: string | null) => void;
+  setPedalRangeStartFromCaret: () => void;
+  clearPedalRangeStart: () => void;
   addExpressionText: (
     category: ExpressionTextCategory,
     text: string
@@ -903,6 +933,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   selectedHairpinId: null,
   hairpinRangeStart: null,
   selectedExpressionTextId: null,
+  selectedPedalId: null,
+  pedalRangeStart: null,
   pianoRollZoom: 1,
   notationZoom: 1,
   notationSnapGrid: 0.125,
@@ -3585,6 +3617,253 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   clearHairpinRangeStart: () => set({ hairpinRangeStart: null }),
 
+  createPedal: (kind) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const caretEnd: PedalAnchorInput = {
+      instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
+      staffId: state.inputCaret.staffId,
+      measureIndex: state.inputCaret.measure,
+      beatInMeasure: state.inputCaret.beatInMeasure,
+    };
+    const availability = resolvePedalCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      start: state.pedalRangeStart,
+      end: caretEnd,
+      selectedPedalId: state.selectedPedalId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+      activeInstrumentId: state.activeInstrument,
+    });
+    if (!availability.add[kind]?.enabled) return;
+
+    let start = state.pedalRangeStart;
+    let end: PedalAnchorInput | null = caretEnd;
+    if (state.selectedNoteIds.length >= 2) {
+      const fromNotes = resolveHairpinRangeFromNotes({
+        noteIds: state.selectedNoteIds,
+        tracks: state.tracks,
+        instrumentId: state.activeInstrument,
+        document,
+        noteRouting: document.noteRouting,
+      });
+      start = fromNotes.start;
+      end = fromNotes.end;
+    }
+    if (!start || !end) return;
+
+    const result = createPedalSpanCommand({
+      kind,
+      start,
+      end,
+      performanceMarks: document.performanceMarks ?? emptyPerformanceMarkState(),
+      document,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedPedalId: result.selectedPedalId,
+      pedalRangeStart: null,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  removePedal: () => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const caretEnd: PedalAnchorInput = {
+      instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
+      staffId: state.inputCaret.staffId,
+      measureIndex: state.inputCaret.measure,
+      beatInMeasure: state.inputCaret.beatInMeasure,
+    };
+    const availability = resolvePedalCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      start: state.pedalRangeStart,
+      end: caretEnd,
+      selectedPedalId: state.selectedPedalId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+      activeInstrumentId: state.activeInstrument,
+    });
+    if (!availability.remove.enabled) return;
+
+    const result = removePedalSpanCommand({
+      pedalId: state.selectedPedalId,
+      performanceMarks: document.performanceMarks ?? emptyPerformanceMarkState(),
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedPedalId: null,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setPedalKind: (kind) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (!state.selectedPedalId) return;
+
+    const availability = resolvePedalCommands({
+      layoutMode: "part",
+      selectedPedalId: state.selectedPedalId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+      activeInstrumentId: state.activeInstrument,
+    });
+    if (!availability.hasSelectedPedal) return;
+
+    const result = setPedalKindCommand({
+      pedalId: state.selectedPedalId,
+      kind,
+      performanceMarks: document.performanceMarks ?? emptyPerformanceMarkState(),
+      document,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedPedalId: result.selectedPedalId,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setPedalStyle: (style) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (!state.selectedPedalId) return;
+
+    const availability = resolvePedalCommands({
+      layoutMode: "part",
+      selectedPedalId: state.selectedPedalId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+      activeInstrumentId: state.activeInstrument,
+    });
+    if (!availability.style[style]?.enabled) return;
+
+    const result = setPedalStyleCommand({
+      pedalId: state.selectedPedalId,
+      style,
+      performanceMarks: document.performanceMarks ?? emptyPerformanceMarkState(),
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedPedalId: result.selectedPedalId,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  addPedalChange: () => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (!state.selectedPedalId) return;
+
+    const change: PedalAnchorInput = {
+      instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
+      staffId: state.inputCaret.staffId,
+      measureIndex: state.inputCaret.measure,
+      beatInMeasure: state.inputCaret.beatInMeasure,
+    };
+    const availability = resolvePedalCommands({
+      layoutMode: "part",
+      selectedPedalId: state.selectedPedalId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+      activeInstrumentId: state.activeInstrument,
+    });
+    if (!availability.addChange.enabled) return;
+
+    const result = addPedalChangeCommand({
+      pedalId: state.selectedPedalId,
+      change,
+      performanceMarks: document.performanceMarks ?? emptyPerformanceMarkState(),
+      document,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedPedalId: result.selectedPedalId,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  removePedalChange: (changeIndex) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (!state.selectedPedalId) return;
+
+    const result = removePedalChangeCommand({
+      pedalId: state.selectedPedalId,
+      changeIndex,
+      performanceMarks: document.performanceMarks ?? emptyPerformanceMarkState(),
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedPedalId: result.selectedPedalId,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setSelectedPedalId: (id) => set({ selectedPedalId: id }),
+
+  setPedalRangeStartFromCaret: () => {
+    const state = get();
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    set({
+      pedalRangeStart: {
+        instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
+        staffId: state.inputCaret.staffId,
+        measureIndex: state.inputCaret.measure,
+        beatInMeasure: state.inputCaret.beatInMeasure,
+      },
+    });
+  },
+
+  clearPedalRangeStart: () => set({ pedalRangeStart: null }),
+
   addExpressionText: (category, text) => {
     const state = get();
     const document = state.orchestralDocument;
@@ -4217,6 +4496,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         selectedHairpinId: null,
         hairpinRangeStart: null,
         selectedExpressionTextId: null,
+        selectedPedalId: null,
+        pedalRangeStart: null,
         inputCaret: {
           measure: 0,
           beatInMeasure: 0,
@@ -4314,6 +4595,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedHairpinId: ids.length > 0 ? null : get().selectedHairpinId,
       selectedExpressionTextId:
         ids.length > 0 ? null : get().selectedExpressionTextId,
+      selectedPedalId: ids.length > 0 ? null : get().selectedPedalId,
     }),
   setSelectedNotationRelation: (relation) =>
     set({
@@ -4325,6 +4607,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedExpressionTextId: relation
         ? null
         : get().selectedExpressionTextId,
+      selectedPedalId: relation ? null : get().selectedPedalId,
     }),
   clearSelectedNotationRelation: () => set({ selectedNotationRelation: null }),
   setSelectedExpressiveMark: (mark) =>
@@ -4337,6 +4620,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedHairpinId: mark?.markType === "hairpin" ? mark.markId : null,
       selectedExpressionTextId:
         mark?.markType === "expressionText" ? mark.markId : null,
+      selectedPedalId: mark ? null : get().selectedPedalId,
     }),
   clearSelectedExpressiveMark: () =>
     set({
@@ -4344,6 +4628,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedDynamicMarkId: null,
       selectedHairpinId: null,
       selectedExpressionTextId: null,
+      selectedPedalId: null,
     }),
   deleteSelectedExpressiveMark: () => {
     const state = get();

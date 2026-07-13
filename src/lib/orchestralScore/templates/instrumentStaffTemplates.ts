@@ -32,6 +32,8 @@ export type InstrumentTemplateSeed = {
   legacyTrackId?: string;
   transposition?: Transposition;
   supportsDivisi?: boolean;
+  /** Phase 2F.6B — explicit pedal notation eligibility. */
+  supportsPedalNotation?: boolean;
 };
 
 export function singleStaff(
@@ -88,6 +90,7 @@ export function buildTemplateFromSeeds(
       transposition,
       supportsDivisi: seed.supportsDivisi ?? false,
       supportsMultipleVoices: true,
+      supportsPedalNotation: seed.supportsPedalNotation ?? false,
       visible: seed.visible,
       legacyTrackId: seed.legacyTrackId ?? seed.templateKey,
     });

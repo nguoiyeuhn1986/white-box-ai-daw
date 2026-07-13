@@ -124,6 +124,8 @@ export function renderOrchestralSystem(input: {
   geometry: PageViewGeometry;
   /** Canonical articulations — Full Score is read-only display. */
   expressiveMarks?: import("@/types/expressiveMarks").ExpressiveMarkState | null;
+  /** Canonical performance marks (pedals) — Full Score read-only display. */
+  performanceMarks?: import("@/types/performanceMarks").PerformanceMarkState | null;
   /** Measure id → order for dynamic anchors. */
   measureOrderById?: ReadonlyMap<string, number>;
 }): {
@@ -368,6 +370,7 @@ export function renderOrchestralSystem(input: {
         ctx: input.ctx,
         formatWidth: formatWidthForStave(stave),
         expressiveMarks: input.expressiveMarks,
+        performanceMarks: input.performanceMarks,
         staffId: entry.staffLayout.staffId,
         measureOrderById: input.measureOrderById,
       });
