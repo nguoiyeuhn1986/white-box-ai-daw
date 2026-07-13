@@ -98,6 +98,8 @@ import {
   type ArticulationKind,
   type DynamicKind,
   type ExpressiveMarkState,
+  type ExpressionTextCategory,
+  type ExpressionTextStyle,
   type HairpinKind,
   type MarkPlacement,
 } from "@/types/expressiveMarks";
@@ -128,6 +130,16 @@ import {
 import {
   resolveHairpinCommands,
 } from "@/lib/notation/expressive/hairpinCommandPolicy";
+import {
+  addExpressionText as addExpressionTextCommand,
+  updateExpressionText as updateExpressionTextCommand,
+  removeExpressionText as removeExpressionTextCommand,
+  setExpressionTextPlacement as setExpressionTextPlacementCommand,
+  setExpressionTextStyle as setExpressionTextStyleCommand,
+} from "@/lib/notation/expressive/expressionTextCommands";
+import {
+  resolveExpressionTextCommands,
+} from "@/lib/notation/expressive/expressionTextCommandPolicy";
 import {
   createCrossStaffBeam,
   removeCrossStaffBeamsForNotes,
@@ -415,6 +427,8 @@ export interface MusicStore {
    * Combined with the current caret as end when creating without a note range.
    */
   hairpinRangeStart: HairpinAnchorInput | null;
+  /** Phase 2F.5E — selected expression / technique text mark. */
+  selectedExpressionTextId: string | null;
   pianoRollZoom: number;
   notationZoom: number;
   notationSnapGrid: number;
@@ -652,6 +666,15 @@ export interface MusicStore {
   setSelectedHairpinId: (id: string | null) => void;
   setHairpinRangeStartFromCaret: () => void;
   clearHairpinRangeStart: () => void;
+  addExpressionText: (
+    category: ExpressionTextCategory,
+    text: string
+  ) => void;
+  updateExpressionText: (text: string) => void;
+  removeExpressionText: () => void;
+  setExpressionTextPlacement: (placement: MarkPlacement) => void;
+  setExpressionTextStyle: (style: ExpressionTextStyle) => void;
+  setSelectedExpressionTextId: (id: string | null) => void;
   applyTupletCommand: (
     kind: TupletCommandKind,
     ratio?: TupletRatio
@@ -858,6 +881,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   selectedDynamicMarkId: null,
   selectedHairpinId: null,
   hairpinRangeStart: null,
+  selectedExpressionTextId: null,
   pianoRollZoom: 1,
   notationZoom: 1,
   notationSnapGrid: 0.125,
@@ -3532,6 +3556,187 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   clearHairpinRangeStart: () => set({ hairpinRangeStart: null }),
 
+  addExpressionText: (category, text) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const caret = {
+      instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
+      staffId: state.inputCaret.staffId,
+      measureIndex: state.inputCaret.measure,
+      beatInMeasure: state.inputCaret.beatInMeasure,
+    };
+    const availability = resolveExpressionTextCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      caret,
+      selectedExpressionTextId: state.selectedExpressionTextId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+    });
+    if (!availability.add[category]?.enabled) return;
+
+    const result = addExpressionTextCommand({
+      category,
+      text,
+      caret,
+      expressiveMarks: document.expressiveMarks ?? emptyExpressiveMarkState(),
+      document,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedExpressionTextId: result.selectedExpressionTextId,
+      orchestralDocument: {
+        ...document,
+        expressiveMarks: result.expressiveMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  updateExpressionText: (text) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document || !state.selectedExpressionTextId) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+
+    const result = updateExpressionTextCommand({
+      expressionTextId: state.selectedExpressionTextId,
+      text,
+      expressiveMarks: document.expressiveMarks ?? emptyExpressiveMarkState(),
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedExpressionTextId: result.selectedExpressionTextId,
+      orchestralDocument: {
+        ...document,
+        expressiveMarks: result.expressiveMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  removeExpressionText: () => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const caret = {
+      instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
+      staffId: state.inputCaret.staffId,
+      measureIndex: state.inputCaret.measure,
+      beatInMeasure: state.inputCaret.beatInMeasure,
+    };
+    const availability = resolveExpressionTextCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      caret,
+      selectedExpressionTextId: state.selectedExpressionTextId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+    });
+    if (!availability.remove.enabled) return;
+
+    const result = removeExpressionTextCommand({
+      expressionTextId: state.selectedExpressionTextId,
+      caret,
+      expressiveMarks: document.expressiveMarks ?? emptyExpressiveMarkState(),
+      document,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedExpressionTextId: null,
+      orchestralDocument: {
+        ...document,
+        expressiveMarks: result.expressiveMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setExpressionTextPlacement: (placement) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const caret = {
+      instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
+      staffId: state.inputCaret.staffId,
+      measureIndex: state.inputCaret.measure,
+      beatInMeasure: state.inputCaret.beatInMeasure,
+    };
+    const availability = resolveExpressionTextCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      caret,
+      selectedExpressionTextId: state.selectedExpressionTextId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+    });
+    if (!availability.placement[placement]?.enabled) return;
+
+    const result = setExpressionTextPlacementCommand({
+      expressionTextId: state.selectedExpressionTextId,
+      caret,
+      expressiveMarks: document.expressiveMarks ?? emptyExpressiveMarkState(),
+      document,
+      placement,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedExpressionTextId: result.selectedExpressionTextId,
+      orchestralDocument: {
+        ...document,
+        expressiveMarks: result.expressiveMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setExpressionTextStyle: (style) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const caret = {
+      instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
+      staffId: state.inputCaret.staffId,
+      measureIndex: state.inputCaret.measure,
+      beatInMeasure: state.inputCaret.beatInMeasure,
+    };
+    const availability = resolveExpressionTextCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      caret,
+      selectedExpressionTextId: state.selectedExpressionTextId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+    });
+    if (!availability.style[style]?.enabled) return;
+
+    const result = setExpressionTextStyleCommand({
+      expressionTextId: state.selectedExpressionTextId,
+      caret,
+      expressiveMarks: document.expressiveMarks ?? emptyExpressiveMarkState(),
+      document,
+      textStyle: style,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedExpressionTextId: result.selectedExpressionTextId,
+      orchestralDocument: {
+        ...document,
+        expressiveMarks: result.expressiveMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setSelectedExpressionTextId: (id) => set({ selectedExpressionTextId: id }),
+
   applyTupletCommand: (kind, ratio) => {
     const state = get();
     const availability = resolveTupletCommands({
@@ -3981,6 +4186,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         selectedDynamicMarkId: null,
         selectedHairpinId: null,
         hairpinRangeStart: null,
+        selectedExpressionTextId: null,
         inputCaret: {
           measure: 0,
           beatInMeasure: 0,

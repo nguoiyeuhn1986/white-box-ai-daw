@@ -202,4 +202,21 @@ export type PreparePartMeasureVoicesResult = {
   dynamics: PreparedDynamicMark[];
   /** Explicit hairpins intersecting this plan (never inferred). */
   hairpins: PreparedHairpinMark[];
+  /** Explicit expression / technique text intersecting this plan. */
+  expressionTexts: PreparedExpressionTextMark[];
+};
+
+/** Explicit expression/technique text prepared for painting. */
+export type PreparedExpressionTextMark = {
+  id: string;
+  category: "expression" | "technique";
+  text: string;
+  placement: "auto" | "above" | "below";
+  textStyle: "italic" | "roman" | "bold";
+  instrumentId: string;
+  staffId: string;
+  measureId: string;
+  measureIndex: number | null;
+  position: { numerator: number; denominator: number };
+  beatInMeasure: number;
 };

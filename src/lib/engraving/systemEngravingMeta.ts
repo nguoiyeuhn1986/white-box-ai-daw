@@ -40,6 +40,11 @@ export type SystemEngravingMetaMaps = {
    * Fingerprints: staffId|startMeasure|startPos|endMeasure|endPos|kind|placement|id
    */
   hairpinMarkStamps: readonly string[];
+  /**
+   * Phase 2F.5E — expression / technique text (not note-bound).
+   * Fingerprints: staffId|measureId|pos|category|style|placement|text|id
+   */
+  expressionTextStamps: readonly string[];
 };
 
 export function emptySystemEngravingMetaMaps(): SystemEngravingMetaMaps {
@@ -54,6 +59,7 @@ export function emptySystemEngravingMetaMaps(): SystemEngravingMetaMaps {
     beamOverrideIdByNoteId: {},
     dynamicMarkStamps: [],
     hairpinMarkStamps: [],
+    expressionTextStamps: [],
   };
 }
 
@@ -177,6 +183,24 @@ export function buildSystemEngravingMetaMaps(
   }
   hairpinMarkStamps.sort();
 
+  const expressionTextStamps: string[] = [];
+  for (const mark of Object.values(expressiveMarks.expressionTexts)) {
+    const pos = normalizeRational(mark.anchor.position);
+    expressionTextStamps.push(
+      [
+        String(mark.anchor.staffId),
+        String(mark.anchor.measureId),
+        `${pos.numerator}/${pos.denominator}`,
+        mark.category,
+        mark.textStyle,
+        mark.placement,
+        mark.text,
+        String(mark.id),
+      ].join("|")
+    );
+  }
+  expressionTextStamps.sort();
+
   return {
     voiceIdByNoteId,
     displayStaffIdByNoteId,
@@ -188,6 +212,7 @@ export function buildSystemEngravingMetaMaps(
     beamOverrideIdByNoteId,
     dynamicMarkStamps,
     hairpinMarkStamps,
+    expressionTextStamps,
   };
 }
 
@@ -228,5 +253,25 @@ export function filterHairpinStampsForSystem(
     if (!staffId || !staffIds.has(staffId)) return false;
     if (!startMeasureId || !endMeasureId) return false;
     return measureIds.has(startMeasureId) || measureIds.has(endMeasureId);
+  });
+}
+
+/**
+ * Filter expression-text stamps for a system's staves and measures.
+ * Stamp format: staffId|measureId|pos|category|style|placement|text|id
+ */
+export function filterExpressionTextStampsForSystem(
+  stamps: readonly string[],
+  staffIds: ReadonlySet<string>,
+  measureIds: ReadonlySet<string>
+): string[] {
+  return stamps.filter((stamp) => {
+    const [staffId, measureId] = stamp.split("|");
+    return (
+      staffId != null &&
+      measureId != null &&
+      staffIds.has(staffId) &&
+      measureIds.has(measureId)
+    );
   });
 }

@@ -146,7 +146,50 @@ export type ExpressiveMarkDiagnosticCode =
   | "HAIRPIN_RENDER_RANGE_INVALID"
   | "EXPRESSION_TEXT_EMPTY"
   | "EXPRESSION_TEXT_ANCHOR_INVALID"
+  | "EXPRESSION_TEXT_MARKUP_REJECTED"
+  | "EXPRESSION_TEXT_TOO_LONG"
+  | "EXPRESSION_TEXT_RENDER_UNAVAILABLE"
+  | "EXPRESSION_TEXT_STYLE_UNSUPPORTED"
   | "EXPRESSIVE_MARK_ID_DUPLICATE";
+
+export const SUPPORTED_EXPRESSION_TEXT_CATEGORIES: readonly ExpressionTextCategory[] =
+  ["expression", "technique"] as const;
+
+export const SUPPORTED_EXPRESSION_TEXT_STYLES: readonly ExpressionTextStyle[] = [
+  "italic",
+  "roman",
+  "bold",
+] as const;
+
+/** Soft limit — longer strings are rejected (safe layout). */
+export const EXPRESSION_TEXT_MAX_LENGTH = 80;
+
+export function isSupportedExpressionTextCategory(
+  category: string
+): category is ExpressionTextCategory {
+  return (SUPPORTED_EXPRESSION_TEXT_CATEGORIES as readonly string[]).includes(
+    category
+  );
+}
+
+export function isSupportedExpressionTextStyle(
+  style: string
+): style is ExpressionTextStyle {
+  return (SUPPORTED_EXPRESSION_TEXT_STYLES as readonly string[]).includes(style);
+}
+
+/** Category defaults for placement + style when auto / unspecified. */
+export function defaultExpressionTextPlacement(
+  category: ExpressionTextCategory
+): MarkPlacement {
+  return category === "technique" ? "above" : "below";
+}
+
+export function defaultExpressionTextStyle(
+  category: ExpressionTextCategory
+): ExpressionTextStyle {
+  return category === "technique" ? "roman" : "italic";
+}
 
 export const SUPPORTED_HAIRPIN_KINDS: readonly HairpinKind[] = [
   "crescendo",

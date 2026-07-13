@@ -46,6 +46,10 @@ import {
   hairpinFragmentsForMeasureStaff,
   drawHairpinFragmentsOnStave,
 } from "@/lib/notation/expressive/hairpinRender";
+import {
+  expressionTextsForMeasureStaff,
+  drawExpressionTextsOnStave,
+} from "@/lib/notation/expressive/expressionTextRender";
 import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
 import {
   findEventsStartingAtMeasure,
@@ -601,6 +605,39 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
             dynamicBeatsBySide,
           });
           for (const diagnostic of hairpinDiagnostics) {
+            if (typeof console !== "undefined") {
+              console.warn("[notation]", diagnostic.code, diagnostic.message);
+            }
+          }
+        }
+        const measureTexts = expressionTextsForMeasureStaff(
+          voiceRenderPlan.expressionTexts,
+          m,
+          String(staffId)
+        );
+        if (measureTexts.length > 0) {
+          const occupiedBeatsBySide: Partial<
+            Record<"above" | "below", Set<string>>
+          > = {
+            above: new Set(dynamicBeatsBySide.above),
+            below: new Set(dynamicBeatsBySide.below),
+          };
+          for (const fragment of measureHairpins) {
+            const side =
+              fragment.placement === "above" ? "above" : "below";
+            occupiedBeatsBySide[side]!.add(
+              fragment.startBeatInMeasure.toFixed(6)
+            );
+          }
+          const textDiagnostics = drawExpressionTextsOnStave({
+            texts: measureTexts,
+            stave,
+            ctx,
+            measureBeats,
+            formatWidth: staveWidth - STAVE_MARGIN_PX,
+            occupiedBeatsBySide,
+          });
+          for (const diagnostic of textDiagnostics) {
             if (typeof console !== "undefined") {
               console.warn("[notation]", diagnostic.code, diagnostic.message);
             }

@@ -61,6 +61,11 @@ export type SystemContentHashInput = {
    * (staffId|startMeasure|startPos|endMeasure|endPos|kind|placement|id), sorted.
    */
   hairpinMarkStamps?: readonly string[];
+  /**
+   * Phase 2F.5E — expression/technique text scoped to this system
+   * (staffId|measureId|pos|category|style|placement|text|id), sorted.
+   */
+  expressionTextStamps?: readonly string[];
 };
 
 export type SystemLayoutHashInput = {
@@ -173,6 +178,7 @@ export function buildSystemContentHash(input: SystemContentHashInput): string {
     notes,
     dynamicMarkStamps: [...(input.dynamicMarkStamps ?? [])].sort(),
     hairpinMarkStamps: [...(input.hairpinMarkStamps ?? [])].sort(),
+    expressionTextStamps: [...(input.expressionTextStamps ?? [])].sort(),
   });
 }
 

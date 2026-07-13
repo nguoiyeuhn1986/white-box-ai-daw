@@ -35,6 +35,11 @@ import {
   hairpinFragmentsForMeasureStaff,
   drawHairpinFragmentsOnStave,
 } from "@/lib/notation/expressive/hairpinRender";
+import {
+  prepareExpressionTextsFromState,
+  expressionTextsForMeasureStaff,
+  drawExpressionTextsOnStave,
+} from "@/lib/notation/expressive/expressionTextRender";
 
 function restKeyForClef(clef: ClefType): string {
   if (clef === "bass") return "d/3";
@@ -236,6 +241,27 @@ export function drawMeasureNotesOnStave(input: {
         measureBeats,
         formatWidth: input.formatWidth,
         dynamicBeatsBySide,
+      });
+      const { prepared: preparedTexts } = prepareExpressionTextsFromState(
+        input.expressiveMarks,
+        {
+          measureOrderById,
+          staffIds: new Set([String(input.staffId)]),
+          measureIndices: new Set([input.measureIndex]),
+        }
+      );
+      const measureTexts = expressionTextsForMeasureStaff(
+        preparedTexts,
+        input.measureIndex,
+        String(input.staffId)
+      );
+      drawExpressionTextsOnStave({
+        texts: measureTexts,
+        stave: input.stave,
+        ctx: input.ctx,
+        measureBeats,
+        formatWidth: input.formatWidth,
+        occupiedBeatsBySide: dynamicBeatsBySide,
       });
     }
   } catch (error) {

@@ -26,6 +26,7 @@ import {
 import { prepareArticulationsFromState } from "@/lib/notation/expressive/articulationRender";
 import { prepareDynamicsFromState } from "@/lib/notation/expressive/dynamicRender";
 import { prepareHairpinsFromState } from "@/lib/notation/expressive/hairpinRender";
+import { prepareExpressionTextsFromState } from "@/lib/notation/expressive/expressionTextRender";
 import {
   beatsToNotationDuration,
   durationToBeats,
@@ -63,6 +64,7 @@ import type {
   PreparedArticulation,
   PreparedDynamicMark,
   PreparedHairpinMark,
+  PreparedExpressionTextMark,
   VoiceRenderDiagnostic,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
 
@@ -796,6 +798,10 @@ export function preparePartMeasureVoices(
     articulationState,
     { measureOrderById }
   );
+  const { prepared: preparedExpressionTexts } = prepareExpressionTextsFromState(
+    articulationState,
+    { measureOrderById }
+  );
 
   return {
     voices: prepared,
@@ -810,6 +816,7 @@ export function preparePartMeasureVoices(
     articulations: preparedArticulations as PreparedArticulation[],
     dynamics: preparedDynamics as PreparedDynamicMark[],
     hairpins: preparedHairpins as PreparedHairpinMark[],
+    expressionTexts: preparedExpressionTexts as PreparedExpressionTextMark[],
   };
 }
 

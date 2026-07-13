@@ -23,6 +23,7 @@ import {
   emptySystemEngravingMetaMaps,
   filterDynamicStampsForSystem,
   filterHairpinStampsForSystem,
+  filterExpressionTextStampsForSystem,
 } from "@/lib/engraving/systemEngravingMeta";
 
 export type SystemInvalidationReason =
@@ -201,6 +202,11 @@ export function buildSystemRenderFingerprint(input: {
     staffIds,
     measureIds
   );
+  const expressionTextStamps = filterExpressionTextStampsForSystem(
+    meta.expressionTextStamps,
+    staffIds,
+    measureIds
+  );
   const contentHashValue = buildSystemContentHash({
     systemId: input.engraved.systemId,
     measureIndices: input.engraved.measureIndices,
@@ -217,6 +223,7 @@ export function buildSystemRenderFingerprint(input: {
     beamOverrideIdByNoteId: meta.beamOverrideIdByNoteId,
     dynamicMarkStamps,
     hairpinMarkStamps,
+    expressionTextStamps,
   });
   const layoutHash = buildSystemLayoutHash({
     engraved: input.engraved,

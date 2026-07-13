@@ -49,6 +49,12 @@ import {
   listHairpinPlacementCommands,
   resolveHairpinCommands,
 } from "@/lib/notation/expressive/hairpinCommandPolicy";
+import {
+  listExpressionTextAddCommands,
+  listExpressionTextPlacementCommands,
+  listExpressionTextStyleCommands,
+  resolveExpressionTextCommands,
+} from "@/lib/notation/expressive/expressionTextCommandPolicy";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useMusicStore } from "@/store/useMusicStore";
 
@@ -69,6 +75,9 @@ export function ScoreVoiceContextMenuHost({
   const selectedDynamicMarkId = useMusicStore((s) => s.selectedDynamicMarkId);
   const selectedHairpinId = useMusicStore((s) => s.selectedHairpinId);
   const hairpinRangeStart = useMusicStore((s) => s.hairpinRangeStart);
+  const selectedExpressionTextId = useMusicStore(
+    (s) => s.selectedExpressionTextId
+  );
   const tracks = useMusicStore((s) => s.tracks);
   const activeInstrument = useMusicStore((s) => s.activeInstrument);
   const orchestralDocument = useMusicStore((s) => s.orchestralDocument);
@@ -114,6 +123,13 @@ export function ScoreVoiceContextMenuHost({
   const setHairpinRangeStartFromCaret = useMusicStore(
     (s) => s.setHairpinRangeStartFromCaret
   );
+  const addExpressionText = useMusicStore((s) => s.addExpressionText);
+  const updateExpressionText = useMusicStore((s) => s.updateExpressionText);
+  const removeExpressionText = useMusicStore((s) => s.removeExpressionText);
+  const setExpressionTextPlacement = useMusicStore(
+    (s) => s.setExpressionTextPlacement
+  );
+  const setExpressionTextStyle = useMusicStore((s) => s.setExpressionTextStyle);
   const { layoutMode } = useScoreEditorView();
 
   const voiceAssign = useMemo(
@@ -264,6 +280,29 @@ export function ScoreVoiceContextMenuHost({
     ]
   );
 
+  const expressionTexts = useMemo(
+    () =>
+      resolveExpressionTextCommands({
+        layoutMode,
+        caret: {
+          instrumentId: inputCaret.instrumentId ?? activeInstrument,
+          staffId: inputCaret.staffId,
+          measureIndex: inputCaret.measure,
+          beatInMeasure: inputCaret.beatInMeasure,
+        },
+        selectedExpressionTextId,
+        scoreEditorFocused: true,
+        orchestralDocument,
+      }),
+    [
+      layoutMode,
+      inputCaret,
+      selectedExpressionTextId,
+      activeInstrument,
+      orchestralDocument,
+    ]
+  );
+
   useEffect(() => {
     if (!menu) return;
     const close = () => setMenu(null);
@@ -306,6 +345,7 @@ export function ScoreVoiceContextMenuHost({
           data-score-dynamic-menu="true"
           data-score-dynamic-selector="true"
           data-score-hairpin-menu="true"
+          data-score-expression-text-menu="true"
           className="fixed z-[60] min-w-[200px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-xl"
           style={{ left: menu.x, top: menu.y }}
           onMouseDown={(event) => event.stopPropagation()}
@@ -751,6 +791,131 @@ export function ScoreVoiceContextMenuHost({
                     className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
                     onClick={() => {
                       setHairpinPlacement(command.placement);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                  </button>
+                );
+              })}
+              <div className="my-1 border-t border-[#2a2a2a]" />
+            </>
+          ) : null}
+          {expressionTexts.anyEnabled ? (
+            <>
+              <div className="px-3 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#666]">
+                Expression / Technique
+              </div>
+              {listExpressionTextAddCommands().map((command) => {
+                const state = expressionTexts.add[command.category];
+                return (
+                  <button
+                    key={command.category}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`expression-text-add-${command.category}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      const entered =
+                        typeof window !== "undefined"
+                          ? window.prompt(
+                              command.category === "technique"
+                                ? "Technique text"
+                                : "Expression text",
+                              command.category === "technique"
+                                ? "pizz."
+                                : "dolce"
+                            )
+                          : null;
+                      if (entered == null) return;
+                      addExpressionText(command.category, entered);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!expressionTexts.update.enabled}
+                title={
+                  expressionTexts.update.enabled
+                    ? expressionTexts.update.tooltip
+                    : expressionTexts.update.disabledReason
+                }
+                data-command-name="expression-text-update"
+                className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => {
+                  const current =
+                    orchestralDocument?.expressiveMarks?.expressionTexts?.[
+                      String(selectedExpressionTextId)
+                    ]?.text ?? "";
+                  const entered =
+                    typeof window !== "undefined"
+                      ? window.prompt("Edit expression text", current)
+                      : null;
+                  if (entered == null) return;
+                  updateExpressionText(entered);
+                  setMenu(null);
+                }}
+              >
+                <span>Edit Text…</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!expressionTexts.remove.enabled}
+                title={
+                  expressionTexts.remove.enabled
+                    ? expressionTexts.remove.tooltip
+                    : expressionTexts.remove.disabledReason
+                }
+                data-command-name="expression-text-remove"
+                className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => {
+                  removeExpressionText();
+                  setMenu(null);
+                }}
+              >
+                <span>Remove Text</span>
+              </button>
+              {listExpressionTextPlacementCommands().map((command) => {
+                const state = expressionTexts.placement[command.placement];
+                return (
+                  <button
+                    key={command.placement}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`expression-text-placement-${command.placement}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      setExpressionTextPlacement(command.placement);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                  </button>
+                );
+              })}
+              {listExpressionTextStyleCommands().map((command) => {
+                const state = expressionTexts.style[command.style];
+                return (
+                  <button
+                    key={command.style}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`expression-text-style-${command.style}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      setExpressionTextStyle(command.style);
                       setMenu(null);
                     }}
                   >

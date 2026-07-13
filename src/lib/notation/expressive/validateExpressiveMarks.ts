@@ -15,7 +15,9 @@ import {
   normalizeRational,
 } from "@/lib/orchestralScore/position/rational";
 import {
+  EXPRESSION_TEXT_MAX_LENGTH,
   articulationTargetNoteIds,
+  isSupportedExpressionTextStyle,
   normalizeArticulationTarget,
   type ArticulationAttachment,
   type DynamicMark,
@@ -295,7 +297,35 @@ export function validateExpressionTextMark(
       markId,
       message: "Expression text must be non-empty.",
     });
+  } else {
+    if (
+      /[<>]/.test(mark.text) ||
+      /&\s*#?\s*[a-zA-Z0-9]+;/i.test(mark.text) ||
+      /<\/?[a-z][\s\S]*>/i.test(mark.text)
+    ) {
+      diagnostics.push({
+        code: "EXPRESSION_TEXT_MARKUP_REJECTED",
+        markId,
+        message: "HTML or markup is not allowed in expression text.",
+      });
+    }
+    if (mark.text.trim().length > EXPRESSION_TEXT_MAX_LENGTH) {
+      diagnostics.push({
+        code: "EXPRESSION_TEXT_TOO_LONG",
+        markId,
+        message: `Expression text exceeds ${EXPRESSION_TEXT_MAX_LENGTH} characters.`,
+      });
+    }
   }
+
+  if (!isSupportedExpressionTextStyle(mark.textStyle)) {
+    diagnostics.push({
+      code: "EXPRESSION_TEXT_STYLE_UNSUPPORTED",
+      markId,
+      message: `Unsupported text style: ${String(mark.textStyle)}`,
+    });
+  }
+
   return diagnostics;
 }
 

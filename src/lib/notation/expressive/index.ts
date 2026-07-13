@@ -1,5 +1,5 @@
 /**
- * Phase 2F.5A/B/C/D — Canonical expressive mark surface + editing.
+ * Phase 2F.5A/B/C/D/E — Canonical expressive mark surface + editing.
  */
 
 export {
@@ -132,3 +132,41 @@ export {
   type HairpinFragmentKind,
   type HairpinSide,
 } from "@/lib/notation/expressive/hairpinRender";
+
+export {
+  addExpressionText,
+  updateExpressionText,
+  removeExpressionText,
+  setExpressionTextPlacement,
+  setExpressionTextStyle,
+  resolveExpressionTextAnchorFromCaret,
+  findExpressionTextAtAnchor,
+  sanitizeExpressionPlainText,
+  type ExpressionTextCommandResult,
+  type ExpressionTextCaretAnchorInput,
+  type AddExpressionTextInput,
+  type UpdateExpressionTextInput,
+  type RemoveExpressionTextInput,
+  type SetExpressionTextPlacementInput,
+  type SetExpressionTextStyleInput,
+} from "@/lib/notation/expressive/expressionTextCommands";
+
+export {
+  resolveExpressionTextCommands,
+  listExpressionTextAddCommands,
+  listExpressionTextPlacementCommands,
+  listExpressionTextStyleCommands,
+  type ExpressionTextCommandsAvailability,
+  type ExpressionTextCommandState,
+  type ResolveExpressionTextCommandsInput,
+} from "@/lib/notation/expressive/expressionTextCommandPolicy";
+
+export {
+  prepareExpressionTextsFromState,
+  expressionTextsForMeasureStaff,
+  drawExpressionTextsOnStave,
+  resolveExpressionTextSide,
+  resolveExpressionTextRenderStyle,
+  type PreparedExpressionText,
+  type ExpressionTextSide,
+} from "@/lib/notation/expressive/expressionTextRender";

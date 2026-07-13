@@ -593,5 +593,6 @@ describe("Phase 2F.5A — canonical expressive mark model", () => {
     // 2F.5C/D — staff-positioned dynamic/hairpin stamps participate in system hashing.
     expect(metaSource).toContain("dynamicMarkStamps");
     expect(metaSource).toContain("hairpinMarkStamps");
+    expect(metaSource).toContain("expressionTextStamps");
   });
 });
