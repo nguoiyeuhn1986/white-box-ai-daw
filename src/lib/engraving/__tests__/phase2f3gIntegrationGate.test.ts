@@ -37,7 +37,10 @@ import {
 import { migrateLegacyToPersistedProject } from "@/lib/orchestralScore/migration/migrateLegacyToDocument";
 import { migrateDefaultsToScoreEvents } from "@/lib/scoreEvents";
 import { buildSystemContentHash } from "@/lib/engraving/systemRenderCacheKey";
-import { buildSystemEngravingMetaMaps } from "@/lib/engraving/systemEngravingMeta";
+import {
+  buildSystemEngravingMetaMaps,
+  emptySystemEngravingMetaMaps,
+} from "@/lib/engraving/systemEngravingMeta";
 import { SystemRenderCache } from "@/lib/engraving/systemRenderCache";
 import {
   applySystemCacheInvalidationPlan,
@@ -154,12 +157,7 @@ function model(): OrchestralRenderModel {
     scoreEvents: [],
     revision: "rev-2f3g",
     warnings: [],
-    systemEngravingMeta: {
-      voiceIdByNoteId: {},
-      displayStaffIdByNoteId: {},
-      beamGroupIdByNoteId: {},
-      stemPolicyByNoteId: {},
-    },
+    systemEngravingMeta: emptySystemEngravingMetaMaps(),
   };
 }
 
@@ -759,20 +757,15 @@ describe("Phase 2F.3G — multi-voice and cross-staff integration gate", () => {
 
     const base = epochFromNotesByStaff(notesByStaff);
     const voiceChanged = epochFromNotesByStaff(notesByStaff, {
+      ...emptySystemEngravingMetaMaps(),
       voiceIdByNoteId: { "fs-v": "voice-2" },
-      displayStaffIdByNoteId: {},
-      beamGroupIdByNoteId: {},
-      stemPolicyByNoteId: {},
     });
     const placementChanged = epochFromNotesByStaff(notesByStaff, {
-      voiceIdByNoteId: {},
+      ...emptySystemEngravingMetaMaps(),
       displayStaffIdByNoteId: { "fs-v": String(lower) },
-      beamGroupIdByNoteId: {},
-      stemPolicyByNoteId: {},
     });
     const beamChanged = epochFromNotesByStaff(notesByStaff, {
-      voiceIdByNoteId: {},
-      displayStaffIdByNoteId: {},
+      ...emptySystemEngravingMetaMaps(),
       beamGroupIdByNoteId: { "fs-v": "beam-x" },
       stemPolicyByNoteId: { "fs-v": "auto" },
     });

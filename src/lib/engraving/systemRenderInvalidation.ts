@@ -112,7 +112,7 @@ function buildNotesStamp(
 ): string {
   const meta = engravingMeta ?? emptySystemEngravingMetaMaps();
   return contentHash({
-    kind: "epoch-notes-v2",
+    kind: "epoch-notes-v3",
     notes: notes
       .map((note) => ({
         id: note.id,
@@ -126,6 +126,10 @@ function buildNotesStamp(
         displayStaffId: meta.displayStaffIdByNoteId[note.id] ?? null,
         beamGroupId: meta.beamGroupIdByNoteId[note.id] ?? null,
         stemPolicy: meta.stemPolicyByNoteId[note.id] ?? null,
+        tieId: meta.tieIdByNoteId[note.id] ?? null,
+        slurId: meta.slurIdByNoteId[note.id] ?? null,
+        tupletId: meta.tupletIdByNoteId[note.id] ?? null,
+        beamOverrideId: meta.beamOverrideIdByNoteId[note.id] ?? null,
         writtenDuration: note.writtenDuration ?? null,
         dotted: note.dotted ?? false,
       }))
@@ -189,6 +193,10 @@ export function buildSystemRenderFingerprint(input: {
     displayStaffIdByNoteId: meta.displayStaffIdByNoteId,
     beamGroupIdByNoteId: meta.beamGroupIdByNoteId,
     stemPolicyByNoteId: meta.stemPolicyByNoteId,
+    tieIdByNoteId: meta.tieIdByNoteId,
+    slurIdByNoteId: meta.slurIdByNoteId,
+    tupletIdByNoteId: meta.tupletIdByNoteId,
+    beamOverrideIdByNoteId: meta.beamOverrideIdByNoteId,
   });
   const layoutHash = buildSystemLayoutHash({
     engraved: input.engraved,

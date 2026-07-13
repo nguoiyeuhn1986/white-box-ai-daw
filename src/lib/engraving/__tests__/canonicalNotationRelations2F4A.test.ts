@@ -475,8 +475,11 @@ describe("Phase 2F.4A — canonical notation relation model", () => {
       join(process.cwd(), "src/lib/engraving/systemEngravingMeta.ts"),
       "utf8"
     );
-    // 2F.4A relations are not hashed into Full Score system meta yet.
-    expect(metaSource).not.toMatch(/tieIdByNoteId|slurIdByNoteId|tupletIdByNoteId|beamOverride/);
+    // 2F.4G — geometry-affecting relations feed Full Score system meta / content hash.
+    expect(metaSource).toMatch(/tieIdByNoteId/);
+    expect(metaSource).toMatch(/slurIdByNoteId/);
+    expect(metaSource).toMatch(/tupletIdByNoteId/);
+    expect(metaSource).toMatch(/beamOverrideIdByNoteId/);
   });
 
   it("validates tie pitch continuity when notes differ", () => {

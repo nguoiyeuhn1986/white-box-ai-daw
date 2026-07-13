@@ -21,6 +21,7 @@ import {
   planSystemCacheInvalidation,
   type ScoreRenderEpoch,
 } from "@/lib/engraving/systemRenderInvalidation";
+import { emptySystemEngravingMetaMaps } from "@/lib/engraving/systemEngravingMeta";
 import type { OrchestralSystemArtifact } from "@/lib/engraving/vexflow/orchestralSystemArtifact";
 
 function note(partial: Partial<Note> & Pick<Note, "id" | "time" | "pitch">): Note {
@@ -83,12 +84,7 @@ function model(overrides?: Partial<OrchestralRenderModel>): OrchestralRenderMode
     scoreEvents: [],
     revision: "rev-a",
     warnings: [],
-    systemEngravingMeta: {
-      voiceIdByNoteId: {},
-      displayStaffIdByNoteId: {},
-      beamGroupIdByNoteId: {},
-      stemPolicyByNoteId: {},
-    },
+    systemEngravingMeta: emptySystemEngravingMetaMaps(),
     ...overrides,
   };
 }

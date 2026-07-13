@@ -17,6 +17,7 @@ import { SystemRenderCache } from "@/lib/engraving/systemRenderCache";
 import { RenderGenerationClock } from "@/lib/engraving/renderGenerationToken";
 import { warmPageSystemsIntoCache } from "@/lib/engraving/warmPageSystemsCache";
 import type { OrchestralRenderModel } from "@/lib/engraving/orchestralRenderModel";
+import { emptySystemEngravingMetaMaps } from "@/lib/engraving/systemEngravingMeta";
 import {
   getSharedOrchestralSystemRenderCache,
   setSharedOrchestralSystemRenderCacheForTests,
@@ -142,12 +143,7 @@ describe("Phase 2E.6 — prefetch cancel + shared cache", () => {
       scoreEvents: [],
       revision: "rev",
       warnings: [],
-      systemEngravingMeta: {
-        voiceIdByNoteId: {},
-        displayStaffIdByNoteId: {},
-        beamGroupIdByNoteId: {},
-        stemPolicyByNoteId: {},
-      },
+      systemEngravingMeta: emptySystemEngravingMetaMaps(),
     };
 
     const result = warmPageSystemsIntoCache({

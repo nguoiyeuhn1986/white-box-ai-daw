@@ -43,6 +43,14 @@ export type SystemContentHashInput = {
   beamGroupIdByNoteId?: Readonly<Record<string, string>>;
   /** Stem policy / beam stem direction when geometry can change. */
   stemPolicyByNoteId?: Readonly<Record<string, string>>;
+  /** Phase 2F.4G — tie membership + placement. */
+  tieIdByNoteId?: Readonly<Record<string, string>>;
+  /** Phase 2F.4G — slur membership + placement. */
+  slurIdByNoteId?: Readonly<Record<string, string>>;
+  /** Phase 2F.4G — tuplet membership + ratio/display. */
+  tupletIdByNoteId?: Readonly<Record<string, string>>;
+  /** Phase 2F.4G — same-staff beam override membership + mode. */
+  beamOverrideIdByNoteId?: Readonly<Record<string, string>>;
 };
 
 export type SystemLayoutHashInput = {
@@ -82,6 +90,10 @@ function noteFingerprint(
     displayStaffId?: string | null;
     beamGroupId?: string | null;
     stemPolicy?: string | null;
+    tieId?: string | null;
+    slurId?: string | null;
+    tupletId?: string | null;
+    beamOverrideId?: string | null;
   }
 ) {
   return {
@@ -98,6 +110,10 @@ function noteFingerprint(
     displayStaffId: meta?.displayStaffId ?? null,
     beamGroupId: meta?.beamGroupId ?? null,
     stemPolicy: meta?.stemPolicy ?? null,
+    tieId: meta?.tieId ?? null,
+    slurId: meta?.slurId ?? null,
+    tupletId: meta?.tupletId ?? null,
+    beamOverrideId: meta?.beamOverrideId ?? null,
     writtenDuration: note.writtenDuration ?? null,
     dotted: note.dotted ?? false,
     dynamic: note.dynamic ?? null,
@@ -127,6 +143,10 @@ export function buildSystemContentHash(input: SystemContentHashInput): string {
         displayStaffId: input.displayStaffIdByNoteId?.[note.id] ?? null,
         beamGroupId: input.beamGroupIdByNoteId?.[note.id] ?? null,
         stemPolicy: input.stemPolicyByNoteId?.[note.id] ?? null,
+        tieId: input.tieIdByNoteId?.[note.id] ?? null,
+        slurId: input.slurIdByNoteId?.[note.id] ?? null,
+        tupletId: input.tupletIdByNoteId?.[note.id] ?? null,
+        beamOverrideId: input.beamOverrideIdByNoteId?.[note.id] ?? null,
       })
     )
     .sort((a, b) => {
@@ -136,7 +156,7 @@ export function buildSystemContentHash(input: SystemContentHashInput): string {
     });
 
   return contentHash({
-    kind: "system-content-v2",
+    kind: "system-content-v3",
     systemId: input.systemId,
     measureIndices: [...input.measureIndices],
     measureBeats: input.measureBeats,

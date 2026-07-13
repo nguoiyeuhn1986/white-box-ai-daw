@@ -39,6 +39,7 @@ import {
   getSharedOrchestralSystemRenderCache,
   setSharedOrchestralSystemRenderCacheForTests,
 } from "@/lib/engraving/sharedSystemRenderCache";
+import { emptySystemEngravingMetaMaps } from "@/lib/engraving/systemEngravingMeta";
 import {
   resetScoreEditorViewForTests,
   setScoreLayoutMode,
@@ -136,12 +137,7 @@ function model(): OrchestralRenderModel {
     scoreEvents: [],
     revision: "rev-2f2f",
     warnings: [],
-    systemEngravingMeta: {
-      voiceIdByNoteId: {},
-      displayStaffIdByNoteId: {},
-      beamGroupIdByNoteId: {},
-      stemPolicyByNoteId: {},
-    },
+    systemEngravingMeta: emptySystemEngravingMetaMaps(),
   };
 }
 

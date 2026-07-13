@@ -1,13 +1,17 @@
 /**
- * Phase 2F.3G — Engraving metadata maps for Full Score system content hashing.
- * Voice, cross-staff placement, and explicit beam membership must invalidate
- * affected systems even when pitch/time/duration are unchanged.
+ * Phase 2F.3G / 2F.4G — Engraving metadata maps for Full Score system content hashing.
+ * Voice, cross-staff placement, explicit beams, and geometry-affecting notation
+ * relations must invalidate affected systems even when pitch/time/duration are unchanged.
  */
 
 import type { OrchestralScoreDocument } from "@/types/orchestralScore";
 import { emptyVoiceRoutingState } from "@/lib/notation/voices/buildDefaultVoices";
 import { emptyCrossStaffPlacementState } from "@/types/crossStaffPlacement";
 import { emptyCrossStaffBeamState } from "@/types/crossStaffBeam";
+import { emptyTieRelationState } from "@/types/notationTie";
+import { emptySlurRelationState } from "@/types/notationSlur";
+import { emptyTupletGroupState } from "@/types/notationTuplet";
+import { emptyBeamOverrideState } from "@/types/beamOverride";
 
 export type SystemEngravingMetaMaps = {
   voiceIdByNoteId: Readonly<Record<string, string>>;
@@ -15,6 +19,14 @@ export type SystemEngravingMetaMaps = {
   beamGroupIdByNoteId: Readonly<Record<string, string>>;
   /** Stem policy / beam stem direction that can change engraved geometry. */
   stemPolicyByNoteId: Readonly<Record<string, string>>;
+  /** Phase 2F.4G — tie membership + placement (geometry-affecting). */
+  tieIdByNoteId: Readonly<Record<string, string>>;
+  /** Phase 2F.4G — slur membership + placement. */
+  slurIdByNoteId: Readonly<Record<string, string>>;
+  /** Phase 2F.4G — tuplet membership + ratio/display. */
+  tupletIdByNoteId: Readonly<Record<string, string>>;
+  /** Phase 2F.4G — same-staff beam override membership + mode. */
+  beamOverrideIdByNoteId: Readonly<Record<string, string>>;
 };
 
 export function emptySystemEngravingMetaMaps(): SystemEngravingMetaMaps {
@@ -23,18 +35,28 @@ export function emptySystemEngravingMetaMaps(): SystemEngravingMetaMaps {
     displayStaffIdByNoteId: {},
     beamGroupIdByNoteId: {},
     stemPolicyByNoteId: {},
+    tieIdByNoteId: {},
+    slurIdByNoteId: {},
+    tupletIdByNoteId: {},
+    beamOverrideIdByNoteId: {},
   };
 }
 
 /**
- * Project document voice / placement / beam state into per-note maps
+ * Project document voice / placement / beam / relation state into per-note maps
  * for system content hashing. Safe for null/legacy documents.
  */
 export function buildSystemEngravingMetaMaps(
   document:
     | Pick<
         OrchestralScoreDocument,
-        "voiceRouting" | "crossStaffPlacements" | "crossStaffBeams"
+        | "voiceRouting"
+        | "crossStaffPlacements"
+        | "crossStaffBeams"
+        | "ties"
+        | "slurs"
+        | "tuplets"
+        | "beamOverrides"
       >
     | null
     | undefined
@@ -45,6 +67,10 @@ export function buildSystemEngravingMetaMaps(
   const placements =
     document.crossStaffPlacements ?? emptyCrossStaffPlacementState();
   const beams = document.crossStaffBeams ?? emptyCrossStaffBeamState();
+  const ties = document.ties ?? emptyTieRelationState();
+  const slurs = document.slurs ?? emptySlurRelationState();
+  const tuplets = document.tuplets ?? emptyTupletGroupState();
+  const beamOverrides = document.beamOverrides ?? emptyBeamOverrideState();
 
   const voiceIdByNoteId: Record<string, string> = {};
   for (const [noteId, assignment] of Object.entries(voiceRouting.assignments)) {
@@ -68,10 +94,44 @@ export function buildSystemEngravingMetaMaps(
     }
   }
 
+  const tieIdByNoteId: Record<string, string> = {};
+  for (const tie of Object.values(ties.ties)) {
+    const stamp = `${tie.id}:${tie.placement}`;
+    tieIdByNoteId[String(tie.fromNoteId)] = stamp;
+    tieIdByNoteId[String(tie.toNoteId)] = stamp;
+  }
+
+  const slurIdByNoteId: Record<string, string> = {};
+  for (const slur of Object.values(slurs.slurs)) {
+    const stamp = `${slur.id}:${slur.placement}`;
+    slurIdByNoteId[String(slur.startNoteId)] = stamp;
+    slurIdByNoteId[String(slur.endNoteId)] = stamp;
+  }
+
+  const tupletIdByNoteId: Record<string, string> = {};
+  for (const tuplet of Object.values(tuplets.tuplets)) {
+    const stamp = `${tuplet.id}:${tuplet.actualNotes}:${tuplet.normalNotes}:${tuplet.bracket}:${tuplet.numberDisplay}`;
+    for (const noteId of tuplet.noteIds) {
+      tupletIdByNoteId[String(noteId)] = stamp;
+    }
+  }
+
+  const beamOverrideIdByNoteId: Record<string, string> = {};
+  for (const override of Object.values(beamOverrides.overrides)) {
+    const stamp = `${override.id}:${override.mode}`;
+    for (const noteId of override.noteIds) {
+      beamOverrideIdByNoteId[String(noteId)] = stamp;
+    }
+  }
+
   return {
     voiceIdByNoteId,
     displayStaffIdByNoteId,
     beamGroupIdByNoteId,
     stemPolicyByNoteId,
+    tieIdByNoteId,
+    slurIdByNoteId,
+    tupletIdByNoteId,
+    beamOverrideIdByNoteId,
   };
 }
