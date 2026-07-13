@@ -442,8 +442,12 @@ describe("Phase 2F.3F — explicit cross-staff beam groups", () => {
     );
     expect(commandsSource).not.toContain("generateBeams");
     expect(commandsSource).not.toContain("Beam.generate");
-    expect(vexSource).not.toContain("generateBeams");
+    // Meter-based same-staff auto beams live in meterBasedBeams (2F.4E).
+    // Cross-staff beams remain explicit-only — never Beam.generate.
     expect(vexSource).not.toContain("Beam.generate");
+    expect(vexSource).not.toMatch(
+      /crossStaffBeams[\s\S]{0,200}createMeterBasedBeams/
+    );
   });
 
   it("uses deterministic beam group IDs", () => {

@@ -17,7 +17,8 @@ export type VoiceRenderDiagnosticCode =
   | "CROSS_STAFF_BEAM_RENDER_UNSUPPORTED"
   | "TIE_RENDER_ENDPOINT_UNAVAILABLE"
   | "SLUR_RENDER_FRAGMENT_UNAVAILABLE"
-  | "TUPLET_RENDER_DURATION_INVALID";
+  | "TUPLET_RENDER_DURATION_INVALID"
+  | "BEAM_RENDER_UNSUPPORTED";
 
 export type VoiceRenderDiagnostic = {
   code: VoiceRenderDiagnosticCode;
@@ -31,6 +32,7 @@ export type VoiceRenderDiagnostic = {
   tieId?: string;
   slurId?: string;
   tupletId?: string;
+  beamOverrideId?: string;
 };
 
 /** Source-backed note/chord — never a fabricated musical note. */
@@ -122,6 +124,15 @@ export type PreparedTupletRelation = {
   numberDisplay: "number" | "ratio";
 };
 
+/** Explicit same-staff beam override (join or break). */
+export type PreparedBeamOverride = {
+  overrideId: string;
+  voiceId: VoiceId;
+  measureIndex: number;
+  noteIds: string[];
+  mode: "beam" | "break";
+};
+
 export type PreparePartMeasureVoicesResult = {
   voices: PreparedPartVoiceMeasure[];
   measureCount: number;
@@ -136,4 +147,6 @@ export type PreparePartMeasureVoicesResult = {
   slurs: PreparedSlurRelation[];
   /** Explicit tuplets intersecting this plan (single measure only). */
   tuplets: PreparedTupletRelation[];
+  /** Explicit same-staff beam overrides (join / break). */
+  beamOverrides: PreparedBeamOverride[];
 };

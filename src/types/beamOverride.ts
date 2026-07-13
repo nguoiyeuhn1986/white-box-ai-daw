@@ -42,7 +42,13 @@ export type BeamOverrideDiagnosticCode =
   | "BEAM_OVERRIDE_INSTRUMENT_MISMATCH"
   | "BEAM_OVERRIDE_DUPLICATE_NOTE"
   | "BEAM_OVERRIDE_DUPLICATE_ID"
-  | "BEAM_OVERRIDE_INVALID_MODE";
+  | "BEAM_OVERRIDE_INVALID_MODE"
+  | "BEAM_NOTE_NOT_BEAMABLE"
+  | "BEAM_VOICE_MISMATCH"
+  | "BEAM_MEASURE_CONFLICT"
+  | "BEAM_OVERRIDE_CONFLICT"
+  | "BEAM_GROUP_OVERLAP"
+  | "BEAM_RENDER_UNSUPPORTED";
 
 export type BeamOverrideDiagnostic = {
   code: BeamOverrideDiagnosticCode;
@@ -77,7 +83,8 @@ export function cloneBeamOverrideState(
 
 /**
  * Drop overrides that reference any of the given note IDs.
- * Also drops groups that fall below two members after prune.
+ * Beam groups fall below two members are dropped.
+ * Break markers are dropped when their sole note is removed.
  */
 export function pruneBeamOverrides(
   state: BeamOverrideState,
@@ -95,8 +102,9 @@ export function pruneBeamOverrides(
     if (remaining.length !== override.noteIds.length) {
       changed = true;
     }
-    if (remaining.length < 2) {
-      if (override.noteIds.length >= 2) changed = true;
+    const minMembers = override.mode === "break" ? 1 : 2;
+    if (remaining.length < minMembers) {
+      if (override.noteIds.length >= minMembers) changed = true;
       continue;
     }
     overrides[id] = {

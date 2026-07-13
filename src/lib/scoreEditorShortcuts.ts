@@ -49,7 +49,9 @@ export type ScoreShortcutAction =
   | "createSlur"
   | "removeSlur"
   | "createTriplet"
-  | "removeTuplet";
+  | "removeTuplet"
+  | "beamJoin"
+  | "beamBreak";
 
 export interface ScoreShortcutMatch {
   action: ScoreShortcutAction;
@@ -110,6 +112,11 @@ export function matchScoreShortcut(
     if (lower === "u") {
       return {
         action: event.shiftKey ? "removeTuplet" : "createTriplet",
+      };
+    }
+    if (lower === "j") {
+      return {
+        action: event.shiftKey ? "beamBreak" : "beamJoin",
       };
     }
     return null;

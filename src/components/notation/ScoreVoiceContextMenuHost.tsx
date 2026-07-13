@@ -30,6 +30,10 @@ import {
   listTupletRatioCommands,
   resolveTupletCommands,
 } from "@/lib/notation/tupletCommandPolicy";
+import {
+  listBeamOverrideCommands,
+  resolveBeamOverrideCommands,
+} from "@/lib/notation/beamOverrideCommandPolicy";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useMusicStore } from "@/store/useMusicStore";
 
@@ -71,6 +75,9 @@ export function ScoreVoiceContextMenuHost({
   );
   const setSelectedTupletNumberDisplay = useMusicStore(
     (s) => s.setSelectedTupletNumberDisplay
+  );
+  const applyBeamOverrideCommand = useMusicStore(
+    (s) => s.applyBeamOverrideCommand
   );
   const { layoutMode } = useScoreEditorView();
 
@@ -146,6 +153,18 @@ export function ScoreVoiceContextMenuHost({
     [layoutMode, activeInstrument, selectedNoteIds, orchestralDocument]
   );
 
+  const beamOverrides = useMemo(
+    () =>
+      resolveBeamOverrideCommands({
+        layoutMode,
+        activeInstrument,
+        selectedNoteIds,
+        scoreEditorFocused: true,
+        orchestralDocument,
+      }),
+    [layoutMode, activeInstrument, selectedNoteIds, orchestralDocument]
+  );
+
   useEffect(() => {
     if (!menu) return;
     const close = () => setMenu(null);
@@ -181,6 +200,7 @@ export function ScoreVoiceContextMenuHost({
           data-score-tie-menu="true"
           data-score-slur-menu="true"
           data-score-tuplet-menu="true"
+          data-score-beam-override-menu="true"
           className="fixed z-[60] min-w-[200px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-xl"
           style={{ left: menu.x, top: menu.y }}
           onMouseDown={(event) => event.stopPropagation()}
@@ -437,6 +457,39 @@ export function ScoreVoiceContextMenuHost({
                     }}
                   >
                     <span>{command.label}</span>
+                  </button>
+                );
+              })}
+              <div className="my-1 border-t border-[#2a2a2a]" />
+            </>
+          ) : null}
+          {beamOverrides.anyEnabled ? (
+            <>
+              <div className="px-3 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#666]">
+                Beam
+              </div>
+              {listBeamOverrideCommands().map((command) => {
+                const state = beamOverrides[command.kind];
+                return (
+                  <button
+                    key={command.kind}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`beam-override-${command.kind}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      applyBeamOverrideCommand(command.kind);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                    {command.shortcut ? (
+                      <span className="text-[9px] text-[#666]">
+                        {command.shortcut}
+                      </span>
+                    ) : null}
                   </button>
                 );
               })}

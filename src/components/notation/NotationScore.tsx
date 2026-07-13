@@ -291,6 +291,10 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     () => orchestralDocument?.tuplets ?? null,
     [orchestralDocument]
   );
+  const beamOverrides = useMemo(
+    () => orchestralDocument?.beamOverrides ?? null,
+    [orchestralDocument]
+  );
   const voiceRenderPlan = useMemo(
     () =>
       preparePartMeasureVoices({
@@ -306,6 +310,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         ties,
         slurs,
         tuplets,
+        beamOverrides,
         document: orchestralDocument,
       }),
     [
@@ -321,6 +326,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       ties,
       slurs,
       tuplets,
+      beamOverrides,
       orchestralDocument,
     ]
   );
@@ -472,6 +478,9 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       const measureTuplets = voiceRenderPlan.tuplets.filter(
         (tuplet) => tuplet.measureIndex === m
       );
+      const measureBeamOverrides = voiceRenderPlan.beamOverrides.filter(
+        (override) => override.measureIndex === m
+      );
       const { formatError, beamDiagnostics, tupletDiagnostics, noteIdToStaveNote } =
         formatAndDrawPreparedMeasureVoices({
           voices: measureVoices,
@@ -482,6 +491,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
           formatWidth: staveWidth - STAVE_MARGIN_PX,
           ctx,
           crossStaffBeams: measureBeams,
+          beamOverrides: measureBeamOverrides,
           tuplets: measureTuplets,
           noteIdToStaveNote: sessionNoteMap,
         });

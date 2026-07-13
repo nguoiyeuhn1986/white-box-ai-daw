@@ -29,6 +29,7 @@ import type {
   PreparedSlurRelation,
   PreparedTieRelation,
   PreparedTupletRelation,
+  PreparedBeamOverride,
   VoiceRenderDiagnostic,
   VoiceRenderStemDirection,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
@@ -45,6 +46,7 @@ import {
   tupletDisplayToVexflowOptions,
 } from "@/lib/notation/tupletRender";
 import { tupletOccupiedBeats } from "@/lib/notation/tupletRatios";
+import { createMeterBasedBeams } from "@/lib/notation/voices/meterBasedBeams";
 
 export function tickableToStaveNoteSpec(
   tickable: PartVoiceTickable
@@ -155,6 +157,8 @@ export type FormatPreparedMeasureVoicesInput = {
   ctx: Parameters<Voice["draw"]>[0];
   /** Explicit beam groups for this measure only — never inferred. */
   crossStaffBeams?: readonly PreparedCrossStaffBeam[];
+  /** Explicit same-staff beam overrides for this measure. */
+  beamOverrides?: readonly PreparedBeamOverride[];
   /** Explicit tuplets for this measure only — never inferred. */
   tuplets?: readonly PreparedTupletRelation[];
   /**
@@ -192,9 +196,10 @@ export function formatAndDrawPreparedMeasureVoices(
   }
 
   try {
-    const drawn: { voice: Voice; stave: Stave; prepared: PreparedPartVoiceMeasure }[] =
+    const drawn: { voice: Voice; stave: Stave; prepared: PreparedPartVoiceMeasure; staveNotes: StaveNote[] }[] =
       [];
     const staveNoteToStaffIndex = new Map<StaveNote, number>();
+    const staveNoteToNoteIds = new Map<StaveNote, string[]>();
     const vexTuplets: Tuplet[] = [];
     const measureTuplets = input.tuplets ?? [];
 
@@ -213,6 +218,9 @@ export function formatAndDrawPreparedMeasureVoices(
         if (tickable.kind === "note" || tickable.kind === "rest") {
           for (const noteId of tickable.noteIds) {
             noteIdToStaveNote.set(noteId, staveNote);
+          }
+          if (tickable.noteIds.length > 0) {
+            staveNoteToNoteIds.set(staveNote, [...tickable.noteIds]);
           }
           if (tickable.kind === "note") {
             staveNoteToStaffIndex.set(staveNote, prepared.staffIndex);
@@ -283,7 +291,7 @@ export function formatAndDrawPreparedMeasureVoices(
       );
       voice.setStrict(total >= input.measureBeats - 0.05);
       voice.addTickables(staveNotes);
-      drawn.push({ voice, stave, prepared });
+      drawn.push({ voice, stave, prepared, staveNotes });
     }
 
     if (drawn.length === 0) {
@@ -296,6 +304,9 @@ export function formatAndDrawPreparedMeasureVoices(
     }
 
     const beams: Beam[] = [];
+    const coveredByHigherPrecedence = new Set<string>();
+
+    // 1. Explicit cross-staff beams (highest precedence).
     for (const group of input.crossStaffBeams ?? []) {
       try {
         const uniqueNotes: StaveNote[] = [];
@@ -330,6 +341,9 @@ export function formatAndDrawPreparedMeasureVoices(
         }
 
         beams.push(new Beam(uniqueNotes, false));
+        for (const noteId of group.noteIds) {
+          coveredByHigherPrecedence.add(noteId);
+        }
       } catch (error) {
         beamDiagnostics.push({
           code: "CROSS_STAFF_BEAM_RENDER_UNSUPPORTED",
@@ -339,6 +353,80 @@ export function formatAndDrawPreparedMeasureVoices(
               : `Beam group ${group.groupId} could not be constructed`,
           voiceId: String(group.voiceId),
           measureIndex: group.measureIndex,
+        });
+      }
+    }
+
+    // 2. Explicit normal beam joins.
+    // 3. Explicit breaks (collected for auto path).
+    const breakBeforeNoteIds = new Set<string>();
+    for (const override of input.beamOverrides ?? []) {
+      if (override.mode === "break") {
+        for (const noteId of override.noteIds) {
+          if (!coveredByHigherPrecedence.has(noteId)) {
+            breakBeforeNoteIds.add(noteId);
+          }
+        }
+        continue;
+      }
+
+      try {
+        const uniqueNotes: StaveNote[] = [];
+        const seen = new Set<StaveNote>();
+        for (const noteId of override.noteIds) {
+          if (coveredByHigherPrecedence.has(noteId)) continue;
+          const staveNote = noteIdToStaveNote.get(noteId);
+          if (!staveNote || seen.has(staveNote)) continue;
+          seen.add(staveNote);
+          uniqueNotes.push(staveNote);
+        }
+        if (uniqueNotes.length < 2) {
+          beamDiagnostics.push({
+            code: "BEAM_RENDER_UNSUPPORTED",
+            message: `Beam override ${override.overrideId} could not resolve two StaveNotes`,
+            voiceId: String(override.voiceId),
+            measureIndex: override.measureIndex,
+            beamOverrideId: override.overrideId,
+          });
+          continue;
+        }
+        beams.push(new Beam(uniqueNotes, false));
+        for (const noteId of override.noteIds) {
+          coveredByHigherPrecedence.add(noteId);
+        }
+      } catch (error) {
+        beamDiagnostics.push({
+          code: "BEAM_RENDER_UNSUPPORTED",
+          message:
+            error instanceof Error
+              ? error.message
+              : `Beam override ${override.overrideId} could not be constructed`,
+          voiceId: String(override.voiceId),
+          measureIndex: override.measureIndex,
+          beamOverrideId: override.overrideId,
+        });
+      }
+    }
+
+    // 4. Automatic meter-based beaming for remaining notes.
+    for (const entry of drawn) {
+      try {
+        const autoBeams = createMeterBasedBeams(entry.staveNotes, {
+          measureMeter: input.measureMeter,
+          excludedNoteIds: coveredByHigherPrecedence,
+          breakBeforeNoteIds,
+          staveNoteToNoteIds,
+        });
+        beams.push(...autoBeams);
+      } catch (error) {
+        beamDiagnostics.push({
+          code: "BEAM_RENDER_UNSUPPORTED",
+          message:
+            error instanceof Error
+              ? error.message
+              : "Automatic meter-based beaming failed",
+          voiceId: String(entry.prepared.voiceId),
+          measureIndex: entry.prepared.measureIndex,
         });
       }
     }
@@ -355,11 +443,11 @@ export function formatAndDrawPreparedMeasureVoices(
         beam.setContext(input.ctx).draw();
       } catch (error) {
         beamDiagnostics.push({
-          code: "CROSS_STAFF_BEAM_RENDER_UNSUPPORTED",
+          code: "BEAM_RENDER_UNSUPPORTED",
           message:
             error instanceof Error
               ? error.message
-              : "VexFlow could not draw cross-staff beam",
+              : "VexFlow could not draw beam",
           measureIndex: input.voices[0]?.measureIndex,
         });
       }

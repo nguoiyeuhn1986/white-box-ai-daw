@@ -274,11 +274,15 @@ export function validateBeamOverride(
     });
   }
 
-  if (override.noteIds.length < 2) {
+  const minNotes = override.mode === "break" ? 1 : 2;
+  if (override.noteIds.length < minNotes) {
     diagnostics.push({
       code: "BEAM_OVERRIDE_TOO_FEW_NOTES",
       overrideId: String(override.id),
-      message: "Beam override requires at least two note IDs.",
+      message:
+        override.mode === "break"
+          ? "Beam break requires at least one note ID."
+          : "Beam override requires at least two note IDs.",
     });
   }
 

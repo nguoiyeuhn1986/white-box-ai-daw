@@ -17,6 +17,8 @@ import type { SlurRelationState } from "@/types/notationSlur";
 import { emptySlurRelationState } from "@/types/notationSlur";
 import type { TupletGroupState } from "@/types/notationTuplet";
 import { emptyTupletGroupState } from "@/types/notationTuplet";
+import type { BeamOverrideState } from "@/types/beamOverride";
+import { emptyBeamOverrideState } from "@/types/beamOverride";
 import {
   beatsToNotationDuration,
   durationToBeats,
@@ -50,6 +52,7 @@ import type {
   PreparedTieRelation,
   PreparedSlurRelation,
   PreparedTupletRelation,
+  PreparedBeamOverride,
   VoiceRenderDiagnostic,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
 
@@ -72,6 +75,8 @@ export type PreparePartMeasureVoicesInput = {
   slurs?: SlurRelationState | null;
   /** Explicit tuplets only — never inferred during preparation. */
   tuplets?: TupletGroupState | null;
+  /** Explicit same-staff beam overrides only — never inferred. */
+  beamOverrides?: BeamOverrideState | null;
   document?: Pick<
     OrchestralScoreDocument,
     "instruments" | "staves" | "staffTrackMappings"
@@ -723,6 +728,33 @@ export function preparePartMeasureVoices(
     });
   }
 
+  const beamOverrideState = input.beamOverrides ?? emptyBeamOverrideState();
+  const preparedBeamOverrides: PreparedBeamOverride[] = [];
+  for (const override of Object.values(beamOverrideState.overrides)) {
+    const memberMeasures = override.noteIds
+      .map((noteId) => noteMeasure.get(String(noteId)))
+      .filter((measure): measure is number => measure != null);
+    const minMembers = override.mode === "break" ? 1 : 2;
+    if (memberMeasures.length < minMembers) continue;
+    const measureIndex = memberMeasures[0]!;
+    if (!memberMeasures.every((measure) => measure === measureIndex)) {
+      diagnostics.push({
+        code: "BEAM_RENDER_UNSUPPORTED",
+        message: `Beam override ${String(override.id)} spans measures and cannot render in this phase`,
+        voiceId: String(override.voiceId),
+        beamOverrideId: String(override.id),
+      });
+      continue;
+    }
+    preparedBeamOverrides.push({
+      overrideId: String(override.id),
+      voiceId: override.voiceId,
+      measureIndex,
+      noteIds: override.noteIds.map(String),
+      mode: override.mode,
+    });
+  }
+
   return {
     voices: prepared,
     measureCount,
@@ -732,6 +764,7 @@ export function preparePartMeasureVoices(
     ties: preparedTies,
     slurs: preparedSlurs,
     tuplets: preparedTuplets,
+    beamOverrides: preparedBeamOverrides,
   };
 }
 

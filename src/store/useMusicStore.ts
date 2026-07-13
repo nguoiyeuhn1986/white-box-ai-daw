@@ -88,6 +88,7 @@ import {
 import {
   cloneBeamOverrideState,
   emptyBeamOverrideState,
+  pruneBeamOverrides,
   type BeamOverrideState,
 } from "@/types/beamOverride";
 import {
@@ -98,6 +99,16 @@ import {
   resolveCrossStaffBeamCommands,
   type CrossStaffBeamCommandKind,
 } from "@/lib/notation/crossStaffBeamCommandPolicy";
+import {
+  createBeamBreak,
+  createBeamJoin,
+  removeBeamOverridesForNotes,
+  restoreAutomaticBeaming,
+} from "@/lib/notation/beamOverrideCommands";
+import {
+  resolveBeamOverrideCommands,
+  type BeamOverrideCommandKind,
+} from "@/lib/notation/beamOverrideCommandPolicy";
 import {
   createTieRelation,
   removeTieRelationsForNotes,
@@ -557,6 +568,7 @@ export interface MusicStore {
   placeSelectedNotesOnDisplayStaff: (target: CrossStaffPlacementTarget) => void;
   /** Explicit cross-staff beam create/remove (Piano/Harp Current Part). */
   applyCrossStaffBeamCommand: (kind: CrossStaffBeamCommandKind) => void;
+  applyBeamOverrideCommand: (kind: BeamOverrideCommandKind) => void;
   applyTieCommand: (kind: TieCommandKind) => void;
   setSelectedTiePlacement: (placement: RelationPlacement) => void;
   applySlurCommand: (kind: SlurCommandKind) => void;
@@ -969,6 +981,12 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           selectedNoteIds
         )
       : null;
+    const nextBeamOverrides = orchestralDocument
+      ? pruneBeamOverrides(
+          orchestralDocument.beamOverrides ?? emptyBeamOverrideState(),
+          selectedNoteIds
+        )
+      : null;
     set({
       tracks: {
         ...tracks,
@@ -987,6 +1005,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
               ties: nextTies ?? emptyTieRelationState(),
               slurs: nextSlurs ?? emptySlurRelationState(),
               tuplets: nextTuplets ?? emptyTupletGroupState(),
+              beamOverrides: nextBeamOverrides ?? emptyBeamOverrideState(),
             }
           : orchestralDocument,
     });
@@ -2686,6 +2705,82 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     get().runValidation();
   },
 
+  applyBeamOverrideCommand: (kind) => {
+    const state = get();
+    const availability = resolveBeamOverrideCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      activeInstrument: state.activeInstrument,
+      selectedNoteIds: state.selectedNoteIds,
+      scoreEditorFocused: true,
+      orchestralDocument: state.orchestralDocument,
+    });
+    const command = availability[kind];
+    if (!command.enabled) return;
+
+    const document = state.orchestralDocument;
+    if (!document) return;
+
+    const beamOverrides = document.beamOverrides ?? emptyBeamOverrideState();
+    const { measureBeats } = parseTimeSignature(state.timeSignature);
+
+    if (kind === "remove" || kind === "restoreAuto") {
+      const result =
+        kind === "restoreAuto"
+          ? restoreAutomaticBeaming({
+              noteIds: state.selectedNoteIds,
+              beamOverrides,
+            })
+          : removeBeamOverridesForNotes({
+              noteIds: state.selectedNoteIds,
+              beamOverrides,
+            });
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedNoteIds: [...state.selectedNoteIds],
+        orchestralDocument: {
+          ...document,
+          beamOverrides: result.beamOverrides,
+        },
+      });
+      get().runValidation();
+      return;
+    }
+
+    const catalog = resolvePartVoiceCatalog({
+      instrumentId: state.activeInstrument,
+      orchestralDocument: document,
+    });
+    if (!catalog) return;
+
+    const base = {
+      noteIds: state.selectedNoteIds,
+      instrumentId: state.activeInstrument,
+      tracks: state.tracks,
+      noteRouting: document.noteRouting,
+      voiceRouting: document.voiceRouting ?? emptyVoiceRoutingState(),
+      voiceDefinitions: catalog.voices,
+      beamOverrides,
+      crossStaffBeams: document.crossStaffBeams ?? emptyCrossStaffBeamState(),
+      document,
+      measureBeats,
+    };
+
+    const result =
+      kind === "join" ? createBeamJoin(base) : createBeamBreak(base);
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedNoteIds: [...state.selectedNoteIds],
+      orchestralDocument: {
+        ...document,
+        beamOverrides: result.beamOverrides,
+      },
+    });
+    get().runValidation();
+  },
+
   applyTieCommand: (kind) => {
     const state = get();
     const availability = resolveTieCommands({
@@ -3202,6 +3297,12 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
             [noteId]
           )
         : null;
+      const nextBeamOverrides = state.orchestralDocument
+        ? pruneBeamOverrides(
+            state.orchestralDocument.beamOverrides ?? emptyBeamOverrideState(),
+            [noteId]
+          )
+        : null;
       return {
         tracks: {
           ...state.tracks,
@@ -3220,6 +3321,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
                 ties: nextTies ?? emptyTieRelationState(),
                 slurs: nextSlurs ?? emptySlurRelationState(),
                 tuplets: nextTuplets ?? emptyTupletGroupState(),
+                beamOverrides: nextBeamOverrides ?? emptyBeamOverrideState(),
               }
             : state.orchestralDocument,
       };

@@ -9,6 +9,7 @@ import { resolveCrossStaffBeamCommands } from "@/lib/notation/crossStaffBeamComm
 import { resolveTieCommands } from "@/lib/notation/tieCommandPolicy";
 import { resolveSlurCommands } from "@/lib/notation/slurCommandPolicy";
 import { resolveTupletCommands } from "@/lib/notation/tupletCommandPolicy";
+import { resolveBeamOverrideCommands } from "@/lib/notation/beamOverrideCommandPolicy";
 import { resolveVoiceAssignmentCommands } from "@/lib/notation/voices";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { useMusicStore } from "@/store/useMusicStore";
@@ -201,6 +202,21 @@ function executeScoreShortcut(action: ReturnType<typeof matchScoreShortcut>): bo
       } else {
         store.applyTupletCommand("remove");
       }
+      return true;
+    }
+    case "beamJoin":
+    case "beamBreak": {
+      const availability = resolveBeamOverrideCommands({
+        layoutMode: getScoreEditorViewSnapshot().layoutMode,
+        activeInstrument: store.activeInstrument,
+        selectedNoteIds: store.selectedNoteIds,
+        scoreEditorFocused: isScoreEditorFocused(),
+        orchestralDocument: store.orchestralDocument,
+      });
+      if (!availability.shortcutsEnabled) return false;
+      store.applyBeamOverrideCommand(
+        action.action === "beamJoin" ? "join" : "break"
+      );
       return true;
     }
     default:
