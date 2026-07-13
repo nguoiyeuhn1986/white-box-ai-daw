@@ -170,3 +170,21 @@ export {
   type PreparedExpressionText,
   type ExpressionTextSide,
 } from "@/lib/notation/expressive/expressionTextRender";
+
+export {
+  createEmptyExpressiveMarkHitboxRegistry,
+  clearExpressiveMarkHitboxes,
+  beginExpressiveMarkHitboxPaint,
+  registerExpressiveMarkHitbox,
+  buildExpressiveMarkHit,
+  findExpressiveMarkAtPoint,
+  toSelectedExpressiveMark,
+  resolvePartPointerHit,
+  type ExpressiveMarkHitboxRegistry,
+} from "@/lib/notation/expressive/expressiveMarkHitboxes";
+
+export {
+  rebuildExpressiveMarkHitboxesAfterPaint,
+  type MeasureStaffPaintGeometry,
+  type RebuildExpressiveMarkHitboxesInput,
+} from "@/lib/notation/expressive/rebuildExpressiveMarkHitboxes";

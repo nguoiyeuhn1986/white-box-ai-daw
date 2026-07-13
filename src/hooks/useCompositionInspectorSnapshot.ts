@@ -14,6 +14,7 @@ function useInspectorInput(): CompositionInspectorInput {
   const selectedNotationRelation = useMusicStore(
     (s) => s.selectedNotationRelation
   );
+  const selectedExpressiveMark = useMusicStore((s) => s.selectedExpressiveMark);
   const activeTrack = useMusicStore((s) => s.activeTrack);
   const activeMeasure = useMusicStore((s) => s.activeMeasure);
   const tracks = useMusicStore((s) => s.tracks);
@@ -45,6 +46,7 @@ function useInspectorInput(): CompositionInspectorInput {
       selectedProjectNodeId,
       selectedNoteIds,
       selectedNotationRelation,
+      selectedExpressiveMark,
       activeTrack,
       activeMeasure,
       tracks,
@@ -71,6 +73,7 @@ function useInspectorInput(): CompositionInspectorInput {
       selectedProjectNodeId,
       selectedNoteIds,
       selectedNotationRelation,
+      selectedExpressiveMark,
       activeTrack,
       activeMeasure,
       tracks,

@@ -18,7 +18,11 @@ export type InspectorContextKind =
   | "tie"
   | "slur"
   | "tuplet"
-  | "beam";
+  | "beam"
+  | "articulationMark"
+  | "dynamicMark"
+  | "hairpin"
+  | "expressionText";
 
 export type InspectorFieldEditKind = "text" | "number" | "toggle";
 
@@ -30,6 +34,16 @@ export type InspectorFieldEditTarget =
   | { type: "tuplet"; property: "bracket" | "numberDisplay" | "remove" }
   | { type: "beam"; property: "remove" | "restoreAuto" }
   | { type: "articulation"; property: "add" | "remove" | "placement"; kind?: import("@/types/expressiveMarks").ArticulationKind }
+  | {
+      type: "expressiveMark";
+      property:
+        | "kind"
+        | "placement"
+        | "text"
+        | "category"
+        | "style"
+        | "remove";
+    }
   | { type: "chord"; property: "symbol" }
   | { type: "leitmotif" };
 
@@ -116,6 +130,8 @@ export interface CompositionInspectorInput {
   expressiveMarks?: import("@/types/expressiveMarks").ExpressiveMarkState | null;
   /** Phase 2F.4F — selected notation relation (Current Part). */
   selectedNotationRelation?: import("@/types/notationRelationHit").SelectedNotationRelation | null;
+  /** Phase 2F.5F — selected expressive mark (Current Part). */
+  selectedExpressiveMark?: import("@/types/expressiveMarkHit").SelectedExpressiveMark | null;
   /** Phase 2F.4F — Full Score remains non-editable for relations. */
   layoutMode?: "part" | "full";
 }

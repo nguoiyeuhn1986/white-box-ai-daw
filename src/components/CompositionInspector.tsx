@@ -32,6 +32,10 @@ const CONTEXT_HINTS: Partial<Record<InspectorContextKind, string>> = {
   slur: "Selected slur curve — edits do not modify notes",
   tuplet: "Selected tuplet bracket/number — edits do not modify notes",
   beam: "Selected explicit beam override — edits do not modify notes",
+  articulationMark: "Selected articulation — edits do not modify notes",
+  dynamicMark: "Selected dynamic — edits do not modify notes",
+  hairpin: "Selected hairpin — edits do not modify notes",
+  expressionText: "Selected expression/technique text — edits do not modify notes",
 };
 
 const CONTEXT_SECTIONS: Partial<Record<InspectorContextKind, string>> = {
@@ -47,6 +51,10 @@ const CONTEXT_SECTIONS: Partial<Record<InspectorContextKind, string>> = {
   slur: "Slur Relation",
   tuplet: "Tuplet Relation",
   beam: "Beam Override",
+  articulationMark: "Articulation Mark",
+  dynamicMark: "Dynamic Mark",
+  hairpin: "Hairpin",
+  expressionText: "Expression Text",
 };
 
 const VALID_DURATIONS = new Set(["w", "h", "q", "8", "16", "32"]);
@@ -450,6 +458,57 @@ export function CompositionInspector() {
 
       if (target.type === "beam") {
         useMusicStore.getState().deleteSelectedNotationRelation();
+        return;
+      }
+
+      if (target.type === "expressiveMark") {
+        const store = useMusicStore.getState();
+        if (target.property === "remove") {
+          store.deleteSelectedExpressiveMark();
+          return;
+        }
+        const value = nextValue.trim().toLowerCase();
+        if (target.property === "placement") {
+          if (value === "auto" || value === "above" || value === "below") {
+            const mark = store.selectedExpressiveMark;
+            if (mark?.markType === "articulation") {
+              store.setSelectedArticulationPlacement(value);
+            } else if (mark?.markType === "dynamic") {
+              store.setDynamicPlacement(value);
+            } else if (mark?.markType === "hairpin") {
+              store.setHairpinPlacement(value);
+            } else if (mark?.markType === "expressionText") {
+              store.setExpressionTextPlacement(value);
+            }
+          }
+          return;
+        }
+        if (target.property === "kind") {
+          const mark = store.selectedExpressiveMark;
+          if (mark?.markType === "dynamic") {
+            store.replaceDynamicMark(nextValue.trim() as never);
+          } else if (mark?.markType === "hairpin") {
+            if (value === "crescendo" || value === "diminuendo") {
+              store.setSelectedHairpinKind(value);
+            }
+          }
+          return;
+        }
+        if (target.property === "text") {
+          store.updateExpressionText(nextValue);
+          return;
+        }
+        if (target.property === "style") {
+          if (value === "italic" || value === "roman" || value === "bold") {
+            store.setExpressionTextStyle(value);
+          }
+          return;
+        }
+        if (target.property === "category") {
+          // Category is identity-bearing; keep read-mostly — only accept known values
+          // by re-adding is out of scope; ignore unsupported edits.
+          return;
+        }
         return;
       }
 

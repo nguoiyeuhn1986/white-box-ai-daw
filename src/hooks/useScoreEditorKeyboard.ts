@@ -20,6 +20,10 @@ function executeScoreShortcut(action: ReturnType<typeof matchScoreShortcut>): bo
 
   switch (action.action) {
     case "selectMode":
+      if (store.selectedExpressiveMark && isScoreEditorFocused()) {
+        store.clearSelectedExpressiveMark();
+        return true;
+      }
       if (store.selectedNotationRelation && isScoreEditorFocused()) {
         store.clearSelectedNotationRelation();
         return true;
@@ -48,6 +52,10 @@ function executeScoreShortcut(action: ReturnType<typeof matchScoreShortcut>): bo
       store.setNotationDotted(!store.notationDotted);
       return true;
     case "delete":
+      if (store.selectedExpressiveMark && isScoreEditorFocused()) {
+        store.deleteSelectedExpressiveMark();
+        return true;
+      }
       if (store.selectedNotationRelation && isScoreEditorFocused()) {
         store.deleteSelectedNotationRelation();
         return true;

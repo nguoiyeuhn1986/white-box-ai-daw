@@ -77,10 +77,22 @@ import {
 import {
   clearRelationHitboxes,
   createEmptyRelationHitboxRegistry,
+  findNoteheadAtPoint,
+  findRelationAtPoint,
   rebuildRelationHitboxesAfterPaint,
-  resolveNotationPointerHit,
   toSelectedNotationRelation,
 } from "@/lib/notation/relations";
+import {
+  clearExpressiveMarkHitboxes,
+  createEmptyExpressiveMarkHitboxRegistry,
+  findExpressiveMarkAtPoint,
+  resolvePartPointerHit,
+  toSelectedExpressiveMark,
+} from "@/lib/notation/expressive/expressiveMarkHitboxes";
+import {
+  rebuildExpressiveMarkHitboxesAfterPaint,
+  type MeasureStaffPaintGeometry,
+} from "@/lib/notation/expressive/rebuildExpressiveMarkHitboxes";
 import { asStaffId } from "@/types/orchestralScore";
 import { useMusicStore } from "@/store/useMusicStore";
 import { TrackControlLane } from "./TrackControlLane";
@@ -210,6 +222,12 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
   );
   const clearSelectedNotationRelation = useMusicStore(
     (s) => s.clearSelectedNotationRelation
+  );
+  const setSelectedExpressiveMark = useMusicStore(
+    (s) => s.setSelectedExpressiveMark
+  );
+  const clearSelectedExpressiveMark = useMusicStore(
+    (s) => s.clearSelectedExpressiveMark
   );
   const repitchNote = useMusicStore((s) => s.repitchNote);
 
@@ -365,6 +383,9 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
   );
   const voiceHitboxesRef = useRef(createEmptyVoiceHitboxRegistry());
   const relationHitboxesRef = useRef(createEmptyRelationHitboxRegistry());
+  const expressiveMarkHitboxesRef = useRef(
+    createEmptyExpressiveMarkHitboxRegistry()
+  );
   const showHarmonyLane = useScoreSubPanelVisible("harmonyLane");
   const showTrackControlLane = useScoreSubPanelVisible("trackControlLane");
   const measureCount = voiceRenderPlan.measureCount;
@@ -421,7 +442,9 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       setStaffHover(null);
       clearVoiceHitboxes(voiceHitboxesRef.current);
       clearRelationHitboxes(relationHitboxesRef.current);
+      clearExpressiveMarkHitboxes(expressiveMarkHitboxesRef.current);
       clearSelectedNotationRelation();
+      clearSelectedExpressiveMark();
       // Part switch only — do not reset caret on every routing mutation.
       setInputCaret(
         defaultScoreInputCaretForPart(
@@ -433,16 +456,17 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     }, 0);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Voice/staff stickiness: reset only on part change
-  }, [activeInstrument, setInputCaret, clearSelectedNotationRelation]);
+  }, [activeInstrument, setInputCaret, clearSelectedNotationRelation, clearSelectedExpressiveMark]);
 
   // Invalidate stale hover geometry when topology / layout widths change.
   useEffect(() => {
     setStaffHover(null);
   }, [partStaffLayout, measureWidths, scoreContentHeight]);
 
-  // Zoom / layout changes invalidate painted relation geometry on next paint.
+  // Zoom / layout changes invalidate painted relation / mark geometry on next paint.
   useEffect(() => {
     clearRelationHitboxes(relationHitboxesRef.current);
+    clearExpressiveMarkHitboxes(expressiveMarkHitboxesRef.current);
   }, [notationZoom, partStaffLayout, measureWidths, scoreContentHeight]);
 
   const renderScore = useCallback(() => {
@@ -463,6 +487,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     ctx.setFillStyle("#1a1a1a");
     ctx.setStrokeStyle("#1a1a1a");
     const sessionNoteMap = new Map<string, StaveNote>();
+    const measureGeometries: MeasureStaffPaintGeometry[] = [];
 
     for (let m = 0; m < measureCount; m++) {
       const x = measureXContent(m, measureWidths, PADDING_LEFT);
@@ -563,6 +588,15 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
             layoutSlot.staffIndex
           );
         if (!staffId) continue;
+        measureGeometries.push({
+          measureIndex: m,
+          staffId: String(staffId),
+          noteStartX: stave.getNoteStartX(),
+          formatWidth: staveWidth - STAVE_MARGIN_PX,
+          measureBeats,
+          aboveY: stave.getYForLine(-1),
+          belowY: stave.getYForLine(10),
+        });
         const measureDynamics = dynamicsForMeasureStaff(
           voiceRenderPlan.dynamics,
           m,
@@ -679,8 +713,19 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         tuplets: voiceRenderPlan.tuplets,
         beamOverrides: voiceRenderPlan.beamOverrides,
       });
+      rebuildExpressiveMarkHitboxesAfterPaint({
+        registry: expressiveMarkHitboxesRef.current,
+        instrumentId: activeInstrument,
+        noteIdToStaveNote: sessionNoteMap,
+        articulations: voiceRenderPlan.articulations,
+        dynamics: voiceRenderPlan.dynamics,
+        hairpins: voiceRenderPlan.hairpins,
+        expressionTexts: voiceRenderPlan.expressionTexts,
+        measureGeometries,
+      });
     } else {
       clearRelationHitboxes(relationHitboxesRef.current);
+      clearExpressiveMarkHitboxes(expressiveMarkHitboxesRef.current);
     }
   }, [
     voiceRenderPlan,
@@ -726,19 +771,29 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     x: number,
     y: number,
     additive: boolean
-  ): "notehead" | "relation" | "none" => {
+  ): "notehead" | "expressiveMark" | "relation" | "none" => {
     if (layoutMode !== "part") return "none";
-    const pointer = resolveNotationPointerHit(
-      relationHitboxesRef.current,
+    const notehead = findNoteheadAtPoint(relationHitboxesRef.current, x, y);
+    const expressive = findExpressiveMarkAtPoint(
+      expressiveMarkHitboxesRef.current,
       x,
       y
     );
+    const relation = findRelationAtPoint(relationHitboxesRef.current, x, y);
+    const pointer = resolvePartPointerHit({
+      notehead: notehead ? { noteId: notehead.noteId } : null,
+      expressive,
+      relation,
+    });
     if (pointer.kind === "notehead") {
       toggleSelectNote(pointer.noteId, additive);
       return "notehead";
     }
+    if (pointer.kind === "expressiveMark") {
+      setSelectedExpressiveMark(toSelectedExpressiveMark(pointer.hit));
+      return "expressiveMark";
+    }
     if (pointer.kind === "relation") {
-      // Relation selection never mutates notes.
       setSelectedNotationRelation(toSelectedNotationRelation(pointer.hit));
       return "relation";
     }
@@ -845,16 +900,15 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         setInputCaret(caretFromStaffHit(hit, inputCaret.voice));
       }
       if (layoutMode === "part") {
-        const pointer = resolveNotationPointerHit(
-          relationHitboxesRef.current,
+        const visual = trySelectRelationOrNotehead(
           coords.x,
-          coords.y
+          coords.y,
+          e.shiftKey
         );
-        if (pointer.kind === "relation") {
-          setSelectedNotationRelation(toSelectedNotationRelation(pointer.hit));
+        if (visual === "relation" || visual === "expressiveMark") {
           return;
         }
-        if (pointer.kind === "notehead") {
+        if (visual === "notehead") {
           if (selectedNoteIds.length > 0 && hit) {
             for (const noteId of selectedNoteIds) {
               const note = partNotes.find((entry) => entry.id === noteId);
@@ -874,7 +928,6 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
             }
             return;
           }
-          toggleSelectNote(pointer.noteId, e.shiftKey);
           return;
         }
       }
@@ -898,6 +951,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       } else if (!hit) {
         setSelectedNoteIds([]);
         clearSelectedNotationRelation();
+        clearSelectedExpressiveMark();
       }
       return;
     }
@@ -908,11 +962,18 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         setInputCaret(caretFromStaffHit(hit, inputCaret.voice));
       }
       const visual = trySelectRelationOrNotehead(coords.x, coords.y, e.shiftKey);
-      if (visual === "relation" || visual === "notehead") return;
+      if (
+        visual === "relation" ||
+        visual === "expressiveMark" ||
+        visual === "notehead"
+      ) {
+        return;
+      }
       if (!hit) {
         const inMeasure = notesInMeasure(partNotes, measure, measureBeats);
         setSelectedNoteIds(inMeasure.filter((n) => n.velocity > 0).map((n) => n.id));
         clearSelectedNotationRelation();
+        clearSelectedExpressiveMark();
         return;
       }
       const note = findPartNoteAtHit(hit);
@@ -922,6 +983,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         // Empty space on a physical staff — place caret, clear selection.
         setSelectedNoteIds([]);
         clearSelectedNotationRelation();
+        clearSelectedExpressiveMark();
       }
       return;
     }

@@ -124,6 +124,7 @@ import {
   createHairpin as createHairpinCommand,
   removeHairpin as removeHairpinCommand,
   setHairpinPlacement as setHairpinPlacementCommand,
+  setHairpinKind as setHairpinKindCommand,
   resolveHairpinRangeFromNotes,
   type HairpinAnchorInput,
 } from "@/lib/notation/expressive/hairpinCommands";
@@ -189,6 +190,7 @@ import {
 } from "@/lib/notation/tupletCommandPolicy";
 import type { TupletRatio } from "@/lib/notation/tupletRatios";
 import type { SelectedNotationRelation } from "@/types/notationRelationHit";
+import type { SelectedExpressiveMark } from "@/types/expressiveMarkHit";
 import {
   removeBeamOverrideById,
   removeSlurRelationById,
@@ -418,6 +420,8 @@ export interface MusicStore {
   selectedNoteIds: string[];
   /** Current Part relation selection — mutually exclusive with note selection. */
   selectedNotationRelation: SelectedNotationRelation | null;
+  /** Phase 2F.5F — selected expressive mark (canonical ID). */
+  selectedExpressiveMark: SelectedExpressiveMark | null;
   /** Phase 2F.5C — selected staff-positioned dynamic mark. */
   selectedDynamicMarkId: string | null;
   /** Phase 2F.5D — selected explicit hairpin. */
@@ -467,6 +471,12 @@ export interface MusicStore {
   clearSelectedNotationRelation: () => void;
   /** Remove the selected relation only (notes untouched). Current Part only. */
   deleteSelectedNotationRelation: () => void;
+  setSelectedExpressiveMark: (mark: SelectedExpressiveMark | null) => void;
+  clearSelectedExpressiveMark: () => void;
+  /** Remove the selected expressive mark only (notes untouched). Current Part only. */
+  deleteSelectedExpressiveMark: () => void;
+  setSelectedHairpinKind: (kind: HairpinKind) => void;
+  setSelectedArticulationPlacement: (placement: MarkPlacement) => void;
   setPianoRollZoom: (zoom: number) => void;
   setNotationZoom: (zoom: number) => void;
   setNotationSnapGrid: (grid: number) => void;
@@ -878,6 +888,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   explorerRailOpen: true,
   selectedNoteIds: [],
   selectedNotationRelation: null,
+  selectedExpressiveMark: null,
   selectedDynamicMarkId: null,
   selectedHairpinId: null,
   hairpinRangeStart: null,
@@ -4183,6 +4194,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         },
         selectedNoteIds: [],
         selectedNotationRelation: null,
+        selectedExpressiveMark: null,
         selectedDynamicMarkId: null,
         selectedHairpinId: null,
         hairpinRangeStart: null,
@@ -4276,14 +4288,140 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   setSelectedNoteIds: (ids) =>
     set({
       selectedNoteIds: ids,
-      selectedNotationRelation: ids.length > 0 ? null : get().selectedNotationRelation,
+      selectedNotationRelation:
+        ids.length > 0 ? null : get().selectedNotationRelation,
+      selectedExpressiveMark:
+        ids.length > 0 ? null : get().selectedExpressiveMark,
+      selectedDynamicMarkId: ids.length > 0 ? null : get().selectedDynamicMarkId,
+      selectedHairpinId: ids.length > 0 ? null : get().selectedHairpinId,
+      selectedExpressionTextId:
+        ids.length > 0 ? null : get().selectedExpressionTextId,
     }),
   setSelectedNotationRelation: (relation) =>
     set({
       selectedNotationRelation: relation,
       selectedNoteIds: relation ? [] : get().selectedNoteIds,
+      selectedExpressiveMark: relation ? null : get().selectedExpressiveMark,
+      selectedDynamicMarkId: relation ? null : get().selectedDynamicMarkId,
+      selectedHairpinId: relation ? null : get().selectedHairpinId,
+      selectedExpressionTextId: relation
+        ? null
+        : get().selectedExpressionTextId,
     }),
   clearSelectedNotationRelation: () => set({ selectedNotationRelation: null }),
+  setSelectedExpressiveMark: (mark) =>
+    set({
+      selectedExpressiveMark: mark,
+      selectedNoteIds: mark ? [] : get().selectedNoteIds,
+      selectedNotationRelation: mark ? null : get().selectedNotationRelation,
+      selectedDynamicMarkId:
+        mark?.markType === "dynamic" ? mark.markId : null,
+      selectedHairpinId: mark?.markType === "hairpin" ? mark.markId : null,
+      selectedExpressionTextId:
+        mark?.markType === "expressionText" ? mark.markId : null,
+    }),
+  clearSelectedExpressiveMark: () =>
+    set({
+      selectedExpressiveMark: null,
+      selectedDynamicMarkId: null,
+      selectedHairpinId: null,
+      selectedExpressionTextId: null,
+    }),
+  deleteSelectedExpressiveMark: () => {
+    const state = get();
+    const selected = state.selectedExpressiveMark;
+    if (!selected) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const marks =
+      document.expressiveMarks ?? emptyExpressiveMarkState();
+
+    if (selected.markType === "articulation") {
+      if (!marks.articulations[selected.markId]) return;
+      const next = cloneExpressiveMarkState(marks);
+      delete next.articulations[selected.markId];
+      get().pushHistory();
+      set({
+        selectedExpressiveMark: null,
+        selectedDynamicMarkId: null,
+        selectedHairpinId: null,
+        selectedExpressionTextId: null,
+        orchestralDocument: { ...document, expressiveMarks: next },
+      });
+      get().runValidation();
+      return;
+    }
+    if (selected.markType === "dynamic") {
+      get().setSelectedDynamicMarkId(selected.markId);
+      get().removeDynamicMark();
+      set({ selectedExpressiveMark: null });
+      return;
+    }
+    if (selected.markType === "hairpin") {
+      get().setSelectedHairpinId(selected.markId);
+      get().removeHairpin();
+      set({ selectedExpressiveMark: null });
+      return;
+    }
+    if (selected.markType === "expressionText") {
+      get().setSelectedExpressionTextId(selected.markId);
+      get().removeExpressionText();
+      set({ selectedExpressiveMark: null });
+    }
+  },
+  setSelectedHairpinKind: (kind) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const hairpinId =
+      state.selectedExpressiveMark?.markType === "hairpin"
+        ? state.selectedExpressiveMark.markId
+        : state.selectedHairpinId;
+    if (!hairpinId) return;
+    const result = setHairpinKindCommand({
+      hairpinId,
+      kind,
+      expressiveMarks: document.expressiveMarks ?? emptyExpressiveMarkState(),
+    });
+    if (!result.changed) return;
+    get().pushHistory();
+    set({
+      selectedHairpinId: result.selectedHairpinId,
+      selectedExpressiveMark:
+        result.selectedHairpinId && state.selectedExpressiveMark
+          ? {
+              ...state.selectedExpressiveMark,
+              markId: result.selectedHairpinId,
+            }
+          : state.selectedExpressiveMark,
+      orchestralDocument: {
+        ...document,
+        expressiveMarks: result.expressiveMarks,
+      },
+    });
+    get().runValidation();
+  },
+  setSelectedArticulationPlacement: (placement) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const selected = state.selectedExpressiveMark;
+    if (selected?.markType !== "articulation") return;
+    const marks =
+      document.expressiveMarks ?? emptyExpressiveMarkState();
+    const existing = marks.articulations[selected.markId];
+    if (!existing || existing.placement === placement) return;
+    const next = cloneExpressiveMarkState(marks);
+    next.articulations[selected.markId] = { ...existing, placement };
+    get().pushHistory();
+    set({
+      orchestralDocument: { ...document, expressiveMarks: next },
+    });
+    get().runValidation();
+  },
   deleteSelectedNotationRelation: () => {
     const state = get();
     const selected = state.selectedNotationRelation;

@@ -159,6 +159,10 @@ const CONTEXT_LABELS: Record<InspectorContextKind, string> = {
   slur: "Slur",
   tuplet: "Tuplet",
   beam: "Beam",
+  articulationMark: "Articulation",
+  dynamicMark: "Dynamic",
+  hairpin: "Hairpin",
+  expressionText: "Expression text",
 };
 
 function field(
@@ -357,6 +361,17 @@ function resolveInspectorContext(
 ): InspectorContextKind {
   if (
     input.layoutMode === "part" &&
+    input.selectedExpressiveMark &&
+    input.selectedNoteIds.length === 0
+  ) {
+    const type = input.selectedExpressiveMark.markType;
+    if (type === "articulation") return "articulationMark";
+    if (type === "dynamic") return "dynamicMark";
+    if (type === "hairpin") return "hairpin";
+    return "expressionText";
+  }
+  if (
+    input.layoutMode === "part" &&
     input.selectedNotationRelation &&
     input.selectedNoteIds.length === 0
   ) {
@@ -364,6 +379,113 @@ function resolveInspectorContext(
   }
   const selection = deriveScoreSelection(input);
   return selectionTypeToContextKind(selection.type);
+}
+
+function placementLabel(placement: string): string {
+  if (placement === "above") return "Above";
+  if (placement === "below") return "Below";
+  return "Auto";
+}
+
+function buildExpressiveMarkFields(
+  input: CompositionInspectorInput
+): InspectorFieldDef[] {
+  const selected = input.selectedExpressiveMark;
+  if (!selected || input.layoutMode !== "part") {
+    return [field("selection", "Selection", "—")];
+  }
+  const marks = input.expressiveMarks ?? emptyExpressiveMarkState();
+  const edit = {
+    editable: true as const,
+    editKind: "text" as const,
+  };
+
+  if (selected.markType === "articulation") {
+    const mark = marks.articulations[selected.markId];
+    if (!mark) return [field("selection", "Selection", "Stale articulation")];
+    return [
+      field("art-kind", "Kind", mark.kind),
+      field("art-placement", "Placement", placementLabel(mark.placement), {
+        ...edit,
+        editTarget: { type: "expressiveMark", property: "placement" },
+      }),
+      field("art-remove", "Remove", "Delete", {
+        editable: true,
+        editKind: "toggle",
+        editTarget: { type: "expressiveMark", property: "remove" },
+        copyable: false,
+      }),
+    ];
+  }
+
+  if (selected.markType === "dynamic") {
+    const mark = marks.dynamics[selected.markId];
+    if (!mark) return [field("selection", "Selection", "Stale dynamic")];
+    return [
+      field("dyn-kind", "Kind", mark.kind, {
+        ...edit,
+        editTarget: { type: "expressiveMark", property: "kind" },
+      }),
+      field("dyn-placement", "Placement", placementLabel(mark.placement), {
+        ...edit,
+        editTarget: { type: "expressiveMark", property: "placement" },
+      }),
+      field("dyn-remove", "Remove", "Delete", {
+        editable: true,
+        editKind: "toggle",
+        editTarget: { type: "expressiveMark", property: "remove" },
+        copyable: false,
+      }),
+    ];
+  }
+
+  if (selected.markType === "hairpin") {
+    const mark = marks.hairpins[selected.markId];
+    if (!mark) return [field("selection", "Selection", "Stale hairpin")];
+    return [
+      field("hp-kind", "Kind", mark.kind, {
+        ...edit,
+        editTarget: { type: "expressiveMark", property: "kind" },
+      }),
+      field("hp-placement", "Placement", placementLabel(mark.placement), {
+        ...edit,
+        editTarget: { type: "expressiveMark", property: "placement" },
+      }),
+      field("hp-remove", "Remove", "Delete", {
+        editable: true,
+        editKind: "toggle",
+        editTarget: { type: "expressiveMark", property: "remove" },
+        copyable: false,
+      }),
+    ];
+  }
+
+  const mark = marks.expressionTexts[selected.markId];
+  if (!mark) return [field("selection", "Selection", "Stale expression text")];
+  return [
+    field("txt-text", "Text", mark.text, {
+      ...edit,
+      editTarget: { type: "expressiveMark", property: "text" },
+    }),
+    field("txt-category", "Category", mark.category, {
+      ...edit,
+      editTarget: { type: "expressiveMark", property: "category" },
+    }),
+    field("txt-placement", "Placement", placementLabel(mark.placement), {
+      ...edit,
+      editTarget: { type: "expressiveMark", property: "placement" },
+    }),
+    field("txt-style", "Style", mark.textStyle, {
+      ...edit,
+      editTarget: { type: "expressiveMark", property: "style" },
+    }),
+    field("txt-remove", "Remove", "Delete", {
+      editable: true,
+      editKind: "toggle",
+      editTarget: { type: "expressiveMark", property: "remove" },
+      copyable: false,
+    }),
+  ];
 }
 
 function buildRelationFields(input: CompositionInspectorInput): InspectorFieldDef[] {
@@ -1141,6 +1263,14 @@ function contextTitle(
       : null;
     return described?.title ?? CONTEXT_LABELS[contextKind];
   }
+  if (
+    contextKind === "articulationMark" ||
+    contextKind === "dynamicMark" ||
+    contextKind === "hairpin" ||
+    contextKind === "expressionText"
+  ) {
+    return CONTEXT_LABELS[contextKind];
+  }
   return node.name;
 }
 
@@ -1251,6 +1381,12 @@ export function buildCompositionInspector(
     case "tuplet":
     case "beam":
       fields = buildRelationFields(input);
+      break;
+    case "articulationMark":
+    case "dynamicMark":
+    case "hairpin":
+    case "expressionText":
+      fields = buildExpressiveMarkFields(input);
       break;
     case "chord":
       fields = buildChordFields(input, key);

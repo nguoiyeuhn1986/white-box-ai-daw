@@ -22,6 +22,10 @@ const EXPLAIN_PROMPTS: Record<InspectorContextKind, string> = {
   slur: "Explain the selected slur phrase marking.",
   tuplet: "Explain the selected tuplet ratio and display options.",
   beam: "Explain the selected explicit beam override.",
+  articulationMark: "Explain the selected articulation mark.",
+  dynamicMark: "Explain the selected dynamic mark.",
+  hairpin: "Explain the selected hairpin span.",
+  expressionText: "Explain the selected expression or technique text.",
 };
 
 const IMPROVE_COMMANDS: Partial<Record<InspectorContextKind, AiCommandId>> = {
