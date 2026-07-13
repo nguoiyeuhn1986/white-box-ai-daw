@@ -25,6 +25,7 @@ function useInspectorInput(): CompositionInspectorInput {
   const validationIssues = useMusicStore((s) => s.validationIssues);
   const scoreEvents = useMusicStore((s) => s.scoreEvents);
   const ties = useMusicStore((s) => s.orchestralDocument?.ties ?? null);
+  const slurs = useMusicStore((s) => s.orchestralDocument?.slurs ?? null);
 
   return useMemo(
     () => ({
@@ -46,6 +47,7 @@ function useInspectorInput(): CompositionInspectorInput {
       validationIssues,
       scoreEvents,
       ties,
+      slurs,
     }),
     [
       projectTree,
@@ -66,6 +68,7 @@ function useInspectorInput(): CompositionInspectorInput {
       validationIssues,
       scoreEvents,
       ties,
+      slurs,
     ]
   );
 }

@@ -5,6 +5,7 @@
 
 import {
   Beam,
+  Curve,
   Formatter,
   Stem,
   StaveNote,
@@ -24,6 +25,7 @@ import type {
   PartVoiceTickable,
   PreparedCrossStaffBeam,
   PreparedPartVoiceMeasure,
+  PreparedSlurRelation,
   PreparedTieRelation,
   VoiceRenderDiagnostic,
   VoiceRenderStemDirection,
@@ -32,6 +34,10 @@ import {
   segmentTieForMountedNotes,
   tiePlacementToDirection,
 } from "@/lib/notation/tieRender";
+import {
+  segmentSlurForMountedNotes,
+  slurPlacementToCurveOptions,
+} from "@/lib/notation/slurRender";
 
 export function tickableToStaveNoteSpec(
   tickable: PartVoiceTickable
@@ -350,6 +356,103 @@ export function drawPreparedTies(
             : `Tie ${tie.tieId} could not be drawn`,
         voiceId: String(tie.voiceId),
         tieId: tie.tieId,
+      });
+    }
+  }
+
+  return diagnostics;
+}
+
+export type DrawPreparedSlursInput = {
+  slurs: readonly PreparedSlurRelation[];
+  noteIdToStaveNote: ReadonlyMap<string, StaveNote>;
+  ctx: Parameters<Curve["setContext"]>[0];
+};
+
+/**
+ * Draw explicit VexFlow Curve slurs for prepared relations.
+ * Supports full, start, and end fragments when one endpoint is unmounted.
+ * Does not store control-point coordinates on the canonical relation.
+ */
+export function drawPreparedSlurs(
+  input: DrawPreparedSlursInput
+): VoiceRenderDiagnostic[] {
+  const diagnostics: VoiceRenderDiagnostic[] = [];
+  const mounted = new Set(input.noteIdToStaveNote.keys());
+
+  for (const slur of input.slurs) {
+    const { fragment, diagnostic } = segmentSlurForMountedNotes(
+      {
+        id: slur.slurId as never,
+        voiceId: slur.voiceId,
+        startNoteId: slur.startNoteId as never,
+        endNoteId: slur.endNoteId as never,
+        placement: slur.placement,
+      },
+      mounted
+    );
+
+    if (diagnostic) {
+      diagnostics.push({
+        code: "SLUR_RENDER_FRAGMENT_UNAVAILABLE",
+        message: diagnostic.message,
+        voiceId: String(slur.voiceId),
+        slurId: slur.slurId,
+      });
+      continue;
+    }
+    if (!fragment) continue;
+
+    const first =
+      fragment.firstNoteId != null
+        ? input.noteIdToStaveNote.get(fragment.firstNoteId)
+        : undefined;
+    const last =
+      fragment.lastNoteId != null
+        ? input.noteIdToStaveNote.get(fragment.lastNoteId)
+        : undefined;
+
+    if (fragment.kind === "full" && (!first || !last)) {
+      diagnostics.push({
+        code: "SLUR_RENDER_FRAGMENT_UNAVAILABLE",
+        message: `Slur ${slur.slurId} could not resolve both StaveNotes`,
+        voiceId: String(slur.voiceId),
+        slurId: slur.slurId,
+      });
+      continue;
+    }
+    if (fragment.kind === "start" && !first) {
+      diagnostics.push({
+        code: "SLUR_RENDER_FRAGMENT_UNAVAILABLE",
+        message: `Slur ${slur.slurId} start fragment missing StaveNote`,
+        voiceId: String(slur.voiceId),
+        slurId: slur.slurId,
+      });
+      continue;
+    }
+    if (fragment.kind === "end" && !last) {
+      diagnostics.push({
+        code: "SLUR_RENDER_FRAGMENT_UNAVAILABLE",
+        message: `Slur ${slur.slurId} end fragment missing StaveNote`,
+        voiceId: String(slur.voiceId),
+        slurId: slur.slurId,
+      });
+      continue;
+    }
+
+    try {
+      const curveOptions = slurPlacementToCurveOptions(slur.placement);
+      const curve = new Curve(first, last, curveOptions);
+      curve.setContext(input.ctx).draw();
+    } catch (error) {
+      diagnostics.push({
+        code: "SLUR_RENDER_FRAGMENT_UNAVAILABLE",
+        message:
+          error instanceof Error
+            ? error.message
+            : `Slur ${slur.slurId} could not be drawn`,
+        voiceId: String(slur.voiceId),
+        slurId: slur.slurId,
       });
     }
   }

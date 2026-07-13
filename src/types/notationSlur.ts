@@ -36,12 +36,16 @@ export type SlurRelationState = {
 };
 
 export type SlurRelationDiagnosticCode =
+  | "SLUR_REQUIRES_NOTE_RANGE"
   | "SLUR_MISSING_NOTE"
+  | "SLUR_ENDPOINT_MISSING"
   | "SLUR_VOICE_MISMATCH"
   | "SLUR_INSTRUMENT_MISMATCH"
+  | "SLUR_ORDER_INVALID"
   | "SLUR_SELF_REFERENCE"
   | "SLUR_DUPLICATE_ID"
-  | "SLUR_INVALID_DISCRIMINANT";
+  | "SLUR_INVALID_DISCRIMINANT"
+  | "SLUR_RENDER_FRAGMENT_UNAVAILABLE";
 
 export type SlurRelationDiagnostic = {
   code: SlurRelationDiagnosticCode;

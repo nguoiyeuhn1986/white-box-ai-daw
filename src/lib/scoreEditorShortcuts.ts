@@ -45,7 +45,9 @@ export type ScoreShortcutAction =
   | "createCrossStaffBeam"
   | "removeCrossStaffBeam"
   | "createTie"
-  | "removeTie";
+  | "removeTie"
+  | "createSlur"
+  | "removeSlur";
 
 export interface ScoreShortcutMatch {
   action: ScoreShortcutAction;
@@ -96,6 +98,11 @@ export function matchScoreShortcut(
     if (lower === "t") {
       return {
         action: event.shiftKey ? "removeTie" : "createTie",
+      };
+    }
+    if (lower === "s") {
+      return {
+        action: event.shiftKey ? "removeSlur" : "createSlur",
       };
     }
     return null;

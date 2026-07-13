@@ -22,6 +22,7 @@ export type InspectorFieldEditTarget =
   | { type: "note"; property: "pitch" | "velocity" | "dynamic" | "accent" | "duration" }
   | { type: "voice"; property: "ordinal" }
   | { type: "tie"; property: "placement" }
+  | { type: "slur"; property: "placement" }
   | { type: "chord"; property: "symbol" }
   | { type: "leitmotif" };
 
@@ -98,6 +99,8 @@ export interface CompositionInspectorInput {
   scoreEvents?: import("@/types/scoreEvents").ScoreEventsState;
   /** Optional Phase 2F.4B — ties for inspector placement field. */
   ties?: import("@/types/notationTie").TieRelationState | null;
+  /** Optional Phase 2F.4C — slurs for inspector placement field. */
+  slurs?: import("@/types/notationSlur").SlurRelationState | null;
 }
 
 export type InstrumentationStatus = "Complete" | "In progress" | "Pending";

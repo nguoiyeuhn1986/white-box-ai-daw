@@ -54,6 +54,7 @@ import {
   emptyVoiceRoutingState,
   formatAndDrawPreparedMeasureVoices,
   drawPreparedTies,
+  drawPreparedSlurs,
   measureWidthsFromVoicePlan,
   preparePartMeasureVoices,
   rebuildVoiceHitboxesForPart,
@@ -282,6 +283,10 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     () => orchestralDocument?.ties ?? null,
     [orchestralDocument]
   );
+  const slurs = useMemo(
+    () => orchestralDocument?.slurs ?? null,
+    [orchestralDocument]
+  );
   const voiceRenderPlan = useMemo(
     () =>
       preparePartMeasureVoices({
@@ -295,6 +300,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         crossStaffPlacements,
         crossStaffBeams,
         ties,
+        slurs,
         document: orchestralDocument,
       }),
     [
@@ -308,6 +314,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       crossStaffPlacements,
       crossStaffBeams,
       ties,
+      slurs,
       orchestralDocument,
     ]
   );
@@ -485,6 +492,17 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       ctx,
     });
     for (const diagnostic of tieDiagnostics) {
+      if (typeof console !== "undefined") {
+        console.warn("[notation]", diagnostic.code, diagnostic.message);
+      }
+    }
+
+    const slurDiagnostics = drawPreparedSlurs({
+      slurs: voiceRenderPlan.slurs,
+      noteIdToStaveNote: sessionNoteMap,
+      ctx,
+    });
+    for (const diagnostic of slurDiagnostics) {
       if (typeof console !== "undefined") {
         console.warn("[notation]", diagnostic.code, diagnostic.message);
       }

@@ -7,6 +7,7 @@ import { resolvePartStaffMoveCommands } from "@/lib/notation/partStaffMoveComman
 import { resolveCrossStaffPlacementCommands } from "@/lib/notation/crossStaffPlacementCommandPolicy";
 import { resolveCrossStaffBeamCommands } from "@/lib/notation/crossStaffBeamCommandPolicy";
 import { resolveTieCommands } from "@/lib/notation/tieCommandPolicy";
+import { resolveSlurCommands } from "@/lib/notation/slurCommandPolicy";
 import { resolveVoiceAssignmentCommands } from "@/lib/notation/voices";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { useMusicStore } from "@/store/useMusicStore";
@@ -166,6 +167,21 @@ function executeScoreShortcut(action: ReturnType<typeof matchScoreShortcut>): bo
       if (!availability.shortcutsEnabled) return false;
       store.applyTieCommand(
         action.action === "createTie" ? "create" : "remove"
+      );
+      return true;
+    }
+    case "createSlur":
+    case "removeSlur": {
+      const availability = resolveSlurCommands({
+        layoutMode: getScoreEditorViewSnapshot().layoutMode,
+        activeInstrument: store.activeInstrument,
+        selectedNoteIds: store.selectedNoteIds,
+        scoreEditorFocused: isScoreEditorFocused(),
+        orchestralDocument: store.orchestralDocument,
+      });
+      if (!availability.shortcutsEnabled) return false;
+      store.applySlurCommand(
+        action.action === "createSlur" ? "create" : "remove"
       );
       return true;
     }

@@ -13,6 +13,8 @@ import type { CrossStaffBeamState } from "@/types/crossStaffBeam";
 import { emptyCrossStaffBeamState } from "@/types/crossStaffBeam";
 import type { TieRelationState } from "@/types/notationTie";
 import { emptyTieRelationState } from "@/types/notationTie";
+import type { SlurRelationState } from "@/types/notationSlur";
+import { emptySlurRelationState } from "@/types/notationSlur";
 import {
   beatsToNotationDuration,
   durationToBeats,
@@ -42,6 +44,7 @@ import type {
   PreparedCrossStaffBeam,
   PreparedPartVoiceMeasure,
   PreparedTieRelation,
+  PreparedSlurRelation,
   VoiceRenderDiagnostic,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
 
@@ -60,6 +63,8 @@ export type PreparePartMeasureVoicesInput = {
   crossStaffBeams?: CrossStaffBeamState | null;
   /** Explicit ties only — never inferred during preparation. */
   ties?: TieRelationState | null;
+  /** Explicit slurs only — never inferred during preparation. */
+  slurs?: SlurRelationState | null;
   document?: Pick<
     OrchestralScoreDocument,
     "instruments" | "staves" | "staffTrackMappings"
@@ -544,6 +549,23 @@ export function preparePartMeasureVoices(
     });
   }
 
+  const slurState = input.slurs ?? emptySlurRelationState();
+  const preparedSlurs: PreparedSlurRelation[] = [];
+  for (const slur of Object.values(slurState.slurs)) {
+    const startMeasure = noteMeasure.get(String(slur.startNoteId)) ?? null;
+    const endMeasure = noteMeasure.get(String(slur.endNoteId)) ?? null;
+    if (startMeasure == null && endMeasure == null) continue;
+    preparedSlurs.push({
+      slurId: String(slur.id),
+      voiceId: slur.voiceId,
+      startNoteId: String(slur.startNoteId),
+      endNoteId: String(slur.endNoteId),
+      placement: slur.placement,
+      startMeasureIndex: startMeasure,
+      endMeasureIndex: endMeasure,
+    });
+  }
+
   return {
     voices: prepared,
     measureCount,
@@ -551,6 +573,7 @@ export function preparePartMeasureVoices(
     diagnostics,
     crossStaffBeams: preparedBeams,
     ties: preparedTies,
+    slurs: preparedSlurs,
   };
 }
 

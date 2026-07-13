@@ -48,6 +48,7 @@ import type { Note, TrackFamily } from "@/types/music";
 import type { ProjectNode } from "@/types/projectExplorer";
 import type { ScoreSelection } from "@/types/scoreSelection";
 import type { TieRelation, TieRelationState } from "@/types/notationTie";
+import type { SlurRelation, SlurRelationState } from "@/types/notationSlur";
 
 function findTieForSelection(
   ties: TieRelationState | null | undefined,
@@ -61,6 +62,23 @@ function findTieForSelection(
       selected.has(String(tie.toNoteId))
     ) {
       return tie;
+    }
+  }
+  return null;
+}
+
+function findSlurForSelection(
+  slurs: SlurRelationState | null | undefined,
+  selectedNoteIds: readonly string[]
+): SlurRelation | null {
+  if (!slurs || selectedNoteIds.length === 0) return null;
+  const selected = new Set(selectedNoteIds.map(String));
+  for (const slur of Object.values(slurs.slurs)) {
+    if (
+      selected.has(String(slur.startNoteId)) ||
+      selected.has(String(slur.endNoteId))
+    ) {
+      return slur;
     }
   }
   return null;
@@ -320,6 +338,26 @@ function buildNoteFields(input: CompositionInspectorInput): InspectorFieldDef[] 
             editable: true,
             editKind: "text",
             editTarget: { type: "tie", property: "placement" },
+          }
+        )
+      );
+    }
+
+    const slur = findSlurForSelection(input.slurs, ids);
+    if (slur) {
+      fields.push(
+        field(
+          "slur-placement",
+          "Slur",
+          slur.placement === "auto"
+            ? "Auto"
+            : slur.placement === "above"
+              ? "Above"
+              : "Below",
+          {
+            editable: true,
+            editKind: "text",
+            editTarget: { type: "slur", property: "placement" },
           }
         )
       );

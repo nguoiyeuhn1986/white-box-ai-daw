@@ -74,6 +74,7 @@ import {
 import {
   cloneSlurRelationState,
   emptySlurRelationState,
+  pruneSlurRelations,
   type SlurRelationState,
 } from "@/types/notationSlur";
 import {
@@ -103,6 +104,15 @@ import {
   resolveTieCommands,
   type TieCommandKind,
 } from "@/lib/notation/tieCommandPolicy";
+import {
+  createSlurRelation,
+  removeSlurRelationsForNotes,
+  setSlurPlacementForNotes,
+} from "@/lib/notation/slurCommands";
+import {
+  resolveSlurCommands,
+  type SlurCommandKind,
+} from "@/lib/notation/slurCommandPolicy";
 import { noteUpdatesForPartRepitch } from "@/lib/notation/partStaffAwareRepitch";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
@@ -534,6 +544,8 @@ export interface MusicStore {
   applyCrossStaffBeamCommand: (kind: CrossStaffBeamCommandKind) => void;
   applyTieCommand: (kind: TieCommandKind) => void;
   setSelectedTiePlacement: (placement: RelationPlacement) => void;
+  applySlurCommand: (kind: SlurCommandKind) => void;
+  setSelectedSlurPlacement: (placement: RelationPlacement) => void;
   repairActiveTrackNotation: () => void;
 }
 
@@ -924,6 +936,12 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           selectedNoteIds
         )
       : null;
+    const nextSlurs = orchestralDocument
+      ? pruneSlurRelations(
+          orchestralDocument.slurs ?? emptySlurRelationState(),
+          selectedNoteIds
+        )
+      : null;
     set({
       tracks: {
         ...tracks,
@@ -940,6 +958,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
                 nextPlacements ?? emptyCrossStaffPlacementState(),
               crossStaffBeams: nextBeams ?? emptyCrossStaffBeamState(),
               ties: nextTies ?? emptyTieRelationState(),
+              slurs: nextSlurs ?? emptySlurRelationState(),
             }
           : orchestralDocument,
     });
@@ -2736,6 +2755,102 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     get().runValidation();
   },
 
+  applySlurCommand: (kind) => {
+    const state = get();
+    const availability = resolveSlurCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      activeInstrument: state.activeInstrument,
+      selectedNoteIds: state.selectedNoteIds,
+      scoreEditorFocused: true,
+      orchestralDocument: state.orchestralDocument,
+    });
+    const command = kind === "create" ? availability.create : availability.remove;
+    if (!command.enabled) return;
+
+    const document = state.orchestralDocument;
+    if (!document) return;
+
+    const slurs = document.slurs ?? emptySlurRelationState();
+
+    if (kind === "remove") {
+      const result = removeSlurRelationsForNotes({
+        noteIds: state.selectedNoteIds,
+        slurs,
+      });
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedNoteIds: [...state.selectedNoteIds],
+        orchestralDocument: {
+          ...document,
+          slurs: result.slurs,
+        },
+      });
+      get().runValidation();
+      return;
+    }
+
+    const catalog = resolvePartVoiceCatalog({
+      instrumentId: state.activeInstrument,
+      orchestralDocument: document,
+    });
+    if (!catalog) return;
+
+    const result = createSlurRelation({
+      noteIds: state.selectedNoteIds,
+      instrumentId: state.activeInstrument,
+      tracks: state.tracks,
+      noteRouting: document.noteRouting,
+      voiceRouting: document.voiceRouting ?? emptyVoiceRoutingState(),
+      voiceDefinitions: catalog.voices,
+      slurs,
+      document,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedNoteIds: [...state.selectedNoteIds],
+      orchestralDocument: {
+        ...document,
+        slurs: result.slurs,
+      },
+    });
+    get().runValidation();
+  },
+
+  setSelectedSlurPlacement: (placement) => {
+    const state = get();
+    const availability = resolveSlurCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      activeInstrument: state.activeInstrument,
+      selectedNoteIds: state.selectedNoteIds,
+      scoreEditorFocused: true,
+      orchestralDocument: state.orchestralDocument,
+    });
+    if (!availability.placement[placement].enabled) return;
+
+    const document = state.orchestralDocument;
+    if (!document) return;
+
+    const result = setSlurPlacementForNotes({
+      noteIds: state.selectedNoteIds,
+      slurs: document.slurs ?? emptySlurRelationState(),
+      placement,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedNoteIds: [...state.selectedNoteIds],
+      orchestralDocument: {
+        ...document,
+        slurs: result.slurs,
+      },
+    });
+    get().runValidation();
+  },
+
   repairActiveTrackNotation: () => {
     const { activeTrack, activeInstrument, tracks, timeSignature, orchestralDocument } = get();
     const { measureBeats } = parseTimeSignature(timeSignature);
@@ -2904,6 +3019,12 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
             [noteId]
           )
         : null;
+      const nextSlurs = state.orchestralDocument
+        ? pruneSlurRelations(
+            state.orchestralDocument.slurs ?? emptySlurRelationState(),
+            [noteId]
+          )
+        : null;
       return {
         tracks: {
           ...state.tracks,
@@ -2920,6 +3041,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
                   nextPlacements ?? emptyCrossStaffPlacementState(),
                 crossStaffBeams: nextBeams ?? emptyCrossStaffBeamState(),
                 ties: nextTies ?? emptyTieRelationState(),
+                slurs: nextSlurs ?? emptySlurRelationState(),
               }
             : state.orchestralDocument,
       };

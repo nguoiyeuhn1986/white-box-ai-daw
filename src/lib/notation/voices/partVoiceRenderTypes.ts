@@ -15,7 +15,8 @@ export type VoiceRenderDiagnosticCode =
   | "VOICE_STEM_POLICY_CONFLICT"
   | "VEXFLOW_MULTI_VOICE_FORMAT_ERROR"
   | "CROSS_STAFF_BEAM_RENDER_UNSUPPORTED"
-  | "TIE_RENDER_ENDPOINT_UNAVAILABLE";
+  | "TIE_RENDER_ENDPOINT_UNAVAILABLE"
+  | "SLUR_RENDER_FRAGMENT_UNAVAILABLE";
 
 export type VoiceRenderDiagnostic = {
   code: VoiceRenderDiagnosticCode;
@@ -27,6 +28,7 @@ export type VoiceRenderDiagnostic = {
   filledBeats?: number;
   measureBeats?: number;
   tieId?: string;
+  slurId?: string;
 };
 
 /** Source-backed note/chord — never a fabricated musical note. */
@@ -92,6 +94,17 @@ export type PreparedTieRelation = {
   toMeasureIndex: number | null;
 };
 
+/** Explicit slur prepared for Current Part painting (never inferred). */
+export type PreparedSlurRelation = {
+  slurId: string;
+  voiceId: VoiceId;
+  startNoteId: string;
+  endNoteId: string;
+  placement: "auto" | "above" | "below";
+  startMeasureIndex: number | null;
+  endMeasureIndex: number | null;
+};
+
 export type PreparePartMeasureVoicesResult = {
   voices: PreparedPartVoiceMeasure[];
   measureCount: number;
@@ -102,4 +115,6 @@ export type PreparePartMeasureVoicesResult = {
   crossStaffBeams: PreparedCrossStaffBeam[];
   /** Explicit ties intersecting this plan (may span measures). */
   ties: PreparedTieRelation[];
+  /** Explicit slurs intersecting this plan (may span measures). */
+  slurs: PreparedSlurRelation[];
 };
