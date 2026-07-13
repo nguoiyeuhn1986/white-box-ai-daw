@@ -113,22 +113,33 @@ export function VirtualizedContinuousScoreSurface({
   });
 
   const slotRefs = useRef(new Map<string, HTMLDivElement>());
-  const cacheRef = useRef<SystemRenderCache | null>(null);
-  const generationRef = useRef<RenderGenerationClock | null>(null);
   const epochRef = useRef<ScoreRenderEpoch | null>(null);
+  const zoomRef = useRef(zoom);
   const onDiagnosticRef = useRef(onDiagnostic);
   const onPaintCompleteRef = useRef(onPaintComplete);
   const onPerformanceSampleRef = useRef(onPerformanceSample);
-  onDiagnosticRef.current = onDiagnostic;
-  onPaintCompleteRef.current = onPaintComplete;
-  onPerformanceSampleRef.current = onPerformanceSample;
 
-  if (!cacheRef.current) {
-    cacheRef.current =
-      systemCache ?? getSharedOrchestralSystemRenderCache();
-  }
-  if (!generationRef.current) generationRef.current = new RenderGenerationClock();
-  const cache = systemCache ?? cacheRef.current;
+  // Stable singletons — never recreated across renders.
+  const [fallbackCache] = useState(
+    () => systemCache ?? getSharedOrchestralSystemRenderCache()
+  );
+  const [generationClock] = useState(() => new RenderGenerationClock());
+  const cache = systemCache ?? fallbackCache;
+
+  // Keep latest callbacks / zoom for effects without render-time ref writes.
+  useEffect(() => {
+    onDiagnosticRef.current = onDiagnostic;
+    onPaintCompleteRef.current = onPaintComplete;
+    onPerformanceSampleRef.current = onPerformanceSample;
+  }, [onDiagnostic, onPaintComplete, onPerformanceSample]);
+
+  // Keep epoch zoom current without re-engraving (CSS zoom-only reuse).
+  useEffect(() => {
+    zoomRef.current = zoom;
+    if (epochRef.current && epochRef.current.zoom !== zoom) {
+      epochRef.current = { ...epochRef.current, zoom };
+    }
+  }, [zoom]);
 
   const plansById = useMemo(() => {
     const map = new Map<string, EngravedSystemPlan>();
@@ -171,13 +182,6 @@ export function VirtualizedContinuousScoreSurface({
   );
 
   const includeTitle = Boolean(title || composer);
-
-  // Keep epoch zoom current without re-engraving (CSS zoom-only reuse).
-  useEffect(() => {
-    if (epochRef.current && epochRef.current.zoom !== zoom) {
-      epochRef.current = { ...epochRef.current, zoom };
-    }
-  }, [zoom]);
 
   // Passive scroll → rAF → recompute virtual window (logical coords via zoom).
   useEffect(() => {
@@ -246,12 +250,13 @@ export function VirtualizedContinuousScoreSurface({
   );
 
   // Engrave mounted slots via artifact cache + generation-stale discard.
-  // Zoom is intentionally omitted: CSS zoom must reuse cached SVG artifacts.
+  // Zoom is intentionally read via zoomRef: CSS zoom must reuse cached SVG artifacts.
   useLayoutEffect(() => {
-    const clock = generationRef.current!;
+    const clock = generationClock;
     const pass = clock.beginPass();
     const paintStarted =
       typeof performance !== "undefined" ? performance.now() : Date.now();
+    const zoom = zoomRef.current;
 
     const plan = planSystemCacheInvalidation(
       epochRef.current,
@@ -349,6 +354,7 @@ export function VirtualizedContinuousScoreSurface({
     cache,
     documentMeasures,
     fingerprintsById,
+    generationClock,
     layout.systems.length,
     layout.width,
     model,

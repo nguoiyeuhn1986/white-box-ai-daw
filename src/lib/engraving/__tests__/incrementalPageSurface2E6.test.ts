@@ -197,7 +197,7 @@ describe("Phase 2E.6 — wiring", () => {
     );
     expect(surface).toContain("resolvePageMountWindow");
     expect(surface).toContain("warmPageSystemsIntoCache");
-    expect(surface).toContain("prefetchClockRef");
+    expect(surface).toContain("prefetchClock");
     expect(surface).toContain('data-incremental-page="true"');
     expect(surface).toContain("data-prefetch-pages");
   });

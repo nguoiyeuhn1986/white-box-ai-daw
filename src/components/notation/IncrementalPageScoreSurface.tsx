@@ -5,6 +5,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from "react";
 import type { Note } from "@/types/music";
 import type { MeasureDefinition } from "@/types/scoreTimeline";
@@ -91,23 +92,27 @@ export function IncrementalPageScoreSurface({
   onPerformanceSample,
 }: IncrementalPageScoreSurfaceProps) {
   const cache = systemCache ?? getSharedOrchestralSystemRenderCache();
-  const paintClockRef = useRef<RenderGenerationClock | null>(null);
-  const prefetchClockRef = useRef<RenderGenerationClock | null>(null);
   const epochRef = useRef<ScoreRenderEpoch | null>(null);
   const slotRefs = useRef(new Map<string, HTMLDivElement>());
   const onDiagnosticRef = useRef(onDiagnostic);
   const onPaintCompleteRef = useRef(onPaintComplete);
   const onPerformanceSampleRef = useRef(onPerformanceSample);
   const onPageHeightChangeRef = useRef(onPageHeightChange);
-  onDiagnosticRef.current = onDiagnostic;
-  onPaintCompleteRef.current = onPaintComplete;
-  onPerformanceSampleRef.current = onPerformanceSample;
-  onPageHeightChangeRef.current = onPageHeightChange;
 
-  if (!paintClockRef.current) paintClockRef.current = new RenderGenerationClock();
-  if (!prefetchClockRef.current) {
-    prefetchClockRef.current = new RenderGenerationClock();
-  }
+  const [paintClock] = useState(() => new RenderGenerationClock());
+  const [prefetchClock] = useState(() => new RenderGenerationClock());
+
+  useEffect(() => {
+    onDiagnosticRef.current = onDiagnostic;
+    onPaintCompleteRef.current = onPaintComplete;
+    onPerformanceSampleRef.current = onPerformanceSample;
+    onPageHeightChangeRef.current = onPageHeightChange;
+  }, [
+    onDiagnostic,
+    onPaintComplete,
+    onPerformanceSample,
+    onPageHeightChange,
+  ]);
 
   const pageCount = Math.max(1, pagePlans.length);
   const mountWindow = useMemo(
@@ -184,7 +189,7 @@ export function IncrementalPageScoreSurface({
   useLayoutEffect(() => {
     if (!mountedPage) return;
 
-    const clock = paintClockRef.current!;
+    const clock = paintClock;
     const pass = clock.beginPass();
     const paintStarted =
       typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -304,6 +309,7 @@ export function IncrementalPageScoreSurface({
     notesByStaff,
     pageLayout,
     pageMargins,
+    paintClock,
     performanceTracker,
     renderRevision,
     timeSignature,
@@ -311,7 +317,7 @@ export function IncrementalPageScoreSurface({
 
   // Prefetch previous/next page systems into shared cache; cancel on navigate.
   useEffect(() => {
-    const clock = prefetchClockRef.current!;
+    const clock = prefetchClock;
     const generation = clock.beginPass();
     const pagesToWarm = mountWindow.prefetchPageIndices
       .map((index) => pagePlans[index])
@@ -376,6 +382,7 @@ export function IncrementalPageScoreSurface({
     notesByStaff,
     pageMargins,
     pagePlans,
+    prefetchClock,
     renderRevision,
     timeSignature,
     title,
