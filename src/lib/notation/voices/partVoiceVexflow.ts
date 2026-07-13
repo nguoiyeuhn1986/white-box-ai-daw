@@ -30,6 +30,7 @@ import type {
   PreparedTieRelation,
   PreparedTupletRelation,
   PreparedBeamOverride,
+  PreparedArticulation,
   VoiceRenderDiagnostic,
   VoiceRenderStemDirection,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
@@ -47,6 +48,12 @@ import {
 } from "@/lib/notation/tupletRender";
 import { tupletOccupiedBeats } from "@/lib/notation/tupletRatios";
 import { createMeterBasedBeams } from "@/lib/notation/voices/meterBasedBeams";
+import {
+  articulationsForTickableNoteIds,
+  buildArticulationRenderSpecs,
+  applyArticulationSpecsToStaveNote,
+  stemDirectionFromStaveNote,
+} from "@/lib/notation/expressive/articulationRender";
 
 export function tickableToStaveNoteSpec(
   tickable: PartVoiceTickable
@@ -77,7 +84,8 @@ export function applyStemDirection(
 export function preparedTickableToStaveNote(
   tickable: PartVoiceTickable,
   clef: NotationStaffClef,
-  stemDirection: VoiceRenderStemDirection
+  stemDirection: VoiceRenderStemDirection,
+  articulations?: readonly PreparedArticulation[]
 ): StaveNote {
   if (tickable.kind === "rest") {
     return new StaveNote({
@@ -94,6 +102,15 @@ export function preparedTickableToStaveNote(
     clef,
   });
   applyStemDirection(staveNote, stemDirection);
+  if (articulations && articulations.length > 0) {
+    const matched = articulationsForTickableNoteIds(
+      articulations,
+      tickable.noteIds
+    );
+    const stem = stemDirectionFromStaveNote(staveNote, stemDirection);
+    const { specs } = buildArticulationRenderSpecs(matched, stem);
+    applyArticulationSpecsToStaveNote(staveNote, specs);
+  }
   return staveNote;
 }
 
@@ -161,6 +178,8 @@ export type FormatPreparedMeasureVoicesInput = {
   beamOverrides?: readonly PreparedBeamOverride[];
   /** Explicit tuplets for this measure only — never inferred. */
   tuplets?: readonly PreparedTupletRelation[];
+  /** Explicit articulations for this measure / session — never inferred. */
+  articulations?: readonly PreparedArticulation[];
   /**
    * Optional accumulator — when provided, noteId→StaveNote mappings are
    * merged so callers can draw cross-measure ties after all measures paint.
@@ -172,6 +191,7 @@ export type FormatPreparedMeasureVoicesResult = {
   formatError: VoiceRenderDiagnostic | null;
   beamDiagnostics: VoiceRenderDiagnostic[];
   tupletDiagnostics: VoiceRenderDiagnostic[];
+  articulationDiagnostics: VoiceRenderDiagnostic[];
   noteIdToStaveNote: Map<string, StaveNote>;
 };
 
@@ -185,12 +205,15 @@ export function formatAndDrawPreparedMeasureVoices(
 ): FormatPreparedMeasureVoicesResult {
   const beamDiagnostics: VoiceRenderDiagnostic[] = [];
   const tupletDiagnostics: VoiceRenderDiagnostic[] = [];
+  const articulationDiagnostics: VoiceRenderDiagnostic[] = [];
   const noteIdToStaveNote = input.noteIdToStaveNote ?? new Map<string, StaveNote>();
+  const articulations = input.articulations ?? [];
   if (input.voices.length === 0) {
     return {
       formatError: null,
       beamDiagnostics,
       tupletDiagnostics,
+      articulationDiagnostics,
       noteIdToStaveNote,
     };
   }
@@ -213,7 +236,8 @@ export function formatAndDrawPreparedMeasureVoices(
         const staveNote = preparedTickableToStaveNote(
           tickable,
           clef,
-          prepared.stemDirection
+          prepared.stemDirection,
+          articulations
         );
         if (tickable.kind === "note" || tickable.kind === "rest") {
           for (const noteId of tickable.noteIds) {
@@ -299,6 +323,7 @@ export function formatAndDrawPreparedMeasureVoices(
         formatError: null,
         beamDiagnostics,
         tupletDiagnostics,
+        articulationDiagnostics,
         noteIdToStaveNote,
       };
     }
@@ -472,6 +497,7 @@ export function formatAndDrawPreparedMeasureVoices(
       formatError: null,
       beamDiagnostics,
       tupletDiagnostics,
+      articulationDiagnostics,
       noteIdToStaveNote,
     };
   } catch (error) {
@@ -487,6 +513,7 @@ export function formatAndDrawPreparedMeasureVoices(
       },
       beamDiagnostics,
       tupletDiagnostics,
+      articulationDiagnostics,
       noteIdToStaveNote,
     };
   }

@@ -34,6 +34,11 @@ import {
   listBeamOverrideCommands,
   resolveBeamOverrideCommands,
 } from "@/lib/notation/beamOverrideCommandPolicy";
+import {
+  listArticulationAddCommands,
+  listArticulationPlacementCommands,
+  resolveArticulationCommands,
+} from "@/lib/notation/expressive/articulationCommandPolicy";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useMusicStore } from "@/store/useMusicStore";
 
@@ -78,6 +83,11 @@ export function ScoreVoiceContextMenuHost({
   );
   const applyBeamOverrideCommand = useMusicStore(
     (s) => s.applyBeamOverrideCommand
+  );
+  const addArticulation = useMusicStore((s) => s.addArticulation);
+  const removeArticulation = useMusicStore((s) => s.removeArticulation);
+  const setArticulationPlacement = useMusicStore(
+    (s) => s.setArticulationPlacement
   );
   const { layoutMode } = useScoreEditorView();
 
@@ -165,6 +175,18 @@ export function ScoreVoiceContextMenuHost({
     [layoutMode, activeInstrument, selectedNoteIds, orchestralDocument]
   );
 
+  const articulations = useMemo(
+    () =>
+      resolveArticulationCommands({
+        layoutMode,
+        activeInstrument,
+        selectedNoteIds,
+        scoreEditorFocused: true,
+        orchestralDocument,
+      }),
+    [layoutMode, activeInstrument, selectedNoteIds, orchestralDocument]
+  );
+
   useEffect(() => {
     if (!menu) return;
     const close = () => setMenu(null);
@@ -201,6 +223,8 @@ export function ScoreVoiceContextMenuHost({
           data-score-slur-menu="true"
           data-score-tuplet-menu="true"
           data-score-beam-override-menu="true"
+          data-score-articulation-menu="true"
+          data-score-articulation-selector="true"
           className="fixed z-[60] min-w-[200px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-xl"
           style={{ left: menu.x, top: menu.y }}
           onMouseDown={(event) => event.stopPropagation()}
@@ -490,6 +514,72 @@ export function ScoreVoiceContextMenuHost({
                         {command.shortcut}
                       </span>
                     ) : null}
+                  </button>
+                );
+              })}
+              <div className="my-1 border-t border-[#2a2a2a]" />
+            </>
+          ) : null}
+          {articulations.anyEnabled ? (
+            <>
+              <div className="px-3 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#666]">
+                Articulation
+              </div>
+              {listArticulationAddCommands().map((command) => {
+                const state = articulations.add[command.kind];
+                return (
+                  <button
+                    key={`add-${command.kind}`}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`articulation-add-${command.kind}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      addArticulation(command.kind);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>Add {command.label}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!articulations.remove.enabled}
+                title={
+                  articulations.remove.enabled
+                    ? articulations.remove.tooltip
+                    : articulations.remove.disabledReason
+                }
+                data-command-name="articulation-remove"
+                className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => {
+                  removeArticulation();
+                  setMenu(null);
+                }}
+              >
+                <span>Remove Articulation</span>
+              </button>
+              {listArticulationPlacementCommands().map((command) => {
+                const state = articulations.placement[command.placement];
+                return (
+                  <button
+                    key={command.placement}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`articulation-placement-${command.placement}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      setArticulationPlacement(command.placement);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
                   </button>
                 );
               })}

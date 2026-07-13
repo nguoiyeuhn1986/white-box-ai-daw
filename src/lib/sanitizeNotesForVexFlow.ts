@@ -42,8 +42,20 @@ export function filterNotesByVisibleInstrument(
 }
 
 export type SanitizedTickable =
-  | { kind: "note"; pitch: string; duration: NotationDuration; dotted?: boolean }
-  | { kind: "rest"; duration: NotationDuration; dotted?: boolean };
+  | {
+      kind: "note";
+      pitch: string;
+      pitches?: string[];
+      duration: NotationDuration;
+      dotted?: boolean;
+      noteIds?: string[];
+    }
+  | {
+      kind: "rest";
+      duration: NotationDuration;
+      dotted?: boolean;
+      noteIds?: string[];
+    };
 
 export type SanitizedMeasure = {
   measureIndex: number;
@@ -143,14 +155,30 @@ export function sanitizeMeasure(
     }
   };
 
-  for (const note of inMeasure) {
+  // Group same-onset notes into chords so articulations render once.
+  const TIME_EPS = 0.001;
+  let i = 0;
+  while (i < inMeasure.length) {
+    const head = inMeasure[i]!;
+    const chord: Note[] = [head];
+    let j = i + 1;
+    while (
+      j < inMeasure.length &&
+      Math.abs(inMeasure[j]!.time - head.time) < TIME_EPS
+    ) {
+      chord.push(inMeasure[j]!);
+      j += 1;
+    }
+    i = j;
+
+    const primary = chord[0]!;
     const { beats: durBeats, duration: durNotation } = quantizeDurationBeats(
-      noteRawBeats(note, measureBeats),
+      noteRawBeats(primary, measureBeats),
       measureBeats
     );
-    const dotted = note.dotted ?? false;
+    const dotted = primary.dotted ?? false;
 
-    let relStart = quantizeBeat(note.time - start, MIN_QUANTIZE_GRID);
+    let relStart = quantizeBeat(primary.time - start, MIN_QUANTIZE_GRID);
     if (relStart < relCursor - 0.001) relStart = relCursor;
     if (relStart >= measureBeats - 0.001) break;
 
@@ -161,11 +189,15 @@ export function sanitizeMeasure(
 
     if (relCursor + durBeats > measureBeats + 0.001) break;
 
+    const sorted = [...chord].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    const pitches = sorted.map((note) => note.pitch);
     tickables.push({
       kind: "note",
-      pitch: note.pitch,
+      pitch: pitches[0]!,
+      pitches: pitches.length > 1 ? pitches : undefined,
       duration: durNotation,
       dotted,
+      noteIds: sorted.map((note) => note.id),
     });
     relCursor += durBeats;
   }

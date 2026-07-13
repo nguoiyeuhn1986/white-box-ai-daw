@@ -453,6 +453,28 @@ export function CompositionInspector() {
         return;
       }
 
+      if (target.type === "articulation") {
+        if (target.property === "add" && target.kind) {
+          useMusicStore.getState().addArticulation(target.kind);
+          return;
+        }
+        if (target.property === "remove") {
+          useMusicStore.getState().removeArticulation(target.kind);
+          return;
+        }
+        if (target.property === "placement") {
+          const placement = nextValue.trim().toLowerCase();
+          if (
+            placement === "auto" ||
+            placement === "above" ||
+            placement === "below"
+          ) {
+            useMusicStore.getState().setArticulationPlacement(placement);
+          }
+        }
+        return;
+      }
+
       if (target.type === "chord" && activeMeasure !== null) {
         setMeasureChord(activeMeasure, nextValue);
         return;

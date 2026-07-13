@@ -20,6 +20,11 @@ import { emptyTupletGroupState } from "@/types/notationTuplet";
 import type { BeamOverrideState } from "@/types/beamOverride";
 import { emptyBeamOverrideState } from "@/types/beamOverride";
 import {
+  emptyExpressiveMarkState,
+  type ExpressiveMarkState,
+} from "@/types/expressiveMarks";
+import { prepareArticulationsFromState } from "@/lib/notation/expressive/articulationRender";
+import {
   beatsToNotationDuration,
   durationToBeats,
 } from "@/lib/notationUtils";
@@ -53,6 +58,7 @@ import type {
   PreparedSlurRelation,
   PreparedTupletRelation,
   PreparedBeamOverride,
+  PreparedArticulation,
   VoiceRenderDiagnostic,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
 
@@ -77,6 +83,8 @@ export type PreparePartMeasureVoicesInput = {
   tuplets?: TupletGroupState | null;
   /** Explicit same-staff beam overrides only — never inferred. */
   beamOverrides?: BeamOverrideState | null;
+  /** Explicit articulations only — never inferred. */
+  expressiveMarks?: ExpressiveMarkState | null;
   document?: Pick<
     OrchestralScoreDocument,
     "instruments" | "staves" | "staffTrackMappings"
@@ -755,6 +763,22 @@ export function preparePartMeasureVoices(
     });
   }
 
+  const mountedNoteIds = new Set(noteMeasure.keys());
+  const articulationState =
+    input.expressiveMarks ?? emptyExpressiveMarkState();
+  const { prepared: preparedArticulations, diagnostics: articulationDiagnostics } =
+    prepareArticulationsFromState(articulationState, mountedNoteIds);
+  for (const diagnostic of articulationDiagnostics) {
+    diagnostics.push({
+      code:
+        diagnostic.code === "ARTICULATION_STACK_CONFLICT"
+          ? "ARTICULATION_STACK_CONFLICT"
+          : "ARTICULATION_RENDER_TARGET_UNAVAILABLE",
+      message: diagnostic.message,
+      noteId: diagnostic.noteId,
+    });
+  }
+
   return {
     voices: prepared,
     measureCount,
@@ -765,6 +789,7 @@ export function preparePartMeasureVoices(
     slurs: preparedSlurs,
     tuplets: preparedTuplets,
     beamOverrides: preparedBeamOverrides,
+    articulations: preparedArticulations as PreparedArticulation[],
   };
 }
 

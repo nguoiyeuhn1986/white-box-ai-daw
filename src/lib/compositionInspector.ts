@@ -56,6 +56,41 @@ import type {
 import type { BeamOverrideState } from "@/types/beamOverride";
 import { describeSelectedRelation } from "@/lib/notation/relations/notationRelationSelectionCommands";
 import { formatTupletRatio } from "@/lib/notation/tupletRatios";
+import {
+  articulationTargetNoteIds,
+  emptyExpressiveMarkState,
+  SUPPORTED_ARTICULATION_KINDS,
+  type ArticulationKind,
+  type ExpressiveMarkState,
+  type MarkPlacement,
+} from "@/types/expressiveMarks";
+
+function findArticulationsForSelection(
+  marks: ExpressiveMarkState | null | undefined,
+  selectedNoteIds: readonly string[]
+): { kinds: ArticulationKind[]; placement: MarkPlacement | null } {
+  if (!marks || selectedNoteIds.length === 0) {
+    return { kinds: [], placement: null };
+  }
+  const selected = new Set(selectedNoteIds.map(String));
+  const kinds: ArticulationKind[] = [];
+  let placement: MarkPlacement | null = null;
+  for (const mark of Object.values(marks.articulations)) {
+    if (
+      !articulationTargetNoteIds(mark.target).some((id) => selected.has(id))
+    ) {
+      continue;
+    }
+    if (!kinds.includes(mark.kind)) kinds.push(mark.kind);
+    placement = mark.placement;
+  }
+  kinds.sort(
+    (a, b) =>
+      SUPPORTED_ARTICULATION_KINDS.indexOf(a) -
+      SUPPORTED_ARTICULATION_KINDS.indexOf(b)
+  );
+  return { kinds, placement };
+}
 
 function findTieForSelection(
   ties: TieRelationState | null | undefined,
@@ -238,11 +273,20 @@ function findNoteById(
   return null;
 }
 
-function noteArticulationLabel(note: Note): string {
+function noteArticulationLabel(
+  note: Note,
+  marks?: ExpressiveMarkState | null
+): string {
+  const fromMarks = findArticulationsForSelection(marks, [note.id]);
+  if (fromMarks.kinds.length > 0) {
+    return fromMarks.kinds
+      .map((kind) => kind.charAt(0).toUpperCase() + kind.slice(1))
+      .join(" · ");
+  }
   const parts: string[] = [];
   if (note.dotted) parts.push("Dotted");
   if (note.dynamic) parts.push(note.dynamic);
-  if (parts.length === 0) return "Legato";
+  if (parts.length === 0) return "—";
   return parts.join(" · ");
 }
 
@@ -562,7 +606,58 @@ function buildNoteFields(input: CompositionInspectorInput): InspectorFieldDef[] 
         editKind: "number",
         editTarget: { type: "note", property: "velocity" },
       }),
-      field("articulation", "Articulation", noteArticulationLabel(note)),
+      field(
+        "articulation",
+        "Articulation",
+        noteArticulationLabel(note, input.expressiveMarks)
+      )
+    );
+
+    if (input.layoutMode === "part") {
+      const art = findArticulationsForSelection(
+        input.expressiveMarks ?? emptyExpressiveMarkState(),
+        ids
+      );
+      for (const kind of SUPPORTED_ARTICULATION_KINDS) {
+        const present = art.kinds.includes(kind);
+        fields.push(
+          field(
+            `articulation-${kind}`,
+            kind.charAt(0).toUpperCase() + kind.slice(1),
+            present ? "On" : "Off",
+            {
+              editable: true,
+              editKind: "toggle",
+              editTarget: {
+                type: "articulation",
+                property: present ? "remove" : "add",
+                kind,
+              },
+            }
+          )
+        );
+      }
+      if (art.kinds.length > 0) {
+        fields.push(
+          field(
+            "articulation-placement",
+            "Articulation Placement",
+            art.placement === "above"
+              ? "Above"
+              : art.placement === "below"
+                ? "Below"
+                : "Auto",
+            {
+              editable: true,
+              editKind: "text",
+              editTarget: { type: "articulation", property: "placement" },
+            }
+          )
+        );
+      }
+    }
+
+    fields.push(
       field("dynamics", "Dynamics", note.dynamic ?? "mf", {
         editable: true,
         editKind: "text",

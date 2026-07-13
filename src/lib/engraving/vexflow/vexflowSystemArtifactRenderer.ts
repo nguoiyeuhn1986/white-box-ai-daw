@@ -32,6 +32,8 @@ export type RenderOrchestralSystemArtifactInput = {
   timeSignature?: string;
   /** When set, overrides engraved.isFirstSystemInScore for page-column modifiers. */
   isFirstSystemOnPage?: boolean;
+  /** Canonical articulations for Full Score display. */
+  expressiveMarks?: import("@/types/expressiveMarks").ExpressiveMarkState | null;
 };
 
 function emptyArtifact(
@@ -131,6 +133,7 @@ export function renderOrchestralSystemArtifact(
       ctx,
       yStart: 0,
       geometry,
+      expressiveMarks: input.expressiveMarks,
     });
 
     const renderedHeight = Math.max(height, Math.ceil(result.height));

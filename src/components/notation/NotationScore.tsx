@@ -308,6 +308,10 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     () => orchestralDocument?.beamOverrides ?? null,
     [orchestralDocument]
   );
+  const expressiveMarks = useMemo(
+    () => orchestralDocument?.expressiveMarks ?? null,
+    [orchestralDocument]
+  );
   const voiceRenderPlan = useMemo(
     () =>
       preparePartMeasureVoices({
@@ -324,6 +328,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         slurs,
         tuplets,
         beamOverrides,
+        expressiveMarks,
         document: orchestralDocument,
       }),
     [
@@ -340,6 +345,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       slurs,
       tuplets,
       beamOverrides,
+      expressiveMarks,
       orchestralDocument,
     ]
   );
@@ -514,6 +520,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
           crossStaffBeams: measureBeams,
           beamOverrides: measureBeamOverrides,
           tuplets: measureTuplets,
+          articulations: voiceRenderPlan.articulations,
           noteIdToStaveNote: sessionNoteMap,
         });
       if (formatError && typeof console !== "undefined") {

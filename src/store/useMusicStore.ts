@@ -95,8 +95,18 @@ import {
   cloneExpressiveMarkState,
   emptyExpressiveMarkState,
   pruneExpressiveMarksForNotes,
+  type ArticulationKind,
   type ExpressiveMarkState,
+  type MarkPlacement,
 } from "@/types/expressiveMarks";
+import {
+  addArticulation,
+  removeArticulation,
+  setArticulationPlacement,
+} from "@/lib/notation/expressive/articulationCommands";
+import {
+  resolveArticulationCommands,
+} from "@/lib/notation/expressive/articulationCommandPolicy";
 import {
   createCrossStaffBeam,
   removeCrossStaffBeamsForNotes,
@@ -598,6 +608,9 @@ export interface MusicStore {
   setSelectedTiePlacement: (placement: RelationPlacement) => void;
   applySlurCommand: (kind: SlurCommandKind) => void;
   setSelectedSlurPlacement: (placement: RelationPlacement) => void;
+  addArticulation: (kind: ArticulationKind) => void;
+  removeArticulation: (kind?: ArticulationKind) => void;
+  setArticulationPlacement: (placement: MarkPlacement) => void;
   applyTupletCommand: (
     kind: TupletCommandKind,
     ratio?: TupletRatio
@@ -3052,6 +3065,119 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       orchestralDocument: {
         ...document,
         slurs: result.slurs,
+      },
+    });
+    get().runValidation();
+  },
+
+  addArticulation: (kind) => {
+    const state = get();
+    const availability = resolveArticulationCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      activeInstrument: state.activeInstrument,
+      selectedNoteIds: state.selectedNoteIds,
+      scoreEditorFocused: true,
+      orchestralDocument: state.orchestralDocument,
+    });
+    if (!availability.add[kind]?.enabled) return;
+
+    const document = state.orchestralDocument;
+    if (!document) return;
+
+    const catalog = resolvePartVoiceCatalog({
+      instrumentId: state.activeInstrument,
+      orchestralDocument: document,
+    });
+    if (!catalog) return;
+
+    const result = addArticulation({
+      noteIds: state.selectedNoteIds,
+      kind,
+      instrumentId: state.activeInstrument,
+      tracks: state.tracks,
+      noteRouting: document.noteRouting,
+      voiceRouting: document.voiceRouting ?? emptyVoiceRoutingState(),
+      voiceDefinitions: catalog.voices,
+      expressiveMarks: document.expressiveMarks ?? emptyExpressiveMarkState(),
+      document,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedNoteIds: [...state.selectedNoteIds],
+      orchestralDocument: {
+        ...document,
+        expressiveMarks: result.expressiveMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  removeArticulation: (kind) => {
+    const state = get();
+    const availability = resolveArticulationCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      activeInstrument: state.activeInstrument,
+      selectedNoteIds: state.selectedNoteIds,
+      scoreEditorFocused: true,
+      orchestralDocument: state.orchestralDocument,
+    });
+    if (kind != null) {
+      if (!availability.removeKind[kind]?.enabled) return;
+    } else if (!availability.remove.enabled) {
+      return;
+    }
+
+    const document = state.orchestralDocument;
+    if (!document) return;
+
+    const result = removeArticulation({
+      noteIds: state.selectedNoteIds,
+      expressiveMarks: document.expressiveMarks ?? emptyExpressiveMarkState(),
+      kind,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedNoteIds: [...state.selectedNoteIds],
+      orchestralDocument: {
+        ...document,
+        expressiveMarks: result.expressiveMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setArticulationPlacement: (placement) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+
+    const availability = resolveArticulationCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      activeInstrument: state.activeInstrument,
+      selectedNoteIds: state.selectedNoteIds,
+      scoreEditorFocused: true,
+      orchestralDocument: state.orchestralDocument,
+    });
+    if (!availability.placement[placement]?.enabled) return;
+
+    const result = setArticulationPlacement({
+      noteIds: state.selectedNoteIds,
+      expressiveMarks: document.expressiveMarks ?? emptyExpressiveMarkState(),
+      placement,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedNoteIds: [...state.selectedNoteIds],
+      orchestralDocument: {
+        ...document,
+        expressiveMarks: result.expressiveMarks,
       },
     });
     get().runValidation();

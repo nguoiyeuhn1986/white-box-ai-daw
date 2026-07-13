@@ -65,6 +65,8 @@ export type VirtualizedContinuousScoreSurfaceProps = {
   renderRevision: string;
   /** Shared with Page View when provided; otherwise a local cache is used. */
   systemCache?: SystemRenderCache;
+  /** Canonical articulations — Full Score displays read-only. */
+  expressiveMarks?: import("@/types/expressiveMarks").ExpressiveMarkState | null;
   overscan?: number;
   onDiagnostic?: (diagnostic: OrchestralRenderDiagnostic) => void;
   onPaintComplete?: () => void;
@@ -93,6 +95,7 @@ export function VirtualizedContinuousScoreSurface({
   viewportRef,
   renderRevision,
   systemCache,
+  expressiveMarks,
   overscan = DEFAULT_SYSTEM_OVERSCAN,
   onDiagnostic,
   onPaintComplete,
@@ -290,6 +293,7 @@ export function VirtualizedContinuousScoreSurface({
           layoutWidth: layout.width,
           pageMargins,
           timeSignature,
+          expressiveMarks,
         });
         const commit = commitIfCurrentGeneration(clock, pass, produced);
         if (!commit.ok) {
@@ -353,6 +357,7 @@ export function VirtualizedContinuousScoreSurface({
   }, [
     cache,
     documentMeasures,
+    expressiveMarks,
     fingerprintsById,
     generationClock,
     layout.systems.length,

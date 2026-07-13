@@ -18,7 +18,9 @@ export type VoiceRenderDiagnosticCode =
   | "TIE_RENDER_ENDPOINT_UNAVAILABLE"
   | "SLUR_RENDER_FRAGMENT_UNAVAILABLE"
   | "TUPLET_RENDER_DURATION_INVALID"
-  | "BEAM_RENDER_UNSUPPORTED";
+  | "BEAM_RENDER_UNSUPPORTED"
+  | "ARTICULATION_RENDER_TARGET_UNAVAILABLE"
+  | "ARTICULATION_STACK_CONFLICT";
 
 export type VoiceRenderDiagnostic = {
   code: VoiceRenderDiagnosticCode;
@@ -133,6 +135,21 @@ export type PreparedBeamOverride = {
   mode: "beam" | "break";
 };
 
+/** Explicit articulation prepared for Current Part / Full Score painting. */
+export type PreparedArticulation = {
+  id: string;
+  kind:
+    | "staccato"
+    | "staccatissimo"
+    | "tenuto"
+    | "accent"
+    | "marcato"
+    | "fermata";
+  placement: "auto" | "above" | "below";
+  scope: "note" | "chord";
+  targetNoteIds: string[];
+};
+
 export type PreparePartMeasureVoicesResult = {
   voices: PreparedPartVoiceMeasure[];
   measureCount: number;
@@ -149,4 +166,6 @@ export type PreparePartMeasureVoicesResult = {
   tuplets: PreparedTupletRelation[];
   /** Explicit same-staff beam overrides (join / break). */
   beamOverrides: PreparedBeamOverride[];
+  /** Explicit articulations intersecting this plan (never inferred). */
+  articulations: PreparedArticulation[];
 };

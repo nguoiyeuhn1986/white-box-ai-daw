@@ -17,6 +17,13 @@ import {
   createOrchestralDiagnostic,
   type OrchestralRenderDiagnostic,
 } from "@/lib/engraving/vexflow/vexflowDiagnostics";
+import type { ExpressiveMarkState } from "@/types/expressiveMarks";
+import {
+  prepareArticulationsFromState,
+  articulationsForTickableNoteIds,
+  buildArticulationRenderSpecs,
+  applyArticulationSpecsToStaveNote,
+} from "@/lib/notation/expressive/articulationRender";
 
 function restKeyForClef(clef: ClefType): string {
   if (clef === "bass") return "d/3";
@@ -75,7 +82,8 @@ function tickableAbsoluteBeats(
 function tickableToStaveNote(
   tickable: SanitizedTickable,
   clef: ClefType,
-  measureBeats: number
+  measureBeats: number,
+  articulations?: ReturnType<typeof prepareArticulationsFromState>["prepared"]
 ): StaveNote {
   const vfClef = vexflowClef(clef);
   const clampClef = vfClef === "bass" ? "bass" : "treble";
@@ -92,12 +100,29 @@ function tickableToStaveNote(
       duration: vexDuration,
     });
   }
-  const pitch = clampPitchForClef(tickable.pitch, clampClef);
-  return new StaveNote({
-    keys: [noteToVexKey(pitch)],
+  const sourcePitches =
+    tickable.pitches && tickable.pitches.length > 0
+      ? tickable.pitches
+      : [tickable.pitch];
+  const keys = sourcePitches.map((pitch) =>
+    noteToVexKey(clampPitchForClef(pitch, clampClef))
+  );
+  const staveNote = new StaveNote({
+    keys,
     duration: vexDuration,
     clef: vfClef,
   });
+
+  if (articulations && tickable.noteIds && tickable.noteIds.length > 0) {
+    const matched = articulationsForTickableNoteIds(
+      articulations,
+      tickable.noteIds
+    );
+    const { specs } = buildArticulationRenderSpecs(matched, "auto");
+    applyArticulationSpecsToStaveNote(staveNote, specs);
+  }
+
+  return staveNote;
 }
 
 export function drawMeasureNotesOnStave(input: {
@@ -108,6 +133,8 @@ export function drawMeasureNotesOnStave(input: {
   stave: Stave;
   ctx: ReturnType<import("vexflow").Renderer["getContext"]>;
   formatWidth: number;
+  /** Canonical articulations — rendered read-only in Full Score. */
+  expressiveMarks?: ExpressiveMarkState | null;
 }): OrchestralRenderDiagnostic | null {
   const { measureBeats } = parseTimeSignature(input.timeSignature);
   const sanitized = sanitizeMeasure(input.notes, input.measureIndex, measureBeats);
@@ -124,9 +151,20 @@ export function drawMeasureNotesOnStave(input: {
     return null;
   }
 
+  const mountedIds = new Set<string>();
+  for (const tickable of sanitized.tickables) {
+    for (const noteId of tickable.noteIds ?? []) {
+      mountedIds.add(noteId);
+    }
+  }
+  const { prepared: articulations } = prepareArticulationsFromState(
+    input.expressiveMarks ?? null,
+    mountedIds.size > 0 ? mountedIds : undefined
+  );
+
   try {
     const staveNotes = sanitized.tickables.map((tickable) =>
-      tickableToStaveNote(tickable, input.clef, measureBeats)
+      tickableToStaveNote(tickable, input.clef, measureBeats, articulations)
     );
     const voice = new Voice(input.timeSignature);
     voice.setStrict(sanitized.valid);

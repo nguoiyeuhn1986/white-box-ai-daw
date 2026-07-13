@@ -62,6 +62,8 @@ export type IncrementalPageScoreSurfaceProps = {
   renderRevision: string;
   /** Shared with Continuous View when provided. */
   systemCache?: SystemRenderCache;
+  /** Canonical articulations — Full Score displays read-only. */
+  expressiveMarks?: import("@/types/expressiveMarks").ExpressiveMarkState | null;
   onPageHeightChange?: (pageHeight: number) => void;
   onDiagnostic?: (diagnostic: OrchestralRenderDiagnostic) => void;
   onPaintComplete?: () => void;
@@ -85,6 +87,7 @@ export function IncrementalPageScoreSurface({
   composer,
   renderRevision,
   systemCache,
+  expressiveMarks,
   onPageHeightChange,
   onDiagnostic,
   onPaintComplete,
@@ -227,6 +230,7 @@ export function IncrementalPageScoreSurface({
           pageMargins,
           timeSignature,
           isFirstSystemOnPage: placement.isFirstSystemOnPage,
+          expressiveMarks,
         });
         const commit = commitIfCurrentGeneration(clock, pass, produced);
         if (!commit.ok) {
@@ -301,6 +305,7 @@ export function IncrementalPageScoreSurface({
     allSystemPlans.length,
     cache,
     documentMeasures,
+    expressiveMarks,
     fingerprintById,
     fingerprints,
     model,
@@ -346,6 +351,7 @@ export function IncrementalPageScoreSurface({
           title,
           composer,
           timeSignature,
+          expressiveMarks,
         });
       }
     };
@@ -377,6 +383,7 @@ export function IncrementalPageScoreSurface({
     cache,
     composer,
     documentMeasures,
+    expressiveMarks,
     model,
     mountWindow.prefetchPageIndices,
     notesByStaff,

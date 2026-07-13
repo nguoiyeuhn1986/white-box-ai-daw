@@ -122,10 +122,14 @@ export type ExpressiveMarkState = {
 };
 
 export type ExpressiveMarkDiagnosticCode =
+  | "ARTICULATION_SELECTION_EMPTY"
   | "ARTICULATION_TARGET_MISSING"
   | "ARTICULATION_INSTRUMENT_MISMATCH"
   | "ARTICULATION_VOICE_MISMATCH"
   | "ARTICULATION_DUPLICATE"
+  | "ARTICULATION_UNSUPPORTED_KIND"
+  | "ARTICULATION_STACK_CONFLICT"
+  | "ARTICULATION_RENDER_TARGET_UNAVAILABLE"
   | "DYNAMIC_ANCHOR_INVALID"
   | "DYNAMIC_DUPLICATE_POSITION"
   | "HAIRPIN_RANGE_INVALID"
@@ -133,6 +137,24 @@ export type ExpressiveMarkDiagnosticCode =
   | "EXPRESSION_TEXT_EMPTY"
   | "EXPRESSION_TEXT_ANCHOR_INVALID"
   | "EXPRESSIVE_MARK_ID_DUPLICATE";
+
+/** Deterministic stack order — closest-to-notehead first. */
+export const ARTICULATION_STACK_ORDER: readonly ArticulationKind[] = [
+  "staccato",
+  "staccatissimo",
+  "tenuto",
+  "accent",
+  "marcato",
+  "fermata",
+] as const;
+
+export const SUPPORTED_ARTICULATION_KINDS: readonly ArticulationKind[] =
+  ARTICULATION_STACK_ORDER;
+
+export function articulationStackIndex(kind: ArticulationKind): number {
+  const index = ARTICULATION_STACK_ORDER.indexOf(kind);
+  return index >= 0 ? index : ARTICULATION_STACK_ORDER.length;
+}
 
 export type ExpressiveMarkDiagnostic = {
   code: ExpressiveMarkDiagnosticCode;

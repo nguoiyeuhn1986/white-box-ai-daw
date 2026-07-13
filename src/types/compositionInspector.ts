@@ -29,6 +29,7 @@ export type InspectorFieldEditTarget =
   | { type: "slur"; property: "placement" | "remove" }
   | { type: "tuplet"; property: "bracket" | "numberDisplay" | "remove" }
   | { type: "beam"; property: "remove" | "restoreAuto" }
+  | { type: "articulation"; property: "add" | "remove" | "placement"; kind?: import("@/types/expressiveMarks").ArticulationKind }
   | { type: "chord"; property: "symbol" }
   | { type: "leitmotif" };
 
@@ -111,6 +112,8 @@ export interface CompositionInspectorInput {
   tuplets?: import("@/types/notationTuplet").TupletGroupState | null;
   /** Optional Phase 2F.4E — beam overrides for relation inspector. */
   beamOverrides?: import("@/types/beamOverride").BeamOverrideState | null;
+  /** Optional Phase 2F.5B — articulations for inspector editing. */
+  expressiveMarks?: import("@/types/expressiveMarks").ExpressiveMarkState | null;
   /** Phase 2F.4F — selected notation relation (Current Part). */
   selectedNotationRelation?: import("@/types/notationRelationHit").SelectedNotationRelation | null;
   /** Phase 2F.4F — Full Score remains non-editable for relations. */

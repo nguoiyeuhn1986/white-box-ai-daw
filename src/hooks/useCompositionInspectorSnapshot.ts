@@ -34,6 +34,9 @@ function useInspectorInput(): CompositionInspectorInput {
   const beamOverrides = useMusicStore(
     (s) => s.orchestralDocument?.beamOverrides ?? null
   );
+  const expressiveMarks = useMusicStore(
+    (s) => s.orchestralDocument?.expressiveMarks ?? null
+  );
   const { layoutMode } = useScoreEditorView();
 
   return useMemo(
@@ -60,6 +63,7 @@ function useInspectorInput(): CompositionInspectorInput {
       slurs,
       tuplets,
       beamOverrides,
+      expressiveMarks,
       layoutMode,
     }),
     [
@@ -85,6 +89,7 @@ function useInspectorInput(): CompositionInspectorInput {
       slurs,
       tuplets,
       beamOverrides,
+      expressiveMarks,
       layoutMode,
     ]
   );

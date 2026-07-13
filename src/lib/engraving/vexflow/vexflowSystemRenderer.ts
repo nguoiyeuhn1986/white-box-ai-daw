@@ -122,6 +122,8 @@ export function renderOrchestralSystem(input: {
   ctx: ReturnType<import("vexflow").Renderer["getContext"]>;
   yStart: number;
   geometry: PageViewGeometry;
+  /** Canonical articulations — Full Score is read-only display. */
+  expressiveMarks?: import("@/types/expressiveMarks").ExpressiveMarkState | null;
 }): {
   height: number;
   staffYs: number[];
@@ -363,6 +365,7 @@ export function renderOrchestralSystem(input: {
         stave,
         ctx: input.ctx,
         formatWidth: formatWidthForStave(stave),
+        expressiveMarks: input.expressiveMarks,
       });
       if (diagnostic) {
         return {
