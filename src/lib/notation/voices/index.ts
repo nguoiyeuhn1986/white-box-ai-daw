@@ -106,6 +106,7 @@ export type {
   PreparedCrossStaffBeam,
   PreparedTieRelation,
   PreparedSlurRelation,
+  PreparedTupletRelation,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
 
 export {

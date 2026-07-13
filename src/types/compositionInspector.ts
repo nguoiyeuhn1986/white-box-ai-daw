@@ -23,6 +23,7 @@ export type InspectorFieldEditTarget =
   | { type: "voice"; property: "ordinal" }
   | { type: "tie"; property: "placement" }
   | { type: "slur"; property: "placement" }
+  | { type: "tuplet"; property: "bracket" | "numberDisplay" }
   | { type: "chord"; property: "symbol" }
   | { type: "leitmotif" };
 
@@ -101,6 +102,8 @@ export interface CompositionInspectorInput {
   ties?: import("@/types/notationTie").TieRelationState | null;
   /** Optional Phase 2F.4C — slurs for inspector placement field. */
   slurs?: import("@/types/notationSlur").SlurRelationState | null;
+  /** Optional Phase 2F.4D — tuplets for inspector display fields. */
+  tuplets?: import("@/types/notationTuplet").TupletGroupState | null;
 }
 
 export type InstrumentationStatus = "Complete" | "In progress" | "Pending";

@@ -49,6 +49,11 @@ import type { ProjectNode } from "@/types/projectExplorer";
 import type { ScoreSelection } from "@/types/scoreSelection";
 import type { TieRelation, TieRelationState } from "@/types/notationTie";
 import type { SlurRelation, SlurRelationState } from "@/types/notationSlur";
+import type {
+  TupletGroup,
+  TupletGroupState,
+} from "@/types/notationTuplet";
+import { formatTupletRatio } from "@/lib/notation/tupletRatios";
 
 function findTieForSelection(
   ties: TieRelationState | null | undefined,
@@ -79,6 +84,20 @@ function findSlurForSelection(
       selected.has(String(slur.endNoteId))
     ) {
       return slur;
+    }
+  }
+  return null;
+}
+
+function findTupletForSelection(
+  tuplets: TupletGroupState | null | undefined,
+  selectedNoteIds: readonly string[]
+): TupletGroup | null {
+  if (!tuplets || selectedNoteIds.length === 0) return null;
+  const selected = new Set(selectedNoteIds.map(String));
+  for (const tuplet of Object.values(tuplets.tuplets)) {
+    if (tuplet.noteIds.some((noteId) => selected.has(String(noteId)))) {
+      return tuplet;
     }
   }
   return null;
@@ -358,6 +377,44 @@ function buildNoteFields(input: CompositionInspectorInput): InspectorFieldDef[] 
             editable: true,
             editKind: "text",
             editTarget: { type: "slur", property: "placement" },
+          }
+        )
+      );
+    }
+
+    const tuplet = findTupletForSelection(input.tuplets, ids);
+    if (tuplet) {
+      fields.push(
+        field(
+          "tuplet-ratio",
+          "Tuplet",
+          formatTupletRatio({
+            actualNotes: tuplet.actualNotes,
+            normalNotes: tuplet.normalNotes,
+          })
+        ),
+        field(
+          "tuplet-bracket",
+          "Tuplet Bracket",
+          tuplet.bracket === "auto"
+            ? "Auto"
+            : tuplet.bracket === "show"
+              ? "Show"
+              : "Hide",
+          {
+            editable: true,
+            editKind: "text",
+            editTarget: { type: "tuplet", property: "bracket" },
+          }
+        ),
+        field(
+          "tuplet-number",
+          "Tuplet Number",
+          tuplet.numberDisplay === "number" ? "Number" : "Ratio",
+          {
+            editable: true,
+            editKind: "text",
+            editTarget: { type: "tuplet", property: "numberDisplay" },
           }
         )
       );

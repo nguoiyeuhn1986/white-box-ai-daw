@@ -15,6 +15,8 @@ import type { TieRelationState } from "@/types/notationTie";
 import { emptyTieRelationState } from "@/types/notationTie";
 import type { SlurRelationState } from "@/types/notationSlur";
 import { emptySlurRelationState } from "@/types/notationSlur";
+import type { TupletGroupState } from "@/types/notationTuplet";
+import { emptyTupletGroupState } from "@/types/notationTuplet";
 import {
   beatsToNotationDuration,
   durationToBeats,
@@ -38,6 +40,8 @@ import {
   resolveVoiceStemPolicy,
 } from "@/lib/notation/voices/resolveVoiceStemPolicy";
 import { validateMeasureVoiceDurations } from "@/lib/notation/voices/validateMeasureVoiceDurations";
+import { tupletOccupiedBeats } from "@/lib/notation/tupletRatios";
+import { validateTupletRenderDuration } from "@/lib/notation/tupletRender";
 import type {
   PartVoiceTickable,
   PreparePartMeasureVoicesResult,
@@ -45,6 +49,7 @@ import type {
   PreparedPartVoiceMeasure,
   PreparedTieRelation,
   PreparedSlurRelation,
+  PreparedTupletRelation,
   VoiceRenderDiagnostic,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
 
@@ -65,10 +70,17 @@ export type PreparePartMeasureVoicesInput = {
   ties?: TieRelationState | null;
   /** Explicit slurs only — never inferred during preparation. */
   slurs?: SlurRelationState | null;
+  /** Explicit tuplets only — never inferred during preparation. */
+  tuplets?: TupletGroupState | null;
   document?: Pick<
     OrchestralScoreDocument,
     "instruments" | "staves" | "staffTrackMappings"
   > | null;
+};
+
+type TupletOccupyFactor = {
+  actualNotes: number;
+  normalNotes: number;
 };
 
 type SourceEvent = {
@@ -84,6 +96,9 @@ type SourceEvent = {
   measureIndex: number;
   onsetInMeasure: number;
   missingAssignment: boolean;
+  /** Explicit tuplet group id when this event is a member (never inferred). */
+  tupletGroupId: string | null;
+  tupletRatio: TupletOccupyFactor | null;
 };
 
 function bucketKey(
@@ -229,9 +244,52 @@ function resolveStaffForEngraving(
   };
 }
 
+function writtenBeatsForEvent(event: SourceEvent, measureBeats: number): number {
+  const duration =
+    event.note.writtenDuration ??
+    beatsToNotationDuration(event.note.duration, measureBeats);
+  const dotted = event.note.dotted ?? false;
+  return durationToBeats(duration, measureBeats) * (dotted ? 1.5 : 1);
+}
+
+function emitSourceTickable(
+  tickables: PartVoiceTickable[],
+  members: SourceEvent[],
+  measureBeats: number
+): void {
+  const primary = members[0]!;
+  const duration =
+    primary.note.writtenDuration ??
+    beatsToNotationDuration(primary.note.duration, measureBeats);
+  const dotted = primary.note.dotted ?? false;
+  if (primary.note.velocity <= 0) {
+    tickables.push({
+      kind: "rest",
+      duration,
+      dotted,
+      onsetInMeasure: primary.onsetInMeasure,
+      generated: false,
+      noteIds: members.map((member) => String(member.noteId)),
+    });
+    return;
+  }
+  tickables.push({
+    kind: "note",
+    pitches: members
+      .map((member) => member.note.pitch)
+      .sort((a, b) => parsePitch(a) - parsePitch(b)),
+    duration,
+    dotted,
+    noteIds: members.map((member) => String(member.noteId)),
+    onsetInMeasure: primary.onsetInMeasure,
+    generated: false,
+  });
+}
+
 /**
  * Build onset-preserving tickables for one voice/measure.
  * Generated rests fill gaps / trailing space for VexFlow only.
+ * Explicit tuplet membership scales occupied beats without rewriting note data.
  */
 function buildTickablesForBucket(
   events: SourceEvent[],
@@ -243,18 +301,24 @@ function buildTickablesForBucket(
   const sorted = [...events].sort(
     (a, b) =>
       a.onsetInMeasure - b.onsetInMeasure ||
-      parsePitch(a.note.pitch) - parsePitch(b.note.pitch)
+      parsePitch(a.note.pitch) - parsePitch(b.note.pitch) ||
+      String(a.noteId).localeCompare(String(b.noteId))
   );
 
   const tickables: PartVoiceTickable[] = [];
   let cursor = 0;
-  let idx = 0;
   let sourceBeats = 0;
+  const consumed = new Set<string>();
+  let idx = 0;
 
   while (idx < sorted.length) {
     const head = sorted[idx]!;
-    const onset = Math.max(0, head.onsetInMeasure);
+    if (consumed.has(String(head.noteId))) {
+      idx += 1;
+      continue;
+    }
 
+    const onset = Math.max(0, head.onsetInMeasure);
     if (onset > cursor + ONSET_EPS) {
       for (const rest of restsForGap(onset - cursor, measureBeats)) {
         tickables.push({
@@ -269,40 +333,52 @@ function buildTickablesForBucket(
       }
     }
 
-    const chord: SourceEvent[] = [head];
-    while (
-      idx + 1 < sorted.length &&
-      Math.abs(sorted[idx + 1]!.onsetInMeasure - onset) < ONSET_EPS
-    ) {
-      idx += 1;
-      chord.push(sorted[idx]!);
+    if (head.tupletGroupId && head.tupletRatio) {
+      const groupId = head.tupletGroupId;
+      const members = sorted.filter(
+        (event) =>
+          event.tupletGroupId === groupId && !consumed.has(String(event.noteId))
+      );
+      if (members.length >= 2) {
+        let writtenSum = 0;
+        for (const member of members) {
+          consumed.add(String(member.noteId));
+          writtenSum += writtenBeatsForEvent(member, measureBeats);
+          emitSourceTickable(tickables, [member], measureBeats);
+        }
+        const occupied = tupletOccupiedBeats(writtenSum, head.tupletRatio);
+        sourceBeats += occupied;
+        cursor = Math.max(cursor, onset + occupied);
+        idx += 1;
+        continue;
+      }
     }
 
-    const primary = chord[0]!;
-    const duration =
-      primary.note.writtenDuration ??
-      beatsToNotationDuration(primary.note.duration, measureBeats);
-    const dotted = primary.note.dotted ?? false;
-    const beats = durationToBeats(duration, measureBeats) * (dotted ? 1.5 : 1);
+    const chord: SourceEvent[] = [head];
+    consumed.add(String(head.noteId));
+    let look = idx + 1;
+    while (
+      look < sorted.length &&
+      Math.abs(sorted[look]!.onsetInMeasure - onset) < ONSET_EPS &&
+      !sorted[look]!.tupletGroupId &&
+      !consumed.has(String(sorted[look]!.noteId))
+    ) {
+      chord.push(sorted[look]!);
+      consumed.add(String(sorted[look]!.noteId));
+      look += 1;
+    }
 
-    tickables.push({
-      kind: "note",
-      pitches: chord
-        .map((event) => event.note.pitch)
-        .sort((a, b) => parsePitch(a) - parsePitch(b)),
-      duration,
-      dotted,
-      noteIds: chord.map((event) => String(event.noteId)),
-      onsetInMeasure: onset,
-      generated: false,
-    });
+    emitSourceTickable(tickables, chord, measureBeats);
+    const beats = writtenBeatsForEvent(head, measureBeats);
     sourceBeats += beats;
     cursor = Math.max(cursor, onset + beats);
-    idx += 1;
+    idx = look;
   }
 
-  // Do not silently truncate overfull material — skip trailing rest padding when overfull.
-  if (sourceBeats <= measureBeats + ONSET_EPS && cursor < measureBeats - ONSET_EPS) {
+  if (
+    sourceBeats <= measureBeats + ONSET_EPS &&
+    cursor < measureBeats - ONSET_EPS
+  ) {
     for (const rest of restsForGap(measureBeats - cursor, measureBeats)) {
       tickables.push({
         kind: "rest",
@@ -329,13 +405,33 @@ export function preparePartMeasureVoices(
 ): PreparePartMeasureVoicesResult {
   const diagnostics: VoiceRenderDiagnostic[] = [];
   const events: SourceEvent[] = [];
+  const tupletState = input.tuplets ?? emptyTupletGroupState();
+
+  const tupletByNoteId = new Map<
+    string,
+    { groupId: string; ratio: TupletOccupyFactor }
+  >();
+  for (const tuplet of Object.values(tupletState.tuplets)) {
+    const ratio = {
+      actualNotes: tuplet.actualNotes,
+      normalNotes: tuplet.normalNotes,
+    };
+    for (const noteId of tuplet.noteIds) {
+      tupletByNoteId.set(String(noteId), {
+        groupId: String(tuplet.id),
+        ratio,
+      });
+    }
+  }
+
+  const tupletMemberIds = new Set(tupletByNoteId.keys());
 
   let maxMeasure = 0;
   for (const note of input.notes) {
     if (note.instrument !== input.instrumentId) continue;
-    // Match Current Part legacy: velocity 0 is not engraved as musical content.
-    if (note.velocity === 0) continue;
-    if (!note.pitch) continue;
+    // Velocity 0 is normally omitted; include when it is an explicit tuplet member rest.
+    if (note.velocity === 0 && !tupletMemberIds.has(note.id)) continue;
+    if (!note.pitch && note.velocity > 0) continue;
 
     const physical = resolveStaffForEngraving(note, input);
     const resolved = resolveNoteVoice({
@@ -378,6 +474,7 @@ export function preparePartMeasureVoices(
     );
     maxMeasure = Math.max(maxMeasure, measureIndex);
     const onsetInMeasure = note.time - measureIndex * input.measureBeats;
+    const tupletMeta = tupletByNoteId.get(note.id) ?? null;
 
     events.push({
       note,
@@ -392,6 +489,8 @@ export function preparePartMeasureVoices(
       measureIndex,
       onsetInMeasure,
       missingAssignment: resolved.synthesized,
+      tupletGroupId: tupletMeta?.groupId ?? null,
+      tupletRatio: tupletMeta?.ratio ?? null,
     });
   }
 
@@ -462,10 +561,14 @@ export function preparePartMeasureVoices(
       measureIndex: sample.measureIndex,
     });
 
-    const filledBeats = tickables.reduce(
-      (sum, tickable) => sum + tickableBeats(tickable, input.measureBeats),
-      0
-    );
+    // Tuplet-aware source occupation + generated rest padding (never silent truncate).
+    const generatedRestBeats = tickables
+      .filter((tickable) => tickable.kind === "rest" && tickable.generated)
+      .reduce(
+        (sum, tickable) => sum + tickableBeats(tickable, input.measureBeats),
+        0
+      );
+    const filledBeats = sourceBeats + generatedRestBeats;
 
     prepared.push({
       instrumentId: input.instrumentId,
@@ -566,6 +669,60 @@ export function preparePartMeasureVoices(
     });
   }
 
+  const preparedTuplets: PreparedTupletRelation[] = [];
+  for (const tuplet of Object.values(tupletState.tuplets)) {
+    const memberMeasures = tuplet.noteIds
+      .map((noteId) => noteMeasure.get(String(noteId)))
+      .filter((measure): measure is number => measure != null);
+    if (memberMeasures.length < 2) continue;
+    const measureIndex = memberMeasures[0]!;
+    if (!memberMeasures.every((measure) => measure === measureIndex)) {
+      diagnostics.push({
+        code: "TUPLET_RENDER_DURATION_INVALID",
+        message: `Tuplet ${String(tuplet.id)} spans multiple measures and cannot render in this phase`,
+        voiceId: String(tuplet.voiceId),
+        tupletId: String(tuplet.id),
+      });
+      continue;
+    }
+
+    let writtenBeats = 0;
+    for (const voice of prepared) {
+      if (voice.measureIndex !== measureIndex) continue;
+      for (const tickable of voice.tickables) {
+        if (tickable.kind === "rest" && tickable.generated) continue;
+        const ids =
+          tickable.kind === "note" || tickable.kind === "rest"
+            ? tickable.noteIds
+            : [];
+        if (ids.some((id) => tuplet.noteIds.map(String).includes(id))) {
+          writtenBeats += tickableBeats(tickable, input.measureBeats);
+        }
+      }
+    }
+    const durationDiag = validateTupletRenderDuration(tuplet, writtenBeats);
+    if (durationDiag) {
+      diagnostics.push({
+        code: "TUPLET_RENDER_DURATION_INVALID",
+        message: durationDiag.message,
+        voiceId: String(tuplet.voiceId),
+        measureIndex,
+        tupletId: String(tuplet.id),
+      });
+    }
+
+    preparedTuplets.push({
+      tupletId: String(tuplet.id),
+      voiceId: tuplet.voiceId,
+      measureIndex,
+      noteIds: tuplet.noteIds.map(String),
+      actualNotes: tuplet.actualNotes,
+      normalNotes: tuplet.normalNotes,
+      bracket: tuplet.bracket,
+      numberDisplay: tuplet.numberDisplay,
+    });
+  }
+
   return {
     voices: prepared,
     measureCount,
@@ -574,6 +731,7 @@ export function preparePartMeasureVoices(
     crossStaffBeams: preparedBeams,
     ties: preparedTies,
     slurs: preparedSlurs,
+    tuplets: preparedTuplets,
   };
 }
 

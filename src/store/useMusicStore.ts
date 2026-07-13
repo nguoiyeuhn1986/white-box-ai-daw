@@ -80,7 +80,10 @@ import {
 import {
   cloneTupletGroupState,
   emptyTupletGroupState,
+  pruneTupletGroups,
+  type TupletBracketDisplay,
   type TupletGroupState,
+  type TupletNumberDisplay,
 } from "@/types/notationTuplet";
 import {
   cloneBeamOverrideState,
@@ -113,6 +116,18 @@ import {
   resolveSlurCommands,
   type SlurCommandKind,
 } from "@/lib/notation/slurCommandPolicy";
+import {
+  createTripletGroup,
+  createTupletGroup,
+  removeTupletGroupsForNotes,
+  setTupletBracketForNotes,
+  setTupletNumberDisplayForNotes,
+} from "@/lib/notation/tupletCommands";
+import {
+  resolveTupletCommands,
+  type TupletCommandKind,
+} from "@/lib/notation/tupletCommandPolicy";
+import type { TupletRatio } from "@/lib/notation/tupletRatios";
 import { noteUpdatesForPartRepitch } from "@/lib/notation/partStaffAwareRepitch";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
@@ -546,6 +561,12 @@ export interface MusicStore {
   setSelectedTiePlacement: (placement: RelationPlacement) => void;
   applySlurCommand: (kind: SlurCommandKind) => void;
   setSelectedSlurPlacement: (placement: RelationPlacement) => void;
+  applyTupletCommand: (
+    kind: TupletCommandKind,
+    ratio?: TupletRatio
+  ) => void;
+  setSelectedTupletBracket: (bracket: TupletBracketDisplay) => void;
+  setSelectedTupletNumberDisplay: (numberDisplay: TupletNumberDisplay) => void;
   repairActiveTrackNotation: () => void;
 }
 
@@ -942,6 +963,12 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           selectedNoteIds
         )
       : null;
+    const nextTuplets = orchestralDocument
+      ? pruneTupletGroups(
+          orchestralDocument.tuplets ?? emptyTupletGroupState(),
+          selectedNoteIds
+        )
+      : null;
     set({
       tracks: {
         ...tracks,
@@ -959,6 +986,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
               crossStaffBeams: nextBeams ?? emptyCrossStaffBeamState(),
               ties: nextTies ?? emptyTieRelationState(),
               slurs: nextSlurs ?? emptySlurRelationState(),
+              tuplets: nextTuplets ?? emptyTupletGroupState(),
             }
           : orchestralDocument,
     });
@@ -2851,6 +2879,149 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     get().runValidation();
   },
 
+  applyTupletCommand: (kind, ratio) => {
+    const state = get();
+    const availability = resolveTupletCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      activeInstrument: state.activeInstrument,
+      selectedNoteIds: state.selectedNoteIds,
+      scoreEditorFocused: true,
+      orchestralDocument: state.orchestralDocument,
+    });
+    const command =
+      kind === "createTriplet"
+        ? availability.createTriplet
+        : kind === "createRatio"
+          ? availability.createRatio
+          : availability.remove;
+    if (!command.enabled) return;
+
+    const document = state.orchestralDocument;
+    if (!document) return;
+
+    const tuplets = document.tuplets ?? emptyTupletGroupState();
+    const { measureBeats } = parseTimeSignature(state.timeSignature);
+
+    if (kind === "remove") {
+      const result = removeTupletGroupsForNotes({
+        noteIds: state.selectedNoteIds,
+        tuplets,
+      });
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedNoteIds: [...state.selectedNoteIds],
+        orchestralDocument: {
+          ...document,
+          tuplets: result.tuplets,
+        },
+      });
+      get().runValidation();
+      return;
+    }
+
+    const catalog = resolvePartVoiceCatalog({
+      instrumentId: state.activeInstrument,
+      orchestralDocument: document,
+    });
+    if (!catalog) return;
+
+    const baseInput = {
+      noteIds: state.selectedNoteIds,
+      instrumentId: state.activeInstrument,
+      tracks: state.tracks,
+      noteRouting: document.noteRouting,
+      voiceRouting: document.voiceRouting ?? emptyVoiceRoutingState(),
+      voiceDefinitions: catalog.voices,
+      tuplets,
+      document,
+      measureBeats,
+    };
+
+    const result =
+      kind === "createTriplet"
+        ? createTripletGroup(baseInput)
+        : createTupletGroup({
+            ...baseInput,
+            ratio: ratio ?? { actualNotes: 3, normalNotes: 2 },
+          });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedNoteIds: [...state.selectedNoteIds],
+      orchestralDocument: {
+        ...document,
+        tuplets: result.tuplets,
+      },
+    });
+    get().runValidation();
+  },
+
+  setSelectedTupletBracket: (bracket) => {
+    const state = get();
+    const availability = resolveTupletCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      activeInstrument: state.activeInstrument,
+      selectedNoteIds: state.selectedNoteIds,
+      scoreEditorFocused: true,
+      orchestralDocument: state.orchestralDocument,
+    });
+    if (!availability.bracket[bracket].enabled) return;
+
+    const document = state.orchestralDocument;
+    if (!document) return;
+
+    const result = setTupletBracketForNotes({
+      noteIds: state.selectedNoteIds,
+      tuplets: document.tuplets ?? emptyTupletGroupState(),
+      bracket,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedNoteIds: [...state.selectedNoteIds],
+      orchestralDocument: {
+        ...document,
+        tuplets: result.tuplets,
+      },
+    });
+    get().runValidation();
+  },
+
+  setSelectedTupletNumberDisplay: (numberDisplay) => {
+    const state = get();
+    const availability = resolveTupletCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      activeInstrument: state.activeInstrument,
+      selectedNoteIds: state.selectedNoteIds,
+      scoreEditorFocused: true,
+      orchestralDocument: state.orchestralDocument,
+    });
+    if (!availability.numberDisplay[numberDisplay].enabled) return;
+
+    const document = state.orchestralDocument;
+    if (!document) return;
+
+    const result = setTupletNumberDisplayForNotes({
+      noteIds: state.selectedNoteIds,
+      tuplets: document.tuplets ?? emptyTupletGroupState(),
+      numberDisplay,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedNoteIds: [...state.selectedNoteIds],
+      orchestralDocument: {
+        ...document,
+        tuplets: result.tuplets,
+      },
+    });
+    get().runValidation();
+  },
+
   repairActiveTrackNotation: () => {
     const { activeTrack, activeInstrument, tracks, timeSignature, orchestralDocument } = get();
     const { measureBeats } = parseTimeSignature(timeSignature);
@@ -3025,6 +3196,12 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
             [noteId]
           )
         : null;
+      const nextTuplets = state.orchestralDocument
+        ? pruneTupletGroups(
+            state.orchestralDocument.tuplets ?? emptyTupletGroupState(),
+            [noteId]
+          )
+        : null;
       return {
         tracks: {
           ...state.tracks,
@@ -3042,6 +3219,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
                 crossStaffBeams: nextBeams ?? emptyCrossStaffBeamState(),
                 ties: nextTies ?? emptyTieRelationState(),
                 slurs: nextSlurs ?? emptySlurRelationState(),
+                tuplets: nextTuplets ?? emptyTupletGroupState(),
               }
             : state.orchestralDocument,
       };

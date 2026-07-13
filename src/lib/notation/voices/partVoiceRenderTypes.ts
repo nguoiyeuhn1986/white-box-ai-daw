@@ -16,7 +16,8 @@ export type VoiceRenderDiagnosticCode =
   | "VEXFLOW_MULTI_VOICE_FORMAT_ERROR"
   | "CROSS_STAFF_BEAM_RENDER_UNSUPPORTED"
   | "TIE_RENDER_ENDPOINT_UNAVAILABLE"
-  | "SLUR_RENDER_FRAGMENT_UNAVAILABLE";
+  | "SLUR_RENDER_FRAGMENT_UNAVAILABLE"
+  | "TUPLET_RENDER_DURATION_INVALID";
 
 export type VoiceRenderDiagnostic = {
   code: VoiceRenderDiagnosticCode;
@@ -29,6 +30,7 @@ export type VoiceRenderDiagnostic = {
   measureBeats?: number;
   tieId?: string;
   slurId?: string;
+  tupletId?: string;
 };
 
 /** Source-backed note/chord — never a fabricated musical note. */
@@ -42,14 +44,17 @@ export type PartVoiceNoteTickable = {
   generated: false;
 };
 
-/** Rendering-only rest — must never enter persisted tracks / voiceRouting. */
+/**
+ * Rest tickable — generated filler rests never enter persisted tracks.
+ * Source rests (velocity 0) may carry noteIds when they are tuplet members.
+ */
 export type PartVoiceRestTickable = {
   kind: "rest";
   duration: NotationDuration;
   dotted?: boolean;
   onsetInMeasure: number;
-  generated: true;
-  noteIds: [];
+  generated: boolean;
+  noteIds: string[];
 };
 
 export type PartVoiceTickable = PartVoiceNoteTickable | PartVoiceRestTickable;
@@ -105,6 +110,18 @@ export type PreparedSlurRelation = {
   endMeasureIndex: number | null;
 };
 
+/** Explicit tuplet prepared for Current Part painting (never inferred). */
+export type PreparedTupletRelation = {
+  tupletId: string;
+  voiceId: VoiceId;
+  measureIndex: number;
+  noteIds: string[];
+  actualNotes: number;
+  normalNotes: number;
+  bracket: "auto" | "show" | "hide";
+  numberDisplay: "number" | "ratio";
+};
+
 export type PreparePartMeasureVoicesResult = {
   voices: PreparedPartVoiceMeasure[];
   measureCount: number;
@@ -117,4 +134,6 @@ export type PreparePartMeasureVoicesResult = {
   ties: PreparedTieRelation[];
   /** Explicit slurs intersecting this plan (may span measures). */
   slurs: PreparedSlurRelation[];
+  /** Explicit tuplets intersecting this plan (single measure only). */
+  tuplets: PreparedTupletRelation[];
 };

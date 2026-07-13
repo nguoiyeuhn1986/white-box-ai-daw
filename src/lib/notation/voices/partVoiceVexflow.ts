@@ -10,6 +10,7 @@ import {
   Stem,
   StaveNote,
   StaveTie,
+  Tuplet,
   Voice,
   type Stave,
 } from "vexflow";
@@ -27,6 +28,7 @@ import type {
   PreparedPartVoiceMeasure,
   PreparedSlurRelation,
   PreparedTieRelation,
+  PreparedTupletRelation,
   VoiceRenderDiagnostic,
   VoiceRenderStemDirection,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
@@ -38,6 +40,11 @@ import {
   segmentSlurForMountedNotes,
   slurPlacementToCurveOptions,
 } from "@/lib/notation/slurRender";
+import {
+  resolveMountedTupletNoteIds,
+  tupletDisplayToVexflowOptions,
+} from "@/lib/notation/tupletRender";
+import { tupletOccupiedBeats } from "@/lib/notation/tupletRatios";
 
 export function tickableToStaveNoteSpec(
   tickable: PartVoiceTickable
@@ -90,12 +97,52 @@ export function preparedTickableToStaveNote(
 
 export function tickablesBeatTotal(
   tickables: readonly PartVoiceTickable[],
-  measureBeats: number
+  measureBeats: number,
+  tuplets?: readonly PreparedTupletRelation[]
 ): number {
-  return tickables.reduce((sum, tickable) => {
-    const beats = durationToBeats(tickable.duration, measureBeats);
-    return sum + beats * (tickable.dotted ? 1.5 : 1);
-  }, 0);
+  const noteToTuplet = new Map<string, PreparedTupletRelation>();
+  for (const tuplet of tuplets ?? []) {
+    for (const noteId of tuplet.noteIds) {
+      noteToTuplet.set(noteId, tuplet);
+    }
+  }
+
+  let sum = 0;
+  const countedTupletIds = new Set<string>();
+  for (const tickable of tickables) {
+    const written =
+      durationToBeats(tickable.duration, measureBeats) *
+      (tickable.dotted ? 1.5 : 1);
+    const ids =
+      tickable.kind === "note" || tickable.kind === "rest"
+        ? tickable.noteIds
+        : [];
+    const tuplet = ids
+      .map((id) => noteToTuplet.get(id))
+      .find((entry): entry is PreparedTupletRelation => entry != null);
+    if (tuplet) {
+      if (countedTupletIds.has(tuplet.tupletId)) continue;
+      countedTupletIds.add(tuplet.tupletId);
+      let groupWritten = 0;
+      for (const member of tickables) {
+        const memberIds =
+          member.kind === "note" || member.kind === "rest"
+            ? member.noteIds
+            : [];
+        if (!memberIds.some((id) => tuplet.noteIds.includes(id))) continue;
+        groupWritten +=
+          durationToBeats(member.duration, measureBeats) *
+          (member.dotted ? 1.5 : 1);
+      }
+      sum += tupletOccupiedBeats(groupWritten, {
+        actualNotes: tuplet.actualNotes,
+        normalNotes: tuplet.normalNotes,
+      });
+      continue;
+    }
+    sum += written;
+  }
+  return sum;
 }
 
 export type FormatPreparedMeasureVoicesInput = {
@@ -108,6 +155,8 @@ export type FormatPreparedMeasureVoicesInput = {
   ctx: Parameters<Voice["draw"]>[0];
   /** Explicit beam groups for this measure only — never inferred. */
   crossStaffBeams?: readonly PreparedCrossStaffBeam[];
+  /** Explicit tuplets for this measure only — never inferred. */
+  tuplets?: readonly PreparedTupletRelation[];
   /**
    * Optional accumulator — when provided, noteId→StaveNote mappings are
    * merged so callers can draw cross-measure ties after all measures paint.
@@ -118,6 +167,7 @@ export type FormatPreparedMeasureVoicesInput = {
 export type FormatPreparedMeasureVoicesResult = {
   formatError: VoiceRenderDiagnostic | null;
   beamDiagnostics: VoiceRenderDiagnostic[];
+  tupletDiagnostics: VoiceRenderDiagnostic[];
   noteIdToStaveNote: Map<string, StaveNote>;
 };
 
@@ -130,15 +180,23 @@ export function formatAndDrawPreparedMeasureVoices(
   input: FormatPreparedMeasureVoicesInput
 ): FormatPreparedMeasureVoicesResult {
   const beamDiagnostics: VoiceRenderDiagnostic[] = [];
+  const tupletDiagnostics: VoiceRenderDiagnostic[] = [];
   const noteIdToStaveNote = input.noteIdToStaveNote ?? new Map<string, StaveNote>();
   if (input.voices.length === 0) {
-    return { formatError: null, beamDiagnostics, noteIdToStaveNote };
+    return {
+      formatError: null,
+      beamDiagnostics,
+      tupletDiagnostics,
+      noteIdToStaveNote,
+    };
   }
 
   try {
     const drawn: { voice: Voice; stave: Stave; prepared: PreparedPartVoiceMeasure }[] =
       [];
     const staveNoteToStaffIndex = new Map<StaveNote, number>();
+    const vexTuplets: Tuplet[] = [];
+    const measureTuplets = input.tuplets ?? [];
 
     for (const prepared of input.voices) {
       const stave = input.staves[prepared.staffIndex];
@@ -152,23 +210,89 @@ export function formatAndDrawPreparedMeasureVoices(
           clef,
           prepared.stemDirection
         );
-        if (tickable.kind === "note") {
+        if (tickable.kind === "note" || tickable.kind === "rest") {
           for (const noteId of tickable.noteIds) {
             noteIdToStaveNote.set(noteId, staveNote);
           }
-          staveNoteToStaffIndex.set(staveNote, prepared.staffIndex);
+          if (tickable.kind === "note") {
+            staveNoteToStaffIndex.set(staveNote, prepared.staffIndex);
+          }
         }
         return staveNote;
       });
+
+      // Attach VexFlow Tuplets before Voice.addTickables so tick totals compress.
+      for (const tuplet of measureTuplets) {
+        if (String(tuplet.voiceId) !== String(prepared.voiceId)) continue;
+        if (tuplet.measureIndex !== prepared.measureIndex) continue;
+        const mounted = resolveMountedTupletNoteIds(
+          tuplet,
+          new Set(noteIdToStaveNote.keys())
+        );
+        const uniqueNotes: StaveNote[] = [];
+        const seen = new Set<StaveNote>();
+        for (const noteId of mounted) {
+          const staveNote = noteIdToStaveNote.get(noteId);
+          if (!staveNote || seen.has(staveNote)) continue;
+          seen.add(staveNote);
+          uniqueNotes.push(staveNote);
+        }
+        if (uniqueNotes.length < 2) {
+          tupletDiagnostics.push({
+            code: "TUPLET_RENDER_DURATION_INVALID",
+            message: `Tuplet ${tuplet.tupletId} could not resolve member StaveNotes`,
+            voiceId: String(tuplet.voiceId),
+            measureIndex: tuplet.measureIndex,
+            tupletId: tuplet.tupletId,
+          });
+          continue;
+        }
+        try {
+          const options = tupletDisplayToVexflowOptions(tuplet);
+          vexTuplets.push(
+            new Tuplet(uniqueNotes, {
+              numNotes: options.numNotes,
+              notesOccupied: options.notesOccupied,
+              bracketed: options.bracketed,
+              ratioed: options.ratioed,
+            })
+          );
+        } catch (error) {
+          tupletDiagnostics.push({
+            code: "TUPLET_RENDER_DURATION_INVALID",
+            message:
+              error instanceof Error
+                ? error.message
+                : `Tuplet ${tuplet.tupletId} could not be constructed`,
+            voiceId: String(tuplet.voiceId),
+            measureIndex: tuplet.measureIndex,
+            tupletId: tuplet.tupletId,
+          });
+        }
+      }
+
       const voice = new Voice(input.measureMeter);
-      const total = tickablesBeatTotal(prepared.tickables, input.measureBeats);
+      const total = tickablesBeatTotal(
+        prepared.tickables,
+        input.measureBeats,
+        measureTuplets.filter(
+          (tuplet) =>
+            String(tuplet.voiceId) === String(prepared.voiceId) &&
+            tuplet.measureIndex === prepared.measureIndex
+        )
+      );
       voice.setStrict(total >= input.measureBeats - 0.05);
       voice.addTickables(staveNotes);
       drawn.push({ voice, stave, prepared });
     }
 
     if (drawn.length === 0) {
-      return { formatError: null, beamDiagnostics, noteIdToStaveNote };
+      return {
+        formatError: null,
+        beamDiagnostics,
+        tupletDiagnostics,
+        noteIdToStaveNote,
+      };
     }
 
     const beams: Beam[] = [];
@@ -241,7 +365,27 @@ export function formatAndDrawPreparedMeasureVoices(
       }
     }
 
-    return { formatError: null, beamDiagnostics, noteIdToStaveNote };
+    for (const tuplet of vexTuplets) {
+      try {
+        tuplet.setContext(input.ctx).draw();
+      } catch (error) {
+        tupletDiagnostics.push({
+          code: "TUPLET_RENDER_DURATION_INVALID",
+          message:
+            error instanceof Error
+              ? error.message
+              : "VexFlow could not draw tuplet",
+          measureIndex: input.voices[0]?.measureIndex,
+        });
+      }
+    }
+
+    return {
+      formatError: null,
+      beamDiagnostics,
+      tupletDiagnostics,
+      noteIdToStaveNote,
+    };
   } catch (error) {
     return {
       formatError: {
@@ -254,6 +398,7 @@ export function formatAndDrawPreparedMeasureVoices(
         staffId: input.voices[0] ? String(input.voices[0].staffId) : undefined,
       },
       beamDiagnostics,
+      tupletDiagnostics,
       noteIdToStaveNote,
     };
   }

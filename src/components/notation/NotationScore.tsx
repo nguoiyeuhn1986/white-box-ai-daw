@@ -287,6 +287,10 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     () => orchestralDocument?.slurs ?? null,
     [orchestralDocument]
   );
+  const tuplets = useMemo(
+    () => orchestralDocument?.tuplets ?? null,
+    [orchestralDocument]
+  );
   const voiceRenderPlan = useMemo(
     () =>
       preparePartMeasureVoices({
@@ -301,6 +305,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         crossStaffBeams,
         ties,
         slurs,
+        tuplets,
         document: orchestralDocument,
       }),
     [
@@ -315,6 +320,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       crossStaffBeams,
       ties,
       slurs,
+      tuplets,
       orchestralDocument,
     ]
   );
@@ -463,7 +469,10 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       const measureBeams = voiceRenderPlan.crossStaffBeams.filter(
         (beam) => beam.measureIndex === m
       );
-      const { formatError, beamDiagnostics, noteIdToStaveNote } =
+      const measureTuplets = voiceRenderPlan.tuplets.filter(
+        (tuplet) => tuplet.measureIndex === m
+      );
+      const { formatError, beamDiagnostics, tupletDiagnostics, noteIdToStaveNote } =
         formatAndDrawPreparedMeasureVoices({
           voices: measureVoices,
           staves,
@@ -473,12 +482,18 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
           formatWidth: staveWidth - STAVE_MARGIN_PX,
           ctx,
           crossStaffBeams: measureBeams,
+          tuplets: measureTuplets,
           noteIdToStaveNote: sessionNoteMap,
         });
       if (formatError && typeof console !== "undefined") {
         console.warn("[notation]", formatError.code, formatError.message);
       }
       for (const diagnostic of beamDiagnostics) {
+        if (typeof console !== "undefined") {
+          console.warn("[notation]", diagnostic.code, diagnostic.message);
+        }
+      }
+      for (const diagnostic of tupletDiagnostics) {
         if (typeof console !== "undefined") {
           console.warn("[notation]", diagnostic.code, diagnostic.message);
         }

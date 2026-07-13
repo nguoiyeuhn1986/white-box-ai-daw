@@ -393,6 +393,20 @@ export function CompositionInspector() {
         return;
       }
 
+      if (target.type === "tuplet") {
+        const value = nextValue.trim().toLowerCase();
+        if (target.property === "bracket") {
+          if (value === "auto" || value === "show" || value === "hide") {
+            useMusicStore.getState().setSelectedTupletBracket(value);
+          }
+        } else if (target.property === "numberDisplay") {
+          if (value === "number" || value === "ratio") {
+            useMusicStore.getState().setSelectedTupletNumberDisplay(value);
+          }
+        }
+        return;
+      }
+
       if (target.type === "chord" && activeMeasure !== null) {
         setMeasureChord(activeMeasure, nextValue);
         return;

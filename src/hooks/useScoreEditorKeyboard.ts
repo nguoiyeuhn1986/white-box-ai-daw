@@ -8,6 +8,7 @@ import { resolveCrossStaffPlacementCommands } from "@/lib/notation/crossStaffPla
 import { resolveCrossStaffBeamCommands } from "@/lib/notation/crossStaffBeamCommandPolicy";
 import { resolveTieCommands } from "@/lib/notation/tieCommandPolicy";
 import { resolveSlurCommands } from "@/lib/notation/slurCommandPolicy";
+import { resolveTupletCommands } from "@/lib/notation/tupletCommandPolicy";
 import { resolveVoiceAssignmentCommands } from "@/lib/notation/voices";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { useMusicStore } from "@/store/useMusicStore";
@@ -183,6 +184,23 @@ function executeScoreShortcut(action: ReturnType<typeof matchScoreShortcut>): bo
       store.applySlurCommand(
         action.action === "createSlur" ? "create" : "remove"
       );
+      return true;
+    }
+    case "createTriplet":
+    case "removeTuplet": {
+      const availability = resolveTupletCommands({
+        layoutMode: getScoreEditorViewSnapshot().layoutMode,
+        activeInstrument: store.activeInstrument,
+        selectedNoteIds: store.selectedNoteIds,
+        scoreEditorFocused: isScoreEditorFocused(),
+        orchestralDocument: store.orchestralDocument,
+      });
+      if (!availability.shortcutsEnabled) return false;
+      if (action.action === "createTriplet") {
+        store.applyTupletCommand("createTriplet");
+      } else {
+        store.applyTupletCommand("remove");
+      }
       return true;
     }
     default:

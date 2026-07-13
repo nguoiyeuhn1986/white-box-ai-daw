@@ -26,6 +26,7 @@ function useInspectorInput(): CompositionInspectorInput {
   const scoreEvents = useMusicStore((s) => s.scoreEvents);
   const ties = useMusicStore((s) => s.orchestralDocument?.ties ?? null);
   const slurs = useMusicStore((s) => s.orchestralDocument?.slurs ?? null);
+  const tuplets = useMusicStore((s) => s.orchestralDocument?.tuplets ?? null);
 
   return useMemo(
     () => ({
@@ -48,6 +49,7 @@ function useInspectorInput(): CompositionInspectorInput {
       scoreEvents,
       ties,
       slurs,
+      tuplets,
     }),
     [
       projectTree,
@@ -69,6 +71,7 @@ function useInspectorInput(): CompositionInspectorInput {
       scoreEvents,
       ties,
       slurs,
+      tuplets,
     ]
   );
 }
