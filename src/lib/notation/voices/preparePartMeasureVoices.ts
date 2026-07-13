@@ -69,6 +69,7 @@ import type {
   PreparedOttavaMark,
   PreparedSingleTremoloMark,
   PreparedBetweenTremoloMark,
+  PreparedArpeggioMark,
   VoiceRenderDiagnostic,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
 import {
@@ -78,6 +79,7 @@ import {
 import { preparePedalsFromState } from "@/lib/notation/performance/pedalRender";
 import { prepareOttavasFromState } from "@/lib/notation/performance/ottavaRender";
 import { prepareTremolosFromState } from "@/lib/notation/performance/tremoloRender";
+import { prepareArpeggiosFromState } from "@/lib/notation/performance/arpeggioRender";
 
 const ONSET_EPS = 0.001;
 
@@ -862,6 +864,30 @@ export function preparePartMeasureVoices(
     }
   }
 
+  const {
+    prepared: preparedArpeggioMarks,
+    diagnostics: arpeggioDiagnostics,
+  } = prepareArpeggiosFromState(performanceState, mountedNoteIds);
+  for (const diagnostic of arpeggioDiagnostics) {
+    diagnostics.push({
+      code: "ARPEGGIO_RENDER_TARGET_UNAVAILABLE",
+      message: diagnostic.message,
+      noteId: diagnostic.noteId,
+      arpeggioId: diagnostic.markId,
+    });
+  }
+  const preparedArpeggios: PreparedArpeggioMark[] = preparedArpeggioMarks.map(
+    (mark) => ({
+      id: mark.id,
+      instrumentId: mark.instrumentId,
+      targetNoteIds: [...mark.targetNoteIds],
+      direction: mark.direction,
+      style: mark.style,
+      spansStaves: mark.spansStaves,
+      primaryNoteId: mark.primaryNoteId,
+    })
+  );
+
   return {
     voices: prepared,
     measureCount,
@@ -880,6 +906,7 @@ export function preparePartMeasureVoices(
     ottavas: preparedOttavas as PreparedOttavaMark[],
     singleTremolos: preparedSingleTremolos,
     betweenTremolos: preparedBetweenTremolos,
+    arpeggios: preparedArpeggios,
   };
 }
 

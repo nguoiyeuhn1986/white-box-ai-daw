@@ -57,6 +57,13 @@ import {
   drawBetweenEventTremolos,
   type PreparedTremolo,
 } from "@/lib/notation/performance/tremoloRender";
+import {
+  prepareArpeggiosFromState,
+  arpeggiosForTickableNoteIds,
+  applyArpeggioToStaveNote,
+  drawPairedStaffArpeggios,
+  type PreparedArpeggio,
+} from "@/lib/notation/performance/arpeggioRender";
 
 function restKeyForClef(clef: ClefType): string {
   if (clef === "bass") return "d/3";
@@ -117,7 +124,8 @@ function tickableToStaveNote(
   clef: ClefType,
   measureBeats: number,
   articulations?: ReturnType<typeof prepareArticulationsFromState>["prepared"],
-  singleTremolos?: readonly PreparedTremolo[]
+  singleTremolos?: readonly PreparedTremolo[],
+  arpeggios?: readonly PreparedArpeggio[]
 ): StaveNote {
   const vfClef = vexflowClef(clef);
   const clampClef = vfClef === "bass" ? "bass" : "treble";
@@ -171,6 +179,20 @@ function tickableToStaveNote(
     }
   }
 
+  if (
+    arpeggios &&
+    arpeggios.length > 0 &&
+    tickable.noteIds &&
+    tickable.noteIds.length > 0
+  ) {
+    const matched = arpeggiosForTickableNoteIds(arpeggios, tickable.noteIds).filter(
+      (mark) => !mark.spansStaves
+    );
+    for (const mark of matched) {
+      applyArpeggioToStaveNote(staveNote, mark);
+    }
+  }
+
   return staveNote;
 }
 
@@ -220,6 +242,10 @@ export function drawMeasureNotesOnStave(input: {
     input.performanceMarks ?? null,
     mountedIds.size > 0 ? mountedIds : undefined
   );
+  const { prepared: arpeggios } = prepareArpeggiosFromState(
+    input.performanceMarks ?? null,
+    mountedIds.size > 0 ? mountedIds : undefined
+  );
 
   try {
     const noteIdToStaveNote = new Map<string, StaveNote>();
@@ -229,7 +255,8 @@ export function drawMeasureNotesOnStave(input: {
         input.clef,
         measureBeats,
         articulations,
-        tremolos
+        tremolos,
+        arpeggios
       );
       for (const noteId of tickable.noteIds ?? []) {
         noteIdToStaveNote.set(noteId, staveNote);
@@ -251,6 +278,16 @@ export function drawMeasureNotesOnStave(input: {
         noteIdToStaveNote,
         ctx: input.ctx as unknown as Parameters<
           typeof drawBetweenEventTremolos
+        >[0]["ctx"],
+      });
+    }
+    const spanningArpeggios = arpeggios.filter((mark) => mark.spansStaves);
+    if (spanningArpeggios.length > 0) {
+      drawPairedStaffArpeggios({
+        prepared: spanningArpeggios,
+        noteIdToStaveNote,
+        ctx: input.ctx as unknown as Parameters<
+          typeof drawPairedStaffArpeggios
         >[0]["ctx"],
       });
     }

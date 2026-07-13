@@ -70,6 +70,11 @@ import {
   listTremoloStrokeCommands,
   resolveTremoloCommands,
 } from "@/lib/notation/performance/tremoloCommandPolicy";
+import {
+  listArpeggioDirectionCommands,
+  listArpeggioInsertCommands,
+  resolveArpeggioCommands,
+} from "@/lib/notation/performance/arpeggioCommandPolicy";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useMusicStore } from "@/store/useMusicStore";
 
@@ -95,6 +100,7 @@ export function ScoreVoiceContextMenuHost({
   const selectedOttavaId = useMusicStore((s) => s.selectedOttavaId);
   const ottavaRangeStart = useMusicStore((s) => s.ottavaRangeStart);
   const selectedTremoloId = useMusicStore((s) => s.selectedTremoloId);
+  const selectedArpeggioId = useMusicStore((s) => s.selectedArpeggioId);
   const selectedExpressionTextId = useMusicStore(
     (s) => s.selectedExpressionTextId
   );
@@ -160,6 +166,10 @@ export function ScoreVoiceContextMenuHost({
   const createBetweenTremolo = useMusicStore((s) => s.createBetweenTremolo);
   const removeTremolo = useMusicStore((s) => s.removeTremolo);
   const setTremoloStrokes = useMusicStore((s) => s.setTremoloStrokes);
+  const addArpeggio = useMusicStore((s) => s.addArpeggio);
+  const removeArpeggio = useMusicStore((s) => s.removeArpeggio);
+  const setArpeggioDirection = useMusicStore((s) => s.setArpeggioDirection);
+  const setArpeggioSpansStaves = useMusicStore((s) => s.setArpeggioSpansStaves);
   const addExpressionText = useMusicStore((s) => s.addExpressionText);
   const updateExpressionText = useMusicStore((s) => s.updateExpressionText);
   const removeExpressionText = useMusicStore((s) => s.removeExpressionText);
@@ -384,6 +394,27 @@ export function ScoreVoiceContextMenuHost({
       layoutMode,
       selectedNoteIds,
       selectedTremoloId,
+      orchestralDocument,
+      tracks,
+      activeInstrument,
+    ]
+  );
+
+  const arpeggios = useMemo(
+    () =>
+      resolveArpeggioCommands({
+        layoutMode,
+        selectedNoteIds,
+        selectedArpeggioId,
+        scoreEditorFocused: true,
+        orchestralDocument,
+        tracks,
+        activeInstrument,
+      }),
+    [
+      layoutMode,
+      selectedNoteIds,
+      selectedArpeggioId,
       orchestralDocument,
       tracks,
       activeInstrument,
@@ -1173,6 +1204,96 @@ export function ScoreVoiceContextMenuHost({
                   </button>
                 );
               })}
+              <div className="my-1 border-t border-[#2a2a2a]" />
+            </>
+          ) : null}
+          {arpeggios.anyEnabled ? (
+            <>
+              <div
+                className="px-3 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#666]"
+                data-score-arpeggio-menu="true"
+              >
+                Arpeggios
+              </div>
+              {listArpeggioInsertCommands().map((command) => {
+                const state =
+                  command.style === "normal"
+                    ? arpeggios.addNormal
+                    : arpeggios.addStraight;
+                return (
+                  <button
+                    key={`arpeggio-add-${command.style}`}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`arpeggio-add-${command.style}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      addArpeggio(command.style);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                  </button>
+                );
+              })}
+              {listArpeggioDirectionCommands().map((command) => {
+                const state = arpeggios.direction[command.direction];
+                return (
+                  <button
+                    key={`arpeggio-direction-${command.direction}`}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`arpeggio-direction-${command.direction}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      setArpeggioDirection(command.direction);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!arpeggios.spansStaves.enabled}
+                title={
+                  arpeggios.spansStaves.enabled
+                    ? arpeggios.spansStaves.tooltip
+                    : arpeggios.spansStaves.disabledReason
+                }
+                data-command-name="arpeggio-span-staves"
+                className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => {
+                  setArpeggioSpansStaves(true);
+                  setMenu(null);
+                }}
+              >
+                <span>Span Paired Staves</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!arpeggios.remove.enabled}
+                title={
+                  arpeggios.remove.enabled
+                    ? arpeggios.remove.tooltip
+                    : arpeggios.remove.disabledReason
+                }
+                data-command-name="arpeggio-remove"
+                className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => {
+                  removeArpeggio();
+                  setMenu(null);
+                }}
+              >
+                <span>Remove</span>
+              </button>
               <div className="my-1 border-t border-[#2a2a2a]" />
             </>
           ) : null}

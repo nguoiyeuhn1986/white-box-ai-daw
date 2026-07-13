@@ -155,8 +155,13 @@ export type PerformanceMarkDiagnosticCode =
   | "TREMOLO_RENDER_UNSUPPORTED"
   | "TREMOLO_DUPLICATE"
   | "ARPEGGIO_TARGET_INVALID"
+  | "ARPEGGIO_TOO_FEW_NOTES"
+  | "ARPEGGIO_TARGET_DUPLICATE"
   | "ARPEGGIO_ONSET_MISMATCH"
   | "ARPEGGIO_INSTRUMENT_MISMATCH"
+  | "ARPEGGIO_PAIRED_STAFF_REQUIRED"
+  | "ARPEGGIO_VOICE_AMBIGUOUS"
+  | "ARPEGGIO_RENDER_TARGET_UNAVAILABLE"
   | "GLISSANDO_ENDPOINT_MISSING"
   | "GLISSANDO_ORDER_INVALID"
   | "GLISSANDO_INSTRUMENT_MISMATCH"
@@ -282,6 +287,29 @@ export function isSupportedTremoloStrokes(
   strokes: number
 ): strokes is TremoloStrokes {
   return strokes === 1 || strokes === 2 || strokes === 3 || strokes === 4;
+}
+
+export const SUPPORTED_ARPEGGIO_DIRECTIONS: readonly ArpeggioDirection[] = [
+  "none",
+  "up",
+  "down",
+] as const;
+
+export const SUPPORTED_ARPEGGIO_STYLES: readonly ArpeggioStyle[] = [
+  "normal",
+  "straight",
+] as const;
+
+export function isSupportedArpeggioDirection(
+  direction: string
+): direction is ArpeggioDirection {
+  return (SUPPORTED_ARPEGGIO_DIRECTIONS as readonly string[]).includes(
+    direction
+  );
+}
+
+export function isSupportedArpeggioStyle(style: string): style is ArpeggioStyle {
+  return (SUPPORTED_ARPEGGIO_STYLES as readonly string[]).includes(style);
 }
 
 /**

@@ -128,3 +128,32 @@ export {
   type PreparedSingleTremolo,
   type PreparedTremolo,
 } from "@/lib/notation/performance/tremoloRender";
+
+export {
+  addArpeggioMark,
+  findArpeggioForSelection,
+  normalizeArpeggioMarksAfterNoteDeletion,
+  removeArpeggioMark,
+  resolveArpeggioTargetFromSelection,
+  setArpeggioDirection,
+  setArpeggioSpansStaves,
+  setArpeggioStyle,
+  type ArpeggioCommandResult,
+} from "@/lib/notation/performance/arpeggioCommands";
+
+export {
+  listArpeggioDirectionCommands,
+  listArpeggioInsertCommands,
+  listArpeggioStyleCommands,
+  resolveArpeggioCommands,
+  type ArpeggioCommandsAvailability,
+} from "@/lib/notation/performance/arpeggioCommandPolicy";
+
+export {
+  applyArpeggioToStaveNote,
+  arpeggioStrokeType,
+  arpeggiosForTickableNoteIds,
+  drawPairedStaffArpeggios,
+  prepareArpeggiosFromState,
+  type PreparedArpeggio,
+} from "@/lib/notation/performance/arpeggioRender";

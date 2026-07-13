@@ -21,7 +21,8 @@ export type VoiceRenderDiagnosticCode =
   | "BEAM_RENDER_UNSUPPORTED"
   | "ARTICULATION_RENDER_TARGET_UNAVAILABLE"
   | "ARTICULATION_STACK_CONFLICT"
-  | "TREMOLO_RENDER_UNSUPPORTED";
+  | "TREMOLO_RENDER_UNSUPPORTED"
+  | "ARPEGGIO_RENDER_TARGET_UNAVAILABLE";
 
 export type VoiceRenderDiagnostic = {
   code: VoiceRenderDiagnosticCode;
@@ -37,6 +38,7 @@ export type VoiceRenderDiagnostic = {
   tupletId?: string;
   beamOverrideId?: string;
   tremoloId?: string;
+  arpeggioId?: string;
 };
 
 /** Source-backed note/chord — never a fabricated musical note. */
@@ -214,6 +216,8 @@ export type PreparePartMeasureVoicesResult = {
   singleTremolos: PreparedSingleTremoloMark[];
   /** Explicit between-event tremolos intersecting this plan (never inferred). */
   betweenTremolos: PreparedBetweenTremoloMark[];
+  /** Explicit arpeggios intersecting this plan (never inferred). */
+  arpeggios: PreparedArpeggioMark[];
 };
 
 /** Explicit pedal span prepared for painting (fragments computed at draw). */
@@ -288,4 +292,15 @@ export type PreparedBetweenTremoloMark = {
   voiceId: string;
   firstNoteIds: string[];
   secondNoteIds: string[];
+};
+
+/** Explicit arpeggio prepared for painting (never inferred). */
+export type PreparedArpeggioMark = {
+  id: string;
+  instrumentId: string;
+  targetNoteIds: string[];
+  direction: "none" | "up" | "down";
+  style: "normal" | "straight";
+  spansStaves: boolean;
+  primaryNoteId: string;
 };

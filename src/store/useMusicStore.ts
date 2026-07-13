@@ -112,6 +112,8 @@ import {
   type PedalStyle,
   type PerformanceMarkState,
   type TremoloStrokes,
+  type ArpeggioDirection,
+  type ArpeggioStyle,
 } from "@/types/performanceMarks";
 import {
   addArticulation,
@@ -185,6 +187,17 @@ import {
 import {
   resolveTremoloCommands,
 } from "@/lib/notation/performance/tremoloCommandPolicy";
+import {
+  addArpeggioMark as addArpeggioMarkCommand,
+  removeArpeggioMark as removeArpeggioMarkCommand,
+  normalizeArpeggioMarksAfterNoteDeletion,
+  setArpeggioDirection as setArpeggioDirectionCommand,
+  setArpeggioSpansStaves as setArpeggioSpansStavesCommand,
+  setArpeggioStyle as setArpeggioStyleCommand,
+} from "@/lib/notation/performance/arpeggioCommands";
+import {
+  resolveArpeggioCommands,
+} from "@/lib/notation/performance/arpeggioCommandPolicy";
 import {
   createCrossStaffBeam,
   removeCrossStaffBeamsForNotes,
@@ -493,6 +506,8 @@ export interface MusicStore {
   ottavaRangeStart: OttavaAnchorInput | null;
   /** Phase 2F.6D — selected explicit tremolo mark. */
   selectedTremoloId: string | null;
+  /** Phase 2F.6E — selected explicit arpeggio mark. */
+  selectedArpeggioId: string | null;
   pianoRollZoom: number;
   notationZoom: number;
   notationSnapGrid: number;
@@ -758,6 +773,12 @@ export interface MusicStore {
   removeTremolo: () => void;
   setTremoloStrokes: (strokes: TremoloStrokes) => void;
   setSelectedTremoloId: (id: string | null) => void;
+  addArpeggio: (style: ArpeggioStyle) => void;
+  removeArpeggio: () => void;
+  setArpeggioDirection: (direction: ArpeggioDirection) => void;
+  setArpeggioStyle: (style: ArpeggioStyle) => void;
+  setArpeggioSpansStaves: (spansStaves: boolean) => void;
+  setSelectedArpeggioId: (id: string | null) => void;
   addExpressionText: (
     category: ExpressionTextCategory,
     text: string
@@ -985,6 +1006,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   selectedOttavaId: null,
   ottavaRangeStart: null,
   selectedTremoloId: null,
+  selectedArpeggioId: null,
   pianoRollZoom: 1,
   notationZoom: 1,
   notationSnapGrid: 0.125,
@@ -1208,6 +1230,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           selectedNoteIds
         )
       : null;
+    const nextPerformanceMarks = orchestralDocument
+      ? normalizeArpeggioMarksAfterNoteDeletion(
+          orchestralDocument.performanceMarks ?? emptyPerformanceMarkState(),
+          selectedNoteIds,
+          tracks,
+          nextRouting ?? undefined,
+          orchestralDocument
+        )
+      : null;
     set({
       tracks: {
         ...tracks,
@@ -1229,6 +1260,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
               beamOverrides: nextBeamOverrides ?? emptyBeamOverrideState(),
               expressiveMarks:
                 nextExpressiveMarks ?? emptyExpressiveMarkState(),
+              performanceMarks:
+                nextPerformanceMarks ?? emptyPerformanceMarkState(),
             }
           : orchestralDocument,
     });
@@ -4343,6 +4376,178 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   setSelectedTremoloId: (id) => set({ selectedTremoloId: id }),
 
+  addArpeggio: (style) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const availability = resolveArpeggioCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      selectedNoteIds: state.selectedNoteIds,
+      selectedArpeggioId: state.selectedArpeggioId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+      activeInstrument: state.activeInstrument,
+    });
+    if (
+      (style === "normal" && !availability.addNormal.enabled) ||
+      (style === "straight" && !availability.addStraight.enabled)
+    ) {
+      return;
+    }
+    const catalog = resolvePartVoiceCatalog({
+      instrumentId: state.activeInstrument,
+      orchestralDocument: document,
+    });
+    if (!catalog) return;
+    const { measureBeats } = parseTimeSignature(state.timeSignature);
+    const result = addArpeggioMarkCommand({
+      noteIds: state.selectedNoteIds,
+      style,
+      instrumentId: state.activeInstrument,
+      tracks: state.tracks,
+      noteRouting: document.noteRouting,
+      voiceRouting: document.voiceRouting ?? emptyVoiceRoutingState(),
+      voiceDefinitions: catalog.voices,
+      performanceMarks:
+        document.performanceMarks ?? emptyPerformanceMarkState(),
+      document,
+      measureBeats,
+    });
+    if (!result.changed) return;
+    get().pushHistory();
+    set({
+      selectedArpeggioId: result.selectedArpeggioId,
+      selectedNoteIds: [...state.selectedNoteIds],
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  removeArpeggio: () => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const performanceMarks =
+      document.performanceMarks ?? emptyPerformanceMarkState();
+    if (state.selectedArpeggioId) {
+      const result = removeArpeggioMarkCommand({
+        arpeggioId: state.selectedArpeggioId,
+        performanceMarks,
+      });
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedArpeggioId: null,
+        orchestralDocument: {
+          ...document,
+          performanceMarks: result.performanceMarks,
+        },
+      });
+      get().runValidation();
+      return;
+    }
+    if (state.selectedNoteIds.length === 0) return;
+    const result = removeArpeggioMarkCommand({
+      noteIds: state.selectedNoteIds,
+      performanceMarks,
+    });
+    if (!result.changed) return;
+    get().pushHistory();
+    set({
+      selectedArpeggioId: null,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setArpeggioDirection: (direction) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const performanceMarks =
+      document.performanceMarks ?? emptyPerformanceMarkState();
+    const result = setArpeggioDirectionCommand({
+      direction,
+      performanceMarks,
+      arpeggioId: state.selectedArpeggioId,
+      noteIds: state.selectedNoteIds,
+    });
+    if (!result.changed) return;
+    get().pushHistory();
+    set({
+      selectedArpeggioId: result.selectedArpeggioId,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setArpeggioStyle: (style) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const performanceMarks =
+      document.performanceMarks ?? emptyPerformanceMarkState();
+    const result = setArpeggioStyleCommand({
+      style,
+      performanceMarks,
+      arpeggioId: state.selectedArpeggioId,
+      noteIds: state.selectedNoteIds,
+    });
+    if (!result.changed) return;
+    get().pushHistory();
+    set({
+      selectedArpeggioId: result.selectedArpeggioId,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setArpeggioSpansStaves: (spansStaves) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const performanceMarks =
+      document.performanceMarks ?? emptyPerformanceMarkState();
+    const result = setArpeggioSpansStavesCommand({
+      spansStaves,
+      performanceMarks,
+      arpeggioId: state.selectedArpeggioId,
+      noteIds: state.selectedNoteIds,
+      document,
+      tracks: state.tracks,
+      noteRouting: document.noteRouting,
+      instrumentId: state.activeInstrument,
+    });
+    if (!result.changed) return;
+    get().pushHistory();
+    set({
+      selectedArpeggioId: result.selectedArpeggioId,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setSelectedArpeggioId: (id) => set({ selectedArpeggioId: id }),
+
   addExpressionText: (category, text) => {
     const state = get();
     const document = state.orchestralDocument;
@@ -4896,11 +5101,22 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
             [noteId]
           )
         : null;
+      const nextTracks = {
+        ...state.tracks,
+        [track]: state.tracks[track].filter((n) => n.id !== noteId),
+      };
+      const nextPerformanceMarks = state.orchestralDocument
+        ? normalizeArpeggioMarksAfterNoteDeletion(
+            state.orchestralDocument.performanceMarks ??
+              emptyPerformanceMarkState(),
+            [noteId],
+            nextTracks,
+            nextRouting ?? undefined,
+            state.orchestralDocument
+          )
+        : null;
       return {
-        tracks: {
-          ...state.tracks,
-          [track]: state.tracks[track].filter((n) => n.id !== noteId),
-        },
+        tracks: nextTracks,
         selectedNoteIds: state.selectedNoteIds.filter((id) => id !== noteId),
         orchestralDocument:
           state.orchestralDocument && nextRouting
@@ -4917,6 +5133,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
                 beamOverrides: nextBeamOverrides ?? emptyBeamOverrideState(),
                 expressiveMarks:
                   nextExpressiveMarks ?? emptyExpressiveMarkState(),
+                performanceMarks:
+                  nextPerformanceMarks ?? emptyPerformanceMarkState(),
               }
             : state.orchestralDocument,
       };
@@ -4980,6 +5198,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         selectedOttavaId: null,
         ottavaRangeStart: null,
         selectedTremoloId: null,
+        selectedArpeggioId: null,
         inputCaret: {
           measure: 0,
           beatInMeasure: 0,
@@ -5080,6 +5299,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedPedalId: ids.length > 0 ? null : get().selectedPedalId,
       selectedOttavaId: ids.length > 0 ? null : get().selectedOttavaId,
       selectedTremoloId: ids.length > 0 ? null : get().selectedTremoloId,
+      selectedArpeggioId: ids.length > 0 ? null : get().selectedArpeggioId,
     }),
   setSelectedNotationRelation: (relation) =>
     set({
@@ -5094,6 +5314,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedPedalId: relation ? null : get().selectedPedalId,
       selectedOttavaId: relation ? null : get().selectedOttavaId,
       selectedTremoloId: relation ? null : get().selectedTremoloId,
+      selectedArpeggioId: relation ? null : get().selectedArpeggioId,
     }),
   clearSelectedNotationRelation: () => set({ selectedNotationRelation: null }),
   setSelectedExpressiveMark: (mark) =>
@@ -5109,6 +5330,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedPedalId: mark ? null : get().selectedPedalId,
       selectedOttavaId: mark ? null : get().selectedOttavaId,
       selectedTremoloId: mark ? null : get().selectedTremoloId,
+      selectedArpeggioId: mark ? null : get().selectedArpeggioId,
     }),
   clearSelectedExpressiveMark: () =>
     set({
@@ -5119,6 +5341,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedPedalId: null,
       selectedOttavaId: null,
       selectedTremoloId: null,
+      selectedArpeggioId: null,
     }),
   deleteSelectedExpressiveMark: () => {
     const state = get();
