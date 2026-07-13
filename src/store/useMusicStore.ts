@@ -104,6 +104,11 @@ import {
   type MarkPlacement,
 } from "@/types/expressiveMarks";
 import {
+  clonePerformanceMarkState,
+  emptyPerformanceMarkState,
+  type PerformanceMarkState,
+} from "@/types/performanceMarks";
+import {
   addArticulation,
   removeArticulation,
   setArticulationPlacement,
@@ -824,6 +829,9 @@ function snapshotNotationHistory(state: {
     expressiveMarks: cloneExpressiveMarkState(
       state.orchestralDocument?.expressiveMarks ?? emptyExpressiveMarkState()
     ),
+    performanceMarks: clonePerformanceMarkState(
+      state.orchestralDocument?.performanceMarks ?? emptyPerformanceMarkState()
+    ),
   };
 }
 
@@ -847,7 +855,8 @@ function restoreOrchestralAfterHistory(
   slurs: SlurRelationState = emptySlurRelationState(),
   tuplets: TupletGroupState = emptyTupletGroupState(),
   beamOverrides: BeamOverrideState = emptyBeamOverrideState(),
-  expressiveMarks: ExpressiveMarkState = emptyExpressiveMarkState()
+  expressiveMarks: ExpressiveMarkState = emptyExpressiveMarkState(),
+  performanceMarks: PerformanceMarkState = emptyPerformanceMarkState()
 ): OrchestralScoreDocument | null {
   const synced = syncOrchestralDerivedScoreEvents(orchestralDocument, scoreEvents);
   if (!synced) return null;
@@ -862,6 +871,7 @@ function restoreOrchestralAfterHistory(
     tuplets: cloneTupletGroupState(tuplets),
     beamOverrides: cloneBeamOverrideState(beamOverrides),
     expressiveMarks: cloneExpressiveMarkState(expressiveMarks),
+    performanceMarks: clonePerformanceMarkState(performanceMarks),
   };
 }
 
@@ -1893,6 +1903,9 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       const restoredExpressiveMarks = cloneExpressiveMarkState(
         prev.expressiveMarks ?? emptyExpressiveMarkState()
       );
+      const restoredPerformanceMarks = clonePerformanceMarkState(
+        prev.performanceMarks ?? emptyPerformanceMarkState()
+      );
       verifyStaffRoutingHistoryRestore({
         expected: prev.noteRouting ?? emptyNoteRoutingState(),
         actual: restoredRouting,
@@ -1926,7 +1939,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           restoredSlurs,
           restoredTuplets,
           restoredBeamOverrides,
-          restoredExpressiveMarks
+          restoredExpressiveMarks,
+          restoredPerformanceMarks
         ),
       };
     });
@@ -1967,6 +1981,9 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       const restoredExpressiveMarks = cloneExpressiveMarkState(
         next.expressiveMarks ?? emptyExpressiveMarkState()
       );
+      const restoredPerformanceMarks = clonePerformanceMarkState(
+        next.performanceMarks ?? emptyPerformanceMarkState()
+      );
       verifyStaffRoutingHistoryRestore({
         expected: next.noteRouting ?? emptyNoteRoutingState(),
         actual: restoredRouting,
@@ -2000,7 +2017,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           restoredSlurs,
           restoredTuplets,
           restoredBeamOverrides,
-          restoredExpressiveMarks
+          restoredExpressiveMarks,
+          restoredPerformanceMarks
         ),
       };
     });

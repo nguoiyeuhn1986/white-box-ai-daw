@@ -31,6 +31,8 @@ export interface NotationHistorySnapshot {
   beamOverrides?: import("@/types/beamOverride").BeamOverrideState;
   /** Phase 2F.5A — expressive marks (optional on older snapshots). */
   expressiveMarks?: import("@/types/expressiveMarks").ExpressiveMarkState;
+  /** Phase 2F.6A — performance marks (optional on older snapshots). */
+  performanceMarks?: import("@/types/performanceMarks").PerformanceMarkState;
 }
 
 export type AddScoreEventPayload =

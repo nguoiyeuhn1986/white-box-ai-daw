@@ -159,6 +159,12 @@ export type OrchestralScoreDocument = {
    * Geometry-affecting — included in Full Score system content hash (2F.5C–G).
    */
   expressiveMarks?: import("@/types/expressiveMarks").ExpressiveMarkState;
+  /**
+   * Optional Phase 2F.6A+ canonical performance notation
+   * (pedal, ottava, tremolo, arpeggio, glissando/portamento).
+   * Semantic only — not projected into Full Score system content hash in 2F.6A.
+   */
+  performanceMarks?: import("@/types/performanceMarks").PerformanceMarkState;
   retiredMeasureIds: MeasureId[];
 };
 
