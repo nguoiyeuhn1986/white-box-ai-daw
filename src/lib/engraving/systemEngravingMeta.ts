@@ -1,7 +1,8 @@
 /**
- * Phase 2F.3G / 2F.4G — Engraving metadata maps for Full Score system content hashing.
- * Voice, cross-staff placement, explicit beams, and geometry-affecting notation
- * relations must invalidate affected systems even when pitch/time/duration are unchanged.
+ * Phase 2F.3G / 2F.4G / 2F.5C — Engraving metadata maps for Full Score system content hashing.
+ * Voice, cross-staff placement, explicit beams, notation relations, and
+ * staff-positioned dynamics must invalidate affected systems even when
+ * pitch/time/duration are unchanged.
  */
 
 import type { OrchestralScoreDocument } from "@/types/orchestralScore";
@@ -12,6 +13,8 @@ import { emptyTieRelationState } from "@/types/notationTie";
 import { emptySlurRelationState } from "@/types/notationSlur";
 import { emptyTupletGroupState } from "@/types/notationTuplet";
 import { emptyBeamOverrideState } from "@/types/beamOverride";
+import { emptyExpressiveMarkState } from "@/types/expressiveMarks";
+import { normalizeRational } from "@/lib/orchestralScore/position/rational";
 
 export type SystemEngravingMetaMaps = {
   voiceIdByNoteId: Readonly<Record<string, string>>;
@@ -27,6 +30,11 @@ export type SystemEngravingMetaMaps = {
   tupletIdByNoteId: Readonly<Record<string, string>>;
   /** Phase 2F.4G — same-staff beam override membership + mode. */
   beamOverrideIdByNoteId: Readonly<Record<string, string>>;
+  /**
+   * Phase 2F.5C — staff-positioned dynamics (not note-bound).
+   * Fingerprints: staffId|measureId|pos|kind|placement|id
+   */
+  dynamicMarkStamps: readonly string[];
 };
 
 export function emptySystemEngravingMetaMaps(): SystemEngravingMetaMaps {
@@ -39,12 +47,13 @@ export function emptySystemEngravingMetaMaps(): SystemEngravingMetaMaps {
     slurIdByNoteId: {},
     tupletIdByNoteId: {},
     beamOverrideIdByNoteId: {},
+    dynamicMarkStamps: [],
   };
 }
 
 /**
- * Project document voice / placement / beam / relation state into per-note maps
- * for system content hashing. Safe for null/legacy documents.
+ * Project document voice / placement / beam / relation / dynamic state into
+ * maps for system content hashing. Safe for null/legacy documents.
  */
 export function buildSystemEngravingMetaMaps(
   document:
@@ -57,6 +66,7 @@ export function buildSystemEngravingMetaMaps(
         | "slurs"
         | "tuplets"
         | "beamOverrides"
+        | "expressiveMarks"
       >
     | null
     | undefined
@@ -71,6 +81,8 @@ export function buildSystemEngravingMetaMaps(
   const slurs = document.slurs ?? emptySlurRelationState();
   const tuplets = document.tuplets ?? emptyTupletGroupState();
   const beamOverrides = document.beamOverrides ?? emptyBeamOverrideState();
+  const expressiveMarks =
+    document.expressiveMarks ?? emptyExpressiveMarkState();
 
   const voiceIdByNoteId: Record<string, string> = {};
   for (const [noteId, assignment] of Object.entries(voiceRouting.assignments)) {
@@ -124,6 +136,22 @@ export function buildSystemEngravingMetaMaps(
     }
   }
 
+  const dynamicMarkStamps: string[] = [];
+  for (const mark of Object.values(expressiveMarks.dynamics)) {
+    const pos = normalizeRational(mark.anchor.position);
+    dynamicMarkStamps.push(
+      [
+        String(mark.anchor.staffId),
+        String(mark.anchor.measureId),
+        `${pos.numerator}/${pos.denominator}`,
+        mark.kind,
+        mark.placement,
+        String(mark.id),
+      ].join("|")
+    );
+  }
+  dynamicMarkStamps.sort();
+
   return {
     voiceIdByNoteId,
     displayStaffIdByNoteId,
@@ -133,5 +161,26 @@ export function buildSystemEngravingMetaMaps(
     slurIdByNoteId,
     tupletIdByNoteId,
     beamOverrideIdByNoteId,
+    dynamicMarkStamps,
   };
+}
+
+/**
+ * Filter dynamic stamps that belong to a system's staves and measures.
+ * Stamp format: staffId|measureId|pos|kind|placement|id
+ */
+export function filterDynamicStampsForSystem(
+  stamps: readonly string[],
+  staffIds: ReadonlySet<string>,
+  measureIds: ReadonlySet<string>
+): string[] {
+  return stamps.filter((stamp) => {
+    const [staffId, measureId] = stamp.split("|");
+    return (
+      staffId != null &&
+      measureId != null &&
+      staffIds.has(staffId) &&
+      measureIds.has(measureId)
+    );
+  });
 }

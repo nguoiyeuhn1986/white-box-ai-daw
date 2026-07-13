@@ -24,6 +24,11 @@ import {
   buildArticulationRenderSpecs,
   applyArticulationSpecsToStaveNote,
 } from "@/lib/notation/expressive/articulationRender";
+import {
+  prepareDynamicsFromState,
+  dynamicsForMeasureStaff,
+  drawDynamicsOnStave,
+} from "@/lib/notation/expressive/dynamicRender";
 
 function restKeyForClef(clef: ClefType): string {
   if (clef === "bass") return "d/3";
@@ -135,6 +140,10 @@ export function drawMeasureNotesOnStave(input: {
   formatWidth: number;
   /** Canonical articulations — rendered read-only in Full Score. */
   expressiveMarks?: ExpressiveMarkState | null;
+  /** Staff id for filtering staff-positioned dynamics. */
+  staffId?: string | null;
+  /** Optional measure id → order map for dynamics. */
+  measureOrderById?: ReadonlyMap<string, number>;
 }): OrchestralRenderDiagnostic | null {
   const { measureBeats } = parseTimeSignature(input.timeSignature);
   const sanitized = sanitizeMeasure(input.notes, input.measureIndex, measureBeats);
@@ -171,6 +180,29 @@ export function drawMeasureNotesOnStave(input: {
     voice.addTickables(staveNotes);
     new Formatter().joinVoices([voice]).format([voice], input.formatWidth);
     voice.draw(input.ctx, input.stave);
+
+    if (input.staffId && input.expressiveMarks) {
+      const measureOrderById =
+        input.measureOrderById ??
+        new Map([[`m${input.measureIndex}`, input.measureIndex]]);
+      const { prepared } = prepareDynamicsFromState(input.expressiveMarks, {
+        measureOrderById,
+        staffIds: new Set([String(input.staffId)]),
+        measureIndices: new Set([input.measureIndex]),
+      });
+      const measureDynamics = dynamicsForMeasureStaff(
+        prepared,
+        input.measureIndex,
+        String(input.staffId)
+      );
+      drawDynamicsOnStave({
+        dynamics: measureDynamics,
+        stave: input.stave,
+        ctx: input.ctx,
+        measureBeats,
+        formatWidth: input.formatWidth,
+      });
+    }
   } catch (error) {
     return createOrchestralDiagnostic(
       "VEXFLOW_FORMAT_ERROR",

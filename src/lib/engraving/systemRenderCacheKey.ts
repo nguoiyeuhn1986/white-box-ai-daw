@@ -51,6 +51,11 @@ export type SystemContentHashInput = {
   tupletIdByNoteId?: Readonly<Record<string, string>>;
   /** Phase 2F.4G — same-staff beam override membership + mode. */
   beamOverrideIdByNoteId?: Readonly<Record<string, string>>;
+  /**
+   * Phase 2F.5C — staff-positioned dynamics scoped to this system
+   * (staffId|measureId|pos|kind|placement|id), sorted.
+   */
+  dynamicMarkStamps?: readonly string[];
 };
 
 export type SystemLayoutHashInput = {
@@ -161,6 +166,7 @@ export function buildSystemContentHash(input: SystemContentHashInput): string {
     measureIndices: [...input.measureIndices],
     measureBeats: input.measureBeats,
     notes,
+    dynamicMarkStamps: [...(input.dynamicMarkStamps ?? [])].sort(),
   });
 }
 

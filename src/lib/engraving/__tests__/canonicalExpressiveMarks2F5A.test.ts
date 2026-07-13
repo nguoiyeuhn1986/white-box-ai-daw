@@ -590,5 +590,7 @@ describe("Phase 2F.5A — canonical expressive mark model", () => {
     expect(metaSource).not.toMatch(
       /articulationIdByNoteId|dynamicIdByNoteId|hairpinIdByNoteId|expressionTextId/
     );
+    // 2F.5C — staff-positioned dynamic stamps participate in system hashing.
+    expect(metaSource).toContain("dynamicMarkStamps");
   });
 });

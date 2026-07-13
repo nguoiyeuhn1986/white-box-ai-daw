@@ -130,13 +130,40 @@ export type ExpressiveMarkDiagnosticCode =
   | "ARTICULATION_UNSUPPORTED_KIND"
   | "ARTICULATION_STACK_CONFLICT"
   | "ARTICULATION_RENDER_TARGET_UNAVAILABLE"
+  | "DYNAMIC_CARET_INVALID"
   | "DYNAMIC_ANCHOR_INVALID"
   | "DYNAMIC_DUPLICATE_POSITION"
+  | "DYNAMIC_KIND_UNSUPPORTED"
+  | "DYNAMIC_RENDER_ANCHOR_UNAVAILABLE"
+  | "DYNAMIC_PLACEMENT_CONFLICT"
   | "HAIRPIN_RANGE_INVALID"
   | "HAIRPIN_STAFF_MISMATCH"
   | "EXPRESSION_TEXT_EMPTY"
   | "EXPRESSION_TEXT_ANCHOR_INVALID"
   | "EXPRESSIVE_MARK_ID_DUPLICATE";
+
+export const SUPPORTED_DYNAMIC_KINDS: readonly DynamicKind[] = [
+  "pppp",
+  "ppp",
+  "pp",
+  "p",
+  "mp",
+  "mf",
+  "f",
+  "ff",
+  "fff",
+  "ffff",
+  "sf",
+  "sfz",
+  "sffz",
+  "fp",
+  "fz",
+  "rfz",
+] as const;
+
+export function isSupportedDynamicKind(kind: string): kind is DynamicKind {
+  return (SUPPORTED_DYNAMIC_KINDS as readonly string[]).includes(kind);
+}
 
 /** Deterministic stack order — closest-to-notehead first. */
 export const ARTICULATION_STACK_ORDER: readonly ArticulationKind[] = [

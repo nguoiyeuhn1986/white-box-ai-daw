@@ -24,6 +24,7 @@ import {
   type ExpressiveMarkState,
 } from "@/types/expressiveMarks";
 import { prepareArticulationsFromState } from "@/lib/notation/expressive/articulationRender";
+import { prepareDynamicsFromState } from "@/lib/notation/expressive/dynamicRender";
 import {
   beatsToNotationDuration,
   durationToBeats,
@@ -59,6 +60,7 @@ import type {
   PreparedTupletRelation,
   PreparedBeamOverride,
   PreparedArticulation,
+  PreparedDynamicMark,
   VoiceRenderDiagnostic,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
 
@@ -85,10 +87,11 @@ export type PreparePartMeasureVoicesInput = {
   beamOverrides?: BeamOverrideState | null;
   /** Explicit articulations only — never inferred. */
   expressiveMarks?: ExpressiveMarkState | null;
-  document?: Pick<
+  document?: (Pick<
     OrchestralScoreDocument,
     "instruments" | "staves" | "staffTrackMappings"
-  > | null;
+  > &
+    Partial<Pick<OrchestralScoreDocument, "timeline">>) | null;
 };
 
 type TupletOccupyFactor = {
@@ -779,6 +782,15 @@ export function preparePartMeasureVoices(
     });
   }
 
+  const measureOrderById = new Map<string, number>();
+  for (const measure of input.document?.timeline?.measures ?? []) {
+    measureOrderById.set(String(measure.id), measure.order);
+  }
+  const { prepared: preparedDynamics } = prepareDynamicsFromState(
+    articulationState,
+    { measureOrderById }
+  );
+
   return {
     voices: prepared,
     measureCount,
@@ -790,6 +802,7 @@ export function preparePartMeasureVoices(
     tuplets: preparedTuplets,
     beamOverrides: preparedBeamOverrides,
     articulations: preparedArticulations as PreparedArticulation[],
+    dynamics: preparedDynamics as PreparedDynamicMark[],
   };
 }
 

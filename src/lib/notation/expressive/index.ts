@@ -1,5 +1,5 @@
 /**
- * Phase 2F.5A/B — Canonical expressive mark surface + articulation editing.
+ * Phase 2F.5A/B/C — Canonical expressive mark surface + articulation/dynamic editing.
  */
 
 export {
@@ -54,3 +54,38 @@ export {
   type ArticulationRenderSpec,
   type ArticulationSide,
 } from "@/lib/notation/expressive/articulationRender";
+
+export {
+  addDynamicMark,
+  replaceDynamicMark,
+  removeDynamicMark,
+  setDynamicPlacement,
+  resolveDynamicAnchorFromCaret,
+  findDynamicAtAnchor,
+  type DynamicCommandResult,
+  type DynamicCaretAnchorInput,
+  type AddDynamicMarkInput,
+  type ReplaceDynamicMarkInput,
+  type RemoveDynamicMarkInput,
+  type SetDynamicPlacementInput,
+} from "@/lib/notation/expressive/dynamicCommands";
+
+export {
+  resolveDynamicCommands,
+  listDynamicInsertCommands,
+  listDynamicPlacementCommands,
+  type DynamicCommandsAvailability,
+  type DynamicCommandState,
+  type ResolveDynamicCommandsInput,
+} from "@/lib/notation/expressive/dynamicCommandPolicy";
+
+export {
+  prepareDynamicsFromState,
+  dynamicsForMeasureStaff,
+  drawDynamicsOnStave,
+  resolveDynamicSide,
+  rationalToBeatInMeasure,
+  createTextDynamicsForMark,
+  type PreparedDynamicMark,
+  type DynamicSide,
+} from "@/lib/notation/expressive/dynamicRender";

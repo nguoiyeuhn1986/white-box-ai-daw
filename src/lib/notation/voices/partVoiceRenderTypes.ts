@@ -150,6 +150,19 @@ export type PreparedArticulation = {
   targetNoteIds: string[];
 };
 
+/** Explicit staff-positioned dynamic prepared for painting. */
+export type PreparedDynamicMark = {
+  id: string;
+  kind: import("@/types/expressiveMarks").DynamicKind;
+  placement: "auto" | "above" | "below";
+  instrumentId: string;
+  staffId: string;
+  measureId: string;
+  measureIndex: number | null;
+  position: { numerator: number; denominator: number };
+  beatInMeasure: number;
+};
+
 export type PreparePartMeasureVoicesResult = {
   voices: PreparedPartVoiceMeasure[];
   measureCount: number;
@@ -168,4 +181,6 @@ export type PreparePartMeasureVoicesResult = {
   beamOverrides: PreparedBeamOverride[];
   /** Explicit articulations intersecting this plan (never inferred). */
   articulations: PreparedArticulation[];
+  /** Explicit staff-positioned dynamics intersecting this plan (never inferred). */
+  dynamics: PreparedDynamicMark[];
 };

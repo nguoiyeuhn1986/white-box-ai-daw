@@ -39,6 +39,11 @@ import {
   listArticulationPlacementCommands,
   resolveArticulationCommands,
 } from "@/lib/notation/expressive/articulationCommandPolicy";
+import {
+  listDynamicInsertCommands,
+  listDynamicPlacementCommands,
+  resolveDynamicCommands,
+} from "@/lib/notation/expressive/dynamicCommandPolicy";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useMusicStore } from "@/store/useMusicStore";
 
@@ -55,6 +60,8 @@ export function ScoreVoiceContextMenuHost({
 }) {
   const [menu, setMenu] = useState<MenuState>(null);
   const selectedNoteIds = useMusicStore((s) => s.selectedNoteIds);
+  const inputCaret = useMusicStore((s) => s.inputCaret);
+  const selectedDynamicMarkId = useMusicStore((s) => s.selectedDynamicMarkId);
   const activeInstrument = useMusicStore((s) => s.activeInstrument);
   const orchestralDocument = useMusicStore((s) => s.orchestralDocument);
   const assignSelectedNotesToVoice = useMusicStore(
@@ -89,6 +96,10 @@ export function ScoreVoiceContextMenuHost({
   const setArticulationPlacement = useMusicStore(
     (s) => s.setArticulationPlacement
   );
+  const addDynamicMark = useMusicStore((s) => s.addDynamicMark);
+  const replaceDynamicMark = useMusicStore((s) => s.replaceDynamicMark);
+  const removeDynamicMark = useMusicStore((s) => s.removeDynamicMark);
+  const setDynamicPlacement = useMusicStore((s) => s.setDynamicPlacement);
   const { layoutMode } = useScoreEditorView();
 
   const voiceAssign = useMemo(
@@ -187,6 +198,29 @@ export function ScoreVoiceContextMenuHost({
     [layoutMode, activeInstrument, selectedNoteIds, orchestralDocument]
   );
 
+  const dynamics = useMemo(
+    () =>
+      resolveDynamicCommands({
+        layoutMode,
+        caret: {
+          instrumentId: inputCaret.instrumentId ?? activeInstrument,
+          staffId: inputCaret.staffId,
+          measureIndex: inputCaret.measure,
+          beatInMeasure: inputCaret.beatInMeasure,
+        },
+        selectedDynamicMarkId,
+        scoreEditorFocused: true,
+        orchestralDocument,
+      }),
+    [
+      layoutMode,
+      inputCaret,
+      selectedDynamicMarkId,
+      activeInstrument,
+      orchestralDocument,
+    ]
+  );
+
   useEffect(() => {
     if (!menu) return;
     const close = () => setMenu(null);
@@ -205,7 +239,8 @@ export function ScoreVoiceContextMenuHost({
     <div
       className="relative flex min-h-0 min-w-0 flex-1 flex-col"
       onContextMenu={(event) => {
-        if (layoutMode !== "part" || selectedNoteIds.length === 0) return;
+        if (layoutMode !== "part") return;
+        if (selectedNoteIds.length === 0 && !inputCaret.staffId) return;
         event.preventDefault();
         setMenu({ x: event.clientX, y: event.clientY });
       }}
@@ -225,6 +260,8 @@ export function ScoreVoiceContextMenuHost({
           data-score-beam-override-menu="true"
           data-score-articulation-menu="true"
           data-score-articulation-selector="true"
+          data-score-dynamic-menu="true"
+          data-score-dynamic-selector="true"
           className="fixed z-[60] min-w-[200px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-xl"
           style={{ left: menu.x, top: menu.y }}
           onMouseDown={(event) => event.stopPropagation()}
@@ -514,6 +551,87 @@ export function ScoreVoiceContextMenuHost({
                         {command.shortcut}
                       </span>
                     ) : null}
+                  </button>
+                );
+              })}
+              <div className="my-1 border-t border-[#2a2a2a]" />
+            </>
+          ) : null}
+          {dynamics.anyEnabled ? (
+            <>
+              <div className="px-3 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#666]">
+                Dynamics
+              </div>
+              <div
+                className="grid grid-cols-4 gap-0.5 px-2 py-1"
+                data-score-dynamic-compact-selector="true"
+              >
+                {listDynamicInsertCommands().map((command) => {
+                  const addState = dynamics.add[command.kind];
+                  const replaceState = dynamics.replace[command.kind];
+                  const enabled = addState.enabled || replaceState.enabled;
+                  const useReplace = !addState.enabled && replaceState.enabled;
+                  return (
+                    <button
+                      key={command.kind}
+                      type="button"
+                      role="menuitem"
+                      disabled={!enabled}
+                      title={
+                        useReplace
+                          ? replaceState.tooltip
+                          : addState.enabled
+                            ? addState.tooltip
+                            : addState.disabledReason
+                      }
+                      data-command-name={`dynamic-${useReplace ? "replace" : "add"}-${command.kind}`}
+                      className="rounded px-1 py-1 text-center text-[10px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                      onClick={() => {
+                        if (useReplace) replaceDynamicMark(command.kind);
+                        else addDynamicMark(command.kind);
+                        setMenu(null);
+                      }}
+                    >
+                      {command.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!dynamics.remove.enabled}
+                title={
+                  dynamics.remove.enabled
+                    ? dynamics.remove.tooltip
+                    : dynamics.remove.disabledReason
+                }
+                data-command-name="dynamic-remove"
+                className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => {
+                  removeDynamicMark();
+                  setMenu(null);
+                }}
+              >
+                <span>Remove Dynamic</span>
+              </button>
+              {listDynamicPlacementCommands().map((command) => {
+                const state = dynamics.placement[command.placement];
+                return (
+                  <button
+                    key={command.placement}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`dynamic-placement-${command.placement}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      setDynamicPlacement(command.placement);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
                   </button>
                 );
               })}

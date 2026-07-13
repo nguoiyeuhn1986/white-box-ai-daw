@@ -38,6 +38,11 @@ import { defaultScoreInputCaretForPart } from "@/lib/notation/partCaretContext";
 import { caretFromStaffHit } from "@/lib/scoreEditMode";
 import { vexKeyFromStore } from "@/lib/keyOptions";
 import {
+  dynamicsForMeasureStaff,
+  drawDynamicsOnStave,
+} from "@/lib/notation/expressive/dynamicRender";
+import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
+import {
   findEventsStartingAtMeasure,
   formatTimeSignatureParts,
   getEffectiveKeyAt,
@@ -534,6 +539,38 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       for (const diagnostic of tupletDiagnostics) {
         if (typeof console !== "undefined") {
           console.warn("[notation]", diagnostic.code, diagnostic.message);
+        }
+      }
+
+      for (let staffSlot = 0; staffSlot < staves.length; staffSlot++) {
+        const stave = staves[staffSlot]!;
+        const layoutSlot = partStaffLayout.staves[staffSlot];
+        if (!layoutSlot) continue;
+        const staffId =
+          orchestralDocument &&
+          findStaffForLegacyInstrument(
+            orchestralDocument,
+            activeInstrument,
+            layoutSlot.staffIndex
+          );
+        if (!staffId) continue;
+        const measureDynamics = dynamicsForMeasureStaff(
+          voiceRenderPlan.dynamics,
+          m,
+          String(staffId)
+        );
+        if (measureDynamics.length === 0) continue;
+        const dynamicDiagnostics = drawDynamicsOnStave({
+          dynamics: measureDynamics,
+          stave,
+          ctx,
+          measureBeats,
+          formatWidth: staveWidth - STAVE_MARGIN_PX,
+        });
+        for (const diagnostic of dynamicDiagnostics) {
+          if (typeof console !== "undefined") {
+            console.warn("[notation]", diagnostic.code, diagnostic.message);
+          }
         }
       }
       void noteIdToStaveNote;

@@ -123,6 +123,10 @@ export function renderOrchestralSystemArtifact(
         input.isFirstSystemOnPage ?? input.engraved.isFirstSystemInScore,
       isFirstSystemInScore: input.engraved.isFirstSystemInScore,
     };
+    const measureOrderById = new Map<string, number>();
+    for (const measure of input.documentMeasures) {
+      measureOrderById.set(String(measure.id), measure.order);
+    }
     const result = renderOrchestralSystem({
       plan,
       systemLayout: input.engraved.staffLayout,
@@ -134,6 +138,7 @@ export function renderOrchestralSystemArtifact(
       yStart: 0,
       geometry,
       expressiveMarks: input.expressiveMarks,
+      measureOrderById,
     });
 
     const renderedHeight = Math.max(height, Math.ceil(result.height));

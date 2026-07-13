@@ -278,7 +278,8 @@ function articulationIdentityKey(mark: ArticulationAttachment): string {
 }
 
 function dynamicIdentityKey(mark: DynamicMark): string {
-  return `${mark.kind}|${anchorFingerprint(mark.anchor)}`;
+  // One standard dynamic per staff + exact time position (kind-independent).
+  return anchorFingerprint(mark.anchor);
 }
 
 export function validateExpressiveMarkState(

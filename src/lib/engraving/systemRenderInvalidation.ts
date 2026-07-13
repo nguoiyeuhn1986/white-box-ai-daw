@@ -19,7 +19,10 @@ import {
   type SystemRenderCacheKeyParts,
 } from "@/lib/engraving/systemRenderCacheKey";
 import type { SystemEngravingMetaMaps } from "@/lib/engraving/systemEngravingMeta";
-import { emptySystemEngravingMetaMaps } from "@/lib/engraving/systemEngravingMeta";
+import {
+  emptySystemEngravingMetaMaps,
+  filterDynamicStampsForSystem,
+} from "@/lib/engraving/systemEngravingMeta";
 
 export type SystemInvalidationReason =
   | "notes"
@@ -183,6 +186,15 @@ export function buildSystemRenderFingerprint(input: {
   engravingMeta?: SystemEngravingMetaMaps;
 }): SystemRenderFingerprint {
   const meta = input.engravingMeta ?? emptySystemEngravingMetaMaps();
+  const staffIds = new Set(
+    input.engraved.staffLayout.staves.map((staff) => String(staff.staffId))
+  );
+  const measureIds = new Set(input.engraved.measureIds.map(String));
+  const dynamicMarkStamps = filterDynamicStampsForSystem(
+    meta.dynamicMarkStamps,
+    staffIds,
+    measureIds
+  );
   const contentHashValue = buildSystemContentHash({
     systemId: input.engraved.systemId,
     measureIndices: input.engraved.measureIndices,
@@ -197,6 +209,7 @@ export function buildSystemRenderFingerprint(input: {
     slurIdByNoteId: meta.slurIdByNoteId,
     tupletIdByNoteId: meta.tupletIdByNoteId,
     beamOverrideIdByNoteId: meta.beamOverrideIdByNoteId,
+    dynamicMarkStamps,
   });
   const layoutHash = buildSystemLayoutHash({
     engraved: input.engraved,

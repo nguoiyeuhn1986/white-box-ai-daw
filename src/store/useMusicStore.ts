@@ -96,6 +96,7 @@ import {
   emptyExpressiveMarkState,
   pruneExpressiveMarksForNotes,
   type ArticulationKind,
+  type DynamicKind,
   type ExpressiveMarkState,
   type MarkPlacement,
 } from "@/types/expressiveMarks";
@@ -107,6 +108,15 @@ import {
 import {
   resolveArticulationCommands,
 } from "@/lib/notation/expressive/articulationCommandPolicy";
+import {
+  addDynamicMark,
+  replaceDynamicMark,
+  removeDynamicMark,
+  setDynamicPlacement,
+} from "@/lib/notation/expressive/dynamicCommands";
+import {
+  resolveDynamicCommands,
+} from "@/lib/notation/expressive/dynamicCommandPolicy";
 import {
   createCrossStaffBeam,
   removeCrossStaffBeamsForNotes,
@@ -385,6 +395,8 @@ export interface MusicStore {
   selectedNoteIds: string[];
   /** Current Part relation selection — mutually exclusive with note selection. */
   selectedNotationRelation: SelectedNotationRelation | null;
+  /** Phase 2F.5C — selected staff-positioned dynamic mark. */
+  selectedDynamicMarkId: string | null;
   pianoRollZoom: number;
   notationZoom: number;
   notationSnapGrid: number;
@@ -611,6 +623,11 @@ export interface MusicStore {
   addArticulation: (kind: ArticulationKind) => void;
   removeArticulation: (kind?: ArticulationKind) => void;
   setArticulationPlacement: (placement: MarkPlacement) => void;
+  addDynamicMark: (kind: DynamicKind) => void;
+  replaceDynamicMark: (kind: DynamicKind) => void;
+  removeDynamicMark: () => void;
+  setDynamicPlacement: (placement: MarkPlacement) => void;
+  setSelectedDynamicMarkId: (id: string | null) => void;
   applyTupletCommand: (
     kind: TupletCommandKind,
     ratio?: TupletRatio
@@ -814,6 +831,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   explorerRailOpen: true,
   selectedNoteIds: [],
   selectedNotationRelation: null,
+  selectedDynamicMarkId: null,
   pianoRollZoom: 1,
   notationZoom: 1,
   notationSnapGrid: 0.125,
@@ -3183,6 +3201,164 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     get().runValidation();
   },
 
+  addDynamicMark: (kind) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const caret = {
+      instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
+      staffId: state.inputCaret.staffId,
+      measureIndex: state.inputCaret.measure,
+      beatInMeasure: state.inputCaret.beatInMeasure,
+    };
+    const availability = resolveDynamicCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      caret,
+      selectedDynamicMarkId: state.selectedDynamicMarkId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+    });
+    if (!availability.add[kind]?.enabled) return;
+
+    const result = addDynamicMark({
+      kind,
+      caret,
+      expressiveMarks: document.expressiveMarks ?? emptyExpressiveMarkState(),
+      document,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedDynamicMarkId: result.selectedDynamicMarkId,
+      orchestralDocument: {
+        ...document,
+        expressiveMarks: result.expressiveMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  replaceDynamicMark: (kind) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const caret = {
+      instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
+      staffId: state.inputCaret.staffId,
+      measureIndex: state.inputCaret.measure,
+      beatInMeasure: state.inputCaret.beatInMeasure,
+    };
+    const availability = resolveDynamicCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      caret,
+      selectedDynamicMarkId: state.selectedDynamicMarkId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+    });
+    if (!availability.replace[kind]?.enabled) return;
+
+    const result = replaceDynamicMark({
+      kind,
+      dynamicMarkId: state.selectedDynamicMarkId,
+      caret,
+      expressiveMarks: document.expressiveMarks ?? emptyExpressiveMarkState(),
+      document,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedDynamicMarkId: result.selectedDynamicMarkId,
+      orchestralDocument: {
+        ...document,
+        expressiveMarks: result.expressiveMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  removeDynamicMark: () => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const caret = {
+      instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
+      staffId: state.inputCaret.staffId,
+      measureIndex: state.inputCaret.measure,
+      beatInMeasure: state.inputCaret.beatInMeasure,
+    };
+    const availability = resolveDynamicCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      caret,
+      selectedDynamicMarkId: state.selectedDynamicMarkId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+    });
+    if (!availability.remove.enabled) return;
+
+    const result = removeDynamicMark({
+      dynamicMarkId: state.selectedDynamicMarkId,
+      caret,
+      expressiveMarks: document.expressiveMarks ?? emptyExpressiveMarkState(),
+      document,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedDynamicMarkId: null,
+      orchestralDocument: {
+        ...document,
+        expressiveMarks: result.expressiveMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setDynamicPlacement: (placement) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+
+    const caret = {
+      instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
+      staffId: state.inputCaret.staffId,
+      measureIndex: state.inputCaret.measure,
+      beatInMeasure: state.inputCaret.beatInMeasure,
+    };
+    const availability = resolveDynamicCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      caret,
+      selectedDynamicMarkId: state.selectedDynamicMarkId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+    });
+    if (!availability.placement[placement]?.enabled) return;
+
+    const result = setDynamicPlacement({
+      dynamicMarkId: state.selectedDynamicMarkId,
+      caret,
+      expressiveMarks: document.expressiveMarks ?? emptyExpressiveMarkState(),
+      document,
+      placement,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedDynamicMarkId: result.selectedDynamicMarkId,
+      orchestralDocument: {
+        ...document,
+        expressiveMarks: result.expressiveMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setSelectedDynamicMarkId: (id) => set({ selectedDynamicMarkId: id }),
+
   applyTupletCommand: (kind, ratio) => {
     const state = get();
     const availability = resolveTupletCommands({
@@ -3629,6 +3805,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         },
         selectedNoteIds: [],
         selectedNotationRelation: null,
+        selectedDynamicMarkId: null,
         inputCaret: {
           measure: 0,
           beatInMeasure: 0,
