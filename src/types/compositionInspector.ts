@@ -21,6 +21,7 @@ export type InspectorFieldEditKind = "text" | "number" | "toggle";
 export type InspectorFieldEditTarget =
   | { type: "note"; property: "pitch" | "velocity" | "dynamic" | "accent" | "duration" }
   | { type: "voice"; property: "ordinal" }
+  | { type: "tie"; property: "placement" }
   | { type: "chord"; property: "symbol" }
   | { type: "leitmotif" };
 
@@ -95,6 +96,8 @@ export interface CompositionInspectorInput {
   tempoWord: import("@/lib/tempoOptions").TempoWord;
   validationIssues: import("@/types/music").ValidationIssue[];
   scoreEvents?: import("@/types/scoreEvents").ScoreEventsState;
+  /** Optional Phase 2F.4B — ties for inspector placement field. */
+  ties?: import("@/types/notationTie").TieRelationState | null;
 }
 
 export type InstrumentationStatus = "Complete" | "In progress" | "Pending";

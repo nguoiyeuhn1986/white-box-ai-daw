@@ -43,7 +43,9 @@ export type ScoreShortcutAction =
   | "assignSelectionToVoice3"
   | "assignSelectionToVoice4"
   | "createCrossStaffBeam"
-  | "removeCrossStaffBeam";
+  | "removeCrossStaffBeam"
+  | "createTie"
+  | "removeTie";
 
 export interface ScoreShortcutMatch {
   action: ScoreShortcutAction;
@@ -89,6 +91,11 @@ export function matchScoreShortcut(
         action: event.shiftKey
           ? "removeCrossStaffBeam"
           : "createCrossStaffBeam",
+      };
+    }
+    if (lower === "t") {
+      return {
+        action: event.shiftKey ? "removeTie" : "createTie",
       };
     }
     return null;

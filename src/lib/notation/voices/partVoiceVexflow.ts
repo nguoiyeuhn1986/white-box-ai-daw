@@ -1,9 +1,17 @@
 /**
- * Phase 2F.3C/F — VexFlow adapters for prepared multi-voice measures
- * and explicit cross-staff beam groups.
+ * Phase 2F.3C/F / 2F.4B — VexFlow adapters for prepared multi-voice measures,
+ * explicit cross-staff beams, and explicit ties.
  */
 
-import { Beam, Formatter, Stem, StaveNote, Voice, type Stave } from "vexflow";
+import {
+  Beam,
+  Formatter,
+  Stem,
+  StaveNote,
+  StaveTie,
+  Voice,
+  type Stave,
+} from "vexflow";
 import type { NotationStaffClef } from "@/types/music";
 import {
   durationToBeats,
@@ -16,9 +24,14 @@ import type {
   PartVoiceTickable,
   PreparedCrossStaffBeam,
   PreparedPartVoiceMeasure,
+  PreparedTieRelation,
   VoiceRenderDiagnostic,
   VoiceRenderStemDirection,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
+import {
+  segmentTieForMountedNotes,
+  tiePlacementToDirection,
+} from "@/lib/notation/tieRender";
 
 export function tickableToStaveNoteSpec(
   tickable: PartVoiceTickable
@@ -89,11 +102,17 @@ export type FormatPreparedMeasureVoicesInput = {
   ctx: Parameters<Voice["draw"]>[0];
   /** Explicit beam groups for this measure only — never inferred. */
   crossStaffBeams?: readonly PreparedCrossStaffBeam[];
+  /**
+   * Optional accumulator — when provided, noteId→StaveNote mappings are
+   * merged so callers can draw cross-measure ties after all measures paint.
+   */
+  noteIdToStaveNote?: Map<string, StaveNote>;
 };
 
 export type FormatPreparedMeasureVoicesResult = {
   formatError: VoiceRenderDiagnostic | null;
   beamDiagnostics: VoiceRenderDiagnostic[];
+  noteIdToStaveNote: Map<string, StaveNote>;
 };
 
 /**
@@ -105,14 +124,14 @@ export function formatAndDrawPreparedMeasureVoices(
   input: FormatPreparedMeasureVoicesInput
 ): FormatPreparedMeasureVoicesResult {
   const beamDiagnostics: VoiceRenderDiagnostic[] = [];
+  const noteIdToStaveNote = input.noteIdToStaveNote ?? new Map<string, StaveNote>();
   if (input.voices.length === 0) {
-    return { formatError: null, beamDiagnostics };
+    return { formatError: null, beamDiagnostics, noteIdToStaveNote };
   }
 
   try {
     const drawn: { voice: Voice; stave: Stave; prepared: PreparedPartVoiceMeasure }[] =
       [];
-    const noteIdToStaveNote = new Map<string, StaveNote>();
     const staveNoteToStaffIndex = new Map<StaveNote, number>();
 
     for (const prepared of input.voices) {
@@ -143,7 +162,7 @@ export function formatAndDrawPreparedMeasureVoices(
     }
 
     if (drawn.length === 0) {
-      return { formatError: null, beamDiagnostics };
+      return { formatError: null, beamDiagnostics, noteIdToStaveNote };
     }
 
     const beams: Beam[] = [];
@@ -167,8 +186,6 @@ export function formatAndDrawPreparedMeasureVoices(
           continue;
         }
 
-        // Conventional cross-staff stems when group stem is auto:
-        // upper-display → down, lower-display → up.
         if (group.stemDirection === "auto") {
           for (const staveNote of uniqueNotes) {
             const staffIndex = staveNoteToStaffIndex.get(staveNote) ?? 0;
@@ -218,7 +235,7 @@ export function formatAndDrawPreparedMeasureVoices(
       }
     }
 
-    return { formatError: null, beamDiagnostics };
+    return { formatError: null, beamDiagnostics, noteIdToStaveNote };
   } catch (error) {
     return {
       formatError: {
@@ -231,6 +248,111 @@ export function formatAndDrawPreparedMeasureVoices(
         staffId: input.voices[0] ? String(input.voices[0].staffId) : undefined,
       },
       beamDiagnostics,
+      noteIdToStaveNote,
     };
   }
+}
+
+export type DrawPreparedTiesInput = {
+  ties: readonly PreparedTieRelation[];
+  noteIdToStaveNote: ReadonlyMap<string, StaveNote>;
+  ctx: Parameters<StaveTie["setContext"]>[0];
+};
+
+/**
+ * Draw explicit StaveTie curves for prepared ties.
+ * Supports full, start, and end fragments when one endpoint is unmounted.
+ */
+export function drawPreparedTies(
+  input: DrawPreparedTiesInput
+): VoiceRenderDiagnostic[] {
+  const diagnostics: VoiceRenderDiagnostic[] = [];
+  const mounted = new Set(input.noteIdToStaveNote.keys());
+
+  for (const tie of input.ties) {
+    const { fragment, diagnostic } = segmentTieForMountedNotes(
+      {
+        id: tie.tieId as never,
+        voiceId: tie.voiceId,
+        fromNoteId: tie.fromNoteId as never,
+        toNoteId: tie.toNoteId as never,
+        placement: tie.placement,
+      },
+      mounted
+    );
+
+    if (diagnostic) {
+      diagnostics.push({
+        code: "TIE_RENDER_ENDPOINT_UNAVAILABLE",
+        message: diagnostic.message,
+        voiceId: String(tie.voiceId),
+        tieId: tie.tieId,
+      });
+      continue;
+    }
+    if (!fragment) continue;
+
+    const first =
+      fragment.firstNoteId != null
+        ? input.noteIdToStaveNote.get(fragment.firstNoteId)
+        : undefined;
+    const last =
+      fragment.lastNoteId != null
+        ? input.noteIdToStaveNote.get(fragment.lastNoteId)
+        : undefined;
+
+    if (fragment.kind === "full" && (!first || !last)) {
+      diagnostics.push({
+        code: "TIE_RENDER_ENDPOINT_UNAVAILABLE",
+        message: `Tie ${tie.tieId} could not resolve both StaveNotes`,
+        voiceId: String(tie.voiceId),
+        tieId: tie.tieId,
+      });
+      continue;
+    }
+    if (fragment.kind === "start" && !first) {
+      diagnostics.push({
+        code: "TIE_RENDER_ENDPOINT_UNAVAILABLE",
+        message: `Tie ${tie.tieId} start fragment missing StaveNote`,
+        voiceId: String(tie.voiceId),
+        tieId: tie.tieId,
+      });
+      continue;
+    }
+    if (fragment.kind === "end" && !last) {
+      diagnostics.push({
+        code: "TIE_RENDER_ENDPOINT_UNAVAILABLE",
+        message: `Tie ${tie.tieId} end fragment missing StaveNote`,
+        voiceId: String(tie.voiceId),
+        tieId: tie.tieId,
+      });
+      continue;
+    }
+
+    try {
+      const staveTie = new StaveTie({
+        firstNote: first,
+        lastNote: last,
+        firstIndexes: [0],
+        lastIndexes: [0],
+      });
+      const direction = tiePlacementToDirection(tie.placement);
+      if (direction != null) {
+        staveTie.setDirection(direction);
+      }
+      staveTie.setContext(input.ctx).draw();
+    } catch (error) {
+      diagnostics.push({
+        code: "TIE_RENDER_ENDPOINT_UNAVAILABLE",
+        message:
+          error instanceof Error
+            ? error.message
+            : `Tie ${tie.tieId} could not be drawn`,
+        voiceId: String(tie.voiceId),
+        tieId: tie.tieId,
+      });
+    }
+  }
+
+  return diagnostics;
 }

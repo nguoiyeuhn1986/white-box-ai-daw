@@ -13,6 +13,11 @@ import {
   listCrossStaffBeamCommands,
   resolveCrossStaffBeamCommands,
 } from "@/lib/notation/crossStaffBeamCommandPolicy";
+import {
+  listTieCommands,
+  listTiePlacementCommands,
+  resolveTieCommands,
+} from "@/lib/notation/tieCommandPolicy";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useMusicStore } from "@/store/useMusicStore";
 
@@ -39,6 +44,10 @@ export function ScoreVoiceContextMenuHost({
   );
   const applyCrossStaffBeamCommand = useMusicStore(
     (s) => s.applyCrossStaffBeamCommand
+  );
+  const applyTieCommand = useMusicStore((s) => s.applyTieCommand);
+  const setSelectedTiePlacement = useMusicStore(
+    (s) => s.setSelectedTiePlacement
   );
   const { layoutMode } = useScoreEditorView();
 
@@ -69,6 +78,18 @@ export function ScoreVoiceContextMenuHost({
   const crossStaffBeams = useMemo(
     () =>
       resolveCrossStaffBeamCommands({
+        layoutMode,
+        activeInstrument,
+        selectedNoteIds,
+        scoreEditorFocused: true,
+        orchestralDocument,
+      }),
+    [layoutMode, activeInstrument, selectedNoteIds, orchestralDocument]
+  );
+
+  const ties = useMemo(
+    () =>
+      resolveTieCommands({
         layoutMode,
         activeInstrument,
         selectedNoteIds,
@@ -110,6 +131,7 @@ export function ScoreVoiceContextMenuHost({
           data-score-voice-command-palette="true"
           data-score-cross-staff-menu="true"
           data-score-cross-staff-beam-menu="true"
+          data-score-tie-menu="true"
           className="fixed z-[60] min-w-[200px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-xl"
           style={{ left: menu.x, top: menu.y }}
           onMouseDown={(event) => event.stopPropagation()}
@@ -170,6 +192,57 @@ export function ScoreVoiceContextMenuHost({
                     <span className="text-[9px] text-[#666]">
                       {command.shortcut}
                     </span>
+                  </button>
+                );
+              })}
+              <div className="my-1 border-t border-[#2a2a2a]" />
+            </>
+          ) : null}
+          {ties.anyEnabled ? (
+            <>
+              <div className="px-3 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#666]">
+                Tie
+              </div>
+              {listTieCommands().map((command) => {
+                const state = ties[command.kind];
+                return (
+                  <button
+                    key={command.kind}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`tie-${command.kind}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      applyTieCommand(command.kind);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                    <span className="text-[9px] text-[#666]">
+                      {command.shortcut}
+                    </span>
+                  </button>
+                );
+              })}
+              {listTiePlacementCommands().map((command) => {
+                const state = ties.placement[command.placement];
+                return (
+                  <button
+                    key={command.placement}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`tie-placement-${command.placement}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      setSelectedTiePlacement(command.placement);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
                   </button>
                 );
               })}

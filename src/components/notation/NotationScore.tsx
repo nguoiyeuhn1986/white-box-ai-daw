@@ -5,6 +5,7 @@ import {
   Renderer,
   Stave,
   StaveConnector,
+  type StaveNote,
 } from "vexflow";
 import {
   deriveChordSymbol,
@@ -52,6 +53,7 @@ import {
   clearVoiceHitboxes,
   emptyVoiceRoutingState,
   formatAndDrawPreparedMeasureVoices,
+  drawPreparedTies,
   measureWidthsFromVoicePlan,
   preparePartMeasureVoices,
   rebuildVoiceHitboxesForPart,
@@ -276,6 +278,10 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     () => orchestralDocument?.crossStaffBeams ?? null,
     [orchestralDocument]
   );
+  const ties = useMemo(
+    () => orchestralDocument?.ties ?? null,
+    [orchestralDocument]
+  );
   const voiceRenderPlan = useMemo(
     () =>
       preparePartMeasureVoices({
@@ -288,6 +294,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         voiceDefinitions: voiceCatalog.voices,
         crossStaffPlacements,
         crossStaffBeams,
+        ties,
         document: orchestralDocument,
       }),
     [
@@ -300,6 +307,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       voiceCatalog,
       crossStaffPlacements,
       crossStaffBeams,
+      ties,
       orchestralDocument,
     ]
   );
@@ -394,6 +402,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     const ctx = renderer.getContext();
     ctx.setFillStyle("#1a1a1a");
     ctx.setStrokeStyle("#1a1a1a");
+    const sessionNoteMap = new Map<string, StaveNote>();
 
     for (let m = 0; m < measureCount; m++) {
       const x = measureXContent(m, measureWidths, PADDING_LEFT);
@@ -447,16 +456,18 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       const measureBeams = voiceRenderPlan.crossStaffBeams.filter(
         (beam) => beam.measureIndex === m
       );
-      const { formatError, beamDiagnostics } = formatAndDrawPreparedMeasureVoices({
-        voices: measureVoices,
-        staves,
-        clefs: partStaffLayout.staves.map((slot) => slot.clef),
-        measureMeter,
-        measureBeats,
-        formatWidth: staveWidth - STAVE_MARGIN_PX,
-        ctx,
-        crossStaffBeams: measureBeams,
-      });
+      const { formatError, beamDiagnostics, noteIdToStaveNote } =
+        formatAndDrawPreparedMeasureVoices({
+          voices: measureVoices,
+          staves,
+          clefs: partStaffLayout.staves.map((slot) => slot.clef),
+          measureMeter,
+          measureBeats,
+          formatWidth: staveWidth - STAVE_MARGIN_PX,
+          ctx,
+          crossStaffBeams: measureBeams,
+          noteIdToStaveNote: sessionNoteMap,
+        });
       if (formatError && typeof console !== "undefined") {
         console.warn("[notation]", formatError.code, formatError.message);
       }
@@ -464,6 +475,18 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         if (typeof console !== "undefined") {
           console.warn("[notation]", diagnostic.code, diagnostic.message);
         }
+      }
+      void noteIdToStaveNote;
+    }
+
+    const tieDiagnostics = drawPreparedTies({
+      ties: voiceRenderPlan.ties,
+      noteIdToStaveNote: sessionNoteMap,
+      ctx,
+    });
+    for (const diagnostic of tieDiagnostics) {
+      if (typeof console !== "undefined") {
+        console.warn("[notation]", diagnostic.code, diagnostic.message);
       }
     }
   }, [

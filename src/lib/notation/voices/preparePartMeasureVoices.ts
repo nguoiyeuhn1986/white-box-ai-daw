@@ -11,6 +11,8 @@ import type { CrossStaffPlacementState } from "@/types/crossStaffPlacement";
 import { emptyCrossStaffPlacementState } from "@/types/crossStaffPlacement";
 import type { CrossStaffBeamState } from "@/types/crossStaffBeam";
 import { emptyCrossStaffBeamState } from "@/types/crossStaffBeam";
+import type { TieRelationState } from "@/types/notationTie";
+import { emptyTieRelationState } from "@/types/notationTie";
 import {
   beatsToNotationDuration,
   durationToBeats,
@@ -39,6 +41,7 @@ import type {
   PreparePartMeasureVoicesResult,
   PreparedCrossStaffBeam,
   PreparedPartVoiceMeasure,
+  PreparedTieRelation,
   VoiceRenderDiagnostic,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
 
@@ -55,6 +58,8 @@ export type PreparePartMeasureVoicesInput = {
   crossStaffPlacements?: CrossStaffPlacementState | null;
   /** Explicit beam groups only — never inferred during preparation. */
   crossStaffBeams?: CrossStaffBeamState | null;
+  /** Explicit ties only — never inferred during preparation. */
+  ties?: TieRelationState | null;
   document?: Pick<
     OrchestralScoreDocument,
     "instruments" | "staves" | "staffTrackMappings"
@@ -522,12 +527,30 @@ export function preparePartMeasureVoices(
     });
   }
 
+  const tieState = input.ties ?? emptyTieRelationState();
+  const preparedTies: PreparedTieRelation[] = [];
+  for (const tie of Object.values(tieState.ties)) {
+    const fromMeasure = noteMeasure.get(String(tie.fromNoteId)) ?? null;
+    const toMeasure = noteMeasure.get(String(tie.toNoteId)) ?? null;
+    if (fromMeasure == null && toMeasure == null) continue;
+    preparedTies.push({
+      tieId: String(tie.id),
+      voiceId: tie.voiceId,
+      fromNoteId: String(tie.fromNoteId),
+      toNoteId: String(tie.toNoteId),
+      placement: tie.placement,
+      fromMeasureIndex: fromMeasure,
+      toMeasureIndex: toMeasure,
+    });
+  }
+
   return {
     voices: prepared,
     measureCount,
     tickableCountsByMeasure,
     diagnostics,
     crossStaffBeams: preparedBeams,
+    ties: preparedTies,
   };
 }
 

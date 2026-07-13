@@ -14,7 +14,8 @@ export type VoiceRenderDiagnosticCode =
   | "VOICE_RENDER_ASSIGNMENT_MISSING"
   | "VOICE_STEM_POLICY_CONFLICT"
   | "VEXFLOW_MULTI_VOICE_FORMAT_ERROR"
-  | "CROSS_STAFF_BEAM_RENDER_UNSUPPORTED";
+  | "CROSS_STAFF_BEAM_RENDER_UNSUPPORTED"
+  | "TIE_RENDER_ENDPOINT_UNAVAILABLE";
 
 export type VoiceRenderDiagnostic = {
   code: VoiceRenderDiagnosticCode;
@@ -25,6 +26,7 @@ export type VoiceRenderDiagnostic = {
   measureIndex?: number;
   filledBeats?: number;
   measureBeats?: number;
+  tieId?: string;
 };
 
 /** Source-backed note/chord — never a fabricated musical note. */
@@ -79,6 +81,17 @@ export type PreparedCrossStaffBeam = {
   stemDirection: "up" | "down" | "auto";
 };
 
+/** Explicit tie prepared for Current Part painting (never inferred). */
+export type PreparedTieRelation = {
+  tieId: string;
+  voiceId: VoiceId;
+  fromNoteId: string;
+  toNoteId: string;
+  placement: "auto" | "above" | "below";
+  fromMeasureIndex: number | null;
+  toMeasureIndex: number | null;
+};
+
 export type PreparePartMeasureVoicesResult = {
   voices: PreparedPartVoiceMeasure[];
   measureCount: number;
@@ -87,4 +100,6 @@ export type PreparePartMeasureVoicesResult = {
   diagnostics: VoiceRenderDiagnostic[];
   /** Explicit cross-staff beams intersecting this plan. */
   crossStaffBeams: PreparedCrossStaffBeam[];
+  /** Explicit ties intersecting this plan (may span measures). */
+  ties: PreparedTieRelation[];
 };

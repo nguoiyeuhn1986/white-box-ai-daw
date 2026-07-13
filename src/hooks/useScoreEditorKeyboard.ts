@@ -6,6 +6,7 @@ import { matchScoreShortcut, toggleInsertMode } from "@/lib/scoreEditorShortcuts
 import { resolvePartStaffMoveCommands } from "@/lib/notation/partStaffMoveCommandPolicy";
 import { resolveCrossStaffPlacementCommands } from "@/lib/notation/crossStaffPlacementCommandPolicy";
 import { resolveCrossStaffBeamCommands } from "@/lib/notation/crossStaffBeamCommandPolicy";
+import { resolveTieCommands } from "@/lib/notation/tieCommandPolicy";
 import { resolveVoiceAssignmentCommands } from "@/lib/notation/voices";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { useMusicStore } from "@/store/useMusicStore";
@@ -150,6 +151,21 @@ function executeScoreShortcut(action: ReturnType<typeof matchScoreShortcut>): bo
       if (!availability.shortcutsEnabled) return false;
       store.applyCrossStaffBeamCommand(
         action.action === "createCrossStaffBeam" ? "create" : "remove"
+      );
+      return true;
+    }
+    case "createTie":
+    case "removeTie": {
+      const availability = resolveTieCommands({
+        layoutMode: getScoreEditorViewSnapshot().layoutMode,
+        activeInstrument: store.activeInstrument,
+        selectedNoteIds: store.selectedNoteIds,
+        scoreEditorFocused: isScoreEditorFocused(),
+        orchestralDocument: store.orchestralDocument,
+      });
+      if (!availability.shortcutsEnabled) return false;
+      store.applyTieCommand(
+        action.action === "createTie" ? "create" : "remove"
       );
       return true;
     }

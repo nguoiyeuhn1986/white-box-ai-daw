@@ -67,6 +67,8 @@ import {
 import {
   cloneTieRelationState,
   emptyTieRelationState,
+  pruneTieRelations,
+  type RelationPlacement,
   type TieRelationState,
 } from "@/types/notationTie";
 import {
@@ -92,6 +94,15 @@ import {
   resolveCrossStaffBeamCommands,
   type CrossStaffBeamCommandKind,
 } from "@/lib/notation/crossStaffBeamCommandPolicy";
+import {
+  createTieRelation,
+  removeTieRelationsForNotes,
+  setTiePlacementForNotes,
+} from "@/lib/notation/tieCommands";
+import {
+  resolveTieCommands,
+  type TieCommandKind,
+} from "@/lib/notation/tieCommandPolicy";
 import { noteUpdatesForPartRepitch } from "@/lib/notation/partStaffAwareRepitch";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
@@ -521,6 +532,8 @@ export interface MusicStore {
   placeSelectedNotesOnDisplayStaff: (target: CrossStaffPlacementTarget) => void;
   /** Explicit cross-staff beam create/remove (Piano/Harp Current Part). */
   applyCrossStaffBeamCommand: (kind: CrossStaffBeamCommandKind) => void;
+  applyTieCommand: (kind: TieCommandKind) => void;
+  setSelectedTiePlacement: (placement: RelationPlacement) => void;
   repairActiveTrackNotation: () => void;
 }
 
@@ -905,6 +918,12 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           selectedNoteIds
         )
       : null;
+    const nextTies = orchestralDocument
+      ? pruneTieRelations(
+          orchestralDocument.ties ?? emptyTieRelationState(),
+          selectedNoteIds
+        )
+      : null;
     set({
       tracks: {
         ...tracks,
@@ -920,6 +939,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
               crossStaffPlacements:
                 nextPlacements ?? emptyCrossStaffPlacementState(),
               crossStaffBeams: nextBeams ?? emptyCrossStaffBeamState(),
+              ties: nextTies ?? emptyTieRelationState(),
             }
           : orchestralDocument,
     });
@@ -2619,6 +2639,103 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     get().runValidation();
   },
 
+  applyTieCommand: (kind) => {
+    const state = get();
+    const availability = resolveTieCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      activeInstrument: state.activeInstrument,
+      selectedNoteIds: state.selectedNoteIds,
+      scoreEditorFocused: true,
+      orchestralDocument: state.orchestralDocument,
+    });
+    const command = kind === "create" ? availability.create : availability.remove;
+    if (!command.enabled) return;
+
+    const document = state.orchestralDocument;
+    if (!document) return;
+
+    const ties = document.ties ?? emptyTieRelationState();
+
+    if (kind === "remove") {
+      const result = removeTieRelationsForNotes({
+        noteIds: state.selectedNoteIds,
+        ties,
+      });
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedNoteIds: [...state.selectedNoteIds],
+        orchestralDocument: {
+          ...document,
+          ties: result.ties,
+        },
+      });
+      get().runValidation();
+      return;
+    }
+
+    const catalog = resolvePartVoiceCatalog({
+      instrumentId: state.activeInstrument,
+      orchestralDocument: document,
+    });
+    if (!catalog) return;
+
+    const result = createTieRelation({
+      noteIds: state.selectedNoteIds,
+      instrumentId: state.activeInstrument,
+      tracks: state.tracks,
+      noteRouting: document.noteRouting,
+      voiceRouting: document.voiceRouting ?? emptyVoiceRoutingState(),
+      voiceDefinitions: catalog.voices,
+      ties,
+      document,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedNoteIds: [...state.selectedNoteIds],
+      // tracks / noteRouting / voiceRouting / duration unchanged
+      orchestralDocument: {
+        ...document,
+        ties: result.ties,
+      },
+    });
+    get().runValidation();
+  },
+
+  setSelectedTiePlacement: (placement) => {
+    const state = get();
+    const availability = resolveTieCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      activeInstrument: state.activeInstrument,
+      selectedNoteIds: state.selectedNoteIds,
+      scoreEditorFocused: true,
+      orchestralDocument: state.orchestralDocument,
+    });
+    if (!availability.placement[placement].enabled) return;
+
+    const document = state.orchestralDocument;
+    if (!document) return;
+
+    const result = setTiePlacementForNotes({
+      noteIds: state.selectedNoteIds,
+      ties: document.ties ?? emptyTieRelationState(),
+      placement,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedNoteIds: [...state.selectedNoteIds],
+      orchestralDocument: {
+        ...document,
+        ties: result.ties,
+      },
+    });
+    get().runValidation();
+  },
+
   repairActiveTrackNotation: () => {
     const { activeTrack, activeInstrument, tracks, timeSignature, orchestralDocument } = get();
     const { measureBeats } = parseTimeSignature(timeSignature);
@@ -2781,6 +2898,12 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
             [noteId]
           )
         : null;
+      const nextTies = state.orchestralDocument
+        ? pruneTieRelations(
+            state.orchestralDocument.ties ?? emptyTieRelationState(),
+            [noteId]
+          )
+        : null;
       return {
         tracks: {
           ...state.tracks,
@@ -2796,6 +2919,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
                 crossStaffPlacements:
                   nextPlacements ?? emptyCrossStaffPlacementState(),
                 crossStaffBeams: nextBeams ?? emptyCrossStaffBeamState(),
+                ties: nextTies ?? emptyTieRelationState(),
               }
             : state.orchestralDocument,
       };

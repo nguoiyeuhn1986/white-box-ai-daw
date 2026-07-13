@@ -37,13 +37,17 @@ export type TieRelationState = {
 };
 
 export type TieRelationDiagnosticCode =
+  | "TIE_REQUIRES_TWO_NOTES"
   | "TIE_MISSING_NOTE"
+  | "TIE_ENDPOINT_MISSING"
   | "TIE_VOICE_MISMATCH"
   | "TIE_INSTRUMENT_MISMATCH"
   | "TIE_PITCH_MISMATCH"
+  | "TIE_TIME_NOT_CONTIGUOUS"
   | "TIE_SELF_REFERENCE"
   | "TIE_DUPLICATE_ID"
-  | "TIE_INVALID_DISCRIMINANT";
+  | "TIE_INVALID_DISCRIMINANT"
+  | "TIE_RENDER_ENDPOINT_UNAVAILABLE";
 
 export type TieRelationDiagnostic = {
   code: TieRelationDiagnosticCode;

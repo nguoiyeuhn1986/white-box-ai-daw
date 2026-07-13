@@ -369,6 +369,18 @@ export function CompositionInspector() {
         return;
       }
 
+      if (target.type === "tie") {
+        const placement = nextValue.trim().toLowerCase();
+        if (
+          placement === "auto" ||
+          placement === "above" ||
+          placement === "below"
+        ) {
+          useMusicStore.getState().setSelectedTiePlacement(placement);
+        }
+        return;
+      }
+
       if (target.type === "chord" && activeMeasure !== null) {
         setMeasureChord(activeMeasure, nextValue);
         return;

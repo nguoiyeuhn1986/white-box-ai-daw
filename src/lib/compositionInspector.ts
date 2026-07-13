@@ -47,6 +47,24 @@ import type {
 import type { Note, TrackFamily } from "@/types/music";
 import type { ProjectNode } from "@/types/projectExplorer";
 import type { ScoreSelection } from "@/types/scoreSelection";
+import type { TieRelation, TieRelationState } from "@/types/notationTie";
+
+function findTieForSelection(
+  ties: TieRelationState | null | undefined,
+  selectedNoteIds: readonly string[]
+): TieRelation | null {
+  if (!ties || selectedNoteIds.length === 0) return null;
+  const selected = new Set(selectedNoteIds.map(String));
+  for (const tie of Object.values(ties.ties)) {
+    if (
+      selected.has(String(tie.fromNoteId)) ||
+      selected.has(String(tie.toNoteId))
+    ) {
+      return tie;
+    }
+  }
+  return null;
+}
 
 const rn = new RomanNumeralEngine();
 
@@ -260,7 +278,7 @@ function buildNoteFields(input: CompositionInspectorInput): InspectorFieldDef[] 
     const hit = findNoteById(input.tracks, input.activeTrack, ids[0]!);
     if (!hit) return [field("selection", "Selection", "—")];
     const { note, track } = hit;
-    return [
+    const fields: InspectorFieldDef[] = [
       field("pitch", "Pitch", note.pitch, {
         accent: ACCENT.control,
         editable: true,
@@ -285,6 +303,29 @@ function buildNoteFields(input: CompositionInspectorInput): InspectorFieldDef[] 
         editKind: "number",
         editTarget: { type: "voice", property: "ordinal" },
       }),
+    ];
+
+    const tie = findTieForSelection(input.ties, ids);
+    if (tie) {
+      fields.push(
+        field(
+          "tie-placement",
+          "Tie",
+          tie.placement === "auto"
+            ? "Auto"
+            : tie.placement === "above"
+              ? "Above"
+              : "Below",
+          {
+            editable: true,
+            editKind: "text",
+            editTarget: { type: "tie", property: "placement" },
+          }
+        )
+      );
+    }
+
+    fields.push(
       field("velocity", "Playback Velocity", String(note.velocity), {
         editable: true,
         editKind: "number",
@@ -307,8 +348,9 @@ function buildNoteFields(input: CompositionInspectorInput): InspectorFieldDef[] 
         "midi-playback",
         "MIDI Playback",
         `${noteMidiLabel(note.pitch)} · ${notePlaybackLabel(note, input.globalSettings.tempo)}`
-      ),
-    ];
+      )
+    );
+    return fields;
   }
 
   return [
