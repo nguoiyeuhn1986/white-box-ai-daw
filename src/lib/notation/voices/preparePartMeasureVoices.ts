@@ -67,6 +67,8 @@ import type {
   PreparedExpressionTextMark,
   PreparedPedalMark,
   PreparedOttavaMark,
+  PreparedSingleTremoloMark,
+  PreparedBetweenTremoloMark,
   VoiceRenderDiagnostic,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
 import {
@@ -75,6 +77,7 @@ import {
 } from "@/types/performanceMarks";
 import { preparePedalsFromState } from "@/lib/notation/performance/pedalRender";
 import { prepareOttavasFromState } from "@/lib/notation/performance/ottavaRender";
+import { prepareTremolosFromState } from "@/lib/notation/performance/tremoloRender";
 
 const ONSET_EPS = 0.001;
 
@@ -821,6 +824,43 @@ export function preparePartMeasureVoices(
     performanceState,
     { measureOrderById }
   );
+  const {
+    prepared: preparedTremolos,
+    diagnostics: tremoloDiagnostics,
+  } = prepareTremolosFromState(performanceState, mountedNoteIds);
+  for (const diagnostic of tremoloDiagnostics) {
+    diagnostics.push({
+      code: "TREMOLO_RENDER_UNSUPPORTED",
+      message: diagnostic.message,
+      noteId: diagnostic.noteId,
+      tremoloId: diagnostic.markId,
+    });
+  }
+  const preparedSingleTremolos: PreparedSingleTremoloMark[] = [];
+  const preparedBetweenTremolos: PreparedBetweenTremoloMark[] = [];
+  for (const mark of preparedTremolos) {
+    if (mark.mark === "singleTremolo") {
+      preparedSingleTremolos.push({
+        id: mark.id,
+        mark: "singleTremolo",
+        strokes: mark.strokes,
+        instrumentId: mark.instrumentId,
+        voiceId: mark.voiceId,
+        targetNoteIds: [...mark.targetNoteIds],
+        scope: mark.scope,
+      });
+    } else {
+      preparedBetweenTremolos.push({
+        id: mark.id,
+        mark: "betweenTremolo",
+        strokes: mark.strokes,
+        instrumentId: mark.instrumentId,
+        voiceId: mark.voiceId,
+        firstNoteIds: [...mark.firstNoteIds],
+        secondNoteIds: [...mark.secondNoteIds],
+      });
+    }
+  }
 
   return {
     voices: prepared,
@@ -838,6 +878,8 @@ export function preparePartMeasureVoices(
     expressionTexts: preparedExpressionTexts as PreparedExpressionTextMark[],
     pedals: preparedPedals as PreparedPedalMark[],
     ottavas: preparedOttavas as PreparedOttavaMark[],
+    singleTremolos: preparedSingleTremolos,
+    betweenTremolos: preparedBetweenTremolos,
   };
 }
 

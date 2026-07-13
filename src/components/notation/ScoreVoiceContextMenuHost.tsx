@@ -65,6 +65,11 @@ import {
   listOttavaPlacementCommands,
   resolveOttavaCommands,
 } from "@/lib/notation/performance/ottavaCommandPolicy";
+import {
+  listBetweenTremoloCommands,
+  listTremoloStrokeCommands,
+  resolveTremoloCommands,
+} from "@/lib/notation/performance/tremoloCommandPolicy";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useMusicStore } from "@/store/useMusicStore";
 
@@ -89,6 +94,7 @@ export function ScoreVoiceContextMenuHost({
   const pedalRangeStart = useMusicStore((s) => s.pedalRangeStart);
   const selectedOttavaId = useMusicStore((s) => s.selectedOttavaId);
   const ottavaRangeStart = useMusicStore((s) => s.ottavaRangeStart);
+  const selectedTremoloId = useMusicStore((s) => s.selectedTremoloId);
   const selectedExpressionTextId = useMusicStore(
     (s) => s.selectedExpressionTextId
   );
@@ -150,6 +156,10 @@ export function ScoreVoiceContextMenuHost({
   const setOttavaRangeStartFromCaret = useMusicStore(
     (s) => s.setOttavaRangeStartFromCaret
   );
+  const addSingleTremolo = useMusicStore((s) => s.addSingleTremolo);
+  const createBetweenTremolo = useMusicStore((s) => s.createBetweenTremolo);
+  const removeTremolo = useMusicStore((s) => s.removeTremolo);
+  const setTremoloStrokes = useMusicStore((s) => s.setTremoloStrokes);
   const addExpressionText = useMusicStore((s) => s.addExpressionText);
   const updateExpressionText = useMusicStore((s) => s.updateExpressionText);
   const removeExpressionText = useMusicStore((s) => s.removeExpressionText);
@@ -356,6 +366,27 @@ export function ScoreVoiceContextMenuHost({
       selectedOttavaId,
       activeInstrument,
       orchestralDocument,
+    ]
+  );
+
+  const tremolos = useMemo(
+    () =>
+      resolveTremoloCommands({
+        layoutMode,
+        selectedNoteIds,
+        selectedTremoloId,
+        scoreEditorFocused: true,
+        orchestralDocument,
+        tracks,
+        activeInstrument,
+      }),
+    [
+      layoutMode,
+      selectedNoteIds,
+      selectedTremoloId,
+      orchestralDocument,
+      tracks,
+      activeInstrument,
     ]
   );
 
@@ -1050,6 +1081,95 @@ export function ScoreVoiceContextMenuHost({
                     }}
                   >
                     <span>{command.label}</span>
+                  </button>
+                );
+              })}
+              <div className="my-1 border-t border-[#2a2a2a]" />
+            </>
+          ) : null}
+          {tremolos.anyEnabled ? (
+            <>
+              <div
+                className="px-3 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#666]"
+                data-score-tremolo-menu="true"
+              >
+                Tremolos
+              </div>
+              {listTremoloStrokeCommands().map((command) => {
+                const state = tremolos.addSingle[command.strokes];
+                return (
+                  <button
+                    key={`tremolo-add-${command.strokes}`}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`tremolo-add-${command.strokes}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      addSingleTremolo(command.strokes);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>Add {command.label}</span>
+                  </button>
+                );
+              })}
+              {listBetweenTremoloCommands().map((command) => {
+                const state = tremolos.createBetween[command.strokes];
+                return (
+                  <button
+                    key={`tremolo-between-${command.strokes}`}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`tremolo-between-${command.strokes}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      createBetweenTremolo(command.strokes);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!tremolos.remove.enabled}
+                title={
+                  tremolos.remove.enabled
+                    ? tremolos.remove.tooltip
+                    : tremolos.remove.disabledReason
+                }
+                data-command-name="tremolo-remove"
+                className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => {
+                  removeTremolo();
+                  setMenu(null);
+                }}
+              >
+                <span>Remove Tremolo</span>
+              </button>
+              {listTremoloStrokeCommands().map((command) => {
+                const state = tremolos.setStrokes[command.strokes];
+                return (
+                  <button
+                    key={`tremolo-strokes-${command.strokes}`}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`tremolo-strokes-${command.strokes}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      setTremoloStrokes(command.strokes);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>Strokes: {command.strokes}</span>
                   </button>
                 );
               })}

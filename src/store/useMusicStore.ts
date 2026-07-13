@@ -111,6 +111,7 @@ import {
   type PedalKind,
   type PedalStyle,
   type PerformanceMarkState,
+  type TremoloStrokes,
 } from "@/types/performanceMarks";
 import {
   addArticulation,
@@ -173,6 +174,17 @@ import {
 import {
   resolveOttavaCommands,
 } from "@/lib/notation/performance/ottavaCommandPolicy";
+import {
+  addSingleEventTremolo as addSingleEventTremoloCommand,
+  createBetweenEventTremolo as createBetweenEventTremoloCommand,
+  removeBetweenEventTremolo as removeBetweenEventTremoloCommand,
+  removeSingleEventTremolo as removeSingleEventTremoloCommand,
+  setBetweenEventTremoloStrokes as setBetweenEventTremoloStrokesCommand,
+  setSingleEventTremoloStrokes as setSingleEventTremoloStrokesCommand,
+} from "@/lib/notation/performance/tremoloCommands";
+import {
+  resolveTremoloCommands,
+} from "@/lib/notation/performance/tremoloCommandPolicy";
 import {
   createCrossStaffBeam,
   removeCrossStaffBeamsForNotes,
@@ -479,6 +491,8 @@ export interface MusicStore {
    * Combined with the current caret as end when creating without a note range.
    */
   ottavaRangeStart: OttavaAnchorInput | null;
+  /** Phase 2F.6D — selected explicit tremolo mark. */
+  selectedTremoloId: string | null;
   pianoRollZoom: number;
   notationZoom: number;
   notationSnapGrid: number;
@@ -739,6 +753,11 @@ export interface MusicStore {
   setSelectedOttavaId: (id: string | null) => void;
   setOttavaRangeStartFromCaret: () => void;
   clearOttavaRangeStart: () => void;
+  addSingleTremolo: (strokes: TremoloStrokes) => void;
+  createBetweenTremolo: (strokes: TremoloStrokes) => void;
+  removeTremolo: () => void;
+  setTremoloStrokes: (strokes: TremoloStrokes) => void;
+  setSelectedTremoloId: (id: string | null) => void;
   addExpressionText: (
     category: ExpressionTextCategory,
     text: string
@@ -965,6 +984,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   pedalRangeStart: null,
   selectedOttavaId: null,
   ottavaRangeStart: null,
+  selectedTremoloId: null,
   pianoRollZoom: 1,
   notationZoom: 1,
   notationSnapGrid: 0.125,
@@ -4109,6 +4129,220 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   clearOttavaRangeStart: () => set({ ottavaRangeStart: null }),
 
+  addSingleTremolo: (strokes) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const availability = resolveTremoloCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      selectedNoteIds: state.selectedNoteIds,
+      selectedTremoloId: state.selectedTremoloId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+      activeInstrument: state.activeInstrument,
+    });
+    if (!availability.addSingle[strokes]?.enabled) return;
+    const catalog = resolvePartVoiceCatalog({
+      instrumentId: state.activeInstrument,
+      orchestralDocument: document,
+    });
+    if (!catalog) return;
+    const { measureBeats } = parseTimeSignature(state.timeSignature);
+
+    const result = addSingleEventTremoloCommand({
+      noteIds: state.selectedNoteIds,
+      strokes,
+      instrumentId: state.activeInstrument,
+      tracks: state.tracks,
+      noteRouting: document.noteRouting,
+      voiceRouting: document.voiceRouting ?? emptyVoiceRoutingState(),
+      voiceDefinitions: catalog.voices,
+      performanceMarks:
+        document.performanceMarks ?? emptyPerformanceMarkState(),
+      document,
+      measureBeats,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedTremoloId: result.selectedTremoloId,
+      selectedNoteIds: [...state.selectedNoteIds],
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  createBetweenTremolo: (strokes) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const availability = resolveTremoloCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      selectedNoteIds: state.selectedNoteIds,
+      selectedTremoloId: state.selectedTremoloId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+      activeInstrument: state.activeInstrument,
+    });
+    if (!availability.createBetween[strokes]?.enabled) return;
+    const catalog = resolvePartVoiceCatalog({
+      instrumentId: state.activeInstrument,
+      orchestralDocument: document,
+    });
+    if (!catalog) return;
+    const { measureBeats } = parseTimeSignature(state.timeSignature);
+
+    const result = createBetweenEventTremoloCommand({
+      noteIds: state.selectedNoteIds,
+      strokes,
+      instrumentId: state.activeInstrument,
+      tracks: state.tracks,
+      noteRouting: document.noteRouting,
+      voiceRouting: document.voiceRouting ?? emptyVoiceRoutingState(),
+      voiceDefinitions: catalog.voices,
+      performanceMarks:
+        document.performanceMarks ?? emptyPerformanceMarkState(),
+      document,
+      measureBeats,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedTremoloId: result.selectedTremoloId,
+      selectedNoteIds: [...state.selectedNoteIds],
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  removeTremolo: () => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+
+    const performanceMarks =
+      document.performanceMarks ?? emptyPerformanceMarkState();
+    if (state.selectedTremoloId) {
+      const mark = performanceMarks.tremolos[String(state.selectedTremoloId)];
+      if (!mark) return;
+      const result =
+        mark.mark === "singleTremolo"
+          ? removeSingleEventTremoloCommand({
+              tremoloId: state.selectedTremoloId,
+              performanceMarks,
+            })
+          : removeBetweenEventTremoloCommand({
+              tremoloId: state.selectedTremoloId,
+              performanceMarks,
+            });
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedTremoloId: null,
+        orchestralDocument: {
+          ...document,
+          performanceMarks: result.performanceMarks,
+        },
+      });
+      get().runValidation();
+      return;
+    }
+    if (state.selectedNoteIds.length === 0) return;
+    const single = removeSingleEventTremoloCommand({
+      noteIds: state.selectedNoteIds,
+      performanceMarks,
+    });
+    const between = removeBetweenEventTremoloCommand({
+      noteIds: state.selectedNoteIds,
+      performanceMarks: single.changed ? single.performanceMarks : performanceMarks,
+    });
+    if (!single.changed && !between.changed) return;
+    get().pushHistory();
+    set({
+      selectedTremoloId: null,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: between.changed
+          ? between.performanceMarks
+          : single.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setTremoloStrokes: (strokes) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const performanceMarks =
+      document.performanceMarks ?? emptyPerformanceMarkState();
+    if (state.selectedTremoloId) {
+      const mark = performanceMarks.tremolos[String(state.selectedTremoloId)];
+      if (!mark) return;
+      const result =
+        mark.mark === "singleTremolo"
+          ? setSingleEventTremoloStrokesCommand({
+              tremoloId: state.selectedTremoloId,
+              strokes,
+              performanceMarks,
+            })
+          : setBetweenEventTremoloStrokesCommand({
+              tremoloId: state.selectedTremoloId,
+              strokes,
+              performanceMarks,
+            });
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedTremoloId: result.selectedTremoloId,
+        orchestralDocument: {
+          ...document,
+          performanceMarks: result.performanceMarks,
+        },
+      });
+      get().runValidation();
+      return;
+    }
+    if (state.selectedNoteIds.length === 0) return;
+    const single = setSingleEventTremoloStrokesCommand({
+      noteIds: state.selectedNoteIds,
+      strokes,
+      performanceMarks,
+    });
+    const between = setBetweenEventTremoloStrokesCommand({
+      noteIds: state.selectedNoteIds,
+      strokes,
+      performanceMarks: single.changed
+        ? single.performanceMarks
+        : performanceMarks,
+    });
+    if (!single.changed && !between.changed) return;
+    get().pushHistory();
+    set({
+      selectedTremoloId:
+        between.selectedTremoloId ?? single.selectedTremoloId ?? null,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: between.changed
+          ? between.performanceMarks
+          : single.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setSelectedTremoloId: (id) => set({ selectedTremoloId: id }),
+
   addExpressionText: (category, text) => {
     const state = get();
     const document = state.orchestralDocument;
@@ -4745,6 +4979,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         pedalRangeStart: null,
         selectedOttavaId: null,
         ottavaRangeStart: null,
+        selectedTremoloId: null,
         inputCaret: {
           measure: 0,
           beatInMeasure: 0,
@@ -4844,6 +5079,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         ids.length > 0 ? null : get().selectedExpressionTextId,
       selectedPedalId: ids.length > 0 ? null : get().selectedPedalId,
       selectedOttavaId: ids.length > 0 ? null : get().selectedOttavaId,
+      selectedTremoloId: ids.length > 0 ? null : get().selectedTremoloId,
     }),
   setSelectedNotationRelation: (relation) =>
     set({
@@ -4857,6 +5093,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         : get().selectedExpressionTextId,
       selectedPedalId: relation ? null : get().selectedPedalId,
       selectedOttavaId: relation ? null : get().selectedOttavaId,
+      selectedTremoloId: relation ? null : get().selectedTremoloId,
     }),
   clearSelectedNotationRelation: () => set({ selectedNotationRelation: null }),
   setSelectedExpressiveMark: (mark) =>
@@ -4871,6 +5108,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         mark?.markType === "expressionText" ? mark.markId : null,
       selectedPedalId: mark ? null : get().selectedPedalId,
       selectedOttavaId: mark ? null : get().selectedOttavaId,
+      selectedTremoloId: mark ? null : get().selectedTremoloId,
     }),
   clearSelectedExpressiveMark: () =>
     set({
@@ -4880,6 +5118,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedExpressionTextId: null,
       selectedPedalId: null,
       selectedOttavaId: null,
+      selectedTremoloId: null,
     }),
   deleteSelectedExpressiveMark: () => {
     const state = get();

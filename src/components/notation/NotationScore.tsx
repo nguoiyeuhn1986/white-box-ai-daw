@@ -574,6 +574,8 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
           beamOverrides: measureBeamOverrides,
           tuplets: measureTuplets,
           articulations: voiceRenderPlan.articulations,
+          singleTremolos: voiceRenderPlan.singleTremolos,
+          betweenTremolos: voiceRenderPlan.betweenTremolos,
           noteIdToStaveNote: sessionNoteMap,
         });
       if (formatError && typeof console !== "undefined") {

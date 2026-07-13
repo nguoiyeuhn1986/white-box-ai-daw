@@ -1,5 +1,5 @@
 /**
- * Phase 2F.6A/B/C — Canonical performance-notation barrel.
+ * Phase 2F.6A/B/C/D — Canonical performance-notation barrel.
  */
 
 export {
@@ -96,3 +96,35 @@ export {
   type OttavaVisualFragment,
   type PreparedOttava,
 } from "@/lib/notation/performance/ottavaRender";
+
+export {
+  addSingleEventTremolo,
+  createBetweenEventTremolo,
+  findBetweenTremoloForSelection,
+  findSingleTremoloForSelection,
+  removeBetweenEventTremolo,
+  removeSingleEventTremolo,
+  resolveTremoloTargetsFromSelection,
+  setBetweenEventTremoloStrokes,
+  setSingleEventTremoloStrokes,
+  type ResolvedTremoloEvent,
+  type TremoloCommandResult,
+} from "@/lib/notation/performance/tremoloCommands";
+
+export {
+  listBetweenTremoloCommands,
+  listTremoloStrokeCommands,
+  resolveTremoloCommands,
+  type TremoloCommandsAvailability,
+} from "@/lib/notation/performance/tremoloCommandPolicy";
+
+export {
+  applySingleTremoloToStaveNote,
+  betweenTremolosFromPrepared,
+  drawBetweenEventTremolos,
+  prepareTremolosFromState,
+  singleTremolosForTickableNoteIds,
+  type PreparedBetweenTremolo,
+  type PreparedSingleTremolo,
+  type PreparedTremolo,
+} from "@/lib/notation/performance/tremoloRender";

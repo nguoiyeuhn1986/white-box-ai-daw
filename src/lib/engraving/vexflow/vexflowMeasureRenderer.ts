@@ -50,6 +50,13 @@ import {
   ottavaFragmentsForMeasureStaff,
   drawOttavaFragmentsOnStave,
 } from "@/lib/notation/performance/ottavaRender";
+import {
+  prepareTremolosFromState,
+  singleTremolosForTickableNoteIds,
+  applySingleTremoloToStaveNote,
+  drawBetweenEventTremolos,
+  type PreparedTremolo,
+} from "@/lib/notation/performance/tremoloRender";
 
 function restKeyForClef(clef: ClefType): string {
   if (clef === "bass") return "d/3";
@@ -109,7 +116,8 @@ function tickableToStaveNote(
   tickable: SanitizedTickable,
   clef: ClefType,
   measureBeats: number,
-  articulations?: ReturnType<typeof prepareArticulationsFromState>["prepared"]
+  articulations?: ReturnType<typeof prepareArticulationsFromState>["prepared"],
+  singleTremolos?: readonly PreparedTremolo[]
 ): StaveNote {
   const vfClef = vexflowClef(clef);
   const clampClef = vfClef === "bass" ? "bass" : "treble";
@@ -146,6 +154,21 @@ function tickableToStaveNote(
     );
     const { specs } = buildArticulationRenderSpecs(matched, "auto");
     applyArticulationSpecsToStaveNote(staveNote, specs);
+  }
+
+  if (
+    singleTremolos &&
+    singleTremolos.length > 0 &&
+    tickable.noteIds &&
+    tickable.noteIds.length > 0
+  ) {
+    const matched = singleTremolosForTickableNoteIds(
+      singleTremolos,
+      tickable.noteIds
+    );
+    for (const mark of matched) {
+      applySingleTremoloToStaveNote(staveNote, mark.strokes);
+    }
   }
 
   return staveNote;
@@ -193,16 +216,44 @@ export function drawMeasureNotesOnStave(input: {
     input.expressiveMarks ?? null,
     mountedIds.size > 0 ? mountedIds : undefined
   );
+  const { prepared: tremolos } = prepareTremolosFromState(
+    input.performanceMarks ?? null,
+    mountedIds.size > 0 ? mountedIds : undefined
+  );
 
   try {
-    const staveNotes = sanitized.tickables.map((tickable) =>
-      tickableToStaveNote(tickable, input.clef, measureBeats, articulations)
-    );
+    const noteIdToStaveNote = new Map<string, StaveNote>();
+    const staveNotes = sanitized.tickables.map((tickable) => {
+      const staveNote = tickableToStaveNote(
+        tickable,
+        input.clef,
+        measureBeats,
+        articulations,
+        tremolos
+      );
+      for (const noteId of tickable.noteIds ?? []) {
+        noteIdToStaveNote.set(noteId, staveNote);
+      }
+      return staveNote;
+    });
     const voice = new Voice(input.timeSignature);
     voice.setStrict(sanitized.valid);
     voice.addTickables(staveNotes);
     new Formatter().joinVoices([voice]).format([voice], input.formatWidth);
     voice.draw(input.ctx, input.stave);
+    const betweenTremolos = tremolos.filter(
+      (mark): mark is PreparedTremolo & { mark: "betweenTremolo" } =>
+        mark.mark === "betweenTremolo"
+    );
+    if (betweenTremolos.length > 0) {
+      drawBetweenEventTremolos({
+        between: betweenTremolos,
+        noteIdToStaveNote,
+        ctx: input.ctx as unknown as Parameters<
+          typeof drawBetweenEventTremolos
+        >[0]["ctx"],
+      });
+    }
 
     if (input.staffId && input.expressiveMarks) {
       const measureOrderById =

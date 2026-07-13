@@ -31,6 +31,8 @@ import type {
   PreparedTupletRelation,
   PreparedBeamOverride,
   PreparedArticulation,
+  PreparedBetweenTremoloMark,
+  PreparedSingleTremoloMark,
   VoiceRenderDiagnostic,
   VoiceRenderStemDirection,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
@@ -54,6 +56,12 @@ import {
   applyArticulationSpecsToStaveNote,
   stemDirectionFromStaveNote,
 } from "@/lib/notation/expressive/articulationRender";
+import {
+  applySingleTremoloToStaveNote,
+  drawBetweenEventTremolos,
+  singleTremolosForTickableNoteIds,
+  type PreparedTremolo,
+} from "@/lib/notation/performance/tremoloRender";
 
 export function tickableToStaveNoteSpec(
   tickable: PartVoiceTickable
@@ -85,7 +93,8 @@ export function preparedTickableToStaveNote(
   tickable: PartVoiceTickable,
   clef: NotationStaffClef,
   stemDirection: VoiceRenderStemDirection,
-  articulations?: readonly PreparedArticulation[]
+  articulations?: readonly PreparedArticulation[],
+  singleTremolos?: readonly PreparedTremolo[] | readonly PreparedSingleTremoloMark[]
 ): StaveNote {
   if (tickable.kind === "rest") {
     return new StaveNote({
@@ -110,6 +119,15 @@ export function preparedTickableToStaveNote(
     const stem = stemDirectionFromStaveNote(staveNote, stemDirection);
     const { specs } = buildArticulationRenderSpecs(matched, stem);
     applyArticulationSpecsToStaveNote(staveNote, specs);
+  }
+  if (singleTremolos && singleTremolos.length > 0 && tickable.noteIds.length > 0) {
+    const matched = singleTremolosForTickableNoteIds(
+      singleTremolos as readonly PreparedTremolo[],
+      tickable.noteIds
+    );
+    for (const mark of matched) {
+      applySingleTremoloToStaveNote(staveNote, mark.strokes);
+    }
   }
   return staveNote;
 }
@@ -180,6 +198,13 @@ export type FormatPreparedMeasureVoicesInput = {
   tuplets?: readonly PreparedTupletRelation[];
   /** Explicit articulations for this measure / session — never inferred. */
   articulations?: readonly PreparedArticulation[];
+  /** Explicit single-event tremolos (applied per StaveNote) — never inferred. */
+  singleTremolos?: readonly PreparedSingleTremoloMark[];
+  /**
+   * Explicit between-event tremolos drawn after format for this measure.
+   * Fragments are computed at draw and never persisted.
+   */
+  betweenTremolos?: readonly PreparedBetweenTremoloMark[];
   /**
    * Optional accumulator — when provided, noteId→StaveNote mappings are
    * merged so callers can draw cross-measure ties after all measures paint.
@@ -192,6 +217,7 @@ export type FormatPreparedMeasureVoicesResult = {
   beamDiagnostics: VoiceRenderDiagnostic[];
   tupletDiagnostics: VoiceRenderDiagnostic[];
   articulationDiagnostics: VoiceRenderDiagnostic[];
+  tremoloDiagnostics: VoiceRenderDiagnostic[];
   noteIdToStaveNote: Map<string, StaveNote>;
 };
 
@@ -206,14 +232,18 @@ export function formatAndDrawPreparedMeasureVoices(
   const beamDiagnostics: VoiceRenderDiagnostic[] = [];
   const tupletDiagnostics: VoiceRenderDiagnostic[] = [];
   const articulationDiagnostics: VoiceRenderDiagnostic[] = [];
+  const tremoloDiagnostics: VoiceRenderDiagnostic[] = [];
   const noteIdToStaveNote = input.noteIdToStaveNote ?? new Map<string, StaveNote>();
   const articulations = input.articulations ?? [];
+  const singleTremolos = input.singleTremolos ?? [];
+  const betweenTremolos = input.betweenTremolos ?? [];
   if (input.voices.length === 0) {
     return {
       formatError: null,
       beamDiagnostics,
       tupletDiagnostics,
       articulationDiagnostics,
+      tremoloDiagnostics,
       noteIdToStaveNote,
     };
   }
@@ -237,7 +267,8 @@ export function formatAndDrawPreparedMeasureVoices(
           tickable,
           clef,
           prepared.stemDirection,
-          articulations
+          articulations,
+          singleTremolos
         );
         if (tickable.kind === "note" || tickable.kind === "rest") {
           for (const noteId of tickable.noteIds) {
@@ -324,6 +355,7 @@ export function formatAndDrawPreparedMeasureVoices(
         beamDiagnostics,
         tupletDiagnostics,
         articulationDiagnostics,
+        tremoloDiagnostics,
         noteIdToStaveNote,
       };
     }
@@ -493,11 +525,30 @@ export function formatAndDrawPreparedMeasureVoices(
       }
     }
 
+    if (betweenTremolos.length > 0) {
+      const rawDiagnostics = drawBetweenEventTremolos({
+        between: betweenTremolos,
+        noteIdToStaveNote,
+        ctx: input.ctx as unknown as Parameters<
+          typeof drawBetweenEventTremolos
+        >[0]["ctx"],
+      });
+      for (const diagnostic of rawDiagnostics) {
+        tremoloDiagnostics.push({
+          code: "TREMOLO_RENDER_UNSUPPORTED",
+          message: diagnostic.message,
+          tremoloId: diagnostic.markId,
+          measureIndex: input.voices[0]?.measureIndex,
+        });
+      }
+    }
+
     return {
       formatError: null,
       beamDiagnostics,
       tupletDiagnostics,
       articulationDiagnostics,
+      tremoloDiagnostics,
       noteIdToStaveNote,
     };
   } catch (error) {
@@ -514,6 +565,7 @@ export function formatAndDrawPreparedMeasureVoices(
       beamDiagnostics,
       tupletDiagnostics,
       articulationDiagnostics,
+      tremoloDiagnostics,
       noteIdToStaveNote,
     };
   }

@@ -20,7 +20,8 @@ export type VoiceRenderDiagnosticCode =
   | "TUPLET_RENDER_DURATION_INVALID"
   | "BEAM_RENDER_UNSUPPORTED"
   | "ARTICULATION_RENDER_TARGET_UNAVAILABLE"
-  | "ARTICULATION_STACK_CONFLICT";
+  | "ARTICULATION_STACK_CONFLICT"
+  | "TREMOLO_RENDER_UNSUPPORTED";
 
 export type VoiceRenderDiagnostic = {
   code: VoiceRenderDiagnosticCode;
@@ -35,6 +36,7 @@ export type VoiceRenderDiagnostic = {
   slurId?: string;
   tupletId?: string;
   beamOverrideId?: string;
+  tremoloId?: string;
 };
 
 /** Source-backed note/chord — never a fabricated musical note. */
@@ -208,6 +210,10 @@ export type PreparePartMeasureVoicesResult = {
   pedals: PreparedPedalMark[];
   /** Explicit ottava spans intersecting this plan (never inferred). */
   ottavas: PreparedOttavaMark[];
+  /** Explicit single-event tremolos intersecting this plan (never inferred). */
+  singleTremolos: PreparedSingleTremoloMark[];
+  /** Explicit between-event tremolos intersecting this plan (never inferred). */
+  betweenTremolos: PreparedBetweenTremoloMark[];
 };
 
 /** Explicit pedal span prepared for painting (fragments computed at draw). */
@@ -260,4 +266,26 @@ export type PreparedExpressionTextMark = {
   measureIndex: number | null;
   position: { numerator: number; denominator: number };
   beatInMeasure: number;
+};
+
+/** Explicit single-event tremolo prepared for painting (never inferred). */
+export type PreparedSingleTremoloMark = {
+  id: string;
+  mark: "singleTremolo";
+  strokes: 1 | 2 | 3 | 4;
+  instrumentId: string;
+  voiceId: string;
+  targetNoteIds: string[];
+  scope: "note" | "chord";
+};
+
+/** Explicit between-event tremolo prepared for painting (never inferred). */
+export type PreparedBetweenTremoloMark = {
+  id: string;
+  mark: "betweenTremolo";
+  strokes: 1 | 2 | 3 | 4;
+  instrumentId: string;
+  voiceId: string;
+  firstNoteIds: string[];
+  secondNoteIds: string[];
 };
