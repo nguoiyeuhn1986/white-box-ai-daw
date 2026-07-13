@@ -566,7 +566,7 @@ describe("Phase 2F.5A — canonical expressive mark model", () => {
     expect(pruned.dynamics.d1).toBeDefined();
   });
 
-  it("does not persist VexFlow/SVG objects; voice and staff remain independent; hash stays free of expressive maps", () => {
+  it("does not persist VexFlow/SVG objects; voice and staff remain independent; expressive marks participate via stamps", () => {
     const state = emptyExpressiveMarkState();
     state.articulations.a1 = sampleArticulation();
     state.dynamics.d1 = sampleDynamic();
@@ -588,9 +588,10 @@ describe("Phase 2F.5A — canonical expressive mark model", () => {
       "utf8"
     );
     expect(metaSource).not.toMatch(
-      /articulationIdByNoteId|dynamicIdByNoteId|hairpinIdByNoteId|expressionTextId/
+      /dynamicIdByNoteId|hairpinIdByNoteId|expressionTextIdByNoteId/
     );
-    // 2F.5C/D — staff-positioned dynamic/hairpin stamps participate in system hashing.
+    // 2F.5G — articulations are note-bound stamps; dynamics/hairpins/text are staff stamps.
+    expect(metaSource).toContain("articulationStampByNoteId");
     expect(metaSource).toContain("dynamicMarkStamps");
     expect(metaSource).toContain("hairpinMarkStamps");
     expect(metaSource).toContain("expressionTextStamps");

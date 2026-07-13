@@ -156,7 +156,7 @@ export type OrchestralScoreDocument = {
   /**
    * Optional Phase 2F.5A+ canonical expressive marks
    * (articulations, dynamics, hairpins, expression/technique text).
-   * Semantic only — not projected into Full Score system content hash in 2F.5A.
+   * Geometry-affecting — included in Full Score system content hash (2F.5C–G).
    */
   expressiveMarks?: import("@/types/expressiveMarks").ExpressiveMarkState;
   retiredMeasureIds: MeasureId[];

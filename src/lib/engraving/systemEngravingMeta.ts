@@ -1,7 +1,8 @@
 /**
- * Phase 2F.3G / 2F.4G / 2F.5C — Engraving metadata maps for Full Score system content hashing.
- * Voice, cross-staff placement, explicit beams, notation relations, and
- * staff-positioned dynamics must invalidate affected systems even when
+ * Phase 2F.3G / 2F.4G / 2F.5C–G — Engraving metadata maps for Full Score
+ * system content hashing. Voice, cross-staff placement, explicit beams,
+ * notation relations, and expressive marks (articulations, dynamics,
+ * hairpins, expression text) must invalidate affected systems even when
  * pitch/time/duration are unchanged.
  */
 
@@ -31,13 +32,19 @@ export type SystemEngravingMetaMaps = {
   /** Phase 2F.4G — same-staff beam override membership + mode. */
   beamOverrideIdByNoteId: Readonly<Record<string, string>>;
   /**
+   * Phase 2F.5G — note-bound articulations (kind+placement+id stack).
+   * Value: sorted `kind:placement:id` joined by `;`.
+   */
+  articulationStampByNoteId: Readonly<Record<string, string>>;
+  /**
    * Phase 2F.5C — staff-positioned dynamics (not note-bound).
    * Fingerprints: staffId|measureId|pos|kind|placement|id
    */
   dynamicMarkStamps: readonly string[];
   /**
-   * Phase 2F.5D — explicit hairpins (not note-bound).
-   * Fingerprints: staffId|startMeasure|startPos|endMeasure|endPos|kind|placement|id
+   * Phase 2F.5D/G — explicit hairpins (not note-bound).
+   * Fingerprints:
+   * staffId|startMeasure|startPos|endMeasure|endPos|kind|placement|id|startOrder|endOrder
    */
   hairpinMarkStamps: readonly string[];
   /**
@@ -57,6 +64,7 @@ export function emptySystemEngravingMetaMaps(): SystemEngravingMetaMaps {
     slurIdByNoteId: {},
     tupletIdByNoteId: {},
     beamOverrideIdByNoteId: {},
+    articulationStampByNoteId: {},
     dynamicMarkStamps: [],
     hairpinMarkStamps: [],
     expressionTextStamps: [],
@@ -69,7 +77,7 @@ export function emptySystemEngravingMetaMaps(): SystemEngravingMetaMaps {
  */
 export function buildSystemEngravingMetaMaps(
   document:
-    | Pick<
+    | (Pick<
         OrchestralScoreDocument,
         | "voiceRouting"
         | "crossStaffPlacements"
@@ -79,7 +87,10 @@ export function buildSystemEngravingMetaMaps(
         | "tuplets"
         | "beamOverrides"
         | "expressiveMarks"
-      >
+      > & {
+        /** Optional — when present, hairpin stamps include measure-order span. */
+        timeline?: OrchestralScoreDocument["timeline"] | null;
+      })
     | null
     | undefined
 ): SystemEngravingMetaMaps {
@@ -95,6 +106,10 @@ export function buildSystemEngravingMetaMaps(
   const beamOverrides = document.beamOverrides ?? emptyBeamOverrideState();
   const expressiveMarks =
     document.expressiveMarks ?? emptyExpressiveMarkState();
+  const measureOrderById = new Map<string, number>();
+  for (const measure of document.timeline?.measures ?? []) {
+    measureOrderById.set(String(measure.id), measure.order);
+  }
 
   const voiceIdByNoteId: Record<string, string> = {};
   for (const [noteId, assignment] of Object.entries(voiceRouting.assignments)) {
@@ -148,6 +163,22 @@ export function buildSystemEngravingMetaMaps(
     }
   }
 
+  const articulationBuckets: Record<string, string[]> = {};
+  for (const mark of Object.values(expressiveMarks.articulations)) {
+    const piece = `${mark.kind}:${mark.placement}:${mark.id}`;
+    const noteIds =
+      mark.target.type === "note"
+        ? [String(mark.target.noteId)]
+        : mark.target.noteIds.map(String);
+    for (const noteId of noteIds) {
+      (articulationBuckets[noteId] ??= []).push(piece);
+    }
+  }
+  const articulationStampByNoteId: Record<string, string> = {};
+  for (const [noteId, pieces] of Object.entries(articulationBuckets)) {
+    articulationStampByNoteId[noteId] = [...pieces].sort().join(";");
+  }
+
   const dynamicMarkStamps: string[] = [];
   for (const mark of Object.values(expressiveMarks.dynamics)) {
     const pos = normalizeRational(mark.anchor.position);
@@ -168,6 +199,9 @@ export function buildSystemEngravingMetaMaps(
   for (const mark of Object.values(expressiveMarks.hairpins)) {
     const startPos = normalizeRational(mark.start.position);
     const endPos = normalizeRational(mark.end.position);
+    const startOrder =
+      measureOrderById.get(String(mark.start.measureId)) ?? -1;
+    const endOrder = measureOrderById.get(String(mark.end.measureId)) ?? -1;
     hairpinMarkStamps.push(
       [
         String(mark.staffId),
@@ -178,6 +212,8 @@ export function buildSystemEngravingMetaMaps(
         mark.kind,
         mark.placement,
         String(mark.id),
+        String(startOrder),
+        String(endOrder),
       ].join("|")
     );
   }
@@ -210,6 +246,7 @@ export function buildSystemEngravingMetaMaps(
     slurIdByNoteId,
     tupletIdByNoteId,
     beamOverrideIdByNoteId,
+    articulationStampByNoteId,
     dynamicMarkStamps,
     hairpinMarkStamps,
     expressionTextStamps,
@@ -238,12 +275,17 @@ export function filterDynamicStampsForSystem(
 
 /**
  * Filter hairpin stamps that intersect a system's staves and measures.
- * Stamp format: staffId|startMeasure|startPos|endMeasure|endPos|kind|placement|id
+ * Stamp format:
+ * staffId|startMeasure|startPos|endMeasure|endPos|kind|placement|id|startOrder|endOrder
+ *
+ * When startOrder/endOrder are present, any system whose measure-order range
+ * overlaps the hairpin span is invalidated (cross-system fragments).
  */
 export function filterHairpinStampsForSystem(
   stamps: readonly string[],
   staffIds: ReadonlySet<string>,
-  measureIds: ReadonlySet<string>
+  measureIds: ReadonlySet<string>,
+  measureOrders?: ReadonlySet<number>
 ): string[] {
   return stamps.filter((stamp) => {
     const parts = stamp.split("|");
@@ -252,6 +294,26 @@ export function filterHairpinStampsForSystem(
     const endMeasureId = parts[3];
     if (!staffId || !staffIds.has(staffId)) return false;
     if (!startMeasureId || !endMeasureId) return false;
+
+    const startOrder = parts[8] != null ? Number(parts[8]) : NaN;
+    const endOrder = parts[9] != null ? Number(parts[9]) : NaN;
+    if (
+      measureOrders &&
+      measureOrders.size > 0 &&
+      Number.isFinite(startOrder) &&
+      Number.isFinite(endOrder) &&
+      startOrder >= 0 &&
+      endOrder >= 0
+    ) {
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (const order of measureOrders) {
+        if (order < lo) lo = order;
+        if (order > hi) hi = order;
+      }
+      return startOrder <= hi && endOrder >= lo;
+    }
+
     return measureIds.has(startMeasureId) || measureIds.has(endMeasureId);
   });
 }

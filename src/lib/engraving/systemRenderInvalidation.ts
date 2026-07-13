@@ -192,6 +192,7 @@ export function buildSystemRenderFingerprint(input: {
     input.engraved.staffLayout.staves.map((staff) => String(staff.staffId))
   );
   const measureIds = new Set(input.engraved.measureIds.map(String));
+  const measureOrders = new Set(input.engraved.measureIndices);
   const dynamicMarkStamps = filterDynamicStampsForSystem(
     meta.dynamicMarkStamps,
     staffIds,
@@ -200,7 +201,8 @@ export function buildSystemRenderFingerprint(input: {
   const hairpinMarkStamps = filterHairpinStampsForSystem(
     meta.hairpinMarkStamps,
     staffIds,
-    measureIds
+    measureIds,
+    measureOrders
   );
   const expressionTextStamps = filterExpressionTextStampsForSystem(
     meta.expressionTextStamps,
@@ -221,6 +223,7 @@ export function buildSystemRenderFingerprint(input: {
     slurIdByNoteId: meta.slurIdByNoteId,
     tupletIdByNoteId: meta.tupletIdByNoteId,
     beamOverrideIdByNoteId: meta.beamOverrideIdByNoteId,
+    articulationStampByNoteId: meta.articulationStampByNoteId,
     dynamicMarkStamps,
     hairpinMarkStamps,
     expressionTextStamps,

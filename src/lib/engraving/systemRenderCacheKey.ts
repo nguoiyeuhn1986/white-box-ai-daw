@@ -52,13 +52,18 @@ export type SystemContentHashInput = {
   /** Phase 2F.4G — same-staff beam override membership + mode. */
   beamOverrideIdByNoteId?: Readonly<Record<string, string>>;
   /**
+   * Phase 2F.5G — note-bound articulation stack
+   * (sorted kind:placement:id joined by `;`).
+   */
+  articulationStampByNoteId?: Readonly<Record<string, string>>;
+  /**
    * Phase 2F.5C — staff-positioned dynamics scoped to this system
    * (staffId|measureId|pos|kind|placement|id), sorted.
    */
   dynamicMarkStamps?: readonly string[];
   /**
-   * Phase 2F.5D — explicit hairpins scoped to this system
-   * (staffId|startMeasure|startPos|endMeasure|endPos|kind|placement|id), sorted.
+   * Phase 2F.5D/G — explicit hairpins scoped to this system
+   * (staffId|startMeasure|startPos|endMeasure|endPos|kind|placement|id|startOrder|endOrder), sorted.
    */
   hairpinMarkStamps?: readonly string[];
   /**
@@ -109,6 +114,7 @@ function noteFingerprint(
     slurId?: string | null;
     tupletId?: string | null;
     beamOverrideId?: string | null;
+    articulationStamp?: string | null;
   }
 ) {
   return {
@@ -129,6 +135,7 @@ function noteFingerprint(
     slurId: meta?.slurId ?? null,
     tupletId: meta?.tupletId ?? null,
     beamOverrideId: meta?.beamOverrideId ?? null,
+    articulationStamp: meta?.articulationStamp ?? null,
     writtenDuration: note.writtenDuration ?? null,
     dotted: note.dotted ?? false,
     dynamic: note.dynamic ?? null,
@@ -162,6 +169,8 @@ export function buildSystemContentHash(input: SystemContentHashInput): string {
         slurId: input.slurIdByNoteId?.[note.id] ?? null,
         tupletId: input.tupletIdByNoteId?.[note.id] ?? null,
         beamOverrideId: input.beamOverrideIdByNoteId?.[note.id] ?? null,
+        articulationStamp:
+          input.articulationStampByNoteId?.[note.id] ?? null,
       })
     )
     .sort((a, b) => {
