@@ -92,6 +92,12 @@ import {
   type BeamOverrideState,
 } from "@/types/beamOverride";
 import {
+  cloneExpressiveMarkState,
+  emptyExpressiveMarkState,
+  pruneExpressiveMarksForNotes,
+  type ExpressiveMarkState,
+} from "@/types/expressiveMarks";
+import {
   createCrossStaffBeam,
   removeCrossStaffBeamsForNotes,
 } from "@/lib/notation/crossStaffBeamCommands";
@@ -728,6 +734,9 @@ function snapshotNotationHistory(state: {
     beamOverrides: cloneBeamOverrideState(
       state.orchestralDocument?.beamOverrides ?? emptyBeamOverrideState()
     ),
+    expressiveMarks: cloneExpressiveMarkState(
+      state.orchestralDocument?.expressiveMarks ?? emptyExpressiveMarkState()
+    ),
   };
 }
 
@@ -750,7 +759,8 @@ function restoreOrchestralAfterHistory(
   ties: TieRelationState = emptyTieRelationState(),
   slurs: SlurRelationState = emptySlurRelationState(),
   tuplets: TupletGroupState = emptyTupletGroupState(),
-  beamOverrides: BeamOverrideState = emptyBeamOverrideState()
+  beamOverrides: BeamOverrideState = emptyBeamOverrideState(),
+  expressiveMarks: ExpressiveMarkState = emptyExpressiveMarkState()
 ): OrchestralScoreDocument | null {
   const synced = syncOrchestralDerivedScoreEvents(orchestralDocument, scoreEvents);
   if (!synced) return null;
@@ -764,6 +774,7 @@ function restoreOrchestralAfterHistory(
     slurs: cloneSlurRelationState(slurs),
     tuplets: cloneTupletGroupState(tuplets),
     beamOverrides: cloneBeamOverrideState(beamOverrides),
+    expressiveMarks: cloneExpressiveMarkState(expressiveMarks),
   };
 }
 
@@ -1007,6 +1018,12 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           selectedNoteIds
         )
       : null;
+    const nextExpressiveMarks = orchestralDocument
+      ? pruneExpressiveMarksForNotes(
+          orchestralDocument.expressiveMarks ?? emptyExpressiveMarkState(),
+          selectedNoteIds
+        )
+      : null;
     set({
       tracks: {
         ...tracks,
@@ -1026,6 +1043,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
               slurs: nextSlurs ?? emptySlurRelationState(),
               tuplets: nextTuplets ?? emptyTupletGroupState(),
               beamOverrides: nextBeamOverrides ?? emptyBeamOverrideState(),
+              expressiveMarks:
+                nextExpressiveMarks ?? emptyExpressiveMarkState(),
             }
           : orchestralDocument,
     });
@@ -1779,6 +1798,9 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       const restoredBeamOverrides = cloneBeamOverrideState(
         prev.beamOverrides ?? emptyBeamOverrideState()
       );
+      const restoredExpressiveMarks = cloneExpressiveMarkState(
+        prev.expressiveMarks ?? emptyExpressiveMarkState()
+      );
       verifyStaffRoutingHistoryRestore({
         expected: prev.noteRouting ?? emptyNoteRoutingState(),
         actual: restoredRouting,
@@ -1811,7 +1833,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           restoredTies,
           restoredSlurs,
           restoredTuplets,
-          restoredBeamOverrides
+          restoredBeamOverrides,
+          restoredExpressiveMarks
         ),
       };
     });
@@ -1849,6 +1872,9 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       const restoredBeamOverrides = cloneBeamOverrideState(
         next.beamOverrides ?? emptyBeamOverrideState()
       );
+      const restoredExpressiveMarks = cloneExpressiveMarkState(
+        next.expressiveMarks ?? emptyExpressiveMarkState()
+      );
       verifyStaffRoutingHistoryRestore({
         expected: next.noteRouting ?? emptyNoteRoutingState(),
         actual: restoredRouting,
@@ -1881,7 +1907,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           restoredTies,
           restoredSlurs,
           restoredTuplets,
-          restoredBeamOverrides
+          restoredBeamOverrides,
+          restoredExpressiveMarks
         ),
       };
     });
@@ -3395,6 +3422,13 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
             [noteId]
           )
         : null;
+      const nextExpressiveMarks = state.orchestralDocument
+        ? pruneExpressiveMarksForNotes(
+            state.orchestralDocument.expressiveMarks ??
+              emptyExpressiveMarkState(),
+            [noteId]
+          )
+        : null;
       return {
         tracks: {
           ...state.tracks,
@@ -3414,6 +3448,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
                 slurs: nextSlurs ?? emptySlurRelationState(),
                 tuplets: nextTuplets ?? emptyTupletGroupState(),
                 beamOverrides: nextBeamOverrides ?? emptyBeamOverrideState(),
+                expressiveMarks:
+                  nextExpressiveMarks ?? emptyExpressiveMarkState(),
               }
             : state.orchestralDocument,
       };

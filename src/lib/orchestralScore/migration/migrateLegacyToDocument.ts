@@ -64,6 +64,10 @@ import {
   cloneBeamOverrideState,
   emptyBeamOverrideState,
 } from "@/types/beamOverride";
+import {
+  cloneExpressiveMarkState,
+  emptyExpressiveMarkState,
+} from "@/types/expressiveMarks";
 import type { VoiceRoutingState } from "@/lib/notation/voices/types";
 
 export type MigrationInput = {
@@ -137,6 +141,18 @@ function preservePhase2F4DocumentFields(
     beamOverrides: prior?.beamOverrides
       ? cloneBeamOverrideState(prior.beamOverrides)
       : emptyBeamOverrideState(),
+  };
+}
+
+/** Preserve 2F.5A expressive marks across remigration; default empty for legacy. */
+function preservePhase2F5DocumentFields(
+  existing?: Partial<PersistedScoreProject>
+): Pick<OrchestralScoreDocument, "expressiveMarks"> {
+  const prior = existing?.orchestralDocument;
+  return {
+    expressiveMarks: prior?.expressiveMarks
+      ? cloneExpressiveMarkState(prior.expressiveMarks)
+      : emptyExpressiveMarkState(),
   };
 }
 
@@ -239,6 +255,7 @@ export function migrateLegacyToPersistedProject(
   const scoreEventsRevision = hashLegacyScoreEvents(input.scoreEvents);
   const phase2f3 = preservePhase2F3DocumentFields(existing);
   const phase2f4 = preservePhase2F4DocumentFields(existing);
+  const phase2f5 = preservePhase2F5DocumentFields(existing);
 
   const draftDocument: OrchestralScoreDocument = {
     schemaVersion: 1,
@@ -280,6 +297,7 @@ export function migrateLegacyToPersistedProject(
     slurs: phase2f4.slurs,
     tuplets: phase2f4.tuplets,
     beamOverrides: phase2f4.beamOverrides,
+    expressiveMarks: phase2f5.expressiveMarks,
     retiredMeasureIds: [],
   };
 

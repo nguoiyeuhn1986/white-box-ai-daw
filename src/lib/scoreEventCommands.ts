@@ -29,6 +29,8 @@ export interface NotationHistorySnapshot {
   tuplets?: import("@/types/notationTuplet").TupletGroupState;
   /** Phase 2F.4A — beam overrides (optional on older snapshots). */
   beamOverrides?: import("@/types/beamOverride").BeamOverrideState;
+  /** Phase 2F.5A — expressive marks (optional on older snapshots). */
+  expressiveMarks?: import("@/types/expressiveMarks").ExpressiveMarkState;
 }
 
 export type AddScoreEventPayload =
