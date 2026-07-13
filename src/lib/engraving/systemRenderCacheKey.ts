@@ -71,6 +71,20 @@ export type SystemContentHashInput = {
    * (staffId|measureId|pos|category|style|placement|text|id), sorted.
    */
   expressionTextStamps?: readonly string[];
+  /**
+   * Phase 2F.6G — explicit pedal spans scoped to this system, sorted.
+   */
+  pedalMarkStamps?: readonly string[];
+  /**
+   * Phase 2F.6G — explicit ottava spans scoped to this system, sorted.
+   */
+  ottavaMarkStamps?: readonly string[];
+  /** Phase 2F.6G — note-bound tremolo stack per note id. */
+  tremoloStampByNoteId?: Readonly<Record<string, string>>;
+  /** Phase 2F.6G — note-bound arpeggio stack per note id. */
+  arpeggioStampByNoteId?: Readonly<Record<string, string>>;
+  /** Phase 2F.6G — glissando endpoint stamps per note id. */
+  glissandoStampByNoteId?: Readonly<Record<string, string>>;
 };
 
 export type SystemLayoutHashInput = {
@@ -115,6 +129,9 @@ function noteFingerprint(
     tupletId?: string | null;
     beamOverrideId?: string | null;
     articulationStamp?: string | null;
+    tremoloStamp?: string | null;
+    arpeggioStamp?: string | null;
+    glissandoStamp?: string | null;
   }
 ) {
   return {
@@ -136,6 +153,9 @@ function noteFingerprint(
     tupletId: meta?.tupletId ?? null,
     beamOverrideId: meta?.beamOverrideId ?? null,
     articulationStamp: meta?.articulationStamp ?? null,
+    tremoloStamp: meta?.tremoloStamp ?? null,
+    arpeggioStamp: meta?.arpeggioStamp ?? null,
+    glissandoStamp: meta?.glissandoStamp ?? null,
     writtenDuration: note.writtenDuration ?? null,
     dotted: note.dotted ?? false,
     dynamic: note.dynamic ?? null,
@@ -171,6 +191,9 @@ export function buildSystemContentHash(input: SystemContentHashInput): string {
         beamOverrideId: input.beamOverrideIdByNoteId?.[note.id] ?? null,
         articulationStamp:
           input.articulationStampByNoteId?.[note.id] ?? null,
+        tremoloStamp: input.tremoloStampByNoteId?.[note.id] ?? null,
+        arpeggioStamp: input.arpeggioStampByNoteId?.[note.id] ?? null,
+        glissandoStamp: input.glissandoStampByNoteId?.[note.id] ?? null,
       })
     )
     .sort((a, b) => {
@@ -180,7 +203,7 @@ export function buildSystemContentHash(input: SystemContentHashInput): string {
     });
 
   return contentHash({
-    kind: "system-content-v3",
+    kind: "system-content-v4",
     systemId: input.systemId,
     measureIndices: [...input.measureIndices],
     measureBeats: input.measureBeats,
@@ -188,6 +211,8 @@ export function buildSystemContentHash(input: SystemContentHashInput): string {
     dynamicMarkStamps: [...(input.dynamicMarkStamps ?? [])].sort(),
     hairpinMarkStamps: [...(input.hairpinMarkStamps ?? [])].sort(),
     expressionTextStamps: [...(input.expressionTextStamps ?? [])].sort(),
+    pedalMarkStamps: [...(input.pedalMarkStamps ?? [])].sort(),
+    ottavaMarkStamps: [...(input.ottavaMarkStamps ?? [])].sort(),
   });
 }
 

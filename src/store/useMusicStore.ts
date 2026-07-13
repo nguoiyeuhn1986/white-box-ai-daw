@@ -184,6 +184,7 @@ import {
   createBetweenEventTremolo as createBetweenEventTremoloCommand,
   removeBetweenEventTremolo as removeBetweenEventTremoloCommand,
   removeSingleEventTremolo as removeSingleEventTremoloCommand,
+  normalizeTremolosAfterNoteDeletion,
   setBetweenEventTremoloStrokes as setBetweenEventTremoloStrokesCommand,
   setSingleEventTremoloStrokes as setSingleEventTremoloStrokesCommand,
 } from "@/lib/notation/performance/tremoloCommands";
@@ -262,6 +263,7 @@ import {
 import type { TupletRatio } from "@/lib/notation/tupletRatios";
 import type { SelectedNotationRelation } from "@/types/notationRelationHit";
 import type { SelectedExpressiveMark } from "@/types/expressiveMarkHit";
+import type { SelectedPerformanceMark } from "@/types/performanceMarkHit";
 import {
   removeBeamOverrideById,
   removeSlurRelationById,
@@ -493,6 +495,8 @@ export interface MusicStore {
   selectedNotationRelation: SelectedNotationRelation | null;
   /** Phase 2F.5F — selected expressive mark (canonical ID). */
   selectedExpressiveMark: SelectedExpressiveMark | null;
+  /** Phase 2F.6G — selected performance mark (canonical ID). */
+  selectedPerformanceMark: SelectedPerformanceMark | null;
   /** Phase 2F.5C — selected staff-positioned dynamic mark. */
   selectedDynamicMarkId: string | null;
   /** Phase 2F.5D — selected explicit hairpin. */
@@ -566,6 +570,10 @@ export interface MusicStore {
   clearSelectedExpressiveMark: () => void;
   /** Remove the selected expressive mark only (notes untouched). Current Part only. */
   deleteSelectedExpressiveMark: () => void;
+  setSelectedPerformanceMark: (mark: SelectedPerformanceMark | null) => void;
+  clearSelectedPerformanceMark: () => void;
+  /** Remove the selected performance mark only (notes untouched). Current Part only. */
+  deleteSelectedPerformanceMark: () => void;
   setSelectedHairpinKind: (kind: HairpinKind) => void;
   setSelectedArticulationPlacement: (placement: MarkPlacement) => void;
   setPianoRollZoom: (zoom: number) => void;
@@ -1019,6 +1027,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   selectedNoteIds: [],
   selectedNotationRelation: null,
   selectedExpressiveMark: null,
+  selectedPerformanceMark: null,
   selectedDynamicMarkId: null,
   selectedHairpinId: null,
   hairpinRangeStart: null,
@@ -1256,7 +1265,10 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     const nextPerformanceMarks = orchestralDocument
       ? normalizeGlissandosAfterNoteDeletion(
           normalizeArpeggioMarksAfterNoteDeletion(
-            orchestralDocument.performanceMarks ?? emptyPerformanceMarkState(),
+            normalizeTremolosAfterNoteDeletion(
+              orchestralDocument.performanceMarks ?? emptyPerformanceMarkState(),
+              selectedNoteIds
+            ),
             selectedNoteIds,
             tracks,
             nextRouting ?? undefined,
@@ -5300,8 +5312,11 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       const nextPerformanceMarks = state.orchestralDocument
         ? normalizeGlissandosAfterNoteDeletion(
             normalizeArpeggioMarksAfterNoteDeletion(
-              state.orchestralDocument.performanceMarks ??
-                emptyPerformanceMarkState(),
+              normalizeTremolosAfterNoteDeletion(
+                state.orchestralDocument.performanceMarks ??
+                  emptyPerformanceMarkState(),
+                [noteId]
+              ),
               [noteId],
               nextTracks,
               nextRouting ?? undefined,
@@ -5384,6 +5399,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         selectedNoteIds: [],
         selectedNotationRelation: null,
         selectedExpressiveMark: null,
+        selectedPerformanceMark: null,
         selectedDynamicMarkId: null,
         selectedHairpinId: null,
         hairpinRangeStart: null,
@@ -5488,6 +5504,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         ids.length > 0 ? null : get().selectedNotationRelation,
       selectedExpressiveMark:
         ids.length > 0 ? null : get().selectedExpressiveMark,
+      selectedPerformanceMark:
+        ids.length > 0 ? null : get().selectedPerformanceMark,
       selectedDynamicMarkId: ids.length > 0 ? null : get().selectedDynamicMarkId,
       selectedHairpinId: ids.length > 0 ? null : get().selectedHairpinId,
       selectedExpressionTextId:
@@ -5503,6 +5521,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedNotationRelation: relation,
       selectedNoteIds: relation ? [] : get().selectedNoteIds,
       selectedExpressiveMark: relation ? null : get().selectedExpressiveMark,
+      selectedPerformanceMark: relation ? null : get().selectedPerformanceMark,
       selectedDynamicMarkId: relation ? null : get().selectedDynamicMarkId,
       selectedHairpinId: relation ? null : get().selectedHairpinId,
       selectedExpressionTextId: relation
@@ -5518,6 +5537,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   setSelectedExpressiveMark: (mark) =>
     set({
       selectedExpressiveMark: mark,
+      selectedPerformanceMark: mark ? null : get().selectedPerformanceMark,
       selectedNoteIds: mark ? [] : get().selectedNoteIds,
       selectedNotationRelation: mark ? null : get().selectedNotationRelation,
       selectedDynamicMarkId:
@@ -5537,6 +5557,25 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedDynamicMarkId: null,
       selectedHairpinId: null,
       selectedExpressionTextId: null,
+    }),
+  setSelectedPerformanceMark: (mark) =>
+    set({
+      selectedPerformanceMark: mark,
+      selectedExpressiveMark: mark ? null : get().selectedExpressiveMark,
+      selectedDynamicMarkId: mark ? null : get().selectedDynamicMarkId,
+      selectedHairpinId: mark ? null : get().selectedHairpinId,
+      selectedExpressionTextId: mark ? null : get().selectedExpressionTextId,
+      selectedNoteIds: mark ? [] : get().selectedNoteIds,
+      selectedNotationRelation: mark ? null : get().selectedNotationRelation,
+      selectedPedalId: mark?.markType === "pedal" ? mark.markId : null,
+      selectedOttavaId: mark?.markType === "ottava" ? mark.markId : null,
+      selectedTremoloId: mark?.markType === "tremolo" ? mark.markId : null,
+      selectedArpeggioId: mark?.markType === "arpeggio" ? mark.markId : null,
+      selectedGlissandoId: mark?.markType === "glissando" ? mark.markId : null,
+    }),
+  clearSelectedPerformanceMark: () =>
+    set({
+      selectedPerformanceMark: null,
       selectedPedalId: null,
       selectedOttavaId: null,
       selectedTremoloId: null,
@@ -5584,6 +5623,103 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       get().setSelectedExpressionTextId(selected.markId);
       get().removeExpressionText();
       set({ selectedExpressiveMark: null });
+    }
+  },
+  deleteSelectedPerformanceMark: () => {
+    const state = get();
+    const selected = state.selectedPerformanceMark;
+    if (!selected) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const marks =
+      document.performanceMarks ?? emptyPerformanceMarkState();
+
+    if (selected.markType === "pedal") {
+      if (!marks.pedals[selected.markId]) return;
+      const result = removePedalSpanCommand({
+        pedalId: selected.markId,
+        performanceMarks: marks,
+      });
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedPerformanceMark: null,
+        selectedPedalId: null,
+        orchestralDocument: { ...document, performanceMarks: result.performanceMarks },
+      });
+      get().runValidation();
+      return;
+    }
+    if (selected.markType === "ottava") {
+      if (!marks.ottavas[selected.markId]) return;
+      const result = removeOttavaSpanCommand({
+        ottavaId: selected.markId,
+        performanceMarks: marks,
+      });
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedPerformanceMark: null,
+        selectedOttavaId: null,
+        orchestralDocument: { ...document, performanceMarks: result.performanceMarks },
+      });
+      get().runValidation();
+      return;
+    }
+    if (selected.markType === "tremolo") {
+      const mark = marks.tremolos[selected.markId];
+      if (!mark) return;
+      const result =
+        mark.mark === "singleTremolo"
+          ? removeSingleEventTremoloCommand({
+              tremoloId: selected.markId,
+              performanceMarks: marks,
+            })
+          : removeBetweenEventTremoloCommand({
+              tremoloId: selected.markId,
+              performanceMarks: marks,
+            });
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedPerformanceMark: null,
+        selectedTremoloId: null,
+        orchestralDocument: { ...document, performanceMarks: result.performanceMarks },
+      });
+      get().runValidation();
+      return;
+    }
+    if (selected.markType === "arpeggio") {
+      if (!marks.arpeggios[selected.markId]) return;
+      const result = removeArpeggioMarkCommand({
+        arpeggioId: selected.markId,
+        performanceMarks: marks,
+      });
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedPerformanceMark: null,
+        selectedArpeggioId: null,
+        orchestralDocument: { ...document, performanceMarks: result.performanceMarks },
+      });
+      get().runValidation();
+      return;
+    }
+    if (selected.markType === "glissando") {
+      if (!marks.glissandos[selected.markId]) return;
+      const result = removeGlissandoRelationCommand({
+        glissandoId: selected.markId,
+        performanceMarks: marks,
+      });
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedPerformanceMark: null,
+        selectedGlissandoId: null,
+        orchestralDocument: { ...document, performanceMarks: result.performanceMarks },
+      });
+      get().runValidation();
     }
   },
   setSelectedHairpinKind: (kind) => {

@@ -505,8 +505,90 @@ export function CompositionInspector() {
           return;
         }
         if (target.property === "category") {
-          // Category is identity-bearing; keep read-mostly — only accept known values
-          // by re-adding is out of scope; ignore unsupported edits.
+          return;
+        }
+        return;
+      }
+
+      if (target.type === "performanceMark") {
+        const store = useMusicStore.getState();
+        if (target.property === "remove") {
+          store.deleteSelectedPerformanceMark();
+          return;
+        }
+        const mark = store.selectedPerformanceMark;
+        if (!mark) return;
+        const value = nextValue.trim().toLowerCase();
+        if (target.property === "kind") {
+          if (mark.markType === "pedal") {
+            if (value === "sustain" || value === "sostenuto" || value === "unacorda") {
+              store.setPedalKind(
+                value === "unacorda" ? "unaCorda" : (value as "sustain" | "sostenuto")
+              );
+            }
+          } else if (mark.markType === "ottava") {
+            if (
+              value === "8va" ||
+              value === "8vb" ||
+              value === "15ma" ||
+              value === "15mb"
+            ) {
+              store.setOttavaKind(value);
+            }
+          } else if (mark.markType === "glissando") {
+            if (value === "glissando" || value === "portamento") {
+              store.setGlissandoKind(value);
+            }
+          }
+          return;
+        }
+        if (target.property === "style") {
+          if (mark.markType === "pedal") {
+            if (value === "line" || value === "text" || value === "mixed") {
+              store.setPedalStyle(value);
+            }
+          } else if (mark.markType === "arpeggio") {
+            if (value === "normal" || value === "straight") {
+              store.setArpeggioStyle(value);
+            }
+          }
+          return;
+        }
+        if (target.property === "placement" && mark.markType === "ottava") {
+          if (value === "auto" || value === "above" || value === "below") {
+            store.setOttavaPlacement(value);
+          }
+          return;
+        }
+        if (target.property === "strokes" && mark.markType === "tremolo") {
+          const strokes = Number(nextValue.trim());
+          if (strokes === 1 || strokes === 2 || strokes === 3 || strokes === 4) {
+            store.setTremoloStrokes(strokes);
+          }
+          return;
+        }
+        if (target.property === "direction" && mark.markType === "arpeggio") {
+          if (value === "none" || value === "up" || value === "down") {
+            store.setArpeggioDirection(value);
+          }
+          return;
+        }
+        if (target.property === "spansStaves" && mark.markType === "arpeggio") {
+          store.setArpeggioSpansStaves(
+            value === "yes" || value === "true" || value === "1"
+          );
+          return;
+        }
+        if (target.property === "lineStyle" && mark.markType === "glissando") {
+          if (value === "straight" || value === "wavy") {
+            store.setGlissandoLineStyle(value);
+          }
+          return;
+        }
+        if (target.property === "text" && mark.markType === "glissando") {
+          if (value === "none" || value === "gliss." || value === "port.") {
+            store.setGlissandoText(value);
+          }
           return;
         }
         return;

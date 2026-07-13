@@ -64,6 +64,10 @@ import {
   type ExpressiveMarkState,
   type MarkPlacement,
 } from "@/types/expressiveMarks";
+import {
+  emptyPerformanceMarkState,
+  type PerformanceMarkState,
+} from "@/types/performanceMarks";
 
 function findArticulationsForSelection(
   marks: ExpressiveMarkState | null | undefined,
@@ -163,6 +167,11 @@ const CONTEXT_LABELS: Record<InspectorContextKind, string> = {
   dynamicMark: "Dynamic",
   hairpin: "Hairpin",
   expressionText: "Expression text",
+  pedalMark: "Pedal",
+  ottavaMark: "Ottava",
+  tremoloMark: "Tremolo",
+  arpeggioMark: "Arpeggio",
+  glissandoMark: "Glissando",
 };
 
 function field(
@@ -361,6 +370,18 @@ function resolveInspectorContext(
 ): InspectorContextKind {
   if (
     input.layoutMode === "part" &&
+    input.selectedPerformanceMark &&
+    input.selectedNoteIds.length === 0
+  ) {
+    const type = input.selectedPerformanceMark.markType;
+    if (type === "pedal") return "pedalMark";
+    if (type === "ottava") return "ottavaMark";
+    if (type === "tremolo") return "tremoloMark";
+    if (type === "arpeggio") return "arpeggioMark";
+    return "glissandoMark";
+  }
+  if (
+    input.layoutMode === "part" &&
     input.selectedExpressiveMark &&
     input.selectedNoteIds.length === 0
   ) {
@@ -483,6 +504,127 @@ function buildExpressiveMarkFields(
       editable: true,
       editKind: "toggle",
       editTarget: { type: "expressiveMark", property: "remove" },
+      copyable: false,
+    }),
+  ];
+}
+
+function buildPerformanceMarkFields(
+  input: CompositionInspectorInput
+): InspectorFieldDef[] {
+  const selected = input.selectedPerformanceMark;
+  if (!selected || input.layoutMode !== "part") {
+    return [field("selection", "Selection", "—")];
+  }
+  const marks = input.performanceMarks ?? emptyPerformanceMarkState();
+  const edit = {
+    editable: true as const,
+    editKind: "text" as const,
+  };
+
+  if (selected.markType === "pedal") {
+    const mark = marks.pedals[selected.markId];
+    if (!mark) return [field("selection", "Selection", "Stale pedal")];
+    return [
+      field("pedal-kind", "Kind", mark.kind, {
+        ...edit,
+        editTarget: { type: "performanceMark", property: "kind" },
+      }),
+      field("pedal-style", "Style", mark.style, {
+        ...edit,
+        editTarget: { type: "performanceMark", property: "style" },
+      }),
+      field("pedal-remove", "Remove", "Delete", {
+        editable: true,
+        editKind: "toggle",
+        editTarget: { type: "performanceMark", property: "remove" },
+        copyable: false,
+      }),
+    ];
+  }
+
+  if (selected.markType === "ottava") {
+    const mark = marks.ottavas[selected.markId];
+    if (!mark) return [field("selection", "Selection", "Stale ottava")];
+    return [
+      field("ottava-kind", "Kind", mark.kind, {
+        ...edit,
+        editTarget: { type: "performanceMark", property: "kind" },
+      }),
+      field("ottava-placement", "Placement", placementLabel(mark.placement), {
+        ...edit,
+        editTarget: { type: "performanceMark", property: "placement" },
+      }),
+      field("ottava-remove", "Remove", "Delete", {
+        editable: true,
+        editKind: "toggle",
+        editTarget: { type: "performanceMark", property: "remove" },
+        copyable: false,
+      }),
+    ];
+  }
+
+  if (selected.markType === "tremolo") {
+    const mark = marks.tremolos[selected.markId];
+    if (!mark) return [field("selection", "Selection", "Stale tremolo")];
+    return [
+      field("tremolo-strokes", "Strokes", String(mark.strokes), {
+        ...edit,
+        editTarget: { type: "performanceMark", property: "strokes" },
+      }),
+      field("tremolo-remove", "Remove", "Delete", {
+        editable: true,
+        editKind: "toggle",
+        editTarget: { type: "performanceMark", property: "remove" },
+        copyable: false,
+      }),
+    ];
+  }
+
+  if (selected.markType === "arpeggio") {
+    const mark = marks.arpeggios[selected.markId];
+    if (!mark) return [field("selection", "Selection", "Stale arpeggio")];
+    return [
+      field("arp-direction", "Direction", mark.direction, {
+        ...edit,
+        editTarget: { type: "performanceMark", property: "direction" },
+      }),
+      field("arp-style", "Style", mark.style, {
+        ...edit,
+        editTarget: { type: "performanceMark", property: "style" },
+      }),
+      field("arp-spans", "Spans staves", mark.spansStaves ? "Yes" : "No", {
+        ...edit,
+        editTarget: { type: "performanceMark", property: "spansStaves" },
+      }),
+      field("arp-remove", "Remove", "Delete", {
+        editable: true,
+        editKind: "toggle",
+        editTarget: { type: "performanceMark", property: "remove" },
+        copyable: false,
+      }),
+    ];
+  }
+
+  const mark = marks.glissandos[selected.markId];
+  if (!mark) return [field("selection", "Selection", "Stale glissando")];
+  return [
+    field("gliss-kind", "Kind", mark.kind, {
+      ...edit,
+      editTarget: { type: "performanceMark", property: "kind" },
+    }),
+    field("gliss-line", "Line style", mark.lineStyle, {
+      ...edit,
+      editTarget: { type: "performanceMark", property: "lineStyle" },
+    }),
+    field("gliss-text", "Text", mark.text, {
+      ...edit,
+      editTarget: { type: "performanceMark", property: "text" },
+    }),
+    field("gliss-remove", "Remove", "Delete", {
+      editable: true,
+      editKind: "toggle",
+      editTarget: { type: "performanceMark", property: "remove" },
       copyable: false,
     }),
   ];
@@ -1267,7 +1409,12 @@ function contextTitle(
     contextKind === "articulationMark" ||
     contextKind === "dynamicMark" ||
     contextKind === "hairpin" ||
-    contextKind === "expressionText"
+    contextKind === "expressionText" ||
+    contextKind === "pedalMark" ||
+    contextKind === "ottavaMark" ||
+    contextKind === "tremoloMark" ||
+    contextKind === "arpeggioMark" ||
+    contextKind === "glissandoMark"
   ) {
     return CONTEXT_LABELS[contextKind];
   }
@@ -1387,6 +1534,13 @@ export function buildCompositionInspector(
     case "hairpin":
     case "expressionText":
       fields = buildExpressiveMarkFields(input);
+      break;
+    case "pedalMark":
+    case "ottavaMark":
+    case "tremoloMark":
+    case "arpeggioMark":
+    case "glissandoMark":
+      fields = buildPerformanceMarkFields(input);
       break;
     case "chord":
       fields = buildChordFields(input, key);

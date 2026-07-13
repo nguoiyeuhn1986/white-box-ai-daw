@@ -921,3 +921,37 @@ export function emptyTremoloCommandResult(
     }
   );
 }
+
+/**
+ * Remove tremolos whose targets include any deleted note.
+ * Single-event: remove when any target note is deleted.
+ * Between-event: remove when either endpoint note is deleted.
+ */
+export function normalizeTremolosAfterNoteDeletion(
+  performanceMarks: PerformanceMarkState,
+  deletedNoteIds: readonly string[]
+): PerformanceMarkState {
+  if (deletedNoteIds.length === 0) return performanceMarks;
+  const deleted = new Set(deletedNoteIds.map(String));
+  let changed = false;
+  const next = clonePerformanceMarkState(performanceMarks);
+  for (const [markId, mark] of Object.entries(next.tremolos)) {
+    if (mark.mark === "singleTremolo") {
+      const covered = pitchedEventTargetNoteIds(mark.target);
+      if (covered.some((id) => deleted.has(id))) {
+        delete next.tremolos[markId];
+        changed = true;
+      }
+      continue;
+    }
+    const covered = [
+      ...pitchedEventTargetNoteIds(mark.firstTarget),
+      ...pitchedEventTargetNoteIds(mark.secondTarget),
+    ];
+    if (covered.some((id) => deleted.has(id))) {
+      delete next.tremolos[markId];
+      changed = true;
+    }
+  }
+  return changed ? next : performanceMarks;
+}

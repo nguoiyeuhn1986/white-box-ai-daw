@@ -22,7 +22,12 @@ export type InspectorContextKind =
   | "articulationMark"
   | "dynamicMark"
   | "hairpin"
-  | "expressionText";
+  | "expressionText"
+  | "pedalMark"
+  | "ottavaMark"
+  | "tremoloMark"
+  | "arpeggioMark"
+  | "glissandoMark";
 
 export type InspectorFieldEditKind = "text" | "number" | "toggle";
 
@@ -42,6 +47,19 @@ export type InspectorFieldEditTarget =
         | "text"
         | "category"
         | "style"
+        | "remove";
+    }
+  | {
+      type: "performanceMark";
+      property:
+        | "kind"
+        | "placement"
+        | "style"
+        | "strokes"
+        | "direction"
+        | "lineStyle"
+        | "text"
+        | "spansStaves"
         | "remove";
     }
   | { type: "chord"; property: "symbol" }
@@ -132,6 +150,10 @@ export interface CompositionInspectorInput {
   selectedNotationRelation?: import("@/types/notationRelationHit").SelectedNotationRelation | null;
   /** Phase 2F.5F — selected expressive mark (Current Part). */
   selectedExpressiveMark?: import("@/types/expressiveMarkHit").SelectedExpressiveMark | null;
+  /** Phase 2F.6G — selected performance mark (Current Part). */
+  selectedPerformanceMark?: import("@/types/performanceMarkHit").SelectedPerformanceMark | null;
+  /** Phase 2F.6G — performance marks for inspector editing. */
+  performanceMarks?: import("@/types/performanceMarks").PerformanceMarkState | null;
   /** Phase 2F.4F — Full Score remains non-editable for relations. */
   layoutMode?: "part" | "full";
 }

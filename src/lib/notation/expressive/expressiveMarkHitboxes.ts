@@ -113,17 +113,19 @@ export function toSelectedExpressiveMark(
 
 /**
  * Combined pointer resolve for Current Part:
- * notehead → expressive mark → relation → none.
+ * notehead → expressive mark → performance mark → relation → none.
  */
 export function resolvePartPointerHit(input: {
   notehead:
     | { noteId: string }
     | null;
   expressive: ExpressiveMarkHitResult | null;
+  performance?: import("@/types/performanceMarkHit").PerformanceMarkHitResult | null;
   relation: import("@/types/notationRelationHit").RelationHitResult | null;
 }):
   | { kind: "notehead"; noteId: string }
   | { kind: "expressiveMark"; hit: ExpressiveMarkHitResult }
+  | { kind: "performanceMark"; hit: import("@/types/performanceMarkHit").PerformanceMarkHitResult }
   | { kind: "relation"; hit: import("@/types/notationRelationHit").RelationHitResult }
   | { kind: "none" } {
   if (input.notehead) {
@@ -131,6 +133,9 @@ export function resolvePartPointerHit(input: {
   }
   if (input.expressive) {
     return { kind: "expressiveMark", hit: input.expressive };
+  }
+  if (input.performance) {
+    return { kind: "performanceMark", hit: input.performance };
   }
   if (input.relation) {
     return { kind: "relation", hit: input.relation };

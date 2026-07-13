@@ -15,6 +15,7 @@ function useInspectorInput(): CompositionInspectorInput {
     (s) => s.selectedNotationRelation
   );
   const selectedExpressiveMark = useMusicStore((s) => s.selectedExpressiveMark);
+  const selectedPerformanceMark = useMusicStore((s) => s.selectedPerformanceMark);
   const activeTrack = useMusicStore((s) => s.activeTrack);
   const activeMeasure = useMusicStore((s) => s.activeMeasure);
   const tracks = useMusicStore((s) => s.tracks);
@@ -38,6 +39,9 @@ function useInspectorInput(): CompositionInspectorInput {
   const expressiveMarks = useMusicStore(
     (s) => s.orchestralDocument?.expressiveMarks ?? null
   );
+  const performanceMarks = useMusicStore(
+    (s) => s.orchestralDocument?.performanceMarks ?? null
+  );
   const { layoutMode } = useScoreEditorView();
 
   return useMemo(
@@ -47,6 +51,7 @@ function useInspectorInput(): CompositionInspectorInput {
       selectedNoteIds,
       selectedNotationRelation,
       selectedExpressiveMark,
+      selectedPerformanceMark,
       activeTrack,
       activeMeasure,
       tracks,
@@ -66,6 +71,7 @@ function useInspectorInput(): CompositionInspectorInput {
       tuplets,
       beamOverrides,
       expressiveMarks,
+      performanceMarks,
       layoutMode,
     }),
     [
@@ -74,6 +80,7 @@ function useInspectorInput(): CompositionInspectorInput {
       selectedNoteIds,
       selectedNotationRelation,
       selectedExpressiveMark,
+      selectedPerformanceMark,
       activeTrack,
       activeMeasure,
       tracks,
@@ -93,6 +100,7 @@ function useInspectorInput(): CompositionInspectorInput {
       tuplets,
       beamOverrides,
       expressiveMarks,
+      performanceMarks,
       layoutMode,
     ]
   );

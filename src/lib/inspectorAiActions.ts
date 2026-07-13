@@ -26,6 +26,11 @@ const EXPLAIN_PROMPTS: Record<InspectorContextKind, string> = {
   dynamicMark: "Explain the selected dynamic mark.",
   hairpin: "Explain the selected hairpin span.",
   expressionText: "Explain the selected expression or technique text.",
+  pedalMark: "Explain the selected pedal span.",
+  ottavaMark: "Explain the selected ottava span.",
+  tremoloMark: "Explain the selected tremolo mark.",
+  arpeggioMark: "Explain the selected arpeggio mark.",
+  glissandoMark: "Explain the selected glissando relation.",
 };
 
 const IMPROVE_COMMANDS: Partial<Record<InspectorContextKind, AiCommandId>> = {

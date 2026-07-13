@@ -102,6 +102,7 @@ export {
   createBetweenEventTremolo,
   findBetweenTremoloForSelection,
   findSingleTremoloForSelection,
+  normalizeTremolosAfterNoteDeletion,
   removeBetweenEventTremolo,
   removeSingleEventTremolo,
   resolveTremoloTargetsFromSelection,
@@ -177,6 +178,18 @@ export {
   resolveGlissandoCommands,
   type GlissandoCommandsAvailability,
 } from "@/lib/notation/performance/glissandoCommandPolicy";
+
+export {
+  buildPerformanceMarkHit,
+  clearPerformanceMarkHitboxes,
+  createEmptyPerformanceMarkHitboxRegistry,
+  findPerformanceMarkAtPoint,
+  registerPerformanceMarkHitbox,
+  toSelectedPerformanceMark,
+  type PerformanceMarkHitboxRegistry,
+} from "@/lib/notation/performance/performanceMarkHitboxes";
+
+export { rebuildPerformanceMarkHitboxesAfterPaint } from "@/lib/notation/performance/rebuildPerformanceMarkHitboxes";
 
 export {
   drawGlissandoRelations,

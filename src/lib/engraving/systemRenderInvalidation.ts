@@ -24,6 +24,8 @@ import {
   filterDynamicStampsForSystem,
   filterHairpinStampsForSystem,
   filterExpressionTextStampsForSystem,
+  filterPedalStampsForSystem,
+  filterOttavaStampsForSystem,
 } from "@/lib/engraving/systemEngravingMeta";
 
 export type SystemInvalidationReason =
@@ -209,6 +211,18 @@ export function buildSystemRenderFingerprint(input: {
     staffIds,
     measureIds
   );
+  const pedalMarkStamps = filterPedalStampsForSystem(
+    meta.pedalMarkStamps,
+    staffIds,
+    measureIds,
+    measureOrders
+  );
+  const ottavaMarkStamps = filterOttavaStampsForSystem(
+    meta.ottavaMarkStamps,
+    staffIds,
+    measureIds,
+    measureOrders
+  );
   const contentHashValue = buildSystemContentHash({
     systemId: input.engraved.systemId,
     measureIndices: input.engraved.measureIndices,
@@ -227,6 +241,11 @@ export function buildSystemRenderFingerprint(input: {
     dynamicMarkStamps,
     hairpinMarkStamps,
     expressionTextStamps,
+    pedalMarkStamps,
+    ottavaMarkStamps,
+    tremoloStampByNoteId: meta.tremoloStampByNoteId,
+    arpeggioStampByNoteId: meta.arpeggioStampByNoteId,
+    glissandoStampByNoteId: meta.glissandoStampByNoteId,
   });
   const layoutHash = buildSystemLayoutHash({
     engraved: input.engraved,

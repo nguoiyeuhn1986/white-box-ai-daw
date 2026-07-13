@@ -1,9 +1,8 @@
 /**
- * Phase 2F.3G / 2F.4G / 2F.5C–G — Engraving metadata maps for Full Score
+ * Phase 2F.3G / 2F.4G / 2F.5C–G / 2F.6G — Engraving metadata maps for Full Score
  * system content hashing. Voice, cross-staff placement, explicit beams,
- * notation relations, and expressive marks (articulations, dynamics,
- * hairpins, expression text) must invalidate affected systems even when
- * pitch/time/duration are unchanged.
+ * notation relations, expressive marks, and performance marks must invalidate
+ * affected systems even when pitch/time/duration are unchanged.
  */
 
 import type { OrchestralScoreDocument } from "@/types/orchestralScore";
@@ -15,6 +14,8 @@ import { emptySlurRelationState } from "@/types/notationSlur";
 import { emptyTupletGroupState } from "@/types/notationTuplet";
 import { emptyBeamOverrideState } from "@/types/beamOverride";
 import { emptyExpressiveMarkState } from "@/types/expressiveMarks";
+import { emptyPerformanceMarkState } from "@/types/performanceMarks";
+import { pitchedEventTargetNoteIds } from "@/types/performanceMarks";
 import { normalizeRational } from "@/lib/orchestralScore/position/rational";
 
 export type SystemEngravingMetaMaps = {
@@ -52,6 +53,28 @@ export type SystemEngravingMetaMaps = {
    * Fingerprints: staffId|measureId|pos|category|style|placement|text|id
    */
   expressionTextStamps: readonly string[];
+  /**
+   * Phase 2F.6G — explicit pedal spans (not note-bound).
+   * staffId|startMeasure|startPos|endMeasure|endPos|kind|style|id|startOrder|endOrder
+   */
+  pedalMarkStamps: readonly string[];
+  /**
+   * Phase 2F.6G — explicit ottava spans (not note-bound).
+   * staffId|startMeasure|startPos|endMeasure|endPos|kind|placement|id|startOrder|endOrder
+   */
+  ottavaMarkStamps: readonly string[];
+  /**
+   * Phase 2F.6G — note-bound tremolo stack (sorted kind:strokes:id joined by `;`).
+   */
+  tremoloStampByNoteId: Readonly<Record<string, string>>;
+  /**
+   * Phase 2F.6G — note-bound arpeggio stack (sorted direction:style:spans:id joined by `;`).
+   */
+  arpeggioStampByNoteId: Readonly<Record<string, string>>;
+  /**
+   * Phase 2F.6G — glissando endpoint stamps (from|to:kind:lineStyle:text:id).
+   */
+  glissandoStampByNoteId: Readonly<Record<string, string>>;
 };
 
 export function emptySystemEngravingMetaMaps(): SystemEngravingMetaMaps {
@@ -68,6 +91,11 @@ export function emptySystemEngravingMetaMaps(): SystemEngravingMetaMaps {
     dynamicMarkStamps: [],
     hairpinMarkStamps: [],
     expressionTextStamps: [],
+    pedalMarkStamps: [],
+    ottavaMarkStamps: [],
+    tremoloStampByNoteId: {},
+    arpeggioStampByNoteId: {},
+    glissandoStampByNoteId: {},
   };
 }
 
@@ -87,6 +115,7 @@ export function buildSystemEngravingMetaMaps(
         | "tuplets"
         | "beamOverrides"
         | "expressiveMarks"
+        | "performanceMarks"
       > & {
         /** Optional — when present, hairpin stamps include measure-order span. */
         timeline?: OrchestralScoreDocument["timeline"] | null;
@@ -106,6 +135,8 @@ export function buildSystemEngravingMetaMaps(
   const beamOverrides = document.beamOverrides ?? emptyBeamOverrideState();
   const expressiveMarks =
     document.expressiveMarks ?? emptyExpressiveMarkState();
+  const performanceMarks =
+    document.performanceMarks ?? emptyPerformanceMarkState();
   const measureOrderById = new Map<string, number>();
   for (const measure of document.timeline?.measures ?? []) {
     measureOrderById.set(String(measure.id), measure.order);
@@ -237,6 +268,96 @@ export function buildSystemEngravingMetaMaps(
   }
   expressionTextStamps.sort();
 
+  const pedalMarkStamps: string[] = [];
+  for (const mark of Object.values(performanceMarks.pedals)) {
+    const startPos = normalizeRational(mark.start.position);
+    const endPos = normalizeRational(mark.end.position);
+    const startOrder =
+      measureOrderById.get(String(mark.start.measureId)) ?? -1;
+    const endOrder = measureOrderById.get(String(mark.end.measureId)) ?? -1;
+    pedalMarkStamps.push(
+      [
+        String(mark.staffId),
+        String(mark.start.measureId),
+        `${startPos.numerator}/${startPos.denominator}`,
+        String(mark.end.measureId),
+        `${endPos.numerator}/${endPos.denominator}`,
+        mark.kind,
+        mark.style,
+        String(mark.id),
+        String(startOrder),
+        String(endOrder),
+      ].join("|")
+    );
+  }
+  pedalMarkStamps.sort();
+
+  const ottavaMarkStamps: string[] = [];
+  for (const mark of Object.values(performanceMarks.ottavas)) {
+    const startPos = normalizeRational(mark.start.position);
+    const endPos = normalizeRational(mark.end.position);
+    const startOrder =
+      measureOrderById.get(String(mark.start.measureId)) ?? -1;
+    const endOrder = measureOrderById.get(String(mark.end.measureId)) ?? -1;
+    ottavaMarkStamps.push(
+      [
+        String(mark.staffId),
+        String(mark.start.measureId),
+        `${startPos.numerator}/${startPos.denominator}`,
+        String(mark.end.measureId),
+        `${endPos.numerator}/${endPos.denominator}`,
+        mark.kind,
+        mark.placement,
+        String(mark.id),
+        String(startOrder),
+        String(endOrder),
+      ].join("|")
+    );
+  }
+  ottavaMarkStamps.sort();
+
+  const tremoloBuckets: Record<string, string[]> = {};
+  for (const mark of Object.values(performanceMarks.tremolos)) {
+    if (mark.mark === "singleTremolo") {
+      const piece = `single:${mark.strokes}:${mark.id}`;
+      for (const noteId of pitchedEventTargetNoteIds(mark.target)) {
+        (tremoloBuckets[noteId] ??= []).push(piece);
+      }
+      continue;
+    }
+    const firstPiece = `between:first:${mark.strokes}:${mark.id}`;
+    const secondPiece = `between:second:${mark.strokes}:${mark.id}`;
+    for (const noteId of pitchedEventTargetNoteIds(mark.firstTarget)) {
+      (tremoloBuckets[noteId] ??= []).push(firstPiece);
+    }
+    for (const noteId of pitchedEventTargetNoteIds(mark.secondTarget)) {
+      (tremoloBuckets[noteId] ??= []).push(secondPiece);
+    }
+  }
+  const tremoloStampByNoteId: Record<string, string> = {};
+  for (const [noteId, pieces] of Object.entries(tremoloBuckets)) {
+    tremoloStampByNoteId[noteId] = [...pieces].sort().join(";");
+  }
+
+  const arpeggioBuckets: Record<string, string[]> = {};
+  for (const mark of Object.values(performanceMarks.arpeggios)) {
+    const piece = `${mark.direction}:${mark.style}:${mark.spansStaves ? 1 : 0}:${mark.id}`;
+    for (const noteId of mark.targetNoteIds) {
+      (arpeggioBuckets[String(noteId)] ??= []).push(piece);
+    }
+  }
+  const arpeggioStampByNoteId: Record<string, string> = {};
+  for (const [noteId, pieces] of Object.entries(arpeggioBuckets)) {
+    arpeggioStampByNoteId[noteId] = [...pieces].sort().join(";");
+  }
+
+  const glissandoStampByNoteId: Record<string, string> = {};
+  for (const mark of Object.values(performanceMarks.glissandos)) {
+    const stamp = `${mark.kind}:${mark.lineStyle}:${mark.text}:${mark.id}`;
+    glissandoStampByNoteId[String(mark.fromNoteId)] = `from:${stamp}`;
+    glissandoStampByNoteId[String(mark.toNoteId)] = `to:${stamp}`;
+  }
+
   return {
     voiceIdByNoteId,
     displayStaffIdByNoteId,
@@ -250,6 +371,11 @@ export function buildSystemEngravingMetaMaps(
     dynamicMarkStamps,
     hairpinMarkStamps,
     expressionTextStamps,
+    pedalMarkStamps,
+    ottavaMarkStamps,
+    tremoloStampByNoteId,
+    arpeggioStampByNoteId,
+    glissandoStampByNoteId,
   };
 }
 
@@ -335,5 +461,89 @@ export function filterExpressionTextStampsForSystem(
       staffIds.has(staffId) &&
       measureIds.has(measureId)
     );
+  });
+}
+
+/**
+ * Filter pedal stamps that intersect a system's staves and measures.
+ * Stamp format:
+ * staffId|startMeasure|startPos|endMeasure|endPos|kind|style|id|startOrder|endOrder
+ */
+export function filterPedalStampsForSystem(
+  stamps: readonly string[],
+  staffIds: ReadonlySet<string>,
+  measureIds: ReadonlySet<string>,
+  measureOrders?: ReadonlySet<number>
+): string[] {
+  return stamps.filter((stamp) => {
+    const parts = stamp.split("|");
+    const staffId = parts[0];
+    const startMeasureId = parts[1];
+    const endMeasureId = parts[3];
+    if (!staffId || !staffIds.has(staffId)) return false;
+    if (!startMeasureId || !endMeasureId) return false;
+
+    const startOrder = parts[8] != null ? Number(parts[8]) : NaN;
+    const endOrder = parts[9] != null ? Number(parts[9]) : NaN;
+    if (
+      measureOrders &&
+      measureOrders.size > 0 &&
+      Number.isFinite(startOrder) &&
+      Number.isFinite(endOrder) &&
+      startOrder >= 0 &&
+      endOrder >= 0
+    ) {
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (const order of measureOrders) {
+        if (order < lo) lo = order;
+        if (order > hi) hi = order;
+      }
+      return startOrder <= hi && endOrder >= lo;
+    }
+
+    return measureIds.has(startMeasureId) || measureIds.has(endMeasureId);
+  });
+}
+
+/**
+ * Filter ottava stamps that intersect a system's staves and measures.
+ * Stamp format:
+ * staffId|startMeasure|startPos|endMeasure|endPos|kind|placement|id|startOrder|endOrder
+ */
+export function filterOttavaStampsForSystem(
+  stamps: readonly string[],
+  staffIds: ReadonlySet<string>,
+  measureIds: ReadonlySet<string>,
+  measureOrders?: ReadonlySet<number>
+): string[] {
+  return stamps.filter((stamp) => {
+    const parts = stamp.split("|");
+    const staffId = parts[0];
+    const startMeasureId = parts[1];
+    const endMeasureId = parts[3];
+    if (!staffId || !staffIds.has(staffId)) return false;
+    if (!startMeasureId || !endMeasureId) return false;
+
+    const startOrder = parts[8] != null ? Number(parts[8]) : NaN;
+    const endOrder = parts[9] != null ? Number(parts[9]) : NaN;
+    if (
+      measureOrders &&
+      measureOrders.size > 0 &&
+      Number.isFinite(startOrder) &&
+      Number.isFinite(endOrder) &&
+      startOrder >= 0 &&
+      endOrder >= 0
+    ) {
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (const order of measureOrders) {
+        if (order < lo) lo = order;
+        if (order > hi) hi = order;
+      }
+      return startOrder <= hi && endOrder >= lo;
+    }
+
+    return measureIds.has(startMeasureId) || measureIds.has(endMeasureId);
   });
 }

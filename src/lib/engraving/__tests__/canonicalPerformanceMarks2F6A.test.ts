@@ -680,9 +680,11 @@ describe("Phase 2F.6A — canonical performance notation model", () => {
       join(process.cwd(), "src/lib/engraving/systemEngravingMeta.ts"),
       "utf8"
     );
-    expect(metaSource).not.toMatch(
-      /pedalStamp|ottavaStamp|tremoloStamp|arpeggioStamp|glissandoStamp/
-    );
+    expect(metaSource).toContain("pedalMarkStamps");
+    expect(metaSource).toContain("ottavaMarkStamps");
+    expect(metaSource).toContain("tremoloStampByNoteId");
+    expect(metaSource).toContain("arpeggioStampByNoteId");
+    expect(metaSource).toContain("glissandoStampByNoteId");
   });
 
   it("17. no stored pitch mutation", () => {

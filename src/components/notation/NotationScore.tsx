@@ -102,6 +102,13 @@ import {
   rebuildExpressiveMarkHitboxesAfterPaint,
   type MeasureStaffPaintGeometry,
 } from "@/lib/notation/expressive/rebuildExpressiveMarkHitboxes";
+import {
+  clearPerformanceMarkHitboxes,
+  createEmptyPerformanceMarkHitboxRegistry,
+  findPerformanceMarkAtPoint,
+  toSelectedPerformanceMark,
+} from "@/lib/notation/performance/performanceMarkHitboxes";
+import { rebuildPerformanceMarkHitboxesAfterPaint } from "@/lib/notation/performance/rebuildPerformanceMarkHitboxes";
 import { asStaffId } from "@/types/orchestralScore";
 import { useMusicStore } from "@/store/useMusicStore";
 import { TrackControlLane } from "./TrackControlLane";
@@ -237,6 +244,12 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
   );
   const clearSelectedExpressiveMark = useMusicStore(
     (s) => s.clearSelectedExpressiveMark
+  );
+  const setSelectedPerformanceMark = useMusicStore(
+    (s) => s.setSelectedPerformanceMark
+  );
+  const clearSelectedPerformanceMark = useMusicStore(
+    (s) => s.clearSelectedPerformanceMark
   );
   const repitchNote = useMusicStore((s) => s.repitchNote);
 
@@ -401,6 +414,9 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
   const expressiveMarkHitboxesRef = useRef(
     createEmptyExpressiveMarkHitboxRegistry()
   );
+  const performanceMarkHitboxesRef = useRef(
+    createEmptyPerformanceMarkHitboxRegistry()
+  );
   const showHarmonyLane = useScoreSubPanelVisible("harmonyLane");
   const showTrackControlLane = useScoreSubPanelVisible("trackControlLane");
   const measureCount = voiceRenderPlan.measureCount;
@@ -458,8 +474,10 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       clearVoiceHitboxes(voiceHitboxesRef.current);
       clearRelationHitboxes(relationHitboxesRef.current);
       clearExpressiveMarkHitboxes(expressiveMarkHitboxesRef.current);
+      clearPerformanceMarkHitboxes(performanceMarkHitboxesRef.current);
       clearSelectedNotationRelation();
       clearSelectedExpressiveMark();
+      clearSelectedPerformanceMark();
       // Part switch only — do not reset caret on every routing mutation.
       setInputCaret(
         defaultScoreInputCaretForPart(
@@ -471,7 +489,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     }, 0);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Voice/staff stickiness: reset only on part change
-  }, [activeInstrument, setInputCaret, clearSelectedNotationRelation, clearSelectedExpressiveMark]);
+  }, [activeInstrument, setInputCaret, clearSelectedNotationRelation, clearSelectedExpressiveMark, clearSelectedPerformanceMark]);
 
   // Invalidate stale hover geometry when topology / layout widths change.
   useEffect(() => {
@@ -482,6 +500,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
   useEffect(() => {
     clearRelationHitboxes(relationHitboxesRef.current);
     clearExpressiveMarkHitboxes(expressiveMarkHitboxesRef.current);
+    clearPerformanceMarkHitboxes(performanceMarkHitboxesRef.current);
   }, [notationZoom, partStaffLayout, measureWidths, scoreContentHeight]);
 
   const renderScore = useCallback(() => {
@@ -792,9 +811,22 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         expressionTexts: voiceRenderPlan.expressionTexts,
         measureGeometries,
       });
+      rebuildPerformanceMarkHitboxesAfterPaint({
+        registry: performanceMarkHitboxesRef.current,
+        instrumentId: activeInstrument,
+        noteIdToStaveNote: sessionNoteMap,
+        pedals: voiceRenderPlan.pedals,
+        ottavas: voiceRenderPlan.ottavas,
+        singleTremolos: voiceRenderPlan.singleTremolos,
+        betweenTremolos: voiceRenderPlan.betweenTremolos,
+        arpeggios: voiceRenderPlan.arpeggios,
+        glissandos: voiceRenderPlan.glissandos,
+        measureGeometries,
+      });
     } else {
       clearRelationHitboxes(relationHitboxesRef.current);
       clearExpressiveMarkHitboxes(expressiveMarkHitboxesRef.current);
+      clearPerformanceMarkHitboxes(performanceMarkHitboxesRef.current);
     }
   }, [
     voiceRenderPlan,
@@ -840,7 +872,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     x: number,
     y: number,
     additive: boolean
-  ): "notehead" | "expressiveMark" | "relation" | "none" => {
+  ): "notehead" | "expressiveMark" | "performanceMark" | "relation" | "none" => {
     if (layoutMode !== "part") return "none";
     const notehead = findNoteheadAtPoint(relationHitboxesRef.current, x, y);
     const expressive = findExpressiveMarkAtPoint(
@@ -848,10 +880,16 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       x,
       y
     );
+    const performance = findPerformanceMarkAtPoint(
+      performanceMarkHitboxesRef.current,
+      x,
+      y
+    );
     const relation = findRelationAtPoint(relationHitboxesRef.current, x, y);
     const pointer = resolvePartPointerHit({
       notehead: notehead ? { noteId: notehead.noteId } : null,
       expressive,
+      performance,
       relation,
     });
     if (pointer.kind === "notehead") {
@@ -861,6 +899,10 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     if (pointer.kind === "expressiveMark") {
       setSelectedExpressiveMark(toSelectedExpressiveMark(pointer.hit));
       return "expressiveMark";
+    }
+    if (pointer.kind === "performanceMark") {
+      setSelectedPerformanceMark(toSelectedPerformanceMark(pointer.hit));
+      return "performanceMark";
     }
     if (pointer.kind === "relation") {
       setSelectedNotationRelation(toSelectedNotationRelation(pointer.hit));
@@ -974,7 +1016,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
           coords.y,
           e.shiftKey
         );
-        if (visual === "relation" || visual === "expressiveMark") {
+        if (visual === "relation" || visual === "expressiveMark" || visual === "performanceMark") {
           return;
         }
         if (visual === "notehead") {
@@ -1021,6 +1063,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         setSelectedNoteIds([]);
         clearSelectedNotationRelation();
         clearSelectedExpressiveMark();
+        clearSelectedPerformanceMark();
       }
       return;
     }
@@ -1034,6 +1077,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       if (
         visual === "relation" ||
         visual === "expressiveMark" ||
+        visual === "performanceMark" ||
         visual === "notehead"
       ) {
         return;
@@ -1043,6 +1087,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         setSelectedNoteIds(inMeasure.filter((n) => n.velocity > 0).map((n) => n.id));
         clearSelectedNotationRelation();
         clearSelectedExpressiveMark();
+        clearSelectedPerformanceMark();
         return;
       }
       const note = findPartNoteAtHit(hit);
@@ -1053,6 +1098,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         setSelectedNoteIds([]);
         clearSelectedNotationRelation();
         clearSelectedExpressiveMark();
+        clearSelectedPerformanceMark();
       }
       return;
     }
