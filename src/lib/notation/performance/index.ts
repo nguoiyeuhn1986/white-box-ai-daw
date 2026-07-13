@@ -1,5 +1,5 @@
 /**
- * Phase 2F.6A/B — Canonical performance-notation barrel.
+ * Phase 2F.6A/B/C — Canonical performance-notation barrel.
  */
 
 export {
@@ -62,3 +62,37 @@ export {
   type PedalVisualFragment,
   type PreparedPedal,
 } from "@/lib/notation/performance/pedalRender";
+
+export {
+  compareOttavaAnchors,
+  createOttavaSpan,
+  findOverlappingOttava,
+  ottavasOverlap,
+  removeOttavaSpan,
+  resolveOttavaAnchor,
+  setOttavaKind,
+  setOttavaPlacement,
+  setOttavaText,
+  updateOttavaRange,
+  type OttavaAnchorInput,
+  type OttavaCommandResult,
+} from "@/lib/notation/performance/ottavaCommands";
+
+export {
+  listOttavaInsertCommands,
+  listOttavaPlacementCommands,
+  resolveOttavaCommands,
+  resolveOttavaRangeValidity,
+  type OttavaCommandsAvailability,
+} from "@/lib/notation/performance/ottavaCommandPolicy";
+
+export {
+  defaultLabel as defaultOttavaLabel,
+  drawOttavaFragmentsOnStave,
+  fragmentOttavaForMeasure,
+  ottavaFragmentsForMeasureStaff,
+  prepareOttavasFromState,
+  resolveOttavaSide,
+  type OttavaVisualFragment,
+  type PreparedOttava,
+} from "@/lib/notation/performance/ottavaRender";

@@ -106,6 +106,8 @@ import {
 import {
   clonePerformanceMarkState,
   emptyPerformanceMarkState,
+  type OttavaKind,
+  type OttavaPlacement,
   type PedalKind,
   type PedalStyle,
   type PerformanceMarkState,
@@ -160,6 +162,17 @@ import {
 import {
   resolvePedalCommands,
 } from "@/lib/notation/performance/pedalCommandPolicy";
+import {
+  createOttavaSpan as createOttavaSpanCommand,
+  removeOttavaSpan as removeOttavaSpanCommand,
+  setOttavaKind as setOttavaKindCommand,
+  setOttavaPlacement as setOttavaPlacementCommand,
+  setOttavaText as setOttavaTextCommand,
+  type OttavaAnchorInput,
+} from "@/lib/notation/performance/ottavaCommands";
+import {
+  resolveOttavaCommands,
+} from "@/lib/notation/performance/ottavaCommandPolicy";
 import {
   createCrossStaffBeam,
   removeCrossStaffBeamsForNotes,
@@ -459,6 +472,13 @@ export interface MusicStore {
    * Combined with the current caret as end when creating without a note range.
    */
   pedalRangeStart: PedalAnchorInput | null;
+  /** Phase 2F.6C — selected explicit ottava span. */
+  selectedOttavaId: string | null;
+  /**
+   * Phase 2F.6C — optional ottava range start caret anchor.
+   * Combined with the current caret as end when creating without a note range.
+   */
+  ottavaRangeStart: OttavaAnchorInput | null;
   pianoRollZoom: number;
   notationZoom: number;
   notationSnapGrid: number;
@@ -711,6 +731,14 @@ export interface MusicStore {
   setSelectedPedalId: (id: string | null) => void;
   setPedalRangeStartFromCaret: () => void;
   clearPedalRangeStart: () => void;
+  createOttava: (kind: OttavaKind) => void;
+  removeOttava: () => void;
+  setOttavaKind: (kind: OttavaKind) => void;
+  setOttavaPlacement: (placement: OttavaPlacement) => void;
+  setOttavaText: (text: string) => void;
+  setSelectedOttavaId: (id: string | null) => void;
+  setOttavaRangeStartFromCaret: () => void;
+  clearOttavaRangeStart: () => void;
   addExpressionText: (
     category: ExpressionTextCategory,
     text: string
@@ -935,6 +963,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   selectedExpressionTextId: null,
   selectedPedalId: null,
   pedalRangeStart: null,
+  selectedOttavaId: null,
+  ottavaRangeStart: null,
   pianoRollZoom: 1,
   notationZoom: 1,
   notationSnapGrid: 0.125,
@@ -3864,6 +3894,221 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   clearPedalRangeStart: () => set({ pedalRangeStart: null }),
 
+  createOttava: (kind) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const caretEnd: OttavaAnchorInput = {
+      instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
+      staffId: state.inputCaret.staffId,
+      measureIndex: state.inputCaret.measure,
+      beatInMeasure: state.inputCaret.beatInMeasure,
+    };
+    const availability = resolveOttavaCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      start: state.ottavaRangeStart,
+      end: caretEnd,
+      selectedOttavaId: state.selectedOttavaId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+      activeInstrumentId: state.activeInstrument,
+    });
+    if (!availability.add[kind]?.enabled) return;
+
+    let start = state.ottavaRangeStart;
+    let end: OttavaAnchorInput | null = caretEnd;
+    if (state.selectedNoteIds.length >= 2) {
+      const fromNotes = resolveHairpinRangeFromNotes({
+        noteIds: state.selectedNoteIds,
+        tracks: state.tracks,
+        instrumentId: state.activeInstrument,
+        document,
+        noteRouting: document.noteRouting,
+      });
+      start = fromNotes.start;
+      end = fromNotes.end;
+    }
+    if (!start || !end) return;
+
+    const result = createOttavaSpanCommand({
+      kind,
+      start,
+      end,
+      performanceMarks: document.performanceMarks ?? emptyPerformanceMarkState(),
+      document,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedOttavaId: result.selectedOttavaId,
+      ottavaRangeStart: null,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  removeOttava: () => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const caretEnd: OttavaAnchorInput = {
+      instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
+      staffId: state.inputCaret.staffId,
+      measureIndex: state.inputCaret.measure,
+      beatInMeasure: state.inputCaret.beatInMeasure,
+    };
+    const availability = resolveOttavaCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      start: state.ottavaRangeStart,
+      end: caretEnd,
+      selectedOttavaId: state.selectedOttavaId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+      activeInstrumentId: state.activeInstrument,
+    });
+    if (!availability.remove.enabled) return;
+
+    const result = removeOttavaSpanCommand({
+      ottavaId: state.selectedOttavaId,
+      performanceMarks: document.performanceMarks ?? emptyPerformanceMarkState(),
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedOttavaId: null,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setOttavaKind: (kind) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (!state.selectedOttavaId) return;
+
+    const availability = resolveOttavaCommands({
+      layoutMode: "part",
+      selectedOttavaId: state.selectedOttavaId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+      activeInstrumentId: state.activeInstrument,
+    });
+    if (!availability.hasSelectedOttava) return;
+
+    const result = setOttavaKindCommand({
+      ottavaId: state.selectedOttavaId,
+      kind,
+      performanceMarks: document.performanceMarks ?? emptyPerformanceMarkState(),
+      document,
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedOttavaId: result.selectedOttavaId,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setOttavaPlacement: (placement) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (!state.selectedOttavaId) return;
+
+    const availability = resolveOttavaCommands({
+      layoutMode: "part",
+      selectedOttavaId: state.selectedOttavaId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+      activeInstrumentId: state.activeInstrument,
+    });
+    if (!availability.placement[placement]?.enabled) return;
+
+    const result = setOttavaPlacementCommand({
+      ottavaId: state.selectedOttavaId,
+      placement,
+      performanceMarks: document.performanceMarks ?? emptyPerformanceMarkState(),
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedOttavaId: result.selectedOttavaId,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setOttavaText: (text) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (!state.selectedOttavaId) return;
+
+    const availability = resolveOttavaCommands({
+      layoutMode: "part",
+      selectedOttavaId: state.selectedOttavaId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+      activeInstrumentId: state.activeInstrument,
+    });
+    if (!availability.hasSelectedOttava) return;
+
+    const result = setOttavaTextCommand({
+      ottavaId: state.selectedOttavaId,
+      text,
+      performanceMarks: document.performanceMarks ?? emptyPerformanceMarkState(),
+    });
+    if (!result.changed) return;
+
+    get().pushHistory();
+    set({
+      selectedOttavaId: result.selectedOttavaId,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setSelectedOttavaId: (id) => set({ selectedOttavaId: id }),
+
+  setOttavaRangeStartFromCaret: () => {
+    const state = get();
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    set({
+      ottavaRangeStart: {
+        instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
+        staffId: state.inputCaret.staffId,
+        measureIndex: state.inputCaret.measure,
+        beatInMeasure: state.inputCaret.beatInMeasure,
+      },
+    });
+  },
+
+  clearOttavaRangeStart: () => set({ ottavaRangeStart: null }),
+
   addExpressionText: (category, text) => {
     const state = get();
     const document = state.orchestralDocument;
@@ -4498,6 +4743,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         selectedExpressionTextId: null,
         selectedPedalId: null,
         pedalRangeStart: null,
+        selectedOttavaId: null,
+        ottavaRangeStart: null,
         inputCaret: {
           measure: 0,
           beatInMeasure: 0,
@@ -4596,6 +4843,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedExpressionTextId:
         ids.length > 0 ? null : get().selectedExpressionTextId,
       selectedPedalId: ids.length > 0 ? null : get().selectedPedalId,
+      selectedOttavaId: ids.length > 0 ? null : get().selectedOttavaId,
     }),
   setSelectedNotationRelation: (relation) =>
     set({
@@ -4608,6 +4856,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         ? null
         : get().selectedExpressionTextId,
       selectedPedalId: relation ? null : get().selectedPedalId,
+      selectedOttavaId: relation ? null : get().selectedOttavaId,
     }),
   clearSelectedNotationRelation: () => set({ selectedNotationRelation: null }),
   setSelectedExpressiveMark: (mark) =>
@@ -4621,6 +4870,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedExpressionTextId:
         mark?.markType === "expressionText" ? mark.markId : null,
       selectedPedalId: mark ? null : get().selectedPedalId,
+      selectedOttavaId: mark ? null : get().selectedOttavaId,
     }),
   clearSelectedExpressiveMark: () =>
     set({
@@ -4629,6 +4879,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedHairpinId: null,
       selectedExpressionTextId: null,
       selectedPedalId: null,
+      selectedOttavaId: null,
     }),
   deleteSelectedExpressiveMark: () => {
     const state = get();

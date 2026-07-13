@@ -66,6 +66,7 @@ import type {
   PreparedHairpinMark,
   PreparedExpressionTextMark,
   PreparedPedalMark,
+  PreparedOttavaMark,
   VoiceRenderDiagnostic,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
 import {
@@ -73,6 +74,7 @@ import {
   type PerformanceMarkState,
 } from "@/types/performanceMarks";
 import { preparePedalsFromState } from "@/lib/notation/performance/pedalRender";
+import { prepareOttavasFromState } from "@/lib/notation/performance/ottavaRender";
 
 const ONSET_EPS = 0.001;
 
@@ -815,6 +817,10 @@ export function preparePartMeasureVoices(
   const { prepared: preparedPedals } = preparePedalsFromState(performanceState, {
     measureOrderById,
   });
+  const { prepared: preparedOttavas } = prepareOttavasFromState(
+    performanceState,
+    { measureOrderById }
+  );
 
   return {
     voices: prepared,
@@ -831,6 +837,7 @@ export function preparePartMeasureVoices(
     hairpins: preparedHairpins as PreparedHairpinMark[],
     expressionTexts: preparedExpressionTexts as PreparedExpressionTextMark[],
     pedals: preparedPedals as PreparedPedalMark[],
+    ottavas: preparedOttavas as PreparedOttavaMark[],
   };
 }
 

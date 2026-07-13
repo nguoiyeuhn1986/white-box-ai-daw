@@ -60,6 +60,11 @@ import {
   listPedalStyleCommands,
   resolvePedalCommands,
 } from "@/lib/notation/performance/pedalCommandPolicy";
+import {
+  listOttavaInsertCommands,
+  listOttavaPlacementCommands,
+  resolveOttavaCommands,
+} from "@/lib/notation/performance/ottavaCommandPolicy";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useMusicStore } from "@/store/useMusicStore";
 
@@ -82,6 +87,8 @@ export function ScoreVoiceContextMenuHost({
   const hairpinRangeStart = useMusicStore((s) => s.hairpinRangeStart);
   const selectedPedalId = useMusicStore((s) => s.selectedPedalId);
   const pedalRangeStart = useMusicStore((s) => s.pedalRangeStart);
+  const selectedOttavaId = useMusicStore((s) => s.selectedOttavaId);
+  const ottavaRangeStart = useMusicStore((s) => s.ottavaRangeStart);
   const selectedExpressionTextId = useMusicStore(
     (s) => s.selectedExpressionTextId
   );
@@ -136,6 +143,12 @@ export function ScoreVoiceContextMenuHost({
   const addPedalChange = useMusicStore((s) => s.addPedalChange);
   const setPedalRangeStartFromCaret = useMusicStore(
     (s) => s.setPedalRangeStartFromCaret
+  );
+  const createOttava = useMusicStore((s) => s.createOttava);
+  const removeOttava = useMusicStore((s) => s.removeOttava);
+  const setOttavaPlacement = useMusicStore((s) => s.setOttavaPlacement);
+  const setOttavaRangeStartFromCaret = useMusicStore(
+    (s) => s.setOttavaRangeStartFromCaret
   );
   const addExpressionText = useMusicStore((s) => s.addExpressionText);
   const updateExpressionText = useMusicStore((s) => s.updateExpressionText);
@@ -315,6 +328,32 @@ export function ScoreVoiceContextMenuHost({
       pedalRangeStart,
       inputCaret,
       selectedPedalId,
+      activeInstrument,
+      orchestralDocument,
+    ]
+  );
+
+  const ottavas = useMemo(
+    () =>
+      resolveOttavaCommands({
+        layoutMode,
+        start: ottavaRangeStart,
+        end: {
+          instrumentId: inputCaret.instrumentId ?? activeInstrument,
+          staffId: inputCaret.staffId,
+          measureIndex: inputCaret.measure,
+          beatInMeasure: inputCaret.beatInMeasure,
+        },
+        selectedOttavaId,
+        scoreEditorFocused: true,
+        orchestralDocument,
+        activeInstrumentId: activeInstrument,
+      }),
+    [
+      layoutMode,
+      ottavaRangeStart,
+      inputCaret,
+      selectedOttavaId,
       activeInstrument,
       orchestralDocument,
     ]
@@ -928,6 +967,85 @@ export function ScoreVoiceContextMenuHost({
                     className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
                     onClick={() => {
                       setPedalStyle(command.style);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                  </button>
+                );
+              })}
+              <div className="my-1 border-t border-[#2a2a2a]" />
+            </>
+          ) : null}
+          {ottavas.anyEnabled || inputCaret.staffId ? (
+            <>
+              <div className="px-3 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#666]">
+                Ottavas
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                title="Mark current caret as ottava start"
+                data-command-name="ottava-set-start"
+                className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a]"
+                onClick={() => {
+                  setOttavaRangeStartFromCaret();
+                  setMenu(null);
+                }}
+              >
+                <span>Set Ottava Start</span>
+              </button>
+              {listOttavaInsertCommands().map((command) => {
+                const state = ottavas.add[command.kind];
+                return (
+                  <button
+                    key={command.kind}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`ottava-add-${command.kind}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      createOttava(command.kind);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!ottavas.remove.enabled}
+                title={
+                  ottavas.remove.enabled
+                    ? ottavas.remove.tooltip
+                    : ottavas.remove.disabledReason
+                }
+                data-command-name="ottava-remove"
+                className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => {
+                  removeOttava();
+                  setMenu(null);
+                }}
+              >
+                <span>Remove Ottava</span>
+              </button>
+              {listOttavaPlacementCommands().map((command) => {
+                const state = ottavas.placement[command.placement];
+                return (
+                  <button
+                    key={command.placement}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`ottava-placement-${command.placement}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      setOttavaPlacement(command.placement);
                       setMenu(null);
                     }}
                   >

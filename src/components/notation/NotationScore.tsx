@@ -54,6 +54,10 @@ import {
   pedalFragmentsForMeasureStaff,
   drawPedalFragmentsOnStave,
 } from "@/lib/notation/performance/pedalRender";
+import {
+  ottavaFragmentsForMeasureStaff,
+  drawOttavaFragmentsOnStave,
+} from "@/lib/notation/performance/ottavaRender";
 import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
 import {
   findEventsStartingAtMeasure,
@@ -702,6 +706,26 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
             formatWidth: staveWidth - STAVE_MARGIN_PX,
           });
           for (const diagnostic of pedalDiagnostics) {
+            if (typeof console !== "undefined") {
+              console.warn("[notation]", diagnostic.code, diagnostic.message);
+            }
+          }
+        }
+        const measureOttavas = ottavaFragmentsForMeasureStaff(
+          voiceRenderPlan.ottavas,
+          m,
+          String(staffId),
+          measureBeats
+        );
+        if (measureOttavas.length > 0) {
+          const ottavaDiagnostics = drawOttavaFragmentsOnStave({
+            fragments: measureOttavas,
+            stave,
+            ctx,
+            measureBeats,
+            formatWidth: staveWidth - STAVE_MARGIN_PX,
+          });
+          for (const diagnostic of ottavaDiagnostics) {
             if (typeof console !== "undefined") {
               console.warn("[notation]", diagnostic.code, diagnostic.message);
             }

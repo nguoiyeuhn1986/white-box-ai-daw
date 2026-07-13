@@ -206,6 +206,8 @@ export type PreparePartMeasureVoicesResult = {
   expressionTexts: PreparedExpressionTextMark[];
   /** Explicit piano pedal spans intersecting this plan (never inferred). */
   pedals: PreparedPedalMark[];
+  /** Explicit ottava spans intersecting this plan (never inferred). */
+  ottavas: PreparedOttavaMark[];
 };
 
 /** Explicit pedal span prepared for painting (fragments computed at draw). */
@@ -227,6 +229,25 @@ export type PreparedPedalMark = {
   endText: string;
   changeBeatsByMeasure: ReadonlyMap<number, readonly number[]>;
 };
+
+/** Explicit ottava span prepared for painting (fragments computed at draw). */
+export type PreparedOttavaMark = {
+  id: string;
+  kind: "8va" | "8vb" | "15ma" | "15mb";
+  placement: "auto" | "above" | "below";
+  instrumentId: string;
+  staffId: string;
+  startMeasureId: string;
+  endMeasureId: string;
+  startMeasureIndex: number;
+  endMeasureIndex: number;
+  startPosition: { numerator: number; denominator: number };
+  endPosition: { numerator: number; denominator: number };
+  startBeatInMeasure: number;
+  endBeatInMeasure: number;
+  label: string;
+};
+
 export type PreparedExpressionTextMark = {
   id: string;
   category: "expression" | "technique";

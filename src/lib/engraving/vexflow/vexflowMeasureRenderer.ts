@@ -45,6 +45,11 @@ import {
   pedalFragmentsForMeasureStaff,
   drawPedalFragmentsOnStave,
 } from "@/lib/notation/performance/pedalRender";
+import {
+  prepareOttavasFromState,
+  ottavaFragmentsForMeasureStaff,
+  drawOttavaFragmentsOnStave,
+} from "@/lib/notation/performance/ottavaRender";
 
 function restKeyForClef(clef: ClefType): string {
   if (clef === "bass") return "d/3";
@@ -287,6 +292,27 @@ export function drawMeasureNotesOnStave(input: {
         );
         drawPedalFragmentsOnStave({
           fragments: measurePedals,
+          stave: input.stave,
+          ctx: input.ctx,
+          measureBeats,
+          formatWidth: input.formatWidth,
+        });
+        const { prepared: preparedOttavas } = prepareOttavasFromState(
+          input.performanceMarks,
+          {
+            measureOrderById,
+            staffIds: new Set([String(input.staffId)]),
+            measureIndices: new Set([input.measureIndex]),
+          }
+        );
+        const measureOttavas = ottavaFragmentsForMeasureStaff(
+          preparedOttavas,
+          input.measureIndex,
+          String(input.staffId),
+          measureBeats
+        );
+        drawOttavaFragmentsOnStave({
+          fragments: measureOttavas,
           stave: input.stave,
           ctx: input.ctx,
           measureBeats,

@@ -140,6 +140,12 @@ export type PerformanceMarkDiagnosticCode =
   | "PEDAL_RENDER_STYLE_UNSUPPORTED"
   | "OTTAVA_RANGE_INVALID"
   | "OTTAVA_STAFF_MISMATCH"
+  | "OTTAVA_RANGE_EMPTY"
+  | "OTTAVA_RANGE_REVERSED"
+  | "OTTAVA_OVERLAP_CONFLICT"
+  | "OTTAVA_KIND_UNSUPPORTED"
+  | "OTTAVA_FRAGMENT_UNAVAILABLE"
+  | "OTTAVA_RENDER_LABEL_UNAVAILABLE"
   | "TREMOLO_TARGET_MISSING"
   | "TREMOLO_STROKES_INVALID"
   | "TREMOLO_VOICE_MISMATCH"
@@ -184,6 +190,22 @@ export const SUPPORTED_OTTAVA_KINDS: readonly OttavaKind[] = [
   "15ma",
   "15mb",
 ] as const;
+
+export const SUPPORTED_OTTAVA_PLACEMENTS: readonly OttavaPlacement[] = [
+  "auto",
+  "above",
+  "below",
+] as const;
+
+export function isSupportedOttavaKind(kind: string): kind is OttavaKind {
+  return (SUPPORTED_OTTAVA_KINDS as readonly string[]).includes(kind);
+}
+
+export function isSupportedOttavaPlacement(
+  placement: string
+): placement is OttavaPlacement {
+  return (SUPPORTED_OTTAVA_PLACEMENTS as readonly string[]).includes(placement);
+}
 
 export const SUPPORTED_TREMOLO_STROKES: readonly TremoloStrokes[] = [
   1, 2, 3, 4,
