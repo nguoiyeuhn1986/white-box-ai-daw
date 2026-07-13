@@ -75,6 +75,12 @@ import {
   listArpeggioInsertCommands,
   resolveArpeggioCommands,
 } from "@/lib/notation/performance/arpeggioCommandPolicy";
+import {
+  listGlissandoInsertCommands,
+  listGlissandoLineStyleCommands,
+  listGlissandoTextCommands,
+  resolveGlissandoCommands,
+} from "@/lib/notation/performance/glissandoCommandPolicy";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useMusicStore } from "@/store/useMusicStore";
 
@@ -101,6 +107,7 @@ export function ScoreVoiceContextMenuHost({
   const ottavaRangeStart = useMusicStore((s) => s.ottavaRangeStart);
   const selectedTremoloId = useMusicStore((s) => s.selectedTremoloId);
   const selectedArpeggioId = useMusicStore((s) => s.selectedArpeggioId);
+  const selectedGlissandoId = useMusicStore((s) => s.selectedGlissandoId);
   const selectedExpressionTextId = useMusicStore(
     (s) => s.selectedExpressionTextId
   );
@@ -170,6 +177,10 @@ export function ScoreVoiceContextMenuHost({
   const removeArpeggio = useMusicStore((s) => s.removeArpeggio);
   const setArpeggioDirection = useMusicStore((s) => s.setArpeggioDirection);
   const setArpeggioSpansStaves = useMusicStore((s) => s.setArpeggioSpansStaves);
+  const createGlissando = useMusicStore((s) => s.createGlissando);
+  const removeGlissando = useMusicStore((s) => s.removeGlissando);
+  const setGlissandoLineStyle = useMusicStore((s) => s.setGlissandoLineStyle);
+  const setGlissandoText = useMusicStore((s) => s.setGlissandoText);
   const addExpressionText = useMusicStore((s) => s.addExpressionText);
   const updateExpressionText = useMusicStore((s) => s.updateExpressionText);
   const removeExpressionText = useMusicStore((s) => s.removeExpressionText);
@@ -415,6 +426,27 @@ export function ScoreVoiceContextMenuHost({
       layoutMode,
       selectedNoteIds,
       selectedArpeggioId,
+      orchestralDocument,
+      tracks,
+      activeInstrument,
+    ]
+  );
+
+  const glissandos = useMemo(
+    () =>
+      resolveGlissandoCommands({
+        layoutMode,
+        selectedNoteIds,
+        selectedGlissandoId,
+        scoreEditorFocused: true,
+        orchestralDocument,
+        tracks,
+        activeInstrument,
+      }),
+    [
+      layoutMode,
+      selectedNoteIds,
+      selectedGlissandoId,
       orchestralDocument,
       tracks,
       activeInstrument,
@@ -1289,6 +1321,104 @@ export function ScoreVoiceContextMenuHost({
                 className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
                 onClick={() => {
                   removeArpeggio();
+                  setMenu(null);
+                }}
+              >
+                <span>Remove</span>
+              </button>
+              <div className="my-1 border-t border-[#2a2a2a]" />
+            </>
+          ) : null}
+          {glissandos.anyEnabled ? (
+            <>
+              <div
+                className="px-3 py-1 text-[9px] font-semibold uppercase tracking-wide text-[#666]"
+                data-score-glissando-menu="true"
+              >
+                Glissando / Portamento
+              </div>
+              {listGlissandoInsertCommands().map((command) => {
+                const state =
+                  command.kind === "glissando"
+                    ? glissandos.addGlissando
+                    : glissandos.addPortamento;
+                return (
+                  <button
+                    key={`glissando-add-${command.kind}`}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`glissando-add-${command.kind}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      createGlissando(command.kind);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                  </button>
+                );
+              })}
+              {listGlissandoLineStyleCommands().map((command) => {
+                const state = glissandos.lineStyle[command.lineStyle];
+                return (
+                  <button
+                    key={`glissando-style-${command.lineStyle}`}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`glissando-style-${command.lineStyle}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      setGlissandoLineStyle(command.lineStyle);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                  </button>
+                );
+              })}
+              {listGlissandoTextCommands().map((command) => {
+                const textKey =
+                  command.text === "none"
+                    ? "none"
+                    : command.text === "gliss."
+                      ? "gliss."
+                      : "port.";
+                const state = glissandos.text[command.text];
+                return (
+                  <button
+                    key={`glissando-text-${textKey}`}
+                    type="button"
+                    role="menuitem"
+                    disabled={!state.enabled}
+                    title={state.enabled ? state.tooltip : state.disabledReason}
+                    data-command-name={`glissando-text-${textKey}`}
+                    className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={() => {
+                      setGlissandoText(command.text);
+                      setMenu(null);
+                    }}
+                  >
+                    <span>{command.label}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!glissandos.remove.enabled}
+                title={
+                  glissandos.remove.enabled
+                    ? glissandos.remove.tooltip
+                    : glissandos.remove.disabledReason
+                }
+                data-command-name="glissando-remove"
+                className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] text-[#ddd] hover:bg-[#2a2a2a] disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => {
+                  removeGlissando();
                   setMenu(null);
                 }}
               >

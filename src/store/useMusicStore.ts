@@ -114,6 +114,9 @@ import {
   type TremoloStrokes,
   type ArpeggioDirection,
   type ArpeggioStyle,
+  type GlissandoKind,
+  type GlissandoLineStyle,
+  type GlissandoText,
 } from "@/types/performanceMarks";
 import {
   addArticulation,
@@ -198,6 +201,17 @@ import {
 import {
   resolveArpeggioCommands,
 } from "@/lib/notation/performance/arpeggioCommandPolicy";
+import {
+  createGlissandoRelation as createGlissandoRelationCommand,
+  removeGlissandoRelation as removeGlissandoRelationCommand,
+  normalizeGlissandosAfterNoteDeletion,
+  setGlissandoKind as setGlissandoKindCommand,
+  setGlissandoLineStyle as setGlissandoLineStyleCommand,
+  setGlissandoText as setGlissandoTextCommand,
+} from "@/lib/notation/performance/glissandoCommands";
+import {
+  resolveGlissandoCommands,
+} from "@/lib/notation/performance/glissandoCommandPolicy";
 import {
   createCrossStaffBeam,
   removeCrossStaffBeamsForNotes,
@@ -508,6 +522,8 @@ export interface MusicStore {
   selectedTremoloId: string | null;
   /** Phase 2F.6E — selected explicit arpeggio mark. */
   selectedArpeggioId: string | null;
+  /** Phase 2F.6F — selected explicit glissando mark. */
+  selectedGlissandoId: string | null;
   pianoRollZoom: number;
   notationZoom: number;
   notationSnapGrid: number;
@@ -779,6 +795,12 @@ export interface MusicStore {
   setArpeggioStyle: (style: ArpeggioStyle) => void;
   setArpeggioSpansStaves: (spansStaves: boolean) => void;
   setSelectedArpeggioId: (id: string | null) => void;
+  createGlissando: (kind: GlissandoKind) => void;
+  removeGlissando: () => void;
+  setGlissandoKind: (kind: GlissandoKind) => void;
+  setGlissandoLineStyle: (lineStyle: GlissandoLineStyle) => void;
+  setGlissandoText: (text: GlissandoText) => void;
+  setSelectedGlissandoId: (id: string | null) => void;
   addExpressionText: (
     category: ExpressionTextCategory,
     text: string
@@ -1007,6 +1029,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   ottavaRangeStart: null,
   selectedTremoloId: null,
   selectedArpeggioId: null,
+  selectedGlissandoId: null,
   pianoRollZoom: 1,
   notationZoom: 1,
   notationSnapGrid: 0.125,
@@ -1231,12 +1254,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         )
       : null;
     const nextPerformanceMarks = orchestralDocument
-      ? normalizeArpeggioMarksAfterNoteDeletion(
-          orchestralDocument.performanceMarks ?? emptyPerformanceMarkState(),
-          selectedNoteIds,
-          tracks,
-          nextRouting ?? undefined,
-          orchestralDocument
+      ? normalizeGlissandosAfterNoteDeletion(
+          normalizeArpeggioMarksAfterNoteDeletion(
+            orchestralDocument.performanceMarks ?? emptyPerformanceMarkState(),
+            selectedNoteIds,
+            tracks,
+            nextRouting ?? undefined,
+            orchestralDocument
+          ),
+          selectedNoteIds
         )
       : null;
     set({
@@ -4548,6 +4574,172 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   setSelectedArpeggioId: (id) => set({ selectedArpeggioId: id }),
 
+  createGlissando: (kind) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const availability = resolveGlissandoCommands({
+      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      selectedNoteIds: state.selectedNoteIds,
+      selectedGlissandoId: state.selectedGlissandoId,
+      scoreEditorFocused: true,
+      orchestralDocument: document,
+      activeInstrument: state.activeInstrument,
+    });
+    if (
+      (kind === "glissando" && !availability.addGlissando.enabled) ||
+      (kind === "portamento" && !availability.addPortamento.enabled)
+    ) {
+      return;
+    }
+    const catalog = resolvePartVoiceCatalog({
+      instrumentId: state.activeInstrument,
+      orchestralDocument: document,
+    });
+    if (!catalog) return;
+    const result = createGlissandoRelationCommand({
+      noteIds: state.selectedNoteIds,
+      kind,
+      instrumentId: state.activeInstrument,
+      tracks: state.tracks,
+      noteRouting: document.noteRouting,
+      voiceRouting: document.voiceRouting ?? emptyVoiceRoutingState(),
+      voiceDefinitions: catalog.voices,
+      performanceMarks:
+        document.performanceMarks ?? emptyPerformanceMarkState(),
+      document,
+    });
+    if (!result.changed) return;
+    get().pushHistory();
+    set({
+      selectedGlissandoId: result.selectedGlissandoId,
+      selectedNoteIds: [...state.selectedNoteIds],
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  removeGlissando: () => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const performanceMarks =
+      document.performanceMarks ?? emptyPerformanceMarkState();
+    if (state.selectedGlissandoId) {
+      const result = removeGlissandoRelationCommand({
+        glissandoId: state.selectedGlissandoId,
+        performanceMarks,
+      });
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedGlissandoId: null,
+        orchestralDocument: {
+          ...document,
+          performanceMarks: result.performanceMarks,
+        },
+      });
+      get().runValidation();
+      return;
+    }
+    if (state.selectedNoteIds.length === 0) return;
+    const result = removeGlissandoRelationCommand({
+      noteIds: state.selectedNoteIds,
+      performanceMarks,
+    });
+    if (!result.changed) return;
+    get().pushHistory();
+    set({
+      selectedGlissandoId: null,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setGlissandoKind: (kind) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const performanceMarks =
+      document.performanceMarks ?? emptyPerformanceMarkState();
+    const result = setGlissandoKindCommand({
+      kind,
+      performanceMarks,
+      glissandoId: state.selectedGlissandoId,
+      noteIds: state.selectedNoteIds,
+    });
+    if (!result.changed) return;
+    get().pushHistory();
+    set({
+      selectedGlissandoId: result.selectedGlissandoId,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setGlissandoLineStyle: (lineStyle) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const performanceMarks =
+      document.performanceMarks ?? emptyPerformanceMarkState();
+    const result = setGlissandoLineStyleCommand({
+      lineStyle,
+      performanceMarks,
+      glissandoId: state.selectedGlissandoId,
+      noteIds: state.selectedNoteIds,
+    });
+    if (!result.changed) return;
+    get().pushHistory();
+    set({
+      selectedGlissandoId: result.selectedGlissandoId,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setGlissandoText: (text) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const performanceMarks =
+      document.performanceMarks ?? emptyPerformanceMarkState();
+    const result = setGlissandoTextCommand({
+      text,
+      performanceMarks,
+      glissandoId: state.selectedGlissandoId,
+      noteIds: state.selectedNoteIds,
+    });
+    if (!result.changed) return;
+    get().pushHistory();
+    set({
+      selectedGlissandoId: result.selectedGlissandoId,
+      orchestralDocument: {
+        ...document,
+        performanceMarks: result.performanceMarks,
+      },
+    });
+    get().runValidation();
+  },
+
+  setSelectedGlissandoId: (id) => set({ selectedGlissandoId: id }),
+
   addExpressionText: (category, text) => {
     const state = get();
     const document = state.orchestralDocument;
@@ -5106,13 +5298,16 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         [track]: state.tracks[track].filter((n) => n.id !== noteId),
       };
       const nextPerformanceMarks = state.orchestralDocument
-        ? normalizeArpeggioMarksAfterNoteDeletion(
-            state.orchestralDocument.performanceMarks ??
-              emptyPerformanceMarkState(),
-            [noteId],
-            nextTracks,
-            nextRouting ?? undefined,
-            state.orchestralDocument
+        ? normalizeGlissandosAfterNoteDeletion(
+            normalizeArpeggioMarksAfterNoteDeletion(
+              state.orchestralDocument.performanceMarks ??
+                emptyPerformanceMarkState(),
+              [noteId],
+              nextTracks,
+              nextRouting ?? undefined,
+              state.orchestralDocument
+            ),
+            [noteId]
           )
         : null;
       return {
@@ -5199,6 +5394,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         ottavaRangeStart: null,
         selectedTremoloId: null,
         selectedArpeggioId: null,
+        selectedGlissandoId: null,
         inputCaret: {
           measure: 0,
           beatInMeasure: 0,
@@ -5300,6 +5496,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedOttavaId: ids.length > 0 ? null : get().selectedOttavaId,
       selectedTremoloId: ids.length > 0 ? null : get().selectedTremoloId,
       selectedArpeggioId: ids.length > 0 ? null : get().selectedArpeggioId,
+      selectedGlissandoId: ids.length > 0 ? null : get().selectedGlissandoId,
     }),
   setSelectedNotationRelation: (relation) =>
     set({
@@ -5315,6 +5512,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedOttavaId: relation ? null : get().selectedOttavaId,
       selectedTremoloId: relation ? null : get().selectedTremoloId,
       selectedArpeggioId: relation ? null : get().selectedArpeggioId,
+      selectedGlissandoId: relation ? null : get().selectedGlissandoId,
     }),
   clearSelectedNotationRelation: () => set({ selectedNotationRelation: null }),
   setSelectedExpressiveMark: (mark) =>
@@ -5331,6 +5529,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedOttavaId: mark ? null : get().selectedOttavaId,
       selectedTremoloId: mark ? null : get().selectedTremoloId,
       selectedArpeggioId: mark ? null : get().selectedArpeggioId,
+      selectedGlissandoId: mark ? null : get().selectedGlissandoId,
     }),
   clearSelectedExpressiveMark: () =>
     set({
@@ -5342,6 +5541,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       selectedOttavaId: null,
       selectedTremoloId: null,
       selectedArpeggioId: null,
+      selectedGlissandoId: null,
     }),
   deleteSelectedExpressiveMark: () => {
     const state = get();

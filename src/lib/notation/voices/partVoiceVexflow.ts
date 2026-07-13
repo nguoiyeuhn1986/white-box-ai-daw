@@ -34,6 +34,7 @@ import type {
   PreparedBetweenTremoloMark,
   PreparedSingleTremoloMark,
   PreparedArpeggioMark,
+  PreparedGlissandoMark,
   VoiceRenderDiagnostic,
   VoiceRenderStemDirection,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
@@ -69,6 +70,9 @@ import {
   drawPairedStaffArpeggios,
   type PreparedArpeggio,
 } from "@/lib/notation/performance/arpeggioRender";
+import {
+  drawGlissandoRelations,
+} from "@/lib/notation/performance/glissandoRender";
 
 export function tickableToStaveNoteSpec(
   tickable: PartVoiceTickable
@@ -823,4 +827,37 @@ export function drawPreparedSlurs(
   }
 
   return diagnostics;
+}
+
+export type DrawPreparedGlissandosInput = {
+  glissandos: readonly PreparedGlissandoMark[];
+  noteIdToStaveNote: ReadonlyMap<string, StaveNote>;
+  ctx: Parameters<Curve["setContext"]>[0];
+  systemBounds?: { left: number; right: number };
+};
+
+/**
+ * Draw explicit glissando / portamento lines for prepared relations.
+ * Supports full, start, and end fragments when one endpoint is unmounted.
+ */
+export function drawPreparedGlissandos(
+  input: DrawPreparedGlissandosInput
+): VoiceRenderDiagnostic[] {
+  const rawDiagnostics = drawGlissandoRelations({
+    prepared: input.glissandos,
+    noteIdToStaveNote: input.noteIdToStaveNote,
+    ctx: input.ctx as unknown as Parameters<
+      typeof drawGlissandoRelations
+    >[0]["ctx"],
+    systemBounds: input.systemBounds,
+  });
+  return rawDiagnostics.map((diagnostic) => ({
+    code:
+      diagnostic.code === "GLISSANDO_FRAGMENT_UNAVAILABLE"
+        ? "GLISSANDO_FRAGMENT_UNAVAILABLE"
+        : "GLISSANDO_RENDER_ENDPOINT_UNAVAILABLE",
+    message: diagnostic.message,
+    glissandoId: diagnostic.markId,
+    noteId: diagnostic.noteId,
+  }));
 }

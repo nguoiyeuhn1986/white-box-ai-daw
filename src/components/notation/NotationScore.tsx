@@ -77,6 +77,7 @@ import {
   formatAndDrawPreparedMeasureVoices,
   drawPreparedTies,
   drawPreparedSlurs,
+  drawPreparedGlissandos,
   measureWidthsFromVoicePlan,
   preparePartMeasureVoices,
   rebuildVoiceHitboxesForPart,
@@ -755,6 +756,17 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       ctx,
     });
     for (const diagnostic of slurDiagnostics) {
+      if (typeof console !== "undefined") {
+        console.warn("[notation]", diagnostic.code, diagnostic.message);
+      }
+    }
+
+    const glissandoDiagnostics = drawPreparedGlissandos({
+      glissandos: voiceRenderPlan.glissandos,
+      noteIdToStaveNote: sessionNoteMap,
+      ctx,
+    });
+    for (const diagnostic of glissandoDiagnostics) {
       if (typeof console !== "undefined") {
         console.warn("[notation]", diagnostic.code, diagnostic.message);
       }

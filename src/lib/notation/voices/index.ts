@@ -144,6 +144,7 @@ export {
   formatAndDrawPreparedMeasureVoices,
   drawPreparedTies,
   drawPreparedSlurs,
+  drawPreparedGlissandos,
   type FormatPreparedMeasureVoicesInput,
   type FormatPreparedMeasureVoicesResult,
   type DrawPreparedTiesInput,

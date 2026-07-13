@@ -64,6 +64,10 @@ import {
   drawPairedStaffArpeggios,
   type PreparedArpeggio,
 } from "@/lib/notation/performance/arpeggioRender";
+import {
+  prepareGlissandosFromState,
+  drawGlissandoRelations,
+} from "@/lib/notation/performance/glissandoRender";
 
 function restKeyForClef(clef: ClefType): string {
   if (clef === "bass") return "d/3";
@@ -246,6 +250,10 @@ export function drawMeasureNotesOnStave(input: {
     input.performanceMarks ?? null,
     mountedIds.size > 0 ? mountedIds : undefined
   );
+  const { prepared: glissandos } = prepareGlissandosFromState(
+    input.performanceMarks ?? null,
+    mountedIds.size > 0 ? mountedIds : undefined
+  );
 
   try {
     const noteIdToStaveNote = new Map<string, StaveNote>();
@@ -288,6 +296,15 @@ export function drawMeasureNotesOnStave(input: {
         noteIdToStaveNote,
         ctx: input.ctx as unknown as Parameters<
           typeof drawPairedStaffArpeggios
+        >[0]["ctx"],
+      });
+    }
+    if (glissandos.length > 0) {
+      drawGlissandoRelations({
+        prepared: glissandos,
+        noteIdToStaveNote,
+        ctx: input.ctx as unknown as Parameters<
+          typeof drawGlissandoRelations
         >[0]["ctx"],
       });
     }

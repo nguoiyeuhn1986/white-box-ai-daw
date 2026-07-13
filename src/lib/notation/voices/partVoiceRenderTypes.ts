@@ -22,7 +22,9 @@ export type VoiceRenderDiagnosticCode =
   | "ARTICULATION_RENDER_TARGET_UNAVAILABLE"
   | "ARTICULATION_STACK_CONFLICT"
   | "TREMOLO_RENDER_UNSUPPORTED"
-  | "ARPEGGIO_RENDER_TARGET_UNAVAILABLE";
+  | "ARPEGGIO_RENDER_TARGET_UNAVAILABLE"
+  | "GLISSANDO_RENDER_ENDPOINT_UNAVAILABLE"
+  | "GLISSANDO_FRAGMENT_UNAVAILABLE";
 
 export type VoiceRenderDiagnostic = {
   code: VoiceRenderDiagnosticCode;
@@ -39,6 +41,7 @@ export type VoiceRenderDiagnostic = {
   beamOverrideId?: string;
   tremoloId?: string;
   arpeggioId?: string;
+  glissandoId?: string;
 };
 
 /** Source-backed note/chord — never a fabricated musical note. */
@@ -218,6 +221,8 @@ export type PreparePartMeasureVoicesResult = {
   betweenTremolos: PreparedBetweenTremoloMark[];
   /** Explicit arpeggios intersecting this plan (never inferred). */
   arpeggios: PreparedArpeggioMark[];
+  /** Explicit glissandi intersecting this plan (never inferred). */
+  glissandos: PreparedGlissandoMark[];
 };
 
 /** Explicit pedal span prepared for painting (fragments computed at draw). */
@@ -303,4 +308,16 @@ export type PreparedArpeggioMark = {
   style: "normal" | "straight";
   spansStaves: boolean;
   primaryNoteId: string;
+};
+
+/** Explicit glissando prepared for painting (never inferred). */
+export type PreparedGlissandoMark = {
+  id: string;
+  instrumentId: string;
+  voiceId: string;
+  fromNoteId: string;
+  toNoteId: string;
+  kind: "glissando" | "portamento";
+  lineStyle: "straight" | "wavy";
+  text: "none" | "gliss." | "port.";
 };

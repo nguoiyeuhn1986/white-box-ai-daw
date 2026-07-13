@@ -70,6 +70,7 @@ import type {
   PreparedSingleTremoloMark,
   PreparedBetweenTremoloMark,
   PreparedArpeggioMark,
+  PreparedGlissandoMark,
   VoiceRenderDiagnostic,
 } from "@/lib/notation/voices/partVoiceRenderTypes";
 import {
@@ -80,6 +81,7 @@ import { preparePedalsFromState } from "@/lib/notation/performance/pedalRender";
 import { prepareOttavasFromState } from "@/lib/notation/performance/ottavaRender";
 import { prepareTremolosFromState } from "@/lib/notation/performance/tremoloRender";
 import { prepareArpeggiosFromState } from "@/lib/notation/performance/arpeggioRender";
+import { prepareGlissandosFromState } from "@/lib/notation/performance/glissandoRender";
 
 const ONSET_EPS = 0.001;
 
@@ -888,6 +890,32 @@ export function preparePartMeasureVoices(
     })
   );
 
+  const {
+    prepared: preparedGlissandoMarks,
+    diagnostics: glissandoDiagnostics,
+  } = prepareGlissandosFromState(performanceState, mountedNoteIds);
+  for (const diagnostic of glissandoDiagnostics) {
+    diagnostics.push({
+      code:
+        diagnostic.code === "GLISSANDO_FRAGMENT_UNAVAILABLE"
+          ? "GLISSANDO_FRAGMENT_UNAVAILABLE"
+          : "GLISSANDO_RENDER_ENDPOINT_UNAVAILABLE",
+      message: diagnostic.message,
+      noteId: diagnostic.noteId,
+      glissandoId: diagnostic.markId,
+    });
+  }
+  const preparedGlissandos = preparedGlissandoMarks.map((mark) => ({
+    id: mark.id,
+    instrumentId: mark.instrumentId,
+    voiceId: mark.voiceId,
+    fromNoteId: mark.fromNoteId,
+    toNoteId: mark.toNoteId,
+    kind: mark.kind,
+    lineStyle: mark.lineStyle,
+    text: mark.text,
+  }));
+
   return {
     voices: prepared,
     measureCount,
@@ -907,6 +935,7 @@ export function preparePartMeasureVoices(
     singleTremolos: preparedSingleTremolos,
     betweenTremolos: preparedBetweenTremolos,
     arpeggios: preparedArpeggios,
+    glissandos: preparedGlissandos,
   };
 }
 

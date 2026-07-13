@@ -157,3 +157,31 @@ export {
   prepareArpeggiosFromState,
   type PreparedArpeggio,
 } from "@/lib/notation/performance/arpeggioRender";
+
+export {
+  createGlissandoRelation,
+  findGlissandoForSelection,
+  normalizeGlissandosAfterNoteDeletion,
+  removeGlissandoRelation,
+  resolveGlissandoEndpointsFromSelection,
+  setGlissandoKind,
+  setGlissandoLineStyle,
+  setGlissandoText,
+  type GlissandoCommandResult,
+} from "@/lib/notation/performance/glissandoCommands";
+
+export {
+  listGlissandoInsertCommands,
+  listGlissandoLineStyleCommands,
+  listGlissandoTextCommands,
+  resolveGlissandoCommands,
+  type GlissandoCommandsAvailability,
+} from "@/lib/notation/performance/glissandoCommandPolicy";
+
+export {
+  drawGlissandoRelations,
+  prepareGlissandosFromState,
+  segmentGlissandoForMountedNotes,
+  type GlissandoRenderFragment,
+  type PreparedGlissando,
+} from "@/lib/notation/performance/glissandoRender";

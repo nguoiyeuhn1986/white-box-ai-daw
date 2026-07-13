@@ -165,6 +165,11 @@ export type PerformanceMarkDiagnosticCode =
   | "GLISSANDO_ENDPOINT_MISSING"
   | "GLISSANDO_ORDER_INVALID"
   | "GLISSANDO_INSTRUMENT_MISMATCH"
+  | "GLISSANDO_REQUIRES_TWO_NOTES"
+  | "GLISSANDO_VOICE_MISMATCH"
+  | "GLISSANDO_PITCH_CONFLICT"
+  | "GLISSANDO_FRAGMENT_UNAVAILABLE"
+  | "GLISSANDO_RENDER_ENDPOINT_UNAVAILABLE"
   | "PERFORMANCE_MARK_ID_DUPLICATE";
 
 export type PerformanceMarkDiagnostic = {
@@ -310,6 +315,38 @@ export function isSupportedArpeggioDirection(
 
 export function isSupportedArpeggioStyle(style: string): style is ArpeggioStyle {
   return (SUPPORTED_ARPEGGIO_STYLES as readonly string[]).includes(style);
+}
+
+export const SUPPORTED_GLISSANDO_KINDS: readonly GlissandoKind[] = [
+  "glissando",
+  "portamento",
+] as const;
+
+export const SUPPORTED_GLISSANDO_LINE_STYLES: readonly GlissandoLineStyle[] = [
+  "straight",
+  "wavy",
+] as const;
+
+export const SUPPORTED_GLISSANDO_TEXTS: readonly GlissandoText[] = [
+  "none",
+  "gliss.",
+  "port.",
+] as const;
+
+export function isSupportedGlissandoKind(kind: string): kind is GlissandoKind {
+  return (SUPPORTED_GLISSANDO_KINDS as readonly string[]).includes(kind);
+}
+
+export function isSupportedGlissandoLineStyle(
+  lineStyle: string
+): lineStyle is GlissandoLineStyle {
+  return (SUPPORTED_GLISSANDO_LINE_STYLES as readonly string[]).includes(
+    lineStyle
+  );
+}
+
+export function isSupportedGlissandoText(text: string): text is GlissandoText {
+  return (SUPPORTED_GLISSANDO_TEXTS as readonly string[]).includes(text);
 }
 
 /**
