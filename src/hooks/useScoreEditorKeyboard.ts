@@ -20,6 +20,10 @@ function executeScoreShortcut(action: ReturnType<typeof matchScoreShortcut>): bo
 
   switch (action.action) {
     case "selectMode":
+      if (store.selectedNotationRelation && isScoreEditorFocused()) {
+        store.clearSelectedNotationRelation();
+        return true;
+      }
       store.setScoreEditMode("select");
       return true;
     case "noteInputMode":
@@ -44,6 +48,10 @@ function executeScoreShortcut(action: ReturnType<typeof matchScoreShortcut>): bo
       store.setNotationDotted(!store.notationDotted);
       return true;
     case "delete":
+      if (store.selectedNotationRelation && isScoreEditorFocused()) {
+        store.deleteSelectedNotationRelation();
+        return true;
+      }
       store.deleteSelectedMaterial();
       return true;
     case "undo":

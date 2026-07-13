@@ -18,6 +18,10 @@ const EXPLAIN_PROMPTS: Record<InspectorContextKind, string> = {
   range: "Explain the harmonic and contrapuntal characteristics of this range.",
   section: "Explain this section's role in the larger form.",
   symphony: "Explain the symphony-level structure and orchestration balance.",
+  tie: "Explain the selected tie relation and its placement.",
+  slur: "Explain the selected slur phrase marking.",
+  tuplet: "Explain the selected tuplet ratio and display options.",
+  beam: "Explain the selected explicit beam override.",
 };
 
 const IMPROVE_COMMANDS: Partial<Record<InspectorContextKind, AiCommandId>> = {

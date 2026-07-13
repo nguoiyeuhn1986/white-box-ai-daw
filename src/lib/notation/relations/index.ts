@@ -22,3 +22,33 @@ export {
   tiesAndSlursAreDistinctModels,
   type NoteRelationContext,
 } from "@/lib/notation/relations/validateNotationRelations";
+
+export {
+  createEmptyRelationHitboxRegistry,
+  clearRelationHitboxes,
+  beginRelationHitboxPaint,
+  registerNoteheadHitbox,
+  registerRelationHitbox,
+  buildRelationHitFromNoteBounds,
+  findNoteheadAtPoint,
+  findRelationAtPoint,
+  resolveNotationPointerHit,
+  toSelectedNotationRelation,
+  relationRectFromVexBounds,
+  type NoteheadHitbox,
+  type NotationRelationHitboxRegistry,
+} from "@/lib/notation/relations/relationHitboxes";
+
+export { rebuildRelationHitboxesAfterPaint } from "@/lib/notation/relations/rebuildRelationHitboxes";
+
+export {
+  removeTieRelationById,
+  setTiePlacementById,
+  removeSlurRelationById,
+  setSlurPlacementById,
+  removeTupletGroupById,
+  setTupletBracketById,
+  setTupletNumberDisplayById,
+  removeBeamOverrideById,
+  describeSelectedRelation,
+} from "@/lib/notation/relations/notationRelationSelectionCommands";

@@ -4,12 +4,16 @@ import {
   buildInspectorActionCapabilities,
 } from "@/lib/compositionInspector";
 import { useMusicStore } from "@/store/useMusicStore";
+import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import type { CompositionInspectorInput } from "@/types/compositionInspector";
 
 function useInspectorInput(): CompositionInspectorInput {
   const projectTree = useMusicStore((s) => s.projectTree);
   const selectedProjectNodeId = useMusicStore((s) => s.selectedProjectNodeId);
   const selectedNoteIds = useMusicStore((s) => s.selectedNoteIds);
+  const selectedNotationRelation = useMusicStore(
+    (s) => s.selectedNotationRelation
+  );
   const activeTrack = useMusicStore((s) => s.activeTrack);
   const activeMeasure = useMusicStore((s) => s.activeMeasure);
   const tracks = useMusicStore((s) => s.tracks);
@@ -27,12 +31,17 @@ function useInspectorInput(): CompositionInspectorInput {
   const ties = useMusicStore((s) => s.orchestralDocument?.ties ?? null);
   const slurs = useMusicStore((s) => s.orchestralDocument?.slurs ?? null);
   const tuplets = useMusicStore((s) => s.orchestralDocument?.tuplets ?? null);
+  const beamOverrides = useMusicStore(
+    (s) => s.orchestralDocument?.beamOverrides ?? null
+  );
+  const { layoutMode } = useScoreEditorView();
 
   return useMemo(
     () => ({
       projectTree,
       selectedProjectNodeId,
       selectedNoteIds,
+      selectedNotationRelation,
       activeTrack,
       activeMeasure,
       tracks,
@@ -50,11 +59,14 @@ function useInspectorInput(): CompositionInspectorInput {
       ties,
       slurs,
       tuplets,
+      beamOverrides,
+      layoutMode,
     }),
     [
       projectTree,
       selectedProjectNodeId,
       selectedNoteIds,
+      selectedNotationRelation,
       activeTrack,
       activeMeasure,
       tracks,
@@ -72,6 +84,8 @@ function useInspectorInput(): CompositionInspectorInput {
       ties,
       slurs,
       tuplets,
+      beamOverrides,
+      layoutMode,
     ]
   );
 }

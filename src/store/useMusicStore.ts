@@ -139,6 +139,17 @@ import {
   type TupletCommandKind,
 } from "@/lib/notation/tupletCommandPolicy";
 import type { TupletRatio } from "@/lib/notation/tupletRatios";
+import type { SelectedNotationRelation } from "@/types/notationRelationHit";
+import {
+  removeBeamOverrideById,
+  removeSlurRelationById,
+  removeTieRelationById,
+  removeTupletGroupById,
+  setSlurPlacementById,
+  setTiePlacementById,
+  setTupletBracketById,
+  setTupletNumberDisplayById,
+} from "@/lib/notation/relations/notationRelationSelectionCommands";
 import { noteUpdatesForPartRepitch } from "@/lib/notation/partStaffAwareRepitch";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
@@ -356,6 +367,8 @@ export interface MusicStore {
   formTimelineOpen: boolean;
   explorerRailOpen: boolean;
   selectedNoteIds: string[];
+  /** Current Part relation selection — mutually exclusive with note selection. */
+  selectedNotationRelation: SelectedNotationRelation | null;
   pianoRollZoom: number;
   notationZoom: number;
   notationSnapGrid: number;
@@ -388,6 +401,12 @@ export interface MusicStore {
   setExplorerRailOpen: (open: boolean) => void;
   toggleExplorerRail: () => void;
   setSelectedNoteIds: (ids: string[]) => void;
+  setSelectedNotationRelation: (
+    relation: SelectedNotationRelation | null
+  ) => void;
+  clearSelectedNotationRelation: () => void;
+  /** Remove the selected relation only (notes untouched). Current Part only. */
+  deleteSelectedNotationRelation: () => void;
   setPianoRollZoom: (zoom: number) => void;
   setNotationZoom: (zoom: number) => void;
   setNotationSnapGrid: (grid: number) => void;
@@ -770,6 +789,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   formTimelineOpen: false,
   explorerRailOpen: true,
   selectedNoteIds: [],
+  selectedNotationRelation: null,
   pianoRollZoom: 1,
   notationZoom: 1,
   notationSnapGrid: 0.125,
@@ -2848,6 +2868,27 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   setSelectedTiePlacement: (placement) => {
     const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+
+    const selectedRelation = state.selectedNotationRelation;
+    if (selectedRelation?.relationType === "tie") {
+      const result = setTiePlacementById(
+        document.ties ?? emptyTieRelationState(),
+        selectedRelation.relationId,
+        placement
+      );
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedNotationRelation: selectedRelation,
+        orchestralDocument: { ...document, ties: result.state },
+      });
+      get().runValidation();
+      return;
+    }
+
     const availability = resolveTieCommands({
       layoutMode: getScoreEditorViewSnapshot().layoutMode,
       activeInstrument: state.activeInstrument,
@@ -2856,9 +2897,6 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       orchestralDocument: state.orchestralDocument,
     });
     if (!availability.placement[placement].enabled) return;
-
-    const document = state.orchestralDocument;
-    if (!document) return;
 
     const result = setTiePlacementForNotes({
       noteIds: state.selectedNoteIds,
@@ -2944,6 +2982,27 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   setSelectedSlurPlacement: (placement) => {
     const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+
+    const selectedRelation = state.selectedNotationRelation;
+    if (selectedRelation?.relationType === "slur") {
+      const result = setSlurPlacementById(
+        document.slurs ?? emptySlurRelationState(),
+        selectedRelation.relationId,
+        placement
+      );
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedNotationRelation: selectedRelation,
+        orchestralDocument: { ...document, slurs: result.state },
+      });
+      get().runValidation();
+      return;
+    }
+
     const availability = resolveSlurCommands({
       layoutMode: getScoreEditorViewSnapshot().layoutMode,
       activeInstrument: state.activeInstrument,
@@ -2952,9 +3011,6 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       orchestralDocument: state.orchestralDocument,
     });
     if (!availability.placement[placement].enabled) return;
-
-    const document = state.orchestralDocument;
-    if (!document) return;
 
     const result = setSlurPlacementForNotes({
       noteIds: state.selectedNoteIds,
@@ -3055,6 +3111,27 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   setSelectedTupletBracket: (bracket) => {
     const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+
+    const selectedRelation = state.selectedNotationRelation;
+    if (selectedRelation?.relationType === "tuplet") {
+      const result = setTupletBracketById(
+        document.tuplets ?? emptyTupletGroupState(),
+        selectedRelation.relationId,
+        bracket
+      );
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedNotationRelation: selectedRelation,
+        orchestralDocument: { ...document, tuplets: result.state },
+      });
+      get().runValidation();
+      return;
+    }
+
     const availability = resolveTupletCommands({
       layoutMode: getScoreEditorViewSnapshot().layoutMode,
       activeInstrument: state.activeInstrument,
@@ -3063,9 +3140,6 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       orchestralDocument: state.orchestralDocument,
     });
     if (!availability.bracket[bracket].enabled) return;
-
-    const document = state.orchestralDocument;
-    if (!document) return;
 
     const result = setTupletBracketForNotes({
       noteIds: state.selectedNoteIds,
@@ -3087,6 +3161,27 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   setSelectedTupletNumberDisplay: (numberDisplay) => {
     const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+
+    const selectedRelation = state.selectedNotationRelation;
+    if (selectedRelation?.relationType === "tuplet") {
+      const result = setTupletNumberDisplayById(
+        document.tuplets ?? emptyTupletGroupState(),
+        selectedRelation.relationId,
+        numberDisplay
+      );
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedNotationRelation: selectedRelation,
+        orchestralDocument: { ...document, tuplets: result.state },
+      });
+      get().runValidation();
+      return;
+    }
+
     const availability = resolveTupletCommands({
       layoutMode: getScoreEditorViewSnapshot().layoutMode,
       activeInstrument: state.activeInstrument,
@@ -3095,9 +3190,6 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       orchestralDocument: state.orchestralDocument,
     });
     if (!availability.numberDisplay[numberDisplay].enabled) return;
-
-    const document = state.orchestralDocument;
-    if (!document) return;
 
     const result = setTupletNumberDisplayForNotes({
       noteIds: state.selectedNoteIds,
@@ -3374,6 +3466,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
           [family]: canonicalId,
         },
         selectedNoteIds: [],
+        selectedNotationRelation: null,
         inputCaret: {
           measure: 0,
           beatInMeasure: 0,
@@ -3460,7 +3553,85 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   setExplorerRailOpen: (open) => set({ explorerRailOpen: open }),
   toggleExplorerRail: () =>
     set((state) => ({ explorerRailOpen: !state.explorerRailOpen })),
-  setSelectedNoteIds: (ids) => set({ selectedNoteIds: ids }),
+  setSelectedNoteIds: (ids) =>
+    set({
+      selectedNoteIds: ids,
+      selectedNotationRelation: ids.length > 0 ? null : get().selectedNotationRelation,
+    }),
+  setSelectedNotationRelation: (relation) =>
+    set({
+      selectedNotationRelation: relation,
+      selectedNoteIds: relation ? [] : get().selectedNoteIds,
+    }),
+  clearSelectedNotationRelation: () => set({ selectedNotationRelation: null }),
+  deleteSelectedNotationRelation: () => {
+    const state = get();
+    const selected = state.selectedNotationRelation;
+    if (!selected) return;
+    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+
+    const document = state.orchestralDocument;
+    if (!document) return;
+
+    if (selected.relationType === "tie") {
+      const result = removeTieRelationById(
+        document.ties ?? emptyTieRelationState(),
+        selected.relationId
+      );
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedNotationRelation: null,
+        orchestralDocument: { ...document, ties: result.state },
+      });
+      get().runValidation();
+      return;
+    }
+    if (selected.relationType === "slur") {
+      const result = removeSlurRelationById(
+        document.slurs ?? emptySlurRelationState(),
+        selected.relationId
+      );
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedNotationRelation: null,
+        orchestralDocument: { ...document, slurs: result.state },
+      });
+      get().runValidation();
+      return;
+    }
+    if (selected.relationType === "tuplet") {
+      const result = removeTupletGroupById(
+        document.tuplets ?? emptyTupletGroupState(),
+        selected.relationId
+      );
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedNotationRelation: null,
+        orchestralDocument: { ...document, tuplets: result.state },
+      });
+      get().runValidation();
+      return;
+    }
+    if (selected.relationType === "beam") {
+      const result = removeBeamOverrideById(
+        document.beamOverrides ?? emptyBeamOverrideState(),
+        selected.relationId
+      );
+      if (!result.changed) return;
+      get().pushHistory();
+      set({
+        selectedNotationRelation: null,
+        orchestralDocument: {
+          ...document,
+          beamOverrides: result.state,
+        },
+      });
+      get().runValidation();
+    }
+  },
   setPianoRollZoom: (zoom) =>
     set({ pianoRollZoom: Math.max(0.5, Math.min(3, zoom)) }),
   setNotationZoom: (zoom) =>

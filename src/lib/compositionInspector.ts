@@ -53,6 +53,8 @@ import type {
   TupletGroup,
   TupletGroupState,
 } from "@/types/notationTuplet";
+import type { BeamOverrideState } from "@/types/beamOverride";
+import { describeSelectedRelation } from "@/lib/notation/relations/notationRelationSelectionCommands";
 import { formatTupletRatio } from "@/lib/notation/tupletRatios";
 
 function findTieForSelection(
@@ -118,6 +120,10 @@ const CONTEXT_LABELS: Record<InspectorContextKind, string> = {
   range: "Range",
   section: "Section",
   symphony: "Symphony",
+  tie: "Tie",
+  slur: "Slur",
+  tuplet: "Tuplet",
+  beam: "Beam",
 };
 
 function field(
@@ -305,8 +311,138 @@ function resolveInspectorContext(
   input: CompositionInspectorInput,
   _node: ProjectNode
 ): InspectorContextKind {
+  if (
+    input.layoutMode === "part" &&
+    input.selectedNotationRelation &&
+    input.selectedNoteIds.length === 0
+  ) {
+    return input.selectedNotationRelation.relationType;
+  }
   const selection = deriveScoreSelection(input);
   return selectionTypeToContextKind(selection.type);
+}
+
+function buildRelationFields(input: CompositionInspectorInput): InspectorFieldDef[] {
+  const selected = input.selectedNotationRelation;
+  if (!selected || input.layoutMode !== "part") {
+    return [field("selection", "Selection", "—")];
+  }
+
+  const described = describeSelectedRelation(selected, {
+    ties: input.ties,
+    slurs: input.slurs,
+    tuplets: input.tuplets,
+    beamOverrides: input.beamOverrides,
+  });
+  if (!described) {
+    return [field("selection", "Selection", "Stale relation")];
+  }
+
+  if (described.relationType === "tie") {
+    return [
+      field(
+        "tie-placement",
+        "Placement",
+        described.placement === "auto"
+          ? "Auto"
+          : described.placement === "above"
+            ? "Above"
+            : "Below",
+        {
+          editable: true,
+          editKind: "text",
+          editTarget: { type: "tie", property: "placement" },
+        }
+      ),
+      field("tie-remove", "Remove", "Delete", {
+        editable: true,
+        editKind: "toggle",
+        editTarget: { type: "tie", property: "remove" },
+        copyable: false,
+      }),
+    ];
+  }
+
+  if (described.relationType === "slur") {
+    return [
+      field(
+        "slur-placement",
+        "Placement",
+        described.placement === "auto"
+          ? "Auto"
+          : described.placement === "above"
+            ? "Above"
+            : "Below",
+        {
+          editable: true,
+          editKind: "text",
+          editTarget: { type: "slur", property: "placement" },
+        }
+      ),
+      field("slur-remove", "Remove", "Delete", {
+        editable: true,
+        editKind: "toggle",
+        editTarget: { type: "slur", property: "remove" },
+        copyable: false,
+      }),
+    ];
+  }
+
+  if (described.relationType === "tuplet") {
+    return [
+      field("tuplet-ratio", "Ratio", described.ratio ?? "—"),
+      field(
+        "tuplet-bracket",
+        "Bracket",
+        described.bracket === "auto"
+          ? "Auto"
+          : described.bracket === "show"
+            ? "Show"
+            : "Hide",
+        {
+          editable: true,
+          editKind: "text",
+          editTarget: { type: "tuplet", property: "bracket" },
+        }
+      ),
+      field(
+        "tuplet-number",
+        "Number display",
+        described.numberDisplay === "number" ? "Number" : "Ratio",
+        {
+          editable: true,
+          editKind: "text",
+          editTarget: { type: "tuplet", property: "numberDisplay" },
+        }
+      ),
+      field("tuplet-remove", "Remove", "Delete", {
+        editable: true,
+        editKind: "toggle",
+        editTarget: { type: "tuplet", property: "remove" },
+        copyable: false,
+      }),
+    ];
+  }
+
+  return [
+    field(
+      "beam-mode",
+      "Mode",
+      described.beamMode === "break" ? "Break" : "Join"
+    ),
+    field("beam-remove", "Remove", "Delete override", {
+      editable: true,
+      editKind: "toggle",
+      editTarget: { type: "beam", property: "remove" },
+      copyable: false,
+    }),
+    field("beam-restore", "Restore automatic", "Restore", {
+      editable: true,
+      editKind: "toggle",
+      editTarget: { type: "beam", property: "restoreAuto" },
+      copyable: false,
+    }),
+  ];
 }
 
 function buildNoteFields(input: CompositionInspectorInput): InspectorFieldDef[] {
@@ -894,6 +1030,22 @@ function contextTitle(
   if (contextKind === "none") {
     return "No selection";
   }
+  if (
+    contextKind === "tie" ||
+    contextKind === "slur" ||
+    contextKind === "tuplet" ||
+    contextKind === "beam"
+  ) {
+    const described = input.selectedNotationRelation
+      ? describeSelectedRelation(input.selectedNotationRelation, {
+          ties: input.ties,
+          slurs: input.slurs,
+          tuplets: input.tuplets,
+          beamOverrides: input.beamOverrides,
+        })
+      : null;
+    return described?.title ?? CONTEXT_LABELS[contextKind];
+  }
   return node.name;
 }
 
@@ -998,6 +1150,12 @@ export function buildCompositionInspector(
       break;
     case "rest":
       fields = buildRestFields(input);
+      break;
+    case "tie":
+    case "slur":
+    case "tuplet":
+    case "beam":
+      fields = buildRelationFields(input);
       break;
     case "chord":
       fields = buildChordFields(input, key);

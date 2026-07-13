@@ -28,6 +28,10 @@ const CONTEXT_HINTS: Partial<Record<InspectorContextKind, string>> = {
   movement: "Select a movement in Project Explorer",
   track: "Active orchestra track overview",
   range: "Multiple notes selected across measures",
+  tie: "Selected tie curve — edits do not modify notes",
+  slur: "Selected slur curve — edits do not modify notes",
+  tuplet: "Selected tuplet bracket/number — edits do not modify notes",
+  beam: "Selected explicit beam override — edits do not modify notes",
 };
 
 const CONTEXT_SECTIONS: Partial<Record<InspectorContextKind, string>> = {
@@ -39,6 +43,10 @@ const CONTEXT_SECTIONS: Partial<Record<InspectorContextKind, string>> = {
   movement: "Movement Overview",
   range: "Range Analysis",
   track: "Track Overview",
+  tie: "Tie Relation",
+  slur: "Slur Relation",
+  tuplet: "Tuplet Relation",
+  beam: "Beam Override",
 };
 
 const VALID_DURATIONS = new Set(["w", "h", "q", "8", "16", "32"]);
@@ -152,12 +160,33 @@ function InspectorFieldRow({
             type="button"
             className="mt-1 rounded border border-[#444] bg-[#1a1a1a] px-2 py-1 text-[12px] text-[#eee]"
             onClick={() => {
+              if (
+                field.editTarget &&
+                "property" in field.editTarget &&
+                (field.editTarget.property === "remove" ||
+                  field.editTarget.property === "restoreAuto" ||
+                  field.editTarget.property === "accent")
+              ) {
+                if (field.editTarget.property === "accent") {
+                  const next = field.value === "Marcato" ? "—" : "Marcato";
+                  onEdit(field, next);
+                } else {
+                  onEdit(field, field.value);
+                }
+                setEditing(false);
+                return;
+              }
               const next = field.value === "Marcato" ? "—" : "Marcato";
               onEdit(field, next);
               setEditing(false);
             }}
           >
-            Toggle accent
+            {field.editTarget &&
+            "property" in field.editTarget &&
+            (field.editTarget.property === "remove" ||
+              field.editTarget.property === "restoreAuto")
+              ? field.value
+              : "Toggle accent"}
           </button>
         ) : (
           <input
@@ -370,6 +399,10 @@ export function CompositionInspector() {
       }
 
       if (target.type === "tie") {
+        if (target.property === "remove") {
+          useMusicStore.getState().deleteSelectedNotationRelation();
+          return;
+        }
         const placement = nextValue.trim().toLowerCase();
         if (
           placement === "auto" ||
@@ -382,6 +415,10 @@ export function CompositionInspector() {
       }
 
       if (target.type === "slur") {
+        if (target.property === "remove") {
+          useMusicStore.getState().deleteSelectedNotationRelation();
+          return;
+        }
         const placement = nextValue.trim().toLowerCase();
         if (
           placement === "auto" ||
@@ -394,6 +431,10 @@ export function CompositionInspector() {
       }
 
       if (target.type === "tuplet") {
+        if (target.property === "remove") {
+          useMusicStore.getState().deleteSelectedNotationRelation();
+          return;
+        }
         const value = nextValue.trim().toLowerCase();
         if (target.property === "bracket") {
           if (value === "auto" || value === "show" || value === "hide") {
@@ -404,6 +445,11 @@ export function CompositionInspector() {
             useMusicStore.getState().setSelectedTupletNumberDisplay(value);
           }
         }
+        return;
+      }
+
+      if (target.type === "beam") {
+        useMusicStore.getState().deleteSelectedNotationRelation();
         return;
       }
 

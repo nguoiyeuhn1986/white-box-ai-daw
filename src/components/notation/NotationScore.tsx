@@ -60,6 +60,13 @@ import {
   rebuildVoiceHitboxesForPart,
   resolvePartVoiceCatalog,
 } from "@/lib/notation/voices";
+import {
+  clearRelationHitboxes,
+  createEmptyRelationHitboxRegistry,
+  rebuildRelationHitboxesAfterPaint,
+  resolveNotationPointerHit,
+  toSelectedNotationRelation,
+} from "@/lib/notation/relations";
 import { asStaffId } from "@/types/orchestralScore";
 import { useMusicStore } from "@/store/useMusicStore";
 import { TrackControlLane } from "./TrackControlLane";
@@ -184,6 +191,12 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
   const deleteNote = useMusicStore((s) => s.deleteNote);
   const pushHistory = useMusicStore((s) => s.pushHistory);
   const setSelectedNoteIds = useMusicStore((s) => s.setSelectedNoteIds);
+  const setSelectedNotationRelation = useMusicStore(
+    (s) => s.setSelectedNotationRelation
+  );
+  const clearSelectedNotationRelation = useMusicStore(
+    (s) => s.clearSelectedNotationRelation
+  );
   const repitchNote = useMusicStore((s) => s.repitchNote);
 
   const familyInstruments = useMemo(
@@ -331,6 +344,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     ]
   );
   const voiceHitboxesRef = useRef(createEmptyVoiceHitboxRegistry());
+  const relationHitboxesRef = useRef(createEmptyRelationHitboxRegistry());
   const showHarmonyLane = useScoreSubPanelVisible("harmonyLane");
   const showTrackControlLane = useScoreSubPanelVisible("trackControlLane");
   const measureCount = voiceRenderPlan.measureCount;
@@ -386,6 +400,8 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     const timer = window.setTimeout(() => {
       setStaffHover(null);
       clearVoiceHitboxes(voiceHitboxesRef.current);
+      clearRelationHitboxes(relationHitboxesRef.current);
+      clearSelectedNotationRelation();
       // Part switch only — do not reset caret on every routing mutation.
       setInputCaret(
         defaultScoreInputCaretForPart(
@@ -397,12 +413,17 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     }, 0);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Voice/staff stickiness: reset only on part change
-  }, [activeInstrument, setInputCaret]);
+  }, [activeInstrument, setInputCaret, clearSelectedNotationRelation]);
 
   // Invalidate stale hover geometry when topology / layout widths change.
   useEffect(() => {
     setStaffHover(null);
   }, [partStaffLayout, measureWidths, scoreContentHeight]);
+
+  // Zoom / layout changes invalidate painted relation geometry on next paint.
+  useEffect(() => {
+    clearRelationHitboxes(relationHitboxesRef.current);
+  }, [notationZoom, partStaffLayout, measureWidths, scoreContentHeight]);
 
   const renderScore = useCallback(() => {
     if (!containerRef.current) return;
@@ -532,6 +553,20 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         console.warn("[notation]", diagnostic.code, diagnostic.message);
       }
     }
+
+    if (layoutMode === "part") {
+      rebuildRelationHitboxesAfterPaint({
+        registry: relationHitboxesRef.current,
+        instrumentId: activeInstrument,
+        noteIdToStaveNote: sessionNoteMap,
+        ties: voiceRenderPlan.ties,
+        slurs: voiceRenderPlan.slurs,
+        tuplets: voiceRenderPlan.tuplets,
+        beamOverrides: voiceRenderPlan.beamOverrides,
+      });
+    } else {
+      clearRelationHitboxes(relationHitboxesRef.current);
+    }
   }, [
     voiceRenderPlan,
     partStaffLayout,
@@ -544,6 +579,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     globalSettings.key,
     scoreEvents,
     activeInstrument,
+    layoutMode,
   ]);
 
   useEffect(() => {
@@ -569,6 +605,29 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         selectedNoteIds.includes(noteId) && selectedNoteIds.length === 1 ? [] : [noteId]
       );
     }
+  };
+
+  const trySelectRelationOrNotehead = (
+    x: number,
+    y: number,
+    additive: boolean
+  ): "notehead" | "relation" | "none" => {
+    if (layoutMode !== "part") return "none";
+    const pointer = resolveNotationPointerHit(
+      relationHitboxesRef.current,
+      x,
+      y
+    );
+    if (pointer.kind === "notehead") {
+      toggleSelectNote(pointer.noteId, additive);
+      return "notehead";
+    }
+    if (pointer.kind === "relation") {
+      // Relation selection never mutates notes.
+      setSelectedNotationRelation(toSelectedNotationRelation(pointer.hit));
+      return "relation";
+    }
+    return "none";
   };
 
   const findPartNoteAtHit = (hit: StaffHit) =>
@@ -670,9 +729,41 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       if (hit) {
         setInputCaret(caretFromStaffHit(hit, inputCaret.voice));
       }
+      if (layoutMode === "part") {
+        const pointer = resolveNotationPointerHit(
+          relationHitboxesRef.current,
+          coords.x,
+          coords.y
+        );
+        if (pointer.kind === "relation") {
+          setSelectedNotationRelation(toSelectedNotationRelation(pointer.hit));
+          return;
+        }
+        if (pointer.kind === "notehead") {
+          if (selectedNoteIds.length > 0 && hit) {
+            for (const noteId of selectedNoteIds) {
+              const note = partNotes.find((entry) => entry.id === noteId);
+              if (!note || note.velocity === 0) continue;
+              const noteStaffIndex =
+                partStaffLayout.staves.find(
+                  (slot) =>
+                    slot.clef ===
+                    resolveStaffClefForPartNote(
+                      note,
+                      partStaffLayout,
+                      partRoutingContext
+                    )
+                )?.staffIndex ?? 0;
+              if (hit.staffIndex !== noteStaffIndex) continue;
+              repitchNote(activeTrack, noteId, hit.pitch);
+            }
+            return;
+          }
+          toggleSelectNote(pointer.noteId, e.shiftKey);
+          return;
+        }
+      }
       if (hit && selectedNoteIds.length > 0) {
-        // Re-pitch selected notes to the clicked pitch on the same physical staff
-        // only — never auto-move across staves.
         for (const noteId of selectedNoteIds) {
           const note = partNotes.find((entry) => entry.id === noteId);
           if (!note || note.velocity === 0) continue;
@@ -691,6 +782,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
         toggleSelectNote(hit.noteId, e.shiftKey);
       } else if (!hit) {
         setSelectedNoteIds([]);
+        clearSelectedNotationRelation();
       }
       return;
     }
@@ -700,9 +792,12 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       if (hit) {
         setInputCaret(caretFromStaffHit(hit, inputCaret.voice));
       }
+      const visual = trySelectRelationOrNotehead(coords.x, coords.y, e.shiftKey);
+      if (visual === "relation" || visual === "notehead") return;
       if (!hit) {
         const inMeasure = notesInMeasure(partNotes, measure, measureBeats);
         setSelectedNoteIds(inMeasure.filter((n) => n.velocity > 0).map((n) => n.id));
+        clearSelectedNotationRelation();
         return;
       }
       const note = findPartNoteAtHit(hit);
@@ -711,6 +806,7 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       } else {
         // Empty space on a physical staff — place caret, clear selection.
         setSelectedNoteIds([]);
+        clearSelectedNotationRelation();
       }
       return;
     }

@@ -14,16 +14,21 @@ export type InspectorContextKind =
   | "track"
   | "range"
   | "section"
-  | "symphony";
+  | "symphony"
+  | "tie"
+  | "slur"
+  | "tuplet"
+  | "beam";
 
 export type InspectorFieldEditKind = "text" | "number" | "toggle";
 
 export type InspectorFieldEditTarget =
   | { type: "note"; property: "pitch" | "velocity" | "dynamic" | "accent" | "duration" }
   | { type: "voice"; property: "ordinal" }
-  | { type: "tie"; property: "placement" }
-  | { type: "slur"; property: "placement" }
-  | { type: "tuplet"; property: "bracket" | "numberDisplay" }
+  | { type: "tie"; property: "placement" | "remove" }
+  | { type: "slur"; property: "placement" | "remove" }
+  | { type: "tuplet"; property: "bracket" | "numberDisplay" | "remove" }
+  | { type: "beam"; property: "remove" | "restoreAuto" }
   | { type: "chord"; property: "symbol" }
   | { type: "leitmotif" };
 
@@ -104,6 +109,12 @@ export interface CompositionInspectorInput {
   slurs?: import("@/types/notationSlur").SlurRelationState | null;
   /** Optional Phase 2F.4D — tuplets for inspector display fields. */
   tuplets?: import("@/types/notationTuplet").TupletGroupState | null;
+  /** Optional Phase 2F.4E — beam overrides for relation inspector. */
+  beamOverrides?: import("@/types/beamOverride").BeamOverrideState | null;
+  /** Phase 2F.4F — selected notation relation (Current Part). */
+  selectedNotationRelation?: import("@/types/notationRelationHit").SelectedNotationRelation | null;
+  /** Phase 2F.4F — Full Score remains non-editable for relations. */
+  layoutMode?: "part" | "full";
 }
 
 export type InstrumentationStatus = "Complete" | "In progress" | "Pending";
