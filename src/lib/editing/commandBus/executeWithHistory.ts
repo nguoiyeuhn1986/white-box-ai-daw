@@ -1,8 +1,8 @@
 /**
- * Phase 3A.4 — Execute edit transactions with history + revision integration.
+ * Phase 3A.4 / 3A.6 — Execute edit transactions with history + optional effects.
  *
  * Pure dispatch runs first. Store/history mutation only after success.
- * One applied transaction → one revision increment → one history entry.
+ * Domain events + invalidation run only after successful commit (side-effect boundary).
  */
 
 import { EMPTY_EDIT_CHANGE_SET } from "./changeSet";
@@ -10,6 +10,11 @@ import {
   createAppliedEditTransactionRecord,
   type AppliedEditTransactionRecord,
 } from "./appliedRecord";
+import type { EditingDomainEvent } from "./domainEvents";
+import {
+  publishAppliedEditEffects,
+  publishRejectedEditEffects,
+} from "./editEffects";
 import { asEditCommandId, type EditRevision } from "./ids";
 import type { EditHistoryAdapter } from "./historyAdapter";
 import { EDIT_HISTORY_DIAGNOSTIC_CODES } from "./historyDiagnostics";
@@ -17,7 +22,11 @@ import {
   nextEditRevision,
   type CommandBusHistoryState,
 } from "./historyState";
+import type { EditInvalidationPlan } from "./invalidationPlan";
+import type { EditSystemMapping } from "./invalidationPlan";
+import { EMPTY_EDIT_INVALIDATION_PLAN } from "./invalidationPlan";
 import type { EditCommandRegistry } from "./registry";
+import type { EditSideEffectAdapter } from "./sideEffects";
 import {
   dispatchEditTransaction,
   type EditTransaction,
@@ -38,6 +47,8 @@ export type CommandBusExecutionResult = {
   appliedRecord?: AppliedEditTransactionRecord;
   historyEntryCreated: boolean;
   revisionIncremented: boolean;
+  invalidationPlan: EditInvalidationPlan;
+  domainEvents: EditingDomainEvent[];
 };
 
 export type ExecuteEditTransactionWithHistoryInput = {
@@ -46,6 +57,9 @@ export type ExecuteEditTransactionWithHistoryInput = {
   context: Readonly<EditCommandContext>;
   registry: EditCommandRegistry<CommandBusHistoryState>;
   historyAdapter: EditHistoryAdapter;
+  /** Optional Phase 3A.6 side-effect boundary. */
+  sideEffects?: EditSideEffectAdapter;
+  systemMapping?: EditSystemMapping;
 };
 
 function revisionConflictDiagnostic(
@@ -109,9 +123,19 @@ function resolveRecordSource(
 function rejectedExecution(
   currentState: CommandBusHistoryState,
   diagnostics: EditCommandDiagnostic[],
-  transactionDiagnostics: EditCommandDiagnostic[] = []
+  transactionDiagnostics: EditCommandDiagnostic[] = [],
+  sideEffects?: EditSideEffectAdapter,
+  transactionId?: EditTransaction["id"]
 ): CommandBusExecutionResult {
   const all = [...diagnostics, ...transactionDiagnostics];
+  let domainEvents: EditingDomainEvent[] = [];
+  if (sideEffects && transactionId) {
+    domainEvents = publishRejectedEditEffects({
+      sideEffects,
+      transactionId,
+      diagnostics: all,
+    }).events;
+  }
   return {
     status: "rejected",
     state: currentState,
@@ -126,20 +150,29 @@ function rejectedExecution(
     diagnostics: all,
     historyEntryCreated: false,
     revisionIncremented: false,
+    invalidationPlan: EMPTY_EDIT_INVALIDATION_PLAN,
+    domainEvents,
   };
 }
 
 /**
  * Orchestrate pure transaction dispatch + history/revision commit.
  *
- * Rejected / noop → no history, no revision bump.
- * Applied → one history entry, revision +1, applied record.
+ * Rejected / noop → no history, no revision bump, no invalidation.
+ * Applied → one history entry, revision +1, then optional domain events/invalidation.
  */
 export function executeEditTransactionWithHistory(
   input: ExecuteEditTransactionWithHistoryInput
 ): CommandBusExecutionResult {
-  const { currentState, transaction, context, registry, historyAdapter } =
-    input;
+  const {
+    currentState,
+    transaction,
+    context,
+    registry,
+    historyAdapter,
+    sideEffects,
+    systemMapping,
+  } = input;
 
   const revisionConflicts = collectRevisionConflicts(
     transaction,
@@ -148,18 +181,27 @@ export function executeEditTransactionWithHistory(
   if (revisionConflicts.length > 0) {
     return rejectedExecution(
       currentState as CommandBusHistoryState,
-      revisionConflicts
+      revisionConflicts,
+      [],
+      sideEffects,
+      transaction.id
     );
   }
 
   if (context.currentRevision !== currentState.editRevision) {
-    return rejectedExecution(currentState as CommandBusHistoryState, [
-      revisionConflictDiagnostic(
-        context.currentRevision,
-        currentState.editRevision,
-        String(transaction.id)
-      ),
-    ]);
+    return rejectedExecution(
+      currentState as CommandBusHistoryState,
+      [
+        revisionConflictDiagnostic(
+          context.currentRevision,
+          currentState.editRevision,
+          String(transaction.id)
+        ),
+      ],
+      [],
+      sideEffects,
+      transaction.id
+    );
   }
 
   const transactionResult = dispatchEditTransaction({
@@ -174,6 +216,14 @@ export function executeEditTransactionWithHistory(
     transactionResult.status === "noop" ||
     !transactionResult.semanticStateChanged
   ) {
+    let domainEvents: EditingDomainEvent[] = [];
+    if (transactionResult.status === "rejected" && sideEffects) {
+      domainEvents = publishRejectedEditEffects({
+        sideEffects,
+        transactionId: transaction.id,
+        diagnostics: transactionResult.diagnostics,
+      }).events;
+    }
     return {
       status: transactionResult.status,
       state: currentState as CommandBusHistoryState,
@@ -184,6 +234,8 @@ export function executeEditTransactionWithHistory(
       diagnostics: [...transactionResult.diagnostics],
       historyEntryCreated: false,
       revisionIncremented: false,
+      invalidationPlan: EMPTY_EDIT_INVALIDATION_PLAN,
+      domainEvents,
     };
   }
 
@@ -213,12 +265,32 @@ export function executeEditTransactionWithHistory(
   });
 
   if (!commit.ok) {
-    // Failed commit — leave original state untouched (no half-write).
     return rejectedExecution(
       currentState as CommandBusHistoryState,
       [commit.diagnostic],
-      transactionResult.diagnostics
+      transactionResult.diagnostics,
+      sideEffects,
+      transaction.id
     );
+  }
+
+  let invalidationPlan = EMPTY_EDIT_INVALIDATION_PLAN;
+  let domainEvents: EditingDomainEvent[] = [];
+  let effectDiagnostics: EditCommandDiagnostic[] = [];
+
+  if (sideEffects) {
+    const effects = publishAppliedEditEffects({
+      sideEffects,
+      systemMapping,
+      transactionId: transaction.id,
+      revision: afterRevision,
+      changeSet: transactionResult.changeSet,
+      beforeState: currentState,
+      afterState,
+    });
+    invalidationPlan = effects.invalidationPlan;
+    domainEvents = effects.events;
+    effectDiagnostics = effects.diagnostics;
   }
 
   return {
@@ -228,9 +300,11 @@ export function executeEditTransactionWithHistory(
       ...transactionResult,
       state: afterState,
     },
-    diagnostics: [...transactionResult.diagnostics],
+    diagnostics: [...transactionResult.diagnostics, ...effectDiagnostics],
     appliedRecord,
     historyEntryCreated: true,
     revisionIncremented: true,
+    invalidationPlan,
+    domainEvents,
   };
 }

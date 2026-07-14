@@ -9,6 +9,7 @@ export type PartId = string & { readonly __brand: "PartId" };
 export type GroupId = string & { readonly __brand: "GroupId" };
 export type ScoreEventId = string & { readonly __brand: "ScoreEventId" };
 export type VoiceId = string & { readonly __brand: "VoiceId" };
+export type SystemId = string & { readonly __brand: "SystemId" };
 
 export type InstrumentFamily =
   | "strings"
@@ -204,4 +205,8 @@ export function asGroupId(id: string): GroupId {
 
 export function asVoiceId(id: string): VoiceId {
   return id as VoiceId;
+}
+
+export function asSystemId(id: string): SystemId {
+  return id as SystemId;
 }

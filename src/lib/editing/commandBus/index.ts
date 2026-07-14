@@ -1,7 +1,8 @@
 /**
- * Phase 3A.1–3A.5 — Canonical editing command bus.
+ * Phase 3A.1–3A.6 — Canonical editing command bus.
  *
- * Contracts, registry, dispatcher, transactions, history, and surface policies.
+ * Contracts, registry, dispatcher, transactions, history, policies,
+ * domain events, and invalidation plans.
  * No React UI wiring. No Current Part command migration. Full Score stays read-only.
  */
 
@@ -172,3 +173,44 @@ export {
   type HistoryRejectCommand,
   type HistoryApplyCommand,
 } from "./historyTestCommands";
+
+export type { EditingDomainEvent } from "./domainEvents";
+
+export {
+  EMPTY_EDIT_INVALIDATION_PLAN,
+  deriveEditInvalidationPlan,
+  type EditInvalidationPlan,
+  type EditSystemMapping,
+  type EditRelationSpanMapping,
+  type DeriveEditInvalidationPlanInput,
+} from "./invalidationPlan";
+
+export {
+  assertAppliedChangeSetCompleteness,
+  type AssertAppliedChangeSetInput,
+} from "./changeSetAssertions";
+
+export {
+  createInMemoryEditSideEffectState,
+  createInMemoryEditSideEffectAdapter,
+  type EditSideEffectAdapter,
+  type InMemoryEditSideEffectState,
+} from "./sideEffects";
+
+export {
+  publishAppliedEditEffects,
+  publishRejectedEditEffects,
+  publishHistoryEditEffects,
+  publishCurrentPartOpenEffects,
+  type EditEffectsResult,
+  type PublishAppliedEditEffectsInput,
+  type PublishRejectedEditEffectsInput,
+  type PublishHistoryEditEffectsInput,
+} from "./editEffects";
+
+export {
+  executeEditHistoryUndoWithEffects,
+  executeEditHistoryRedoWithEffects,
+  type ExecuteEditHistoryNavigationInput,
+  type EditHistoryNavigationResult,
+} from "./historyEffects";

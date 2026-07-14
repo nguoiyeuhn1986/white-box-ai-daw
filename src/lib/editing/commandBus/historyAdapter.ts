@@ -30,7 +30,12 @@ export type EditHistoryAdapterCommitResult =
   | { ok: false; diagnostic: EditCommandDiagnostic };
 
 export type EditHistoryAdapterRestoreResult =
-  | { ok: true; state: CommandBusHistoryState }
+  | {
+      ok: true;
+      state: CommandBusHistoryState;
+      /** Entry that was undone/redone — used for equivalent invalidation. */
+      entry: EditHistoryEntry;
+    }
   | { ok: false; diagnostic: EditCommandDiagnostic };
 
 /**
@@ -190,6 +195,7 @@ export function createInMemoryEditHistoryAdapter(
           entry.before,
           entry.record.beforeRevision
         ),
+        entry,
       };
     },
 
@@ -230,6 +236,7 @@ export function createInMemoryEditHistoryAdapter(
           entry.after,
           entry.record.afterRevision
         ),
+        entry,
       };
     },
   };
