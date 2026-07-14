@@ -1,5 +1,7 @@
 /**
- * Phase 3A.1 — Canonical empty change set and change-set builders.
+ * Phase 3A.3 — Canonical empty change set, normalize, and merge helpers.
+ *
+ * Pure only — no rendering or cache side effects.
  */
 
 import type {
@@ -33,7 +35,94 @@ export type EditChangeSetInput = {
   structuralChange?: boolean;
 };
 
-export function createEditChangeSet(input: EditChangeSetInput = {}): EditChangeSet {
+function isValidId(id: unknown): id is string {
+  return typeof id === "string" && id.length > 0 && id.trim() === id;
+}
+
+/**
+ * Deduplicate, drop invalid/empty IDs, and sort deterministically.
+ */
+export function dedupeSortIds<T extends string>(
+  ids: readonly T[]
+): readonly T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const id of ids) {
+    if (!isValidId(id) || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  out.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return Object.freeze(out) as readonly T[];
+}
+
+/**
+ * Normalize a change set: valid IDs only, deduped, sorted, empty → canonical.
+ */
+export function normalizeEditChangeSet(
+  input: EditChangeSet | EditChangeSetInput = {}
+): EditChangeSet {
+  const noteIds = dedupeSortIds((input.noteIds ?? []) as readonly NoteId[]);
+  const instrumentIds = dedupeSortIds(
+    (input.instrumentIds ?? []) as readonly InstrumentId[]
+  );
+  const staffIds = dedupeSortIds((input.staffIds ?? []) as readonly StaffId[]);
+  const measureIds = dedupeSortIds(
+    (input.measureIds ?? []) as readonly MeasureId[]
+  );
+  const relationIds = dedupeSortIds(input.relationIds ?? []);
+  const engravingMarkIds = dedupeSortIds(input.engravingMarkIds ?? []);
+  const structuralChange = input.structuralChange === true;
+
+  if (
+    noteIds.length === 0 &&
+    instrumentIds.length === 0 &&
+    staffIds.length === 0 &&
+    measureIds.length === 0 &&
+    relationIds.length === 0 &&
+    engravingMarkIds.length === 0 &&
+    !structuralChange
+  ) {
+    return EMPTY_EDIT_CHANGE_SET;
+  }
+
+  return Object.freeze({
+    noteIds,
+    instrumentIds,
+    staffIds,
+    measureIds,
+    relationIds,
+    engravingMarkIds,
+    structuralChange,
+  });
+}
+
+/**
+ * Merge change sets with ID dedupe, deterministic ordering, and OR structural.
+ */
+export function mergeEditChangeSets(
+  ...sets: readonly (EditChangeSet | EditChangeSetInput)[]
+): EditChangeSet {
+  if (sets.length === 0) return EMPTY_EDIT_CHANGE_SET;
+  return normalizeEditChangeSet({
+    noteIds: sets.flatMap((s) => s.noteIds ?? []) as NoteId[],
+    instrumentIds: sets.flatMap((s) => s.instrumentIds ?? []) as InstrumentId[],
+    staffIds: sets.flatMap((s) => s.staffIds ?? []) as StaffId[],
+    measureIds: sets.flatMap((s) => s.measureIds ?? []) as MeasureId[],
+    relationIds: sets.flatMap((s) => s.relationIds ?? []),
+    engravingMarkIds: sets.flatMap((s) => s.engravingMarkIds ?? []),
+    structuralChange: sets.some((s) => s.structuralChange === true),
+  });
+}
+
+/**
+ * Build a change set. Prefers the canonical empty instance when empty.
+ * Does not sort/dedupe — use normalizeEditChangeSet / mergeEditChangeSets
+ * when those guarantees are required.
+ */
+export function createEditChangeSet(
+  input: EditChangeSetInput = {}
+): EditChangeSet {
   const noteIds = input.noteIds ?? EMPTY_EDIT_CHANGE_SET.noteIds;
   const instrumentIds = input.instrumentIds ?? EMPTY_EDIT_CHANGE_SET.instrumentIds;
   const staffIds = input.staffIds ?? EMPTY_EDIT_CHANGE_SET.staffIds;
@@ -50,6 +139,19 @@ export function createEditChangeSet(input: EditChangeSetInput = {}): EditChangeS
     measureIds === EMPTY_EDIT_CHANGE_SET.measureIds &&
     relationIds === EMPTY_EDIT_CHANGE_SET.relationIds &&
     engravingMarkIds === EMPTY_EDIT_CHANGE_SET.engravingMarkIds &&
+    structuralChange === false
+  ) {
+    return EMPTY_EDIT_CHANGE_SET;
+  }
+
+  // Empty arrays that are not the shared sentinel still normalize to empty.
+  if (
+    noteIds.length === 0 &&
+    instrumentIds.length === 0 &&
+    staffIds.length === 0 &&
+    measureIds.length === 0 &&
+    relationIds.length === 0 &&
+    engravingMarkIds.length === 0 &&
     structuralChange === false
   ) {
     return EMPTY_EDIT_CHANGE_SET;

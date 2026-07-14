@@ -1,8 +1,8 @@
 /**
- * Phase 3A.1 / 3A.2 — Canonical editing command bus.
+ * Phase 3A.1–3A.3 — Canonical editing command bus.
  *
- * Contracts, typed registry, and pure dispatcher.
- * No React wiring. No product store mutation.
+ * Contracts, typed registry, pure dispatcher, atomic transactions.
+ * No React wiring. No product store mutation. No history integration.
  */
 
 export {
@@ -29,6 +29,9 @@ export {
 export {
   EMPTY_EDIT_CHANGE_SET,
   createEditChangeSet,
+  normalizeEditChangeSet,
+  mergeEditChangeSets,
+  dedupeSortIds,
   type EditChangeSetInput,
 } from "./changeSet";
 
@@ -73,6 +76,16 @@ export {
   dispatchEditCommand,
   type DispatchEditCommandInput,
 } from "./dispatch";
+
+export {
+  createEditTransaction,
+  dispatchEditTransaction,
+  getEditTransactionDepthForTests,
+  type EditTransaction,
+  type EditTransactionResult,
+  type DispatchEditTransactionInput,
+  type CreateEditTransactionInput,
+} from "./transaction";
 
 export {
   TEST_NOOP_TYPE,

@@ -5,7 +5,7 @@
  * normalize ChangeSet → (dev) immutability checks → result.
  */
 
-import { createEditChangeSet, EMPTY_EDIT_CHANGE_SET } from "./changeSet";
+import { normalizeEditChangeSet } from "./changeSet";
 import { EDIT_COMMAND_DIAGNOSTIC_CODES } from "./diagnostics";
 import { asEditCommandId } from "./ids";
 import {
@@ -14,7 +14,6 @@ import {
 } from "./registry";
 import { rejectedEditResult } from "./result";
 import type {
-  EditChangeSet,
   EditCommandContext,
   EditCommandDiagnostic,
   EditCommandEnvelope,
@@ -81,18 +80,6 @@ function validateEnvelope(
   }
 
   return diagnostics;
-}
-
-function normalizeChangeSet(changeSet: EditChangeSet): EditChangeSet {
-  return createEditChangeSet({
-    noteIds: changeSet.noteIds,
-    instrumentIds: changeSet.instrumentIds,
-    staffIds: changeSet.staffIds,
-    measureIds: changeSet.measureIds,
-    relationIds: changeSet.relationIds,
-    engravingMarkIds: changeSet.engravingMarkIds,
-    structuralChange: changeSet.structuralChange,
-  });
 }
 
 function isValidResultShape<TState>(
@@ -252,20 +239,12 @@ export function dispatchEditCommand<TState>(
     }
   }
 
-  const changeSet = normalizeChangeSet(rawResult.changeSet);
-  const normalizedEmpty =
-    !changeSet.structuralChange &&
-    changeSet.noteIds.length === 0 &&
-    changeSet.instrumentIds.length === 0 &&
-    changeSet.staffIds.length === 0 &&
-    changeSet.measureIds.length === 0 &&
-    changeSet.relationIds.length === 0 &&
-    changeSet.engravingMarkIds.length === 0;
+  const changeSet = normalizeEditChangeSet(rawResult.changeSet);
 
   return {
     status,
     state: rawResult.state,
-    changeSet: normalizedEmpty ? EMPTY_EDIT_CHANGE_SET : changeSet,
+    changeSet,
     diagnostics: [...validationDiagnostics, ...rawResult.diagnostics],
   };
 }
