@@ -202,15 +202,16 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
   const containerRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const [staffHover, setStaffHover] = useState<StaffHit | null>(null);
+  const [staffHoverState, setStaffHoverState] = useState<{
+    layoutKey: string;
+    hit: StaffHit;
+  } | null>(null);
   const notationZoom = useMusicStore((s) => s.notationZoom);
 
   const tracks = useMusicStore((s) => s.tracks);
   const activeTrack = useMusicStore((s) => s.activeTrack);
   const notationTool = useMusicStore((s) => s.notationTool);
   const scoreEditMode = useMusicStore((s) => s.scoreEditMode);
-  const effectiveStaffHover =
-    scoreEditMode === "noteInput" || scoreEditMode === "select" ? staffHover : null;
   const inputCaret = useMusicStore((s) => s.inputCaret);
   const setInputCaret = useMusicStore((s) => s.setInputCaret);
   const timeSignature = useMusicStore((s) => s.timeSignature);
@@ -428,6 +429,43 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
       ),
     [voiceRenderPlan]
   );
+  const tickableCountsKey = voiceRenderPlan.tickableCountsByMeasure.join(",");
+  const partStaffSnapshotKey = useMemo(() => {
+    const layout = resolveLegacyPartStaffLayout({
+      activeInstrument,
+      orchestralDocument,
+    });
+    return layout.staves
+      .map((staff) => `${staff.staffIndex}:${staff.y}`)
+      .join(";");
+  }, [activeInstrument, orchestralDocument]);
+  const layoutHoverKey = useMemo(
+    () =>
+      [
+        activeInstrument,
+        scoreContentHeight,
+        partStaffLayout.isPaired ? "1" : "0",
+        tickableCountsKey,
+        partStaffSnapshotKey,
+      ].join("|"),
+    [
+      activeInstrument,
+      scoreContentHeight,
+      partStaffLayout.isPaired,
+      tickableCountsKey,
+      partStaffSnapshotKey,
+    ]
+  );
+  const staffHover =
+    staffHoverState?.layoutKey === layoutHoverKey ? staffHoverState.hit : null;
+  const setStaffHover = useCallback(
+    (hit: StaffHit | null) => {
+      setStaffHoverState(hit ? { layoutKey: layoutHoverKey, hit } : null);
+    },
+    [layoutHoverKey]
+  );
+  const effectiveStaffHover =
+    scoreEditMode === "noteInput" || scoreEditMode === "select" ? staffHover : null;
   const totalWidth =
     PADDING_LEFT + measureWidths.reduce((sum, w) => sum + w, 0) + 40;
   const displayCaret = {
@@ -490,11 +528,6 @@ export function NotationScore({ focusScore = false }: { focusScore?: boolean }) 
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Voice/staff stickiness: reset only on part change
   }, [activeInstrument, setInputCaret, clearSelectedNotationRelation, clearSelectedExpressiveMark, clearSelectedPerformanceMark]);
-
-  // Invalidate stale hover geometry when topology / layout widths change.
-  useEffect(() => {
-    setStaffHover(null);
-  }, [partStaffLayout, measureWidths, scoreContentHeight]);
 
   // Zoom / layout changes invalidate painted relation / mark geometry on next paint.
   useEffect(() => {

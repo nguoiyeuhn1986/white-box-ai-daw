@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
 import { buildCompositionInspector } from "@/lib/compositionInspector";
 import { runInspectorExplain, runInspectorImprove } from "@/lib/inspectorAiActions";
 import { pushInspectorHistory } from "@/lib/inspectorHistoryStore";
@@ -8,6 +8,8 @@ import { durationToBeats } from "@/lib/notationUtils";
 import { ACCENT } from "@/lib/designTokens";
 import { useCompositionInspectorSnapshot } from "@/hooks/useCompositionInspectorSnapshot";
 import { useInspectorHistory } from "@/hooks/useInspectorHistory";
+import { useScoreEditorView } from "@/hooks/useScoreEditorView";
+import { useWorkspaceLayout } from "@/hooks/useWorkspaceLayout";
 import { useMusicStore } from "@/store/useMusicStore";
 import type {
   InspectorContextKind,
@@ -99,10 +101,12 @@ function InspectorFieldRow({
   field,
   onEdit,
   forceEdit,
+  onEditSessionEnd,
 }: {
   field: InspectorFieldDef;
   onEdit: (field: InspectorFieldDef, nextValue: string) => void;
   forceEdit?: boolean;
+  onEditSessionEnd?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(field.value);
@@ -118,7 +122,11 @@ function InspectorFieldRow({
 
   const commit = () => {
     setEditing(false);
-    if (draft !== field.value) onEdit(field, draft);
+    if (draft !== field.value) {
+      onEdit(field, draft);
+      return;
+    }
+    onEditSessionEnd?.();
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -126,6 +134,7 @@ function InspectorFieldRow({
     if (e.key === "Escape") {
       setDraft(field.value);
       setEditing(false);
+      onEditSessionEnd?.();
     }
   };
 
@@ -342,15 +351,57 @@ function AiSuggestionCard({
 export function CompositionInspector() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [improving, setImproving] = useState(false);
-  const [editMode, setEditMode] = useState(false);
-  const firstEditableRef = useRef<string | null>(null);
+  const [editSession, setEditSession] = useState<{
+    scopeKey: string;
+    fieldId: string;
+  } | null>(null);
   const history = useInspectorHistory();
   const { snapshot, actions } = useCompositionInspectorSnapshot();
+  const { focusInspectorVisible } = useScoreEditorView();
+  const { panels } = useWorkspaceLayout();
 
   const selectedNoteIds = useMusicStore((s) => s.selectedNoteIds);
+  const selectedProjectNodeId = useMusicStore((s) => s.selectedProjectNodeId);
+  const selectedNotationRelation = useMusicStore((s) => s.selectedNotationRelation);
+  const selectedExpressiveMark = useMusicStore((s) => s.selectedExpressiveMark);
+  const selectedPerformanceMark = useMusicStore((s) => s.selectedPerformanceMark);
   const activeTrack = useMusicStore((s) => s.activeTrack);
   const activeMeasure = useMusicStore((s) => s.activeMeasure);
   const tracks = useMusicStore((s) => s.tracks);
+
+  const inspectorSelectionKey = useMemo(
+    () =>
+      [
+        snapshot.contextKind,
+        snapshot.title,
+        selectedNoteIds.join(","),
+        selectedProjectNodeId ?? "",
+        selectedNotationRelation
+          ? `${selectedNotationRelation.relationType}:${selectedNotationRelation.relationId}`
+          : "",
+        selectedExpressiveMark
+          ? `${selectedExpressiveMark.markType}:${selectedExpressiveMark.markId}`
+          : "",
+        selectedPerformanceMark
+          ? `${selectedPerformanceMark.markType}:${selectedPerformanceMark.markId}`
+          : "",
+        activeMeasure ?? "",
+        activeTrack,
+      ].join("|"),
+    [
+      snapshot.contextKind,
+      snapshot.title,
+      selectedNoteIds,
+      selectedProjectNodeId,
+      selectedNotationRelation,
+      selectedExpressiveMark,
+      selectedPerformanceMark,
+      activeMeasure,
+      activeTrack,
+    ]
+  );
+
+  const editSessionScopeKey = `${inspectorSelectionKey}|${panels.inspectorContext.visible ? "1" : "0"}|${focusInspectorVisible ? "1" : "0"}`;
 
   const updateNote = useMusicStore((s) => s.updateNote);
   const repitchNote = useMusicStore((s) => s.repitchNote);
@@ -362,6 +413,19 @@ export function CompositionInspector() {
     () => snapshot.fields.filter((f) => f.editable),
     [snapshot.fields]
   );
+
+  const activeEditSession =
+    editSession &&
+    editSession.scopeKey === editSessionScopeKey &&
+    editableFields.some((field) => field.id === editSession.fieldId)
+      ? editSession
+      : null;
+  const editMode = activeEditSession !== null;
+  const firstEditableFieldId = activeEditSession?.fieldId ?? null;
+
+  const clearEditSession = useCallback(() => {
+    setEditSession(null);
+  }, []);
 
   const displayFields = useMemo(
     () => snapshot.fields.filter((f) => f.id !== "ai-suggestions" && f.id !== "ai-improve"),
@@ -689,8 +753,9 @@ export function CompositionInspector() {
           improving={improving}
           showImproveWithAi={snapshot.contextKind === "chord" || snapshot.contextKind === "measure"}
           onEdit={() => {
-            firstEditableRef.current = editableFields[0]?.id ?? null;
-            setEditMode(true);
+            const fieldId = editableFields[0]?.id;
+            if (!fieldId) return;
+            setEditSession({ scopeKey: editSessionScopeKey, fieldId });
           }}
           onCopy={copyAllFields}
           onUndo={undoNotation}
@@ -736,9 +801,10 @@ export function CompositionInspector() {
               field={field}
               onEdit={(f, v) => {
                 handleFieldEdit(f, v);
-                setEditMode(false);
+                clearEditSession();
               }}
-              forceEdit={editMode && field.id === firstEditableRef.current}
+              onEditSessionEnd={clearEditSession}
+              forceEdit={editMode && field.id === firstEditableFieldId}
             />
           ))}
         </dl>
