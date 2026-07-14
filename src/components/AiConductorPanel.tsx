@@ -218,9 +218,11 @@ export function AiConductorPanel({ embedded = false }: { embedded?: boolean }) {
 
 
 
-  const [dismissed, setDismissed] = useState<ConductorCommentKind[]>([]);
-
-  const [compare, setCompare] = useState<ConductorCompareSnapshot | null>(null);
+  const [session, setSession] = useState<{
+    fp: string;
+    dismissed: ConductorCommentKind[];
+    compare: ConductorCompareSnapshot | null;
+  }>({ fp: "", dismissed: [], compare: null });
 
 
 
@@ -247,16 +249,8 @@ export function AiConductorPanel({ embedded = false }: { embedded?: boolean }) {
 
 
   const fingerprint = useMemo(() => conductorFingerprint(input), [input]);
-
-
-
-  useEffect(() => {
-
-    setDismissed([]);
-
-    setCompare(null);
-
-  }, [fingerprint]);
+  const dismissed = session.fp === fingerprint ? session.dismissed : [];
+  const compare = session.fp === fingerprint ? session.compare : null;
 
 
 
@@ -276,13 +270,15 @@ export function AiConductorPanel({ embedded = false }: { embedded?: boolean }) {
 
     applyConductorFix(issue.fixKind);
 
-    setDismissed((prev) =>
-
-      prev.includes(issue.id) ? prev : [...prev, issue.id]
-
-    );
-
-    setCompare(null);
+    setSession((current) => ({
+      fp: fingerprint,
+      dismissed: (current.fp === fingerprint ? current.dismissed : []).includes(issue.id)
+        ? current.fp === fingerprint
+          ? current.dismissed
+          : []
+        : [...(current.fp === fingerprint ? current.dismissed : []), issue.id],
+      compare: null,
+    }));
 
   }
 
@@ -290,23 +286,17 @@ export function AiConductorPanel({ embedded = false }: { embedded?: boolean }) {
 
   function handleCompare(issue: ConductorIssue) {
 
-    setCompare(
-
-      buildConductorCompare(issue, {
-
+    setSession({
+      fp: fingerprint,
+      dismissed: session.fp === fingerprint ? session.dismissed : [],
+      compare: buildConductorCompare(issue, {
         tracks,
-
         measureChords,
-
         mixerLevels,
-
         globalSettings,
-
         timeSignature,
-
-      })
-
-    );
+      }),
+    });
 
   }
 
@@ -385,13 +375,17 @@ export function AiConductorPanel({ embedded = false }: { embedded?: boolean }) {
               onCompare={handleCompare}
 
               onDismiss={(id) =>
-
-                setDismissed((prev) =>
-
-                  prev.includes(id) ? prev : [...prev, id]
-
-                )
-
+                setSession((current) => ({
+                  fp: fingerprint,
+                  dismissed: (current.fp === fingerprint ? current.dismissed : []).includes(
+                    id
+                  )
+                    ? current.fp === fingerprint
+                      ? current.dismissed
+                      : []
+                    : [...(current.fp === fingerprint ? current.dismissed : []), id],
+                  compare: current.fp === fingerprint ? current.compare : null,
+                }))
               }
 
             />
@@ -410,7 +404,13 @@ export function AiConductorPanel({ embedded = false }: { embedded?: boolean }) {
 
           compare={compare}
 
-          onClose={() => setCompare(null)}
+          onClose={() =>
+            setSession({
+              fp: fingerprint,
+              dismissed: session.fp === fingerprint ? session.dismissed : [],
+              compare: null,
+            })
+          }
 
         />
 

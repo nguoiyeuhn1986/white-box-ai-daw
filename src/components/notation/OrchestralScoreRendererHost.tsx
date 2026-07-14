@@ -52,12 +52,14 @@ export function OrchestralScoreRendererHost({
   const tracks = useMusicStore((state) => state.tracks);
   const orchestralDocument = useMusicStore((state) => state.orchestralDocument);
   const integrityFlags = useMusicStore((state) => state.integrityFlags);
-  const [forceLegacy, setForceLegacy] = useState(false);
   const scoreEventsRevision = orchestralDocument?.scoreEventsRevision ?? null;
-  // Clear sticky runtime fallback when canonical score/meter revisions change.
-  useEffect(() => {
-    setForceLegacy(false);
-  }, [scoreEventsRevision, runtimeProjectOverride, runtimeOverrideEnabled]);
+  const legacyResetKey = `${scoreEventsRevision ?? ""}|${String(runtimeProjectOverride)}|${runtimeOverrideEnabled}`;
+  const [legacyRuntimeFallback, setLegacyRuntimeFallback] = useState({
+    key: legacyResetKey,
+    force: false,
+  });
+  const forceLegacy =
+    legacyRuntimeFallback.key === legacyResetKey ? legacyRuntimeFallback.force : false;
 
   const [viewMeta, setViewMeta] = useState<{
     resolvedMode: "page" | "continuous";
@@ -245,7 +247,7 @@ export function OrchestralScoreRendererHost({
                 )
               );
             }
-            setForceLegacy(true);
+            setLegacyRuntimeFallback({ key: legacyResetKey, force: true });
           }}
         />
       </div>

@@ -181,7 +181,7 @@ describe("Phase 2E.6 — wiring", () => {
     );
     expect(renderer).toContain("IncrementalPageScoreSurface");
     expect(renderer).toContain("getSharedOrchestralSystemRenderCache");
-    expect(renderer).toContain("systemCache={sharedSystemCacheRef.current}");
+    expect(renderer).toContain("systemCache={sharedSystemCache}");
     expect(renderer).not.toContain("renderOrchestralScorePage");
 
     const surface = readFileSync(

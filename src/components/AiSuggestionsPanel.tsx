@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import {
   applyUnifiedSuggestion,
@@ -234,8 +234,14 @@ export function AiSuggestionsPanel({
   const applyHarmonicRecommendation = useMusicStore((s) => s.applyHarmonicRecommendation);
 
   const { dismissedIds, dismiss } = useAiSuggestionDismiss();
-  const [previewId, setPreviewId] = useState<string | null>(null);
-  const [explainId, setExplainId] = useState<string | null>(null);
+  const [previewScope, setPreviewScope] = useState<{ fp: string; id: string | null }>({
+    fp: "",
+    id: null,
+  });
+  const [explainScope, setExplainScope] = useState<{ fp: string; id: string | null }>({
+    fp: "",
+    id: null,
+  });
 
   const input = useMemo(
     () => ({
@@ -250,11 +256,34 @@ export function AiSuggestionsPanel({
   );
 
   const fingerprint = useMemo(() => compositionFingerprint(input), [input]);
+  const previewId = previewScope.fp === fingerprint ? previewScope.id : null;
+  const explainId = explainScope.fp === fingerprint ? explainScope.id : null;
 
-  useEffect(() => {
-    setPreviewId(null);
-    setExplainId(null);
-  }, [fingerprint]);
+  const setPreviewId = useCallback(
+    (next: string | null | ((current: string | null) => string | null)) => {
+      setPreviewScope((current) => {
+        const resolved =
+          typeof next === "function"
+            ? next(current.fp === fingerprint ? current.id : null)
+            : next;
+        return { fp: fingerprint, id: resolved };
+      });
+    },
+    [fingerprint]
+  );
+
+  const setExplainId = useCallback(
+    (next: string | null | ((current: string | null) => string | null)) => {
+      setExplainScope((current) => {
+        const resolved =
+          typeof next === "function"
+            ? next(current.fp === fingerprint ? current.id : null)
+            : next;
+        return { fp: fingerprint, id: resolved };
+      });
+    },
+    [fingerprint]
+  );
 
   const suggestions = useMemo(
     () =>

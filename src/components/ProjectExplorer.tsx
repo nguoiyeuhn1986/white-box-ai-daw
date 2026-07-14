@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -103,6 +104,39 @@ interface TreeRowProps {
   onDragEnd: () => void;
 }
 
+function ExplorerRenameInput({
+  name,
+  onCommit,
+  onCancel,
+}: {
+  name: string;
+  onCommit: (name: string) => void;
+  onCancel: () => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [draftName, setDraftName] = useState(name);
+
+  useLayoutEffect(() => {
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, []);
+
+  return (
+    <input
+      ref={inputRef}
+      value={draftName}
+      onChange={(ev) => setDraftName(ev.target.value)}
+      onBlur={() => onCommit(draftName)}
+      onKeyDown={(ev) => {
+        if (ev.key === "Enter") onCommit(draftName);
+        if (ev.key === "Escape") onCancel();
+      }}
+      onClick={(ev) => ev.stopPropagation()}
+      className="min-w-0 flex-1 rounded border border-[#555] bg-[#111] px-1 py-0 font-mono text-[11px] text-[#eee] outline-none focus:border-[#ff764d]"
+    />
+  );
+}
+
 function TreeRow({
   node,
   depth,
@@ -130,8 +164,6 @@ function TreeRow({
   onDragEnd,
 }: TreeRowProps) {
   const rowRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [draftName, setDraftName] = useState(node.name);
   const hasChildren = node.children.length > 0;
   const expanded = expandedIds.includes(node.id);
   const selected = selectedId === node.id;
@@ -151,13 +183,6 @@ function TreeRow({
     ? formatExplorerNodeLabel(node, measureEnd)
     : node.name;
 
-  useEffect(() => {
-    if (renaming) {
-      setDraftName(node.name);
-      inputRef.current?.focus();
-      inputRef.current?.select();
-    }
-  }, [renaming, node.name]);
 
   const resolveDropPosition = (e: DragEvent, el: HTMLElement): DropPosition => {
     const rect = el.getBoundingClientRect();
@@ -229,17 +254,11 @@ function TreeRow({
             {nodeIcon}
           </span>
           {renaming ? (
-            <input
-              ref={inputRef}
-              value={draftName}
-              onChange={(ev) => setDraftName(ev.target.value)}
-              onBlur={() => onRenameCommit(node.id, draftName)}
-              onKeyDown={(ev) => {
-                if (ev.key === "Enter") onRenameCommit(node.id, draftName);
-                if (ev.key === "Escape") onRenameCancel();
-              }}
-              onClick={(ev) => ev.stopPropagation()}
-              className="min-w-0 flex-1 rounded border border-[#555] bg-[#111] px-1 py-0 font-mono text-[11px] text-[#eee] outline-none focus:border-[#ff764d]"
+            <ExplorerRenameInput
+              key={`${node.id}:${node.name}`}
+              name={node.name}
+              onCommit={(name) => onRenameCommit(node.id, name)}
+              onCancel={onRenameCancel}
             />
           ) : (
             <>

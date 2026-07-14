@@ -164,7 +164,7 @@ export function resolveVisibleSystemRange(
   if (startIndex >= systems.length) return EMPTY_VIRTUAL_SYSTEM_WINDOW;
 
   // First system whose top is at/after the viewport bottom → last visible is mid-1.
-  let endExclusive = lowerBoundSystemIndexByTop(systems, viewBottom);
+  const endExclusive = lowerBoundSystemIndexByTop(systems, viewBottom);
   if (endExclusive <= startIndex) {
     // Viewport has zero height or sits inside a single system gap — keep start if it intersects.
     const system = systems[startIndex]!;

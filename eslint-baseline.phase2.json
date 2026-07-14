@@ -1,0 +1,7 @@
+{
+  "phase": "2Z",
+  "recordedAt": "2026-07-14",
+  "errors": 0,
+  "warnings": 98,
+  "note": "Phase 3 must not increase warning count above this baseline."
+}

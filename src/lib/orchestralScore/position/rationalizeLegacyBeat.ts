@@ -11,7 +11,7 @@ import {
 } from "@/lib/orchestralScore/position/rational";
 
 function hasUnsupportedPrime(denominator: number): boolean {
-  let d = denominator;
+  const d = denominator;
   for (const p of [7, 11, 13, 17, 19, 23]) {
     if (d % p === 0) return true;
   }

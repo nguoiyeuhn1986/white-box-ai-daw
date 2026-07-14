@@ -99,8 +99,10 @@ export function OrchestralScoreRenderer({
 }: OrchestralScoreRendererProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const sharedSystemCacheRef = useRef(getSharedOrchestralSystemRenderCache());
-  const performanceTrackerRef = useRef(new OrchestralRenderPerformanceTracker());
+  const sharedSystemCache = getSharedOrchestralSystemRenderCache();
+  const [performanceTracker] = useState(
+    () => new OrchestralRenderPerformanceTracker()
+  );
   const spaceHeldRef = useRef(false);
   const panRef = useRef<{
     active: boolean;
@@ -149,8 +151,8 @@ export function OrchestralScoreRenderer({
   const resolvedMode = viewState.resolvedMode;
 
   useEffect(() => {
-    performanceTrackerRef.current.setScenario(performanceScenario);
-  }, [performanceScenario]);
+    performanceTracker.setScenario(performanceScenario);
+  }, [performanceScenario, performanceTracker]);
 
   const timeSignature = useMemo(() => {
     const fromDoc = effectiveScoreLevelFromDocument(document)?.timeSignature;
@@ -939,10 +941,10 @@ export function OrchestralScoreRenderer({
                 title={document.title}
                 composer={document.composer}
                 renderRevision={model.revision}
-                systemCache={sharedSystemCacheRef.current}
+                systemCache={sharedSystemCache}
                 expressiveMarks={document.expressiveMarks ?? null}
                 performanceMarks={document.performanceMarks ?? null}
-                performanceTracker={performanceTrackerRef.current}
+                performanceTracker={performanceTracker}
                 onPerformanceSample={onPerformanceSample}
                 onPageHeightChange={handlePageHeightChange}
                 onDiagnostic={handlePageDiagnostic}
@@ -962,8 +964,8 @@ export function OrchestralScoreRenderer({
                 expressiveMarks={document.expressiveMarks ?? null}
                 performanceMarks={document.performanceMarks ?? null}
                 renderRevision={model.revision}
-                systemCache={sharedSystemCacheRef.current}
-                performanceTracker={performanceTrackerRef.current}
+                systemCache={sharedSystemCache}
+                performanceTracker={performanceTracker}
                 onPerformanceSample={onPerformanceSample}
                 onVisibleSystemChange={setSystemIndex}
                 onScrollMetrics={refreshScrollMetrics}

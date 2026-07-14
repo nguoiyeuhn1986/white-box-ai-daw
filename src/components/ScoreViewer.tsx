@@ -321,11 +321,15 @@ function LegacyScoreViewer({ onClose }: ScoreViewerProps) {
   ]);
 
   useEffect(() => {
-    if (page >= pageCount) setPage(Math.max(0, pageCount - 1));
+    if (page >= pageCount) {
+      queueMicrotask(() => setPage(Math.max(0, pageCount - 1)));
+    }
   }, [page, pageCount]);
 
   useEffect(() => {
-    renderScore();
+    queueMicrotask(() => {
+      renderScore();
+    });
   }, [renderScore]);
 
   const visibleLabel =

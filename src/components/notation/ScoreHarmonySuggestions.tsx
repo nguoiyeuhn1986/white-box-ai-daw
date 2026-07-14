@@ -198,8 +198,14 @@ export function ScoreHarmonySuggestions() {
   const { dismiss } = useAiSuggestionDismiss();
   const suggestions = useScoreHarmonySuggestions();
 
-  const [previewId, setPreviewId] = useState<string | null>(null);
-  const [explainId, setExplainId] = useState<string | null>(null);
+  const [previewScope, setPreviewScope] = useState<{ fp: string; id: string | null }>({
+    fp: "",
+    id: null,
+  });
+  const [explainScope, setExplainScope] = useState<{ fp: string; id: string | null }>({
+    fp: "",
+    id: null,
+  });
   const [collapsed, setCollapsed] = useState(false);
 
   const input = useMemo(
@@ -227,10 +233,36 @@ export function ScoreHarmonySuggestions() {
   );
 
   const fingerprint = useMemo(() => compositionFingerprint(input), [input]);
+  const previewId = previewScope.fp === fingerprint ? previewScope.id : null;
+  const explainId = explainScope.fp === fingerprint ? explainScope.id : null;
+
+  const setPreviewId = useCallback(
+    (next: string | null | ((current: string | null) => string | null)) => {
+      setPreviewScope((current) => {
+        const resolved =
+          typeof next === "function"
+            ? next(current.fp === fingerprint ? current.id : null)
+            : next;
+        return { fp: fingerprint, id: resolved };
+      });
+    },
+    [fingerprint]
+  );
+
+  const setExplainId = useCallback(
+    (next: string | null | ((current: string | null) => string | null)) => {
+      setExplainScope((current) => {
+        const resolved =
+          typeof next === "function"
+            ? next(current.fp === fingerprint ? current.id : null)
+            : next;
+        return { fp: fingerprint, id: resolved };
+      });
+    },
+    [fingerprint]
+  );
 
   useEffect(() => {
-    setPreviewId(null);
-    setExplainId(null);
     clearHarmonyPreviewOverlay();
   }, [fingerprint]);
 

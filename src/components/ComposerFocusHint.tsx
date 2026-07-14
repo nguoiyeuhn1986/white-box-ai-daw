@@ -1,31 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ComposerFocusToggle } from "@/components/ComposerFocusToggle";
 import { useComposerFocus } from "@/hooks/useComposerFocus";
 
 const HINT_KEY = "white-box-composer-focus-hint-seen";
 
+function readHintDismissed(): boolean {
+  try {
+    return localStorage.getItem(HINT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function ComposerFocusHint() {
   const { active } = useComposerFocus();
-  const [visible, setVisible] = useState(false);
+  const [dismissed, setDismissed] = useState(readHintDismissed);
+  const visible = !active && !dismissed;
 
-  useEffect(() => {
-    if (active) {
-      setVisible(false);
-      return;
-    }
-    try {
-      setVisible(localStorage.getItem(HINT_KEY) !== "1");
-    } catch {
-      setVisible(true);
-    }
-  }, [active]);
-
-  if (!visible || active) return null;
+  if (!visible) return null;
 
   const dismiss = () => {
-    setVisible(false);
+    setDismissed(true);
     try {
       localStorage.setItem(HINT_KEY, "1");
     } catch {
@@ -38,16 +35,17 @@ export function ComposerFocusHint() {
       <p className="text-[11px] text-[#d4c4a8]">
         <span className="font-semibold text-[#ffd166]">Focus Score Mode</span> — ẩn
         sidebar, inspector và thu gọn toolbar; khuông nhạc chiếm gần toàn màn hình. Phím tắt{" "}
-        <kbd className="rounded border border-[#555] bg-[#1a1a1a] px-1 font-mono text-[10px] text-[#eee]">
-          F
+        <kbd className="rounded border border-[#665530] bg-[#1f1a12] px-1 font-mono text-[10px]">
+          Ctrl+Shift+F
         </kbd>
+        .
       </p>
       <div className="flex items-center gap-2">
         <ComposerFocusToggle compact />
         <button
           type="button"
           onClick={dismiss}
-          className="rounded px-2 py-1 text-[10px] text-[#888] hover:bg-[#333] hover:text-white"
+          className="rounded border border-[#665530] px-2 py-0.5 text-[10px] text-[#d4c4a8] hover:bg-[#3d3520]"
         >
           Đã hiểu
         </button>
