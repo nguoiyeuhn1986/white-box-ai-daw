@@ -1,9 +1,9 @@
 /**
- * Phase 3A.1–3A.7 — Canonical editing command bus.
+ * Phase 3A.1–3A.8 — Canonical editing command bus.
  *
  * Contracts, registry, dispatcher, transactions, history, policies,
  * domain events, invalidation, and Current Part staff/voice pilot.
- * Full Score stays read-only. Other editing operations are not migrated yet.
+ * Full Score stays read-only. Phase 3B not started.
  */
 
 export {
