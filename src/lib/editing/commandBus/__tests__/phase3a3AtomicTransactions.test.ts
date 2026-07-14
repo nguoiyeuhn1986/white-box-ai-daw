@@ -13,6 +13,7 @@ import {
 import {
   EDIT_COMMAND_DIAGNOSTIC_CODES,
   EMPTY_EDIT_CHANGE_SET,
+  FOUNDATION_TEST_HANDLER_CAPABILITIES,
   TEST_APPLY_TYPE,
   TEST_COMMAND_VERSION,
   TEST_NOOP_TYPE,
@@ -171,6 +172,7 @@ describe("Phase 3A.3 atomic editing transactions", () => {
     const boom: EditCommandHandler<FoundationTestState> = {
       type: "BOOM_TX",
       version: 1,
+      capabilities: FOUNDATION_TEST_HANDLER_CAPABILITIES,
       validate() {
         return [];
       },
@@ -394,6 +396,7 @@ describe("Phase 3A.3 atomic editing transactions", () => {
     const nestedCaller: EditCommandHandler<FoundationTestState> = {
       type: "NESTED_TX",
       version: 1,
+      capabilities: FOUNDATION_TEST_HANDLER_CAPABILITIES,
       validate() {
         return [];
       },

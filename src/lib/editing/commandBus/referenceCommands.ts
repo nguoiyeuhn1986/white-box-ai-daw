@@ -7,7 +7,10 @@
 
 import { createEditChangeSet } from "./changeSet";
 import { EDIT_COMMAND_DIAGNOSTIC_CODES } from "./diagnostics";
-import type { EditCommandHandler } from "./handler";
+import {
+  FOUNDATION_TEST_HANDLER_CAPABILITIES,
+  type EditCommandHandler,
+} from "./handler";
 import {
   registerEditCommandHandler,
   type EditCommandRegistry,
@@ -58,6 +61,7 @@ export const testNoopHandler: EditCommandHandler<
 > = {
   type: TEST_NOOP_TYPE,
   version: TEST_COMMAND_VERSION,
+  capabilities: FOUNDATION_TEST_HANDLER_CAPABILITIES,
   validate() {
     return [];
   },
@@ -72,6 +76,7 @@ export const testRejectHandler: EditCommandHandler<
 > = {
   type: TEST_REJECT_TYPE,
   version: TEST_COMMAND_VERSION,
+  capabilities: FOUNDATION_TEST_HANDLER_CAPABILITIES,
   validate(_state, command) {
     return [
       {
@@ -101,6 +106,7 @@ export const testApplyHandler: EditCommandHandler<
 > = {
   type: TEST_APPLY_TYPE,
   version: TEST_COMMAND_VERSION,
+  capabilities: FOUNDATION_TEST_HANDLER_CAPABILITIES,
   validate() {
     return [];
   },

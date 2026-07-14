@@ -1,13 +1,17 @@
 /**
- * Phase 3A.2 — Pure edit-command dispatcher.
+ * Phase 3A.2 / 3A.5 — Pure edit-command dispatcher.
  *
- * Pipeline: validate envelope → resolve → validate handler → execute →
+ * Pipeline: envelope → resolve → policy → handler validate → execute →
  * normalize ChangeSet → (dev) immutability checks → result.
  */
 
 import { normalizeEditChangeSet } from "./changeSet";
 import { EDIT_COMMAND_DIAGNOSTIC_CODES } from "./diagnostics";
 import { asEditCommandId } from "./ids";
+import {
+  evaluateEditCommandPolicies,
+  validateCommandEnvelope,
+} from "./policy";
 import {
   resolveEditCommandHandler,
   type EditCommandRegistry,
@@ -46,40 +50,6 @@ function hasErrorDiagnostics(
   diagnostics: readonly EditCommandDiagnostic[]
 ): boolean {
   return diagnostics.some((d) => d.severity === "error");
-}
-
-function validateEnvelope(
-  command: Readonly<EditCommandEnvelope<string, unknown>>
-): EditCommandDiagnostic[] {
-  const commandId =
-    typeof command.id === "string" && command.id.length > 0
-      ? command.id
-      : FALLBACK_COMMAND_ID;
-  const diagnostics: EditCommandDiagnostic[] = [];
-
-  if (typeof command.type !== "string" || command.type.trim().length === 0) {
-    diagnostics.push({
-      code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_COMMAND_TYPE_MISSING,
-      severity: "error",
-      commandId,
-      message: "Command type is required",
-    });
-  }
-
-  if (
-    typeof command.version !== "number" ||
-    !Number.isInteger(command.version) ||
-    command.version < 1
-  ) {
-    diagnostics.push({
-      code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_COMMAND_VERSION_INVALID,
-      severity: "error",
-      commandId,
-      message: "Command version must be an integer >= 1",
-    });
-  }
-
-  return diagnostics;
 }
 
 function isValidResultShape<TState>(
@@ -124,7 +94,6 @@ function assertDevImmutability(
 
 function sanitizeExceptionMessage(error: unknown): string {
   if (error instanceof Error) {
-    // Message only — never attach stack traces to diagnostics.
     return error.message || "Handler threw an error";
   }
   return "Handler threw an error";
@@ -139,9 +108,15 @@ export function dispatchEditCommand<TState>(
       ? command.id
       : FALLBACK_COMMAND_ID;
 
-  const envelopeDiagnostics = validateEnvelope(command);
-  if (hasErrorDiagnostics(envelopeDiagnostics)) {
-    return rejectedEditResult(state as TState, envelopeDiagnostics);
+  // Structural envelope checks before resolve.
+  const envelopePolicy = validateCommandEnvelope(command);
+  const structuralErrors = envelopePolicy.diagnostics.filter(
+    (d) =>
+      d.code === EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_COMMAND_TYPE_MISSING ||
+      d.code === EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_COMMAND_VERSION_INVALID
+  );
+  if (structuralErrors.length > 0) {
+    return rejectedEditResult(state as TState, structuralErrors);
   }
 
   const resolved = resolveEditCommandHandler(
@@ -152,6 +127,15 @@ export function dispatchEditCommand<TState>(
   );
   if (!resolved.ok) {
     return rejectedEditResult(state as TState, [resolved.diagnostic]);
+  }
+
+  const policy = evaluateEditCommandPolicies(
+    command,
+    context,
+    resolved.handler.capabilities
+  );
+  if (!policy.allowed) {
+    return rejectedEditResult(state as TState, policy.diagnostics);
   }
 
   const stateBefore = snapshotJson(state);
@@ -245,6 +229,10 @@ export function dispatchEditCommand<TState>(
     status,
     state: rawResult.state,
     changeSet,
-    diagnostics: [...validationDiagnostics, ...rawResult.diagnostics],
+    diagnostics: [
+      ...policy.diagnostics,
+      ...validationDiagnostics,
+      ...rawResult.diagnostics,
+    ],
   };
 }

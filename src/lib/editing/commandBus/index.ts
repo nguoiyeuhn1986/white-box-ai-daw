@@ -1,8 +1,8 @@
 /**
- * Phase 3A.1–3A.4 — Canonical editing command bus.
+ * Phase 3A.1–3A.5 — Canonical editing command bus.
  *
- * Contracts, registry, dispatcher, transactions, history/revision adapter.
- * No React UI wiring. No Current Part command migration.
+ * Contracts, registry, dispatcher, transactions, history, and surface policies.
+ * No React UI wiring. No Current Part command migration. Full Score stays read-only.
  */
 
 export {
@@ -55,9 +55,12 @@ export {
   type EditCommandDiagnosticCode,
 } from "./diagnostics";
 
-export type {
-  EditCommandHandler,
-  AnyEditCommandHandler,
+export {
+  FOUNDATION_TEST_HANDLER_CAPABILITIES,
+  type EditCommandHandler,
+  type AnyEditCommandHandler,
+  type EditCommandHandlerCapabilities,
+  type EditCommandSurface,
 } from "./handler";
 
 export {
@@ -124,6 +127,20 @@ export {
   EDIT_HISTORY_DIAGNOSTIC_CODES,
   type EditHistoryDiagnosticCode,
 } from "./historyDiagnostics";
+
+export {
+  DISABLED_EDIT_COMMAND_SOURCES,
+  validateCommandEnvelope,
+  validateCommandSource,
+  validateCommandSurfacePolicy,
+  validateCommandScope,
+  validateExpectedRevision,
+  evaluateEditCommandPolicies,
+  type EditPolicyDecision,
+  type EditCommandScopeClaim,
+  type EditScopedPayload,
+  type EditCommandContextWithScope,
+} from "./policy";
 
 export {
   TEST_NOOP_TYPE,

@@ -9,7 +9,10 @@ import { createNote } from "@/types/music";
 import type { ArticulationAttachment, ArticulationId } from "@/types/expressiveMarks";
 import { createEditChangeSet } from "./changeSet";
 import { EDIT_COMMAND_DIAGNOSTIC_CODES } from "./diagnostics";
-import type { EditCommandHandler } from "./handler";
+import {
+  FOUNDATION_TEST_HANDLER_CAPABILITIES,
+  type EditCommandHandler,
+} from "./handler";
 import {
   computeEngravingMetaFingerprint,
   toNotationHistorySnapshot,
@@ -65,6 +68,7 @@ export const historyNoopHandler: EditCommandHandler<
 > = {
   type: HISTORY_NOOP_TYPE,
   version: HISTORY_COMMAND_VERSION,
+  capabilities: FOUNDATION_TEST_HANDLER_CAPABILITIES,
   validate() {
     return [];
   },
@@ -79,6 +83,7 @@ export const historyRejectHandler: EditCommandHandler<
 > = {
   type: HISTORY_REJECT_TYPE,
   version: HISTORY_COMMAND_VERSION,
+  capabilities: FOUNDATION_TEST_HANDLER_CAPABILITIES,
   validate(_state, command) {
     return [
       {
@@ -107,6 +112,7 @@ export const historyApplyHandler: EditCommandHandler<
 > = {
   type: HISTORY_APPLY_TYPE,
   version: HISTORY_COMMAND_VERSION,
+  capabilities: FOUNDATION_TEST_HANDLER_CAPABILITIES,
   validate() {
     return [];
   },

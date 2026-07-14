@@ -1,0 +1,434 @@
+/**
+ * Phase 3A.5 — Command validation, permissions, and surface policies.
+ *
+ * Pure deterministic checks run before handler validate/execute.
+ * Full Score remains read-only. MIDI/AI sources are disabled until later phases.
+ */
+
+import { EDIT_COMMAND_DIAGNOSTIC_CODES } from "./diagnostics";
+import { asEditCommandId } from "./ids";
+import type { EditCommandHandlerCapabilities } from "./handler";
+import type {
+  EditCommandContext,
+  EditCommandDiagnostic,
+  EditCommandEnvelope,
+  EditCommandSource,
+} from "./types";
+import { EDIT_COMMAND_SOURCES } from "./types";
+
+export type EditPolicyDecision = {
+  allowed: boolean;
+  diagnostics: EditCommandDiagnostic[];
+};
+
+export type EditCommandScopeClaim = {
+  projectId?: string;
+  instrumentId?: string;
+  noteIds?: readonly string[];
+  staffIds?: readonly string[];
+  voiceIds?: readonly string[];
+  measureIds?: readonly string[];
+  entityIds?: readonly string[];
+};
+
+/** Optional scoped fields recognized on command payloads. */
+export type EditScopedPayload = {
+  projectId?: string;
+  instrumentId?: string;
+  noteId?: string;
+  noteIds?: readonly string[];
+  staffId?: string;
+  staffIds?: readonly string[];
+  voiceId?: string;
+  voiceIds?: readonly string[];
+  measureId?: string;
+  measureIds?: readonly string[];
+  entityIds?: readonly string[];
+};
+
+export type EditCommandContextWithScope = EditCommandContext & {
+  /** Known-valid entities for the current surface/session, when available. */
+  availableScope?: EditCommandScopeClaim;
+};
+
+const FALLBACK_COMMAND_ID = asEditCommandId("edit-command-policy");
+
+/** Sources disabled until a later phase (recognized but not executable). */
+export const DISABLED_EDIT_COMMAND_SOURCES: readonly EditCommandSource[] = [
+  "midi",
+  "ai",
+];
+
+function decision(
+  diagnostics: EditCommandDiagnostic[]
+): EditPolicyDecision {
+  const errors = diagnostics.filter((d) => d.severity === "error");
+  return {
+    allowed: errors.length === 0,
+    diagnostics,
+  };
+}
+
+function commandIdOf(
+  command: Readonly<EditCommandEnvelope<string, unknown>>
+) {
+  return typeof command.id === "string" && command.id.length > 0
+    ? command.id
+    : FALLBACK_COMMAND_ID;
+}
+
+function asScopedPayload(payload: unknown): EditScopedPayload {
+  if (!payload || typeof payload !== "object") return {};
+  return payload as EditScopedPayload;
+}
+
+function collectIds(
+  single: string | undefined,
+  many: readonly string[] | undefined
+): string[] {
+  const out: string[] = [];
+  if (typeof single === "string" && single.length > 0) out.push(single);
+  if (many) {
+    for (const id of many) {
+      if (typeof id === "string" && id.length > 0) out.push(id);
+    }
+  }
+  return out;
+}
+
+function scopeIncludes(
+  available: readonly string[] | undefined,
+  claimed: readonly string[]
+): boolean {
+  if (claimed.length === 0) return true;
+  if (!available || available.length === 0) return false;
+  const set = new Set(available);
+  return claimed.every((id) => set.has(id));
+}
+
+/**
+ * Structural envelope validation (type + version).
+ */
+export function validateCommandEnvelope(
+  command: Readonly<EditCommandEnvelope<string, unknown>>
+): EditPolicyDecision {
+  const commandId = commandIdOf(command);
+  const diagnostics: EditCommandDiagnostic[] = [];
+
+  if (typeof command.type !== "string" || command.type.trim().length === 0) {
+    diagnostics.push({
+      code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_COMMAND_TYPE_MISSING,
+      severity: "error",
+      commandId,
+      message: "Command type is required",
+    });
+  }
+
+  if (
+    typeof command.version !== "number" ||
+    !Number.isInteger(command.version) ||
+    command.version < 1
+  ) {
+    diagnostics.push({
+      code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_COMMAND_VERSION_INVALID,
+      severity: "error",
+      commandId,
+      message: "Command version must be an integer >= 1",
+    });
+  }
+
+  if (
+    typeof command.source !== "string" ||
+    !(EDIT_COMMAND_SOURCES as readonly string[]).includes(command.source)
+  ) {
+    diagnostics.push({
+      code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_SOURCE_NOT_ALLOWED,
+      severity: "error",
+      commandId,
+      message: "Command source is missing or unknown",
+    });
+  }
+
+  return decision(diagnostics);
+}
+
+/**
+ * Global + handler source policy.
+ * MIDI/AI are disabled until a later phase.
+ */
+export function validateCommandSource(
+  command: Readonly<EditCommandEnvelope<string, unknown>>,
+  capabilities: EditCommandHandlerCapabilities
+): EditPolicyDecision {
+  const commandId = commandIdOf(command);
+  const diagnostics: EditCommandDiagnostic[] = [];
+
+  if (
+    (DISABLED_EDIT_COMMAND_SOURCES as readonly string[]).includes(
+      command.source
+    )
+  ) {
+    diagnostics.push({
+      code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_SOURCE_DISABLED,
+      severity: "error",
+      commandId,
+      message: `Command source "${command.source}" is disabled until a later phase`,
+      entityIds: [command.source],
+    });
+    return decision(diagnostics);
+  }
+
+  if (!capabilities.allowedSources.includes(command.source)) {
+    diagnostics.push({
+      code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_SOURCE_NOT_ALLOWED,
+      severity: "error",
+      commandId,
+      message: `Handler does not allow source "${command.source}"`,
+      entityIds: [command.source],
+    });
+  }
+
+  return decision(diagnostics);
+}
+
+/**
+ * Surface policy: Full Score is read-only; headless requires headlessSafe.
+ */
+export function validateCommandSurfacePolicy(
+  command: Readonly<EditCommandEnvelope<string, unknown>>,
+  context: Readonly<EditCommandContext>,
+  capabilities: EditCommandHandlerCapabilities
+): EditPolicyDecision {
+  const commandId = commandIdOf(command);
+  const diagnostics: EditCommandDiagnostic[] = [];
+
+  if (context.surface === "fullScore" || context.readOnly) {
+    diagnostics.push({
+      code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_SURFACE_READ_ONLY,
+      severity: "error",
+      commandId,
+      message:
+        context.surface === "fullScore"
+          ? "Full Score is read-only; mutation commands are rejected"
+          : "Editing surface is read-only",
+      entityIds: [context.surface],
+    });
+    return decision(diagnostics);
+  }
+
+  if (context.surface === "headless" && !capabilities.headlessSafe) {
+    diagnostics.push({
+      code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_HANDLER_NOT_HEADLESS_SAFE,
+      severity: "error",
+      commandId,
+      message: "Handler is not marked headless-safe",
+      entityIds: [command.type],
+    });
+  }
+
+  if (!capabilities.allowedSurfaces.includes(context.surface)) {
+    diagnostics.push({
+      code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_COMMAND_POLICY_REJECTED,
+      severity: "error",
+      commandId,
+      message: `Handler does not allow surface "${context.surface}"`,
+      entityIds: [context.surface],
+    });
+  }
+
+  return decision(diagnostics);
+}
+
+/**
+ * Scope / ownership checks when claims and available scope are present.
+ */
+export function validateCommandScope(
+  command: Readonly<EditCommandEnvelope<string, unknown>>,
+  context: Readonly<EditCommandContextWithScope>,
+  capabilities: EditCommandHandlerCapabilities
+): EditPolicyDecision {
+  const commandId = commandIdOf(command);
+  const diagnostics: EditCommandDiagnostic[] = [];
+  const payload = asScopedPayload(command.payload);
+
+  if (capabilities.requiresActiveInstrument && !context.activeInstrumentId) {
+    diagnostics.push({
+      code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_ACTIVE_INSTRUMENT_REQUIRED,
+      severity: "error",
+      commandId,
+      message: "Active instrument is required for this command",
+    });
+  }
+
+  if (
+    payload.instrumentId &&
+    context.activeInstrumentId &&
+    String(payload.instrumentId) !== String(context.activeInstrumentId)
+  ) {
+    diagnostics.push({
+      code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_INSTRUMENT_SCOPE_MISMATCH,
+      severity: "error",
+      commandId,
+      message: "Command instrument does not match active instrument",
+      entityIds: [
+        String(payload.instrumentId),
+        String(context.activeInstrumentId),
+      ],
+    });
+  }
+
+  const available = context.availableScope;
+  if (available) {
+    if (
+      payload.projectId &&
+      available.projectId &&
+      payload.projectId !== available.projectId
+    ) {
+      diagnostics.push({
+        code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_ENTITY_SCOPE_INVALID,
+        severity: "error",
+        commandId,
+        message: "Command projectId is outside available scope",
+        entityIds: [payload.projectId],
+      });
+    }
+
+    if (
+      payload.instrumentId &&
+      available.instrumentId &&
+      String(payload.instrumentId) !== String(available.instrumentId)
+    ) {
+      diagnostics.push({
+        code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_INSTRUMENT_SCOPE_MISMATCH,
+        severity: "error",
+        commandId,
+        message: "Command instrumentId is outside available scope",
+        entityIds: [String(payload.instrumentId)],
+      });
+    }
+
+    const noteIds = collectIds(payload.noteId, payload.noteIds);
+    const staffIds = collectIds(payload.staffId, payload.staffIds);
+    const voiceIds = collectIds(payload.voiceId, payload.voiceIds);
+    const measureIds = collectIds(payload.measureId, payload.measureIds);
+    const entityIds = collectIds(undefined, payload.entityIds);
+
+    if (!scopeIncludes(available.noteIds, noteIds)) {
+      diagnostics.push({
+        code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_ENTITY_SCOPE_INVALID,
+        severity: "error",
+        commandId,
+        message: "One or more noteIds are outside available scope",
+        entityIds: noteIds,
+      });
+    }
+    if (!scopeIncludes(available.staffIds, staffIds)) {
+      diagnostics.push({
+        code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_ENTITY_SCOPE_INVALID,
+        severity: "error",
+        commandId,
+        message: "One or more staffIds are outside available scope",
+        entityIds: staffIds,
+      });
+    }
+    if (!scopeIncludes(available.voiceIds, voiceIds)) {
+      diagnostics.push({
+        code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_ENTITY_SCOPE_INVALID,
+        severity: "error",
+        commandId,
+        message: "One or more voiceIds are outside available scope",
+        entityIds: voiceIds,
+      });
+    }
+    if (!scopeIncludes(available.measureIds, measureIds)) {
+      diagnostics.push({
+        code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_ENTITY_SCOPE_INVALID,
+        severity: "error",
+        commandId,
+        message: "One or more measureIds are outside available scope",
+        entityIds: measureIds,
+      });
+    }
+    if (!scopeIncludes(available.entityIds, entityIds)) {
+      diagnostics.push({
+        code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_ENTITY_SCOPE_INVALID,
+        severity: "error",
+        commandId,
+        message: "One or more entityIds are outside available scope",
+        entityIds: entityIds,
+      });
+    }
+  }
+
+  return decision(diagnostics);
+}
+
+/**
+ * Optimistic concurrency: mismatched expectedRevision is rejected.
+ */
+export function validateExpectedRevision(
+  command: Readonly<EditCommandEnvelope<string, unknown>>,
+  context: Readonly<EditCommandContext>
+): EditPolicyDecision {
+  const commandId = commandIdOf(command);
+  if (
+    command.expectedRevision !== undefined &&
+    command.expectedRevision !== context.currentRevision
+  ) {
+    return decision([
+      {
+        code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_REVISION_CONFLICT,
+        severity: "error",
+        commandId,
+        message: `expectedRevision ${String(command.expectedRevision)} does not match current revision ${String(context.currentRevision)}`,
+        entityIds: [
+          String(command.expectedRevision),
+          String(context.currentRevision),
+        ],
+      },
+    ]);
+  }
+  return decision([]);
+}
+
+/**
+ * Run the full Phase 3A.5 policy suite for a resolved handler.
+ */
+export function evaluateEditCommandPolicies(
+  command: Readonly<EditCommandEnvelope<string, unknown>>,
+  context: Readonly<EditCommandContextWithScope>,
+  capabilities: EditCommandHandlerCapabilities
+): EditPolicyDecision {
+  const diagnostics: EditCommandDiagnostic[] = [
+    ...validateCommandEnvelope(command).diagnostics,
+    ...validateCommandSource(command, capabilities).diagnostics,
+    ...validateCommandSurfacePolicy(command, context, capabilities)
+      .diagnostics,
+    ...validateCommandScope(command, context, capabilities).diagnostics,
+    ...validateExpectedRevision(command, context).diagnostics,
+  ];
+
+  const errors = diagnostics.filter((d) => d.severity === "error");
+  if (errors.length === 0) {
+    return { allowed: true, diagnostics };
+  }
+
+  const hasPolicyMarker = errors.some(
+    (d) =>
+      d.code === EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_COMMAND_POLICY_REJECTED
+  );
+
+  const marked = hasPolicyMarker
+    ? diagnostics
+    : [
+        {
+          code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_COMMAND_POLICY_REJECTED,
+          severity: "error" as const,
+          commandId: commandIdOf(command),
+          message: "Command rejected by editing policy",
+        },
+        ...diagnostics,
+      ];
+
+  return { allowed: false, diagnostics: marked };
+}

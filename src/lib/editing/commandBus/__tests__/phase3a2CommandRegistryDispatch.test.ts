@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   EDIT_COMMAND_DIAGNOSTIC_CODES,
   EMPTY_EDIT_CHANGE_SET,
+  FOUNDATION_TEST_HANDLER_CAPABILITIES,
   TEST_APPLY_TYPE,
   TEST_COMMAND_VERSION,
   TEST_NOOP_TYPE,
@@ -139,6 +140,7 @@ describe("Phase 3A.2 command registry and dispatcher", () => {
     const handler: EditCommandHandler<FoundationTestState> = {
       type: "PROBE_VALIDATE",
       version: 1,
+      capabilities: FOUNDATION_TEST_HANDLER_CAPABILITIES,
       validate(state, command) {
         return [
           {
@@ -262,6 +264,7 @@ describe("Phase 3A.2 command registry and dispatcher", () => {
     const boom: EditCommandHandler<FoundationTestState> = {
       type: "BOOM",
       version: 1,
+      capabilities: FOUNDATION_TEST_HANDLER_CAPABILITIES,
       validate() {
         return [];
       },
@@ -370,6 +373,7 @@ describe("Phase 3A.2 command registry and dispatcher", () => {
     const handler: EditCommandHandler<FoundationTestState> = {
       type: "EMPTY_CS",
       version: 1,
+      capabilities: FOUNDATION_TEST_HANDLER_CAPABILITIES,
       validate() {
         return [];
       },

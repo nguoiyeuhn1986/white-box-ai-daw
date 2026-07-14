@@ -16,6 +16,7 @@ import type {
   EditCommandContext,
 } from "./types";
 import type { InstrumentId } from "@/types/orchestralScore";
+import type { EditCommandScopeClaim } from "./policy";
 
 export type CreateEditCommandEnvelopeInput<
   TType extends string,
@@ -90,12 +91,15 @@ export type CreateEditCommandContextInput = {
   readOnly: boolean;
   idFactory: EditingIdFactory;
   activeInstrumentId?: InstrumentId;
+  availableScope?: EditCommandScopeClaim;
 };
 
 export function createEditCommandContext(
   input: CreateEditCommandContextInput
-): EditCommandContext {
-  const context: EditCommandContext = {
+): EditCommandContext & { availableScope?: EditCommandScopeClaim } {
+  const context: EditCommandContext & {
+    availableScope?: EditCommandScopeClaim;
+  } = {
     surface: input.surface,
     currentRevision: input.currentRevision,
     readOnly: input.readOnly,
@@ -103,6 +107,9 @@ export function createEditCommandContext(
   };
   if (input.activeInstrumentId !== undefined) {
     context.activeInstrumentId = input.activeInstrumentId;
+  }
+  if (input.availableScope !== undefined) {
+    context.availableScope = input.availableScope;
   }
   return context;
 }
