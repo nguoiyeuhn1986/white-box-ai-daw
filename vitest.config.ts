@@ -8,6 +8,7 @@ export default defineConfig({
       "src/harmony/**/*.test.ts",
       "src/lib/orchestralScore/**/*.test.ts",
       "src/lib/engraving/**/*.test.ts",
+      "src/lib/editing/**/*.test.ts",
     ],
     coverage: {
       provider: "v8",
