@@ -1,6 +1,6 @@
 # Canonical Editing Command Bus
 
-**Status:** Phase 3A complete (contracts → pilot). Full Score remains read-only.  
+**Status:** Phase 3A complete (contracts → pilot). Full Score remains read-only.
 **Module:** `src/lib/editing/commandBus/`
 
 ---
