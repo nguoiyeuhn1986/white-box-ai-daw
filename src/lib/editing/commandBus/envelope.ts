@@ -14,8 +14,10 @@ import type {
   EditCommandSource,
   EditingIdFactory,
   EditCommandContext,
+  EditCommandScoreDocumentSlice,
 } from "./types";
 import type { InstrumentId } from "@/types/orchestralScore";
+import type { NotationVoiceDefinition } from "@/lib/notation/voices/types";
 import type { EditCommandScopeClaim } from "./policy";
 
 export type CreateEditCommandEnvelopeInput<
@@ -92,6 +94,8 @@ export type CreateEditCommandContextInput = {
   idFactory: EditingIdFactory;
   activeInstrumentId?: InstrumentId;
   availableScope?: EditCommandScopeClaim;
+  scoreDocument?: EditCommandScoreDocumentSlice;
+  voiceDefinitions?: readonly NotationVoiceDefinition[];
 };
 
 export function createEditCommandContext(
@@ -110,6 +114,12 @@ export function createEditCommandContext(
   }
   if (input.availableScope !== undefined) {
     context.availableScope = input.availableScope;
+  }
+  if (input.scoreDocument !== undefined) {
+    context.scoreDocument = input.scoreDocument;
+  }
+  if (input.voiceDefinitions !== undefined) {
+    context.voiceDefinitions = input.voiceDefinitions;
   }
   return context;
 }

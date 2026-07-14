@@ -5,10 +5,12 @@
  * Context = runtime execution environment (never serialized with the command).
  */
 
+import type { NotationVoiceDefinition } from "@/lib/notation/voices/types";
 import type {
   InstrumentId,
   MeasureId,
   NoteId,
+  OrchestralScoreDocument,
   StaffId,
 } from "@/types/orchestralScore";
 import type {
@@ -16,6 +18,12 @@ import type {
   EditRevision,
   EditTransactionId,
 } from "./ids";
+
+/** Document slice required by Current Part staff/voice pilot handlers. */
+export type EditCommandScoreDocumentSlice = Pick<
+  OrchestralScoreDocument,
+  "instruments" | "staves" | "staffTrackMappings"
+>;
 
 export const EDIT_COMMAND_SOURCES = [
   "currentPart",
@@ -53,6 +61,13 @@ export type EditCommandContext = {
   currentRevision: EditRevision;
   readOnly: boolean;
   idFactory: EditingIdFactory;
+  /**
+   * Runtime score topology for Current Part pilot handlers.
+   * Never serialized into command envelopes / history records.
+   */
+  scoreDocument?: EditCommandScoreDocumentSlice;
+  /** Runtime voice catalog for ASSIGN_NOTES_TO_VOICE_V1. */
+  voiceDefinitions?: readonly NotationVoiceDefinition[];
 };
 
 export type EditCommandStatus = "applied" | "noop" | "rejected";

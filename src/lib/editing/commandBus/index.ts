@@ -1,9 +1,9 @@
 /**
- * Phase 3A.1–3A.6 — Canonical editing command bus.
+ * Phase 3A.1–3A.7 — Canonical editing command bus.
  *
  * Contracts, registry, dispatcher, transactions, history, policies,
- * domain events, and invalidation plans.
- * No React UI wiring. No Current Part command migration. Full Score stays read-only.
+ * domain events, invalidation, and Current Part staff/voice pilot.
+ * Full Score stays read-only. Other editing operations are not migrated yet.
  */
 
 export {
@@ -214,3 +214,42 @@ export {
   type ExecuteEditHistoryNavigationInput,
   type EditHistoryNavigationResult,
 } from "./historyEffects";
+
+export {
+  MOVE_NOTES_TO_STAFF_V1,
+  ASSIGN_NOTES_TO_VOICE_V1,
+  CURRENT_PART_PILOT_COMMAND_VERSION,
+  CURRENT_PART_PILOT_HANDLER_CAPABILITIES,
+  moveNotesToStaffV1Handler,
+  assignNotesToVoiceV1Handler,
+  registerCurrentPartPilotHandlers,
+  type MoveNotesToStaffV1Payload,
+  type AssignNotesToVoiceV1Payload,
+  type MoveNotesToStaffV1Command,
+  type AssignNotesToVoiceV1Command,
+} from "./currentPartPilotCommands";
+
+export {
+  getCurrentPartPilotDevMetadata,
+  getCurrentPartPilotEditRevision,
+  resetCurrentPartPilotDevMetadataForTests,
+  recordCurrentPartPilotDevMetadata,
+  setCurrentPartPilotEditRevision,
+  type CurrentPartPilotDevMetadata,
+} from "./currentPartPilotDiagnostics";
+
+export {
+  getCurrentPartPilotRegistry,
+  resetCurrentPartPilotRegistryForTests,
+  createStorePushHistoryAdapter,
+  commandBusStateFromNotationSnapshot,
+  runCurrentPartPilotTransaction,
+  createMoveNotesToStaffTransaction,
+  createAssignNotesToVoiceTransaction,
+  groupNotesByVoiceOrdinal,
+  createPilotSideEffectRecorder,
+  type CurrentPartScoreDocumentSlice,
+  type RunCurrentPartPilotTransactionInput,
+} from "./currentPartPilotAdapter";
+
+export type { EditCommandScoreDocumentSlice } from "./types";

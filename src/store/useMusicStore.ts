@@ -24,13 +24,11 @@ import {
   resolvePartInputStaff,
   type StaffAwareChordNoteInput,
 } from "@/lib/notation/partStaffAwareInput";
-import { moveNotesToPartStaff } from "@/lib/notation/partStaffMoveCommands";
 import {
   resolvePartStaffMoveCommands,
   type PartStaffMoveTarget,
 } from "@/lib/notation/partStaffMoveCommandPolicy";
 import {
-  assignNotesToVoiceOrdinal,
   createVoiceAwarePartNote,
   emptyVoiceRoutingState,
   insertVoiceAwareChordNotes,
@@ -44,6 +42,14 @@ import {
   type VoiceOrdinal,
   type VoiceRoutingState,
 } from "@/lib/notation/voices";
+import {
+  createAssignNotesToVoiceTransaction,
+  createMoveNotesToStaffTransaction,
+  createStorePushHistoryAdapter,
+  groupNotesByVoiceOrdinal,
+  runCurrentPartPilotTransaction,
+} from "@/lib/editing/commandBus/currentPartPilotAdapter";
+import { asEditCommandId, asEditTransactionId } from "@/lib/editing/commandBus/ids";
 import {
   placeNotesOnDisplayStaff,
   returnNotesToHomeStaff,
@@ -433,7 +439,7 @@ import {
 } from "@/lib/aiPipeline";
 import type { AiPipelineStage } from "@/types/aiPipeline";
 import { notifyGenerateComplete } from "@/lib/notifyGenerateComplete";
-import { type OrchestralScoreDocument, type StaffId } from "@/types/orchestralScore";
+import { asInstrumentId, type OrchestralScoreDocument, type StaffId } from "@/types/orchestralScore";
 import type {
   DerivedScorePosition,
   IntegrityFlags,
@@ -2738,17 +2744,31 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     const document = state.orchestralDocument;
     if (!document) return;
 
-    const moved = moveNotesToPartStaff({
+    const txId = asEditTransactionId(
+      `tx-move-staff-${state.selectedNoteIds.slice().sort().join(",")}`
+    );
+    const cmdId = asEditCommandId(`cmd-move-staff-${String(txId)}`);
+    const transaction = createMoveNotesToStaffTransaction({
+      transactionId: txId,
+      commandId: cmdId,
+      instrumentId: asInstrumentId(state.activeInstrument),
       noteIds: state.selectedNoteIds,
-      instrumentId: state.activeInstrument,
       targetStaffId: command.targetStaffId,
-      tracks: state.tracks,
-      noteRouting: document.noteRouting,
-      document,
+      source: "currentPart",
     });
-    if (!moved.changed) return;
 
-    get().pushHistory();
+    const result = runCurrentPartPilotTransaction({
+      snapshot: snapshotNotationHistory(state),
+      scoreDocument: document,
+      transaction,
+      activeInstrumentId: asInstrumentId(state.activeInstrument),
+      sourceSurface: "currentPart",
+      historyAdapter: createStorePushHistoryAdapter({
+        captureBeforeMutation: () => get().pushHistory(),
+      }),
+    });
+
+    if (result.status !== "applied") return;
 
     const selection = [...state.selectedNoteIds];
     const catalog = resolvePartVoiceCatalog({
@@ -2763,11 +2783,12 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
         })
       : state.inputCaret.voice;
     set({
-      tracks: moved.tracks,
+      tracks: result.state.tracks,
       selectedNoteIds: selection,
       orchestralDocument: {
         ...document,
-        noteRouting: moved.noteRouting,
+        noteRouting: result.state.noteRouting,
+        voiceRouting: result.state.voiceRouting ?? document.voiceRouting,
       },
       inputCaret: {
         ...state.inputCaret,
@@ -2802,19 +2823,50 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     });
     if (!catalog) return;
 
-    const assigned = assignNotesToVoiceOrdinal({
+    const groups = groupNotesByVoiceOrdinal({
       noteIds: state.selectedNoteIds,
       targetOrdinal: ordinal,
       instrumentId: state.activeInstrument,
       tracks: state.tracks,
       noteRouting: document.noteRouting,
-      voiceRouting: document.voiceRouting ?? emptyVoiceRoutingState(),
       voiceDefinitions: catalog.voices,
-      document,
+      scoreDocument: document,
     });
-    if (!assigned.changed) return;
+    if (groups.size === 0) return;
 
-    get().pushHistory();
+    const txId = asEditTransactionId(
+      `tx-assign-voice-${ordinal}-${state.selectedNoteIds.slice().sort().join(",")}`
+    );
+    let cmdSeq = 0;
+    const voiceCommands = [...groups.entries()].map(([voiceId, noteIds]) => {
+      cmdSeq += 1;
+      return {
+        commandId: asEditCommandId(`cmd-assign-voice-${String(txId)}-${cmdSeq}`),
+        instrumentId: asInstrumentId(state.activeInstrument),
+        noteIds,
+        targetVoiceId: voiceId,
+      };
+    });
+
+    const transaction = createAssignNotesToVoiceTransaction({
+      transactionId: txId,
+      commands: voiceCommands,
+      source: "currentPart",
+    });
+
+    const result = runCurrentPartPilotTransaction({
+      snapshot: snapshotNotationHistory(state),
+      scoreDocument: document,
+      voiceDefinitions: catalog.voices,
+      transaction,
+      activeInstrumentId: asInstrumentId(state.activeInstrument),
+      sourceSurface: "currentPart",
+      historyAdapter: createStorePushHistoryAdapter({
+        captureBeforeMutation: () => get().pushHistory(),
+      }),
+    });
+
+    if (result.status !== "applied") return;
 
     const selection = [...state.selectedNoteIds];
     set({
@@ -2822,8 +2874,8 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       orchestralDocument: {
         ...document,
         // staff routing untouched
-        noteRouting: document.noteRouting,
-        voiceRouting: assigned.voiceRouting,
+        noteRouting: result.state.noteRouting,
+        voiceRouting: result.state.voiceRouting,
       },
       inputCaret: {
         ...state.inputCaret,

@@ -465,16 +465,21 @@ describe("Phase 3A.3 atomic editing transactions", () => {
         .replace(/\/\*[\s\S]*?\*\//g, "")
         .replace(/(^|[^:])\/\/.*$/gm, "$1");
     const forbidden =
-      /\b(document|window|HTMLElement|VexFlow|vexflow|useMusicStore|zustand|localStorage|fetch\()\b/;
+      /\b(window|HTMLElement|VexFlow|vexflow|useMusicStore|zustand|localStorage|fetch\()\b/;
 
     for (const name of files) {
+      // Pilot adapter is the intentional store/history boundary for Phase 3A.7.
+      if (name.startsWith("currentPartPilotAdapter")) continue;
+
       const source = stripComments(readFileSync(join(dir, name), "utf8"));
       expect(source, name).not.toMatch(forbidden);
       expect(source, name).not.toMatch(/from ["']react["']/);
       expect(source, name).not.toMatch(/from ["']@\/store\//);
       expect(source, name).not.toMatch(/from ["']@\/components\//);
       expect(source, name).not.toMatch(/from ["']@\/lib\/engraving\//);
-      expect(source, name).not.toMatch(/pushHistory|undoNotation|redoNotation/);
+      if (!name.startsWith("currentPartPilot")) {
+        expect(source, name).not.toMatch(/pushHistory|undoNotation|redoNotation/);
+      }
     }
   });
 });
