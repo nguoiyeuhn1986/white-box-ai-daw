@@ -1,8 +1,8 @@
 /**
- * Phase 3A.1–3A.3 — Canonical editing command bus.
+ * Phase 3A.1–3A.4 — Canonical editing command bus.
  *
- * Contracts, typed registry, pure dispatcher, atomic transactions.
- * No React wiring. No product store mutation. No history integration.
+ * Contracts, registry, dispatcher, transactions, history/revision adapter.
+ * No React UI wiring. No Current Part command migration.
  */
 
 export {
@@ -88,6 +88,44 @@ export {
 } from "./transaction";
 
 export {
+  createAppliedEditTransactionRecord,
+  type AppliedEditTransactionRecord,
+  type CreateAppliedEditTransactionRecordInput,
+} from "./appliedRecord";
+
+export {
+  computeEngravingMetaFingerprint,
+  toNotationHistorySnapshot,
+  cloneNotationHistorySnapshot,
+  createEmptyCommandBusHistoryState,
+  withCommandBusHistoryFields,
+  snapshotsEqual,
+  isValidNotationHistorySnapshot,
+  nextEditRevision,
+  type CommandBusHistoryState,
+} from "./historyState";
+
+export {
+  createInMemoryEditHistoryAdapter,
+  type EditHistoryAdapter,
+  type EditHistoryEntry,
+  type EditHistoryAdapterCommitResult,
+  type EditHistoryAdapterRestoreResult,
+  type CreateInMemoryEditHistoryAdapterOptions,
+} from "./historyAdapter";
+
+export {
+  executeEditTransactionWithHistory,
+  type CommandBusExecutionResult,
+  type ExecuteEditTransactionWithHistoryInput,
+} from "./executeWithHistory";
+
+export {
+  EDIT_HISTORY_DIAGNOSTIC_CODES,
+  type EditHistoryDiagnosticCode,
+} from "./historyDiagnostics";
+
+export {
   TEST_NOOP_TYPE,
   TEST_REJECT_TYPE,
   TEST_APPLY_TYPE,
@@ -102,3 +140,18 @@ export {
   type TestRejectCommand,
   type TestApplyCommand,
 } from "./referenceCommands";
+
+export {
+  HISTORY_NOOP_TYPE,
+  HISTORY_REJECT_TYPE,
+  HISTORY_APPLY_TYPE,
+  HISTORY_COMMAND_VERSION,
+  historyHeuristicCounters,
+  historyNoopHandler,
+  historyRejectHandler,
+  historyApplyHandler,
+  registerHistoryTestHandlers,
+  type HistoryNoopCommand,
+  type HistoryRejectCommand,
+  type HistoryApplyCommand,
+} from "./historyTestCommands";
