@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { ComposerFocusToggle } from "@/components/ComposerFocusToggle";
 import { useComposerFocus } from "@/hooks/useComposerFocus";
 
@@ -14,15 +14,25 @@ function readHintDismissed(): boolean {
   }
 }
 
+/**
+ * Deferred localStorage read: SSR + hydration paint both render null via the
+ * mounted external-store gate so persisted "hint-seen" never mismatches AppSidebar.
+ */
 export function ComposerFocusHint() {
   const { active } = useComposerFocus();
-  const [dismissed, setDismissed] = useState(readHintDismissed);
-  const visible = !active && !dismissed;
+  const ready = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
+  const [sessionDismissed, setSessionDismissed] = useState(false);
+  const storageDismissed = ready ? readHintDismissed() : false;
+  const visible = ready && !active && !storageDismissed && !sessionDismissed;
 
   if (!visible) return null;
 
   const dismiss = () => {
-    setDismissed(true);
+    setSessionDismissed(true);
     try {
       localStorage.setItem(HINT_KEY, "1");
     } catch {

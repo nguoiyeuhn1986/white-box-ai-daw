@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import {
   buildComposeLiveHints,
   dominantChordSymbol,
@@ -68,7 +68,19 @@ export function ComposeLiveHints() {
   const fixNote = useMusicStore((s) => s.fixNote);
   const runValidation = useMusicStore((s) => s.runValidation);
 
-  const [dismissed, setDismissed] = useState<Set<string>>(() => readDismissed());
+  // SSR + hydration: empty dismiss set. After mounted gate, read sessionStorage
+  // (same deferred pattern as ComposerFocusHint — never via useState lazy init).
+  const ready = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
+  const [extraDismissed, setExtraDismissed] = useState<Set<string>>(() => new Set());
+  const dismissed = useMemo(() => {
+    const storageDismissed = ready ? readDismissed() : new Set<string>();
+    if (extraDismissed.size === 0) return storageDismissed;
+    return new Set([...storageDismissed, ...extraDismissed]);
+  }, [extraDismissed, ready]);
 
   const hintInput = useMemo(
     () => ({
@@ -100,10 +112,11 @@ export function ComposeLiveHints() {
   );
 
   const dismissHint = useCallback((id: string) => {
-    setDismissed((prev) => {
+    setExtraDismissed((prev) => {
       const next = new Set(prev);
       next.add(id);
-      persistDismissed(next);
+      const merged = new Set([...readDismissed(), ...next]);
+      persistDismissed(merged);
       return next;
     });
   }, []);

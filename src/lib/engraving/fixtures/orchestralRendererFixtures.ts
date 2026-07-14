@@ -12,12 +12,14 @@ import {
   buildPerformanceDenseFixture,
   buildPerformanceLongFixture,
 } from "@/lib/engraving/fixtures/performanceScoreFixtures";
+import { symphonyStandardSeeds } from "@/lib/orchestralScore/templates/symphonyStandard";
 
 export type OrchestralFixtureId =
   | "string-orchestra"
   | "classical-orchestra"
   | "grand-staff"
   | "group-topology"
+  | "large-orchestra"
   | "performance-long"
   | "performance-dense";
 
@@ -410,12 +412,114 @@ export function buildGroupTopologyFixture(): OrchestralFixtureProject {
   );
 }
 
+/**
+ * Phase 2Z.1B — Large-orchestra browser QA fixture.
+ *
+ * Enables every symphony-standard instrument that ships visible by default
+ * (≥35 staves including Piano/Harp grand staffs) with enough measures for
+ * multi-system / multi-page Full Score navigation.
+ */
+export function buildLargeOrchestraFixture(): OrchestralFixtureProject {
+  const measureCount = 24;
+  const tracks = emptyTracks();
+  const visibleKeys = symphonyStandardSeeds()
+    .filter((seed) => seed.visible)
+    .map((seed) => seed.templateKey);
+
+  for (let m = 0; m < measureCount; m++) {
+    tracks.woodwinds.push(
+      quarter("flute", "G5", m, 0, "woodwinds"),
+      quarter("oboe", "D5", m, 1, "woodwinds"),
+      quarter("clarinet", "A4", m, 2, "woodwinds"),
+      quarter("bassoon", "D3", m, 3, "woodwinds")
+    );
+    tracks.brass.push(
+      quarter("horn", "G3", m, 0, "brass"),
+      quarter("trumpet", "C5", m, 2, "brass")
+    );
+    tracks.percussion.push(whole("timpani", "G2", m, "percussion"));
+    tracks.strings.push(
+      createNote({
+        id: noteId("piano-upper", m),
+        pitch: "E4",
+        duration: 4,
+        velocity: 80,
+        time: m * MEASURE_BEATS,
+        instrument: "piano",
+        track: "strings",
+        writtenDuration: "w",
+        staffClef: "treble",
+      }),
+      createNote({
+        id: noteId("piano-lower", m),
+        pitch: "C3",
+        duration: 4,
+        velocity: 72,
+        time: m * MEASURE_BEATS,
+        instrument: "piano",
+        track: "strings",
+        writtenDuration: "w",
+        staffClef: "bass",
+      }),
+      createNote({
+        id: noteId("harp-upper", m),
+        pitch: "B4",
+        duration: 4,
+        velocity: 70,
+        time: m * MEASURE_BEATS,
+        instrument: "harp",
+        track: "strings",
+        writtenDuration: "w",
+        staffClef: "treble",
+      }),
+      createNote({
+        id: noteId("harp-lower", m),
+        pitch: "E2",
+        duration: 4,
+        velocity: 70,
+        time: m * MEASURE_BEATS,
+        instrument: "harp",
+        track: "strings",
+        writtenDuration: "w",
+        staffClef: "bass",
+      }),
+      whole("violin1", "B4", m),
+      whole("violin2", "F#4", m),
+      whole("viola", "B3", m),
+      whole("cello", "F#3", m),
+      whole("contrabass", "B2", m)
+    );
+  }
+
+  const fixture = finalizeFixture(
+    "large-orchestra",
+    "Large Orchestra Browser QA Fixture",
+    "≥35 visible Full Score staves · Piano/Harp braces · 24 measures for multi-page QA",
+    tracks,
+    migrateDefaultsToScoreEvents({
+      tempo: 96,
+      key: "D",
+      timeSignature: "4/4",
+      tempoText: "Maestoso",
+    }),
+    visibleKeys,
+    "large-orchestra",
+    measureCount,
+    measureCount + 2
+  );
+
+  fixture.orchestralDocument.layoutSettings.useOrchestralScoreRenderer = true;
+  fixture.orchestralDocument.composer = "Phase 2Z.1B Browser QA";
+  return fixture;
+}
+
 export function buildAllOrchestralFixtures(): OrchestralFixtureProject[] {
   return [
     buildStringOrchestraFixture(),
     buildClassicalOrchestraFixture(),
     buildGrandStaffFixture(),
     buildGroupTopologyFixture(),
+    buildLargeOrchestraFixture(),
     buildPerformanceLongFixture(),
     buildPerformanceDenseFixture(),
   ];
@@ -431,6 +535,8 @@ export function getOrchestralFixture(id: OrchestralFixtureId): OrchestralFixture
       return buildGrandStaffFixture();
     case "group-topology":
       return buildGroupTopologyFixture();
+    case "large-orchestra":
+      return buildLargeOrchestraFixture();
     case "performance-long":
       return buildPerformanceLongFixture();
     case "performance-dense":
