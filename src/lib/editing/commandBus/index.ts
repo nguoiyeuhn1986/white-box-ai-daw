@@ -1,7 +1,8 @@
 /**
- * Phase 3A.1 — Canonical editing command bus contracts.
+ * Phase 3A.1 / 3A.2 — Canonical editing command bus.
  *
- * Type/model foundation only. No React wiring. No store mutation.
+ * Contracts, typed registry, and pure dispatcher.
+ * No React wiring. No product store mutation.
  */
 
 export {
@@ -45,3 +46,46 @@ export {
   type SequentialEditingIdFactoryOptions,
   type CreateEditCommandContextInput,
 } from "./envelope";
+
+export {
+  EDIT_COMMAND_DIAGNOSTIC_CODES,
+  type EditCommandDiagnosticCode,
+} from "./diagnostics";
+
+export type {
+  EditCommandHandler,
+  AnyEditCommandHandler,
+} from "./handler";
+
+export {
+  createEditCommandRegistry,
+  registerEditCommandHandler,
+  resolveEditCommandHandler,
+  listRegisteredEditCommands,
+  editCommandHandlerKey,
+  type EditCommandRegistry,
+  type RegisteredEditCommandInfo,
+  type RegisterEditCommandHandlerResult,
+  type ResolveEditCommandHandlerResult,
+} from "./registry";
+
+export {
+  dispatchEditCommand,
+  type DispatchEditCommandInput,
+} from "./dispatch";
+
+export {
+  TEST_NOOP_TYPE,
+  TEST_REJECT_TYPE,
+  TEST_APPLY_TYPE,
+  TEST_COMMAND_VERSION,
+  createEmptyFoundationTestState,
+  testNoopHandler,
+  testRejectHandler,
+  testApplyHandler,
+  registerFoundationTestHandlers,
+  type FoundationTestState,
+  type TestNoopCommand,
+  type TestRejectCommand,
+  type TestApplyCommand,
+} from "./referenceCommands";
