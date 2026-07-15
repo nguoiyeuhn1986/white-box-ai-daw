@@ -10,6 +10,7 @@ export default defineConfig({
       "src/lib/engraving/**/*.test.ts",
       "src/lib/editing/**/*.test.ts",
       "src/lib/fullScoreInteraction/**/*.test.ts",
+      "src/lib/fullScoreInput/**/*.test.ts",
     ],
     coverage: {
       provider: "v8",

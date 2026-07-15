@@ -1,0 +1,114 @@
+# Full Score Input Foundation
+
+**Status:** Phase 3C.1 — ephemeral edit-session contracts only.
+**Module:** `src/lib/fullScoreInput/`
+**Non-goals:** No note/chord mutation handlers, no surface-policy change, no React wiring, no Phase 3C.2.
+
+Full Score remains read-only at the command bus (`EDIT_SURFACE_READ_ONLY`). This segment defines input *intent* state so Phase 3C can later open dedicated handlers safely.
+
+---
+
+## Audit summary (Phase 3C.1)
+
+### 1. Reusable pure helpers
+
+| Concern | API | Path |
+|---|---|---|
+| Staff-aware note create | `createStaffAwarePartNote`, `insertStaffAwareChordNotes` | `src/lib/notation/partStaffAwareInput.ts` |
+| Voice-aware note/chord | `createVoiceAwarePartNote`, `insertVoiceAwareChordNotes` | `src/lib/notation/voices/partVoiceAwareInput.ts` |
+| Placement / collision | `findSlotForNote`, `canPlaceAtVoice`, `durationToBeats` | `src/lib/notationUtils.ts` |
+| Note ID mint | `createNote` (`crypto.randomUUID`) | `src/types/music.ts` |
+| Staff routing | `resolveStaffForNote`, `pianoSplitStaffIndex` | `src/lib/orchestralScore/routing/noteStaffRouting.ts` |
+| Voice resolve | `resolveNoteVoice`, `assignNotesToVoiceOrdinal` | `src/lib/notation/voices/` |
+| Rational positions | `normalizeRational`, `validatePositionWithinMeasure` | `src/lib/orchestralScore/position/` |
+| Command target | `deriveFullScoreCommandTarget` | `src/lib/fullScoreInteraction/commandTarget.ts` |
+| Invalidation (post-apply) | `deriveEditInvalidationPlan` | `src/lib/editing/commandBus/invalidationPlan.ts` |
+
+### 2. Current Part helpers that depend on React/store
+
+Do **not** lift into Full Score handlers:
+
+- `useMusicStore.addNotationAt` / `insertAtInputCaret` / `insertStaffAwareChord` / `pasteClipboard` / `deleteSelectedMaterial`
+- `pushHistory()` + direct `set({ tracks, orchestralDocument })`
+- `useScoreEditorKeyboard` → store dispatch
+- Current Part `inputCaret` / `scoreEditMode` coupling
+
+### 3. Onset and duration representation
+
+- **Legacy `Note`:** absolute `time` (quarter-note beats) + `duration` beats; optional `writtenDuration` + `dotted`
+- **Full Score / canonical:** `ScorePosition = { measureId, offset: Rational }` in whole-note units
+- Entry pipeline today: `durationToBeats(notationDuration) * (dotted ? 1.5 : 1)` (+ tuplet factor)
+
+### 4. Note ID generation
+
+- Interactive: `createNote` → `crypto.randomUUID()` unless `id` provided
+- Migration: stable hash backfill (`hashIds.ts`)
+- Chord members each have their own note ID; no persistent chord document ID
+
+### 5. Chord atomicity
+
+`insertStaffAwareChordNotes` / `insertVoiceAwareChordNotes` apply all members or none (working copy; restore originals on failure).
+
+### 6. Staff and voice assignment creation
+
+- Staff: explicit target → clef/caret → existing routing → pitch split → primary
+- Voice: caret ordinal / `targetVoiceId` → `voiceRouting.assignments[noteId]` (independent of pitch)
+- Stored in `noteRouting` / `voiceRouting` on `OrchestralScoreDocument`
+
+### 7. Overfull measure rejection
+
+- Primary gate: `findSlotForNote` / `canPlaceAtVoice` return null/false → store no-ops
+- Canonical: `validatePositionWithinMeasure`
+- Render diagnostics: `validateMeasureVoiceDurations` (not the interactive reject path)
+
+### 8. Caret advancement
+
+- **Current Part:** `advanceCaretAfterEntry` in beat space after successful entry
+- **Full Score (3B):** semantic Rational caret via `navigateFullScoreCaret` — no score mutation, no history/revision/cache
+
+### 9. Data required before an input command (later phases)
+
+`instrumentId`, `staffId`, `measureId`, onset Rational, pitch/rest, duration+dots, `voiceId`, document routing slices, tracks for collision, command envelope (`source`/`surface`/`revision`/`idFactory`). Target projection: `deriveFullScoreCommandTarget`.
+
+### 10. Direct mutation paths that must not be copied
+
+Store `set`/`pushHistory`, Part-only mode gates, coupling to `selectedNoteIds`/`inputCaret`, skipping ChangeSet+invalidation, treating `fullScoreInteractionStore` as score state, or bypassing `EDIT_SURFACE_READ_ONLY` via Zustand.
+
+---
+
+## Edit session contracts
+
+```ts
+FullScoreEditSession {
+  active, instrumentId, staffId, measureId, position,
+  voiceId, mode, duration, grid, chordAnchorId?, revision
+}
+```
+
+Helpers: `createFullScoreEditSession`, `updateFullScoreInputTarget`, `normalizeFullScoreInputDuration`, `validateFullScoreEditSession`, `reconcileFullScoreEditSession`, `deriveInsertTargetFromCaret`, `resetFullScoreEditSessionForNewDocument`.
+
+### Rules
+
+- Ephemeral UI only — not in `OrchestralScoreDocument`, history, or `EditRevision`
+- Changing duration/voice/mode does not mutate score
+- Requires visible Full Score caret when `active`
+- Selection and session are related but separate
+- Caret move updates insert target; Page/Continuous and virtualization preserve semantic locus
+- New document / missing-hidden staff-instrument → deactivate safely
+- Contracts import no React, DOM, SVG, or VexFlow
+
+### Diagnostics
+
+`FULL_SCORE_INPUT_CARET_REQUIRED`, `…_SESSION_INVALID`, `…_INSTRUMENT_MISSING`, `…_STAFF_MISSING`, `…_MEASURE_MISSING`, `…_VOICE_INVALID`, `…_DURATION_INVALID`, `…_POSITION_INVALID`.
+
+---
+
+## Prerequisites for Phase 3C.2+
+
+- Pure insert payload builders (reuse staff/voice-aware create helpers)
+- Command envelopes mapped from `FullScoreInsertTarget` + session duration/pitch
+- Intentional, typed open of Full Score surface policy for those handlers only
+- History / `EditRevision` / ChangeSet / invalidation on apply
+- Full Score caret advancement after successful apply
+
+Until then: Full Score stays inspect/navigate/session-only — **no note input**.
