@@ -1,5 +1,7 @@
 /**
- * Phase 3C.6 — Apply Full Score insert results back to music store + interaction UI.
+ * Phase 3C.6/3C.7 — Apply Full Score insert results to music store + interaction UI.
+ *
+ * Wires history side-effects (invalidation) and records the undo/redo bridge.
  */
 
 import {
@@ -8,6 +10,8 @@ import {
 } from "@/lib/fullScoreInteraction/fullScoreInteractionStore";
 import { resolvePartVoiceCatalog } from "@/lib/notation/voices";
 import type { EffectiveMeterMap } from "@/lib/orchestralScore/position/measureDuration";
+import { getSharedOrchestralSystemRenderCache } from "@/lib/engraving/sharedSystemRenderCache";
+import { getCurrentPartPilotEditRevision } from "@/lib/editing/commandBus/currentPartPilotDiagnostics";
 import type { Tracks } from "@/types/music";
 import {
   asInstrumentId,
@@ -22,6 +26,11 @@ import {
   mintFullScoreInputNoteId,
   type CommitFullScoreInputResult,
 } from "./commitFullScoreInput";
+import { recordFullScoreInputHistoryApplied } from "./historyBridge";
+import {
+  buildFullScoreInputSystemMapping,
+  createSystemCacheEditSideEffectAdapter,
+} from "./historySync";
 import {
   cancelFullScoreChordPreviewAction,
   getFullScoreInputUiSnapshot,
@@ -55,7 +64,10 @@ function meterMapFromDocument(
   return map;
 }
 
-function snapshotFrom(hooks: FullScoreInputStoreHooks, document: OrchestralScoreDocument) {
+function snapshotFrom(
+  hooks: FullScoreInputStoreHooks,
+  document: OrchestralScoreDocument
+) {
   return {
     tracks: hooks.getTracks(),
     scoreEvents: hooks.getScoreEvents(),
@@ -70,6 +82,48 @@ function snapshotFrom(hooks: FullScoreInputStoreHooks, document: OrchestralScore
     expressiveMarks: document.expressiveMarks,
     performanceMarks: document.performanceMarks,
   };
+}
+
+function recordAppliedBridge(result: CommitFullScoreInputResult): void {
+  if (result.status !== "applied" || !result.execution) return;
+  const changeSet = result.execution.transactionResult.changeSet;
+  const mapping = buildFullScoreInputSystemMapping({
+    measureCatalog: [],
+    noteMeasurePairs: changeSet.measureIds.flatMap((measureId) =>
+      changeSet.noteIds.map((noteId) => ({ noteId, measureId }))
+    ),
+    staffIds: changeSet.staffIds,
+    instrumentIds: changeSet.instrumentIds,
+  });
+  // Prefer mapping already used during execute when present via invalidation plan systems.
+  const afterRevision = getCurrentPartPilotEditRevision();
+  const beforeRevision = Math.max(0, afterRevision - 1);
+  recordFullScoreInputHistoryApplied({
+    changeSet,
+    systemMapping: {
+      ...mapping,
+      reliable: true,
+      allSystemIds:
+        result.execution.invalidationPlan.affectedSystemIds.length > 0
+          ? result.execution.invalidationPlan.affectedSystemIds
+          : mapping.allSystemIds,
+      systemsByMeasureId: Object.fromEntries(
+        changeSet.measureIds.map((mid) => [
+          String(mid),
+          result.execution!.invalidationPlan.affectedSystemIds,
+        ])
+      ),
+      measureByNoteId: Object.fromEntries(
+        changeSet.noteIds.map((nid, i) => [
+          String(nid),
+          changeSet.measureIds[Math.min(i, changeSet.measureIds.length - 1)]!,
+        ])
+      ),
+    },
+    beforeRevision,
+    afterRevision,
+    noteIds: changeSet.noteIds.map(String),
+  });
 }
 
 export function insertFullScoreNoteViaStore(
@@ -102,15 +156,28 @@ export function insertFullScoreNoteViaStore(
     `${Date.now()}-${inputUi.revision}`
   );
   const timeline = document.timeline;
+  const measureCatalog = defaultMeasureCatalogFromTimeline(
+    timeline,
+    interaction.caret.systemId
+  );
+  const systemMapping = buildFullScoreInputSystemMapping({
+    measureCatalog,
+    noteMeasurePairs: [
+      { noteId, measureId: inputUi.session.measureId },
+    ],
+    staffIds: [inputUi.session.staffId],
+    instrumentIds: [inputUi.session.instrumentId],
+  });
+  const sideEffects = createSystemCacheEditSideEffectAdapter(
+    getSharedOrchestralSystemRenderCache()
+  );
+
   const result = commitFullScoreNoteInput({
     snapshot: snapshotFrom(hooks, document),
     document,
     voiceDefinitions: catalog.voices,
     measures: timeline.measures.map((m) => ({ id: m.id, order: m.order })),
-    measureCatalog: defaultMeasureCatalogFromTimeline(
-      timeline,
-      interaction.caret.systemId
-    ),
+    measureCatalog,
     measureBeats: 4,
     timeline,
     meterMap: meterMapFromDocument(document),
@@ -121,6 +188,8 @@ export function insertFullScoreNoteViaStore(
     noteId,
     activeInstrumentId: asInstrumentId(String(inputUi.session.instrumentId)),
     captureBeforeMutation: () => hooks.pushHistory(),
+    sideEffects,
+    systemMapping,
   });
 
   if (result.status !== "applied" || !result.execution) {
@@ -139,6 +208,7 @@ export function insertFullScoreNoteViaStore(
         result.execution.state.voiceRouting ?? document.voiceRouting,
     },
   });
+  recordAppliedBridge(result);
   replaceFullScoreInputSession(result.post.session);
   applyFullScoreInputPostResultAction({
     selection: result.post.selection,
@@ -177,15 +247,29 @@ export function commitFullScoreChordViaStore(
     mintFullScoreInputNoteId("fs-ch", `${Date.now()}-${i}-${inputUi.revision}`)
   );
   const timeline = document.timeline;
+  const measureCatalog = defaultMeasureCatalogFromTimeline(
+    timeline,
+    interaction.caret.systemId
+  );
+  const systemMapping = buildFullScoreInputSystemMapping({
+    measureCatalog,
+    noteMeasurePairs: noteIds.map((noteId) => ({
+      noteId,
+      measureId: inputUi.session.measureId,
+    })),
+    staffIds: [inputUi.session.staffId],
+    instrumentIds: [inputUi.session.instrumentId],
+  });
+  const sideEffects = createSystemCacheEditSideEffectAdapter(
+    getSharedOrchestralSystemRenderCache()
+  );
+
   const result = commitFullScoreChordInput({
     snapshot: snapshotFrom(hooks, document),
     document,
     voiceDefinitions: catalog.voices,
     measures: timeline.measures.map((m) => ({ id: m.id, order: m.order })),
-    measureCatalog: defaultMeasureCatalogFromTimeline(
-      timeline,
-      interaction.caret.systemId
-    ),
+    measureCatalog,
     measureBeats: 4,
     timeline,
     meterMap: meterMapFromDocument(document),
@@ -196,6 +280,8 @@ export function commitFullScoreChordViaStore(
     noteIds,
     activeInstrumentId: asInstrumentId(String(inputUi.session.instrumentId)),
     captureBeforeMutation: () => hooks.pushHistory(),
+    sideEffects,
+    systemMapping,
   });
 
   if (result.status !== "applied" || !result.execution) {
@@ -214,6 +300,7 @@ export function commitFullScoreChordViaStore(
         result.execution.state.voiceRouting ?? document.voiceRouting,
     },
   });
+  recordAppliedBridge(result);
   cancelFullScoreChordPreviewAction();
   replaceFullScoreInputSession(result.post.session);
   applyFullScoreInputPostResultAction({

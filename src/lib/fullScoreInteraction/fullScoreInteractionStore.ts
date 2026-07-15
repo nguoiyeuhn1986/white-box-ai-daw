@@ -527,7 +527,7 @@ export function setFullScoreCaretAction(
 /** Phase 3C.6 — Apply selection + caret after allowlisted insert (no history). */
 export function applyFullScoreInputPostResultAction(input: {
   selection: FullScoreSelectionState;
-  caret: FullScoreCaretState;
+  caret: FullScoreCaretState | null;
 }): void {
   replaceSnapshot({
     ...snapshot,

@@ -56,6 +56,10 @@ import {
   type FullScorePitchInput,
 } from "@/lib/fullScoreInput";
 import {
+  notifyFullScoreInputHistoryRedo,
+  notifyFullScoreInputHistoryUndo,
+} from "@/lib/fullScoreInput/historyBridge";
+import {
   placeNotesOnDisplayStaff,
   returnNotesToHomeStaff,
 } from "@/lib/notation/crossStaffPlacementCommands";
@@ -2113,6 +2117,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       };
     });
     get().runValidation();
+    notifyFullScoreInputHistoryUndo(get().tracks);
   },
 
   redoNotation: () => {
@@ -2191,6 +2196,7 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       };
     });
     get().runValidation();
+    notifyFullScoreInputHistoryRedo(get().tracks);
   },
 
   copySelection: () => {

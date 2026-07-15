@@ -1,8 +1,8 @@
 /**
  * Phase 3C.4 — Full Score input session + staff/voice routing for command construction.
+ * Phase 3C.5–3C.7 — Grid, UI wiring, history/invalidation/Current Part sync.
  *
- * Ephemeral session state and pure routing helpers. No React wiring.
- * No Full Score surface-policy change. No caret advancement changes.
+ * Ephemeral session state and pure helpers. Limited Full Score surface allowlist only.
  */
 
 export type {
@@ -170,3 +170,37 @@ export {
   commitFullScoreChordViaStore,
   type FullScoreInputStoreHooks,
 } from "./applyFullScoreInputToStore";
+
+export {
+  FULL_SCORE_INPUT_HISTORY_DIAGNOSTIC_CODES,
+  type FullScoreInputHistoryDiagnosticCode,
+  type FullScoreInputHistoryDiagnostic,
+} from "./historyDiagnostics";
+
+export {
+  buildFullScoreInputSystemMapping,
+  editInvalidationPlanToSystemCachePlan,
+  createSystemCacheEditSideEffectAdapter,
+  verifyFullScoreInputHistoryShape,
+  verifyFullScoreInputRoutingRestored,
+  verifyFullScoreInputCurrentPartSync,
+  verifyFullScoreInputDerivedScoreEvents,
+  verifyFullScoreInputCacheInvalidated,
+  deriveFullScoreInputInvalidationPlan,
+  assertNoInvalidationForInputSessionChange,
+  reconcileFullScoreUiAfterHistoryRestore,
+  assertSingleCanonicalNoteSource,
+  type ReconcileFullScoreUiAfterHistoryInput,
+  type ReconcileFullScoreUiAfterHistoryResult,
+} from "./historySync";
+
+export {
+  recordFullScoreInputHistoryApplied,
+  notifyFullScoreInputHistoryUndo,
+  notifyFullScoreInputHistoryRedo,
+  resetFullScoreInputHistoryBridgeForTests,
+  getFullScoreInputHistoryBridgePastLength,
+  getFullScoreInputHistoryBridgeFutureLength,
+  peekFullScoreInputHistoryBridgeRevision,
+  type FullScoreInputHistoryBridgeEntry,
+} from "./historyBridge";

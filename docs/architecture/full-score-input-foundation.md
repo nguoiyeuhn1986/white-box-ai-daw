@@ -1,8 +1,8 @@
 # Full Score Input Foundation
 
-**Status:** Phase 3C.6 — note/chord input UI wiring through allowlisted command-bus commands; all other Full Score mutations remain read-only.
-**Modules:** `src/lib/fullScoreInput/` (+ `fullScoreInsertAdapter.ts`, policy allowlist)
-**Non-goals:** No other Full Score mutation commands, no Phase 3C.7.
+**Status:** Phase 3C.7 — history / invalidation / Current Part sync for allowlisted inserts.
+**Modules:** `src/lib/fullScoreInput/` (`historySync.ts`, `historyBridge.ts`) + command-bus effects
+**Non-goals:** No new mutation commands, no Phase 3C.8.
 
 Full Score remains read-only at the command bus (`EDIT_SURFACE_READ_ONLY` when `surface === "fullScore"`). `INSERT_FULL_SCORE_NOTE_V1` is registered and executable under **headless** (and optionally Current Part) only.
 
@@ -205,3 +205,20 @@ All other mutations (delete, repitch, paste, staff/voice moves, relations, marks
 - Chord: accumulate pitch preview → one `INSERT_FULL_SCORE_CHORD_V1` on commit; cancel leaves score unchanged
 - Applied insert → select entity + advance caret once through pure post-input helpers
 - Rejected insert → caret preserved + restrained diagnostic
+
+---
+
+## Phase 3C.7 — History, invalidation, Current Part sync
+
+Allowlisted inserts continue through `executeEditTransactionWithHistory`:
+
+- one command → one transaction → one history entry → one `EditRevision` bump
+- Undo/Redo restore exact note IDs + `noteRouting` / `voiceRouting` (no pitch-split re-run)
+- ChangeSet drives system invalidation; note/chord never invalidate topology
+- Input-mode / duration / rejected insert → no invalidation
+- Current Part open → empty invalidation (`publishCurrentPartOpenEffects`); shared cache retained
+- Canonical source remains `tracks` + document routing — no Full Score-only note store
+
+### Diagnostics
+
+`FULL_SCORE_INPUT_HISTORY_MISMATCH`, `FULL_SCORE_INPUT_ROUTING_NOT_RESTORED`, `FULL_SCORE_INPUT_CURRENT_PART_DESYNC`, `FULL_SCORE_INPUT_DERIVED_SYNC_FAILED`, `FULL_SCORE_INPUT_CACHE_NOT_INVALIDATED`, `FULL_SCORE_INPUT_DUPLICATE_AFTER_SYNC`.

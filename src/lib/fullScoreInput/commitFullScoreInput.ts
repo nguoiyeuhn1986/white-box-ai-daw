@@ -54,6 +54,8 @@ export type CommitFullScoreNoteInputInput = {
   activeInstrumentId: InstrumentId;
   historyAdapter?: EditHistoryAdapter;
   captureBeforeMutation?: () => void;
+  sideEffects?: import("@/lib/editing/commandBus/sideEffects").EditSideEffectAdapter;
+  systemMapping?: import("@/lib/editing/commandBus/invalidationPlan").EditSystemMapping;
 };
 
 export type CommitFullScoreInputResult = {
@@ -125,6 +127,8 @@ export function commitFullScoreNoteInput(
     historyAdapter: historyOf(input),
     activeInstrumentId: input.activeInstrumentId,
     source: "fullScore",
+    sideEffects: input.sideEffects,
+    systemMapping: input.systemMapping,
   });
 
   const applied = execution.status === "applied";
@@ -202,6 +206,8 @@ export function commitFullScoreChordInput(
     historyAdapter: historyOf(input),
     activeInstrumentId: input.activeInstrumentId,
     source: "fullScore",
+    sideEffects: input.sideEffects,
+    systemMapping: input.systemMapping,
   });
 
   const applied = execution.status === "applied";
