@@ -24,6 +24,8 @@ export function buildFullScoreRangeUniverse(input: {
   documentMeasures: MeasureDefinition[];
   systemPlans: EngravedSystemPlan[];
   measureBeats: number;
+  /** Optional page packing for page-view caret navigation. */
+  pagePlans?: readonly { pageIndex: number; systems: EngravedSystemPlan[] }[];
 }): FullScoreRangeUniverse {
   const staffTopology: FullScoreStaffTopologyEntry[] = input.model.staves.map(
     (staff) => ({
@@ -31,6 +33,8 @@ export function buildFullScoreRangeUniverse(input: {
       instrumentId: staff.instrumentId,
       scoreOrder: staff.scoreOrder,
       visible: staff.visible,
+      displayName: staff.displayName,
+      role: staff.role,
     })
   );
 
@@ -78,10 +82,45 @@ export function buildFullScoreRangeUniverse(input: {
     }
   }
 
+  const measures = Object.freeze(
+    input.documentMeasures
+      .slice()
+      .sort((a, b) => a.order - b.order)
+      .map((measure) => {
+        const measureIndex = measure.order;
+        const plan =
+          systemByMeasureIndex.get(measureIndex) ??
+          input.systemPlans.find((p) =>
+            p.measureIndices.includes(measureIndex)
+          );
+        return {
+          measureId: asMeasureId(String(measure.id)),
+          systemId: asSystemId(plan?.systemId ?? `sys-m${measureIndex}`),
+          order: measure.order,
+        };
+      })
+  );
+
+  const pageIndexBySystemId = new Map<string, number>();
+  if (input.pagePlans) {
+    for (const page of input.pagePlans) {
+      for (const system of page.systems) {
+        pageIndexBySystemId.set(String(system.systemId), page.pageIndex);
+      }
+    }
+  } else {
+    input.systemPlans.forEach((plan, index) => {
+      pageIndexBySystemId.set(String(plan.systemId), index);
+    });
+  }
+
   return {
     staffTopology,
     visibleInstrumentIds,
     notes: Object.freeze(notes),
     measureOrderById,
+    measures,
+    pageIndexBySystemId,
+    measureBeats: input.measureBeats,
   };
 }

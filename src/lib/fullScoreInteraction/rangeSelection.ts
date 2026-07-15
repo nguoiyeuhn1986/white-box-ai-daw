@@ -34,6 +34,10 @@ export type FullScoreStaffTopologyEntry = {
   scoreOrder: number;
   /** When false/undefined treated as visible. */
   visible?: boolean;
+  /** User-facing instrument name (e.g. "Piano"). */
+  displayName?: string;
+  /** Staff role for labels / vertical navigation. */
+  role?: "main" | "upper" | "lower" | "percussion";
 };
 
 export type FullScoreRangeNote = {
@@ -56,6 +60,16 @@ export type FullScoreRangeUniverse = {
   notes: readonly FullScoreRangeNote[];
   /** measureId → chronological order (cross-system / cross-page). */
   measureOrderById: ReadonlyMap<string, number> | Readonly<Record<string, number>>;
+  /** Ordered measures with system membership (caret / navigation). */
+  measures?: readonly {
+    measureId: MeasureId;
+    systemId: SystemId;
+    order: number;
+  }[];
+  /** systemId → page index (page view). */
+  pageIndexBySystemId?: ReadonlyMap<string, number> | Readonly<Record<string, number>>;
+  /** Beats per measure for grid + accessible beat labels. */
+  measureBeats?: number;
 };
 
 export type FullScoreDerivedRangeSelection = {

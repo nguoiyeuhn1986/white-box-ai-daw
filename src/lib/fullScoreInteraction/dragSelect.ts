@@ -90,37 +90,36 @@ export function musicalPositionFromFullScoreHit(
   hit: FullScoreHitTestResult | null
 ): FullScoreMusicalPosition | null {
   if (!hit) return null;
-  const box = hit.box;
-  if (
-    box.instrumentId === undefined ||
-    box.staffId === undefined ||
-    box.measureId === undefined
-  ) {
-    // Prefer a candidate that carries locus.
-    for (const candidate of hit.candidates) {
-      if (
-        candidate.instrumentId !== undefined &&
-        candidate.staffId !== undefined &&
-        candidate.measureId !== undefined
-      ) {
-        return {
-          instrumentId: candidate.instrumentId,
-          staffId: candidate.staffId,
-          measureId: candidate.measureId,
-          systemId: candidate.systemId,
-          position: { numerator: 0, denominator: 1 },
-        };
-      }
-    }
-    return null;
+  const boxes = [hit.box, ...hit.candidates];
+  const withLocus = boxes.find(
+    (box) =>
+      box.instrumentId !== undefined &&
+      box.staffId !== undefined &&
+      box.measureId !== undefined
+  );
+  if (withLocus) {
+    return {
+      instrumentId: withLocus.instrumentId!,
+      staffId: withLocus.staffId!,
+      measureId: withLocus.measureId!,
+      systemId: withLocus.systemId,
+      position: { numerator: 0, denominator: 1 },
+    };
   }
-  return {
-    instrumentId: box.instrumentId,
-    staffId: box.staffId,
-    measureId: box.measureId,
-    systemId: box.systemId,
-    position: { numerator: 0, denominator: 1 },
-  };
+  const staffBox = boxes.find(
+    (box) => box.instrumentId !== undefined && box.staffId !== undefined
+  );
+  const measureBox = boxes.find((box) => box.measureId !== undefined);
+  if (staffBox && measureBox) {
+    return {
+      instrumentId: staffBox.instrumentId!,
+      staffId: staffBox.staffId!,
+      measureId: measureBox.measureId!,
+      systemId: measureBox.systemId ?? staffBox.systemId,
+      position: { numerator: 0, denominator: 1 },
+    };
+  }
+  return null;
 }
 
 /**

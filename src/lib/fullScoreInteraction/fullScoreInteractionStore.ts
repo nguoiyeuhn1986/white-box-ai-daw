@@ -34,6 +34,7 @@ import {
 } from "./selectionActions";
 import { createEmptyFullScoreSelection } from "./selection";
 import type {
+  FullScoreCaretState,
   FullScoreEntityRef,
   FullScoreSelectionState,
   FullScoreSelectionUniverse,
@@ -47,8 +48,22 @@ import type { FullScoreDragSelectSession } from "./dragSelect";
 import {
   beginFullScoreDragSelect,
   commitFullScoreDragSelect,
+  musicalPositionFromFullScoreHit,
   updateFullScoreDragSelect,
 } from "./dragSelect";
+import type {
+  FullScoreCaretNavCommand,
+  FullScoreScrollRequest,
+} from "./caretNavigation";
+import {
+  applyFullScoreEscape,
+  caretFromFullScoreEntity,
+  clearRangeExtensionFocus,
+  createVisibleFullScoreCaret,
+  extendRangeWithCaretNavigation,
+  navigateFullScoreCaret,
+  reconcileFullScoreCaret,
+} from "./caretNavigation";
 
 export type FullScoreInteractionSnapshot = {
   selection: FullScoreSelectionState;
@@ -59,6 +74,8 @@ export type FullScoreInteractionSnapshot = {
   /** Topology + notes for range resolution (may include unmounted systems). */
   rangeUniverse: FullScoreRangeUniverse | null;
   dragSelect: FullScoreDragSelectSession | null;
+  caret: FullScoreCaretState | null;
+  scrollRequest: FullScoreScrollRequest | null;
 };
 
 const listeners = new Set<() => void>();
@@ -70,6 +87,8 @@ let snapshot: FullScoreInteractionSnapshot = {
   metrics: createFullScoreHitIndexMetrics(),
   rangeUniverse: null,
   dragSelect: null,
+  caret: null,
+  scrollRequest: null,
 };
 
 function emit(): void {
@@ -93,6 +112,8 @@ export function getFullScoreInteractionServerSnapshot(): FullScoreInteractionSna
     metrics: createFullScoreHitIndexMetrics(),
     rangeUniverse: null,
     dragSelect: null,
+    caret: null,
+    scrollRequest: null,
   };
 }
 
@@ -109,6 +130,8 @@ export function resetFullScoreInteractionForTests(): void {
     metrics: createFullScoreHitIndexMetrics(),
     rangeUniverse: null,
     dragSelect: null,
+    caret: null,
+    scrollRequest: null,
   };
   emit();
 }
@@ -117,6 +140,7 @@ export function selectFullScoreEntityAction(entity: FullScoreEntityRef): void {
   replaceSnapshot({
     ...snapshot,
     selection: selectFullScoreEntity(snapshot.selection, entity),
+    caret: caretFromFullScoreEntity(entity),
   });
 }
 
@@ -154,18 +178,26 @@ export function reconcileFullScoreSelectionAction(
           universe
         )
       : reconcileFullScoreSelection(snapshot.selection, universe);
+  const caret = snapshot.rangeUniverse
+    ? reconcileFullScoreCaret(snapshot.caret, snapshot.rangeUniverse)
+    : snapshot.caret;
   replaceSnapshot({
     ...snapshot,
     selection,
+    caret,
   });
 }
 
 export function setFullScoreRangeUniverse(
   universe: FullScoreRangeUniverse | null
 ): void {
+  const caret = universe
+    ? reconcileFullScoreCaret(snapshot.caret, universe)
+    : snapshot.caret;
   replaceSnapshot({
     ...snapshot,
     rangeUniverse: universe,
+    caret,
   });
 }
 
@@ -184,7 +216,7 @@ export function selectFullScoreRangeAction(
 }
 
 /**
- * When the active score document changes, clear Full Score selection.
+ * When the active score document changes, clear Full Score selection + caret.
  */
 export function setFullScoreScoreDocumentKey(key: string | null): void {
   if (snapshot.scoreDocumentKey === key) return;
@@ -192,6 +224,9 @@ export function setFullScoreScoreDocumentKey(key: string | null): void {
     ...snapshot,
     scoreDocumentKey: key,
     selection: resetFullScoreSelectionForNewDocument(),
+    caret: null,
+    scrollRequest: null,
+    dragSelect: null,
   });
 }
 
@@ -277,7 +312,71 @@ export function applyFullScorePointerSelect(input: {
     },
     { universe: snapshot.rangeUniverse ?? undefined }
   );
-  replaceSnapshot({ ...snapshot, selection, dragSelect: null });
+
+  let caret = snapshot.caret;
+  if (hit) {
+    if (hit.box.entityType === "note" || hit.box.entityType === "chord") {
+      const entity =
+        selection.selectedEntities[0] ??
+        (hit.box.entityType === "note" &&
+        hit.box.instrumentId &&
+        hit.box.staffId &&
+        hit.box.measureId
+          ? {
+              type: "note" as const,
+              noteId: hit.box.entityId as never,
+              instrumentId: hit.box.instrumentId,
+              staffId: hit.box.staffId,
+              measureId: hit.box.measureId,
+              systemId: hit.box.systemId,
+            }
+          : null);
+      if (entity) {
+        caret = caretFromFullScoreEntity(
+          entity,
+          "nearest",
+          snapshot.rangeUniverse
+        );
+      }
+    } else if (
+      hit.box.entityType === "staff" &&
+      hit.box.instrumentId &&
+      hit.box.staffId
+    ) {
+      const locus = musicalPositionFromFullScoreHit(hit);
+      if (locus) {
+        caret = createVisibleFullScoreCaret({
+          ...locus,
+          affinity: "nearest",
+        });
+      } else {
+        const measureId =
+          hit.box.measureId ??
+          hit.candidates.find((c) => c.measureId)?.measureId;
+        if (measureId) {
+          caret = createVisibleFullScoreCaret({
+            instrumentId: hit.box.instrumentId,
+            staffId: hit.box.staffId,
+            measureId,
+            systemId: hit.box.systemId,
+            position: { numerator: 0, denominator: 1 },
+            affinity: "nearest",
+          });
+        }
+      }
+    } else if (
+      hit.box.entityType === "measure" &&
+      selection.mode === "range" &&
+      selection.range
+    ) {
+      caret = createVisibleFullScoreCaret({
+        ...selection.range.start,
+        affinity: "before",
+      });
+    }
+  }
+
+  replaceSnapshot({ ...snapshot, selection, caret, dragSelect: null });
   return selection;
 }
 
@@ -333,16 +432,82 @@ export function commitFullScoreDragSelectAction(input: {
     universe: snapshot.rangeUniverse,
   });
   if (committed) {
-    replaceSnapshot({ ...snapshot, selection: committed, dragSelect: null });
+    const caret = committed.range
+      ? createVisibleFullScoreCaret({
+          ...committed.range.end,
+          affinity: "nearest",
+        })
+      : snapshot.caret;
+    replaceSnapshot({
+      ...snapshot,
+      selection: committed,
+      caret,
+      dragSelect: null,
+    });
     return committed;
   }
-  // Below threshold — treat as click (note vs clear).
+  // Below threshold — treat as click (note vs clear / caret).
   return applyFullScorePointerSelect(input);
 }
 
 export function cancelFullScoreDragSelectAction(): void {
   if (!snapshot.dragSelect) return;
   replaceSnapshot({ ...snapshot, dragSelect: null });
+}
+
+export function navigateFullScoreCaretAction(
+  command: FullScoreCaretNavCommand,
+  options: { shiftKey?: boolean } = {}
+): void {
+  if (!snapshot.rangeUniverse) return;
+  const previousCaret = snapshot.caret;
+  const seedEntity = snapshot.selection.selectedEntities[0];
+  const activeCaret =
+    previousCaret ??
+    (seedEntity
+      ? caretFromFullScoreEntity(seedEntity, "nearest", snapshot.rangeUniverse)
+      : null);
+  if (!activeCaret) return;
+
+  const nav = navigateFullScoreCaret(
+    activeCaret,
+    command,
+    snapshot.rangeUniverse
+  );
+  const selection = options.shiftKey
+    ? extendRangeWithCaretNavigation(
+        snapshot.selection,
+        previousCaret ?? activeCaret,
+        nav.caret,
+        snapshot.rangeUniverse
+      )
+    : clearRangeExtensionFocus(snapshot.selection);
+  replaceSnapshot({
+    ...snapshot,
+    caret: nav.caret,
+    selection,
+    scrollRequest: nav.scrollRequest,
+  });
+}
+
+export function applyFullScoreEscapeAction(): void {
+  const result = applyFullScoreEscape(snapshot.selection, snapshot.caret);
+  replaceSnapshot({
+    ...snapshot,
+    selection: result.selection,
+    caret: result.caret,
+  });
+}
+
+export function setFullScoreCaretAction(
+  caret: FullScoreCaretState | null
+): void {
+  replaceSnapshot({ ...snapshot, caret });
+}
+
+export function clearFullScoreScrollRequestAction(): void {
+  if (!snapshot.scrollRequest) return;
+  replaceSnapshot({ ...snapshot, scrollRequest: null });
 }
 
 export function buildLayoutRevisionForSystem(input: {

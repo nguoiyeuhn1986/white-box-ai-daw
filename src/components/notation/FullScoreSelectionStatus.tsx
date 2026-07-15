@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import {
+  formatFullScoreCaretStatus,
   formatFullScoreSelectionStatus,
   getFullScoreInteractionServerSnapshot,
   getFullScoreInteractionSnapshot,
@@ -9,8 +10,7 @@ import {
 } from "@/lib/fullScoreInteraction";
 
 /**
- * Accessible read-only Full Score selection status.
- * Hidden when nothing is selected.
+ * Accessible read-only Full Score selection / caret status.
  */
 export function FullScoreSelectionStatus() {
   const snapshot = useSyncExternalStore(
@@ -18,13 +18,19 @@ export function FullScoreSelectionStatus() {
     getFullScoreInteractionSnapshot,
     getFullScoreInteractionServerSnapshot
   );
-  const status = formatFullScoreSelectionStatus(snapshot.selection);
+  const selectionStatus = formatFullScoreSelectionStatus(snapshot.selection);
+  const caretStatus = formatFullScoreCaretStatus(
+    snapshot.caret,
+    snapshot.rangeUniverse
+  );
+  const status = selectionStatus ?? caretStatus;
   if (!status) return null;
 
   return (
     <p
       className="truncate text-[10px] font-medium text-[#5a554c]"
       data-full-score-selection-status="true"
+      data-full-score-caret-status={caretStatus ? "true" : undefined}
       role="status"
       aria-live="polite"
     >

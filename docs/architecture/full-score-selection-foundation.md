@@ -1,8 +1,8 @@
 # Full Score Selection Foundation
 
-**Status:** Phase 3B.4 — read-only note/chord/range selection on Full Score.
+**Status:** Phase 3B.5 — read-only note/chord/range selection + caret navigation on Full Score.
 **Module:** `src/lib/fullScoreInteraction/`
-**Non-goals:** No editing commands, no caret navigation UX, no Full Score mutation, no Phase 3B.5.
+**Non-goals:** No editing commands, no note input, no Full Score mutation, no Phase 3B.6.
 
 ---
 
@@ -141,3 +141,47 @@ Actions: `selectFullScoreEntity`, `toggleFullScoreEntity`, `selectFullScoreChord
 `resolveNotesInFullScoreRange`, `resolveStaffsInVerticalRange`, `normalizeFullScoreRangeSelection`, `extendFullScoreSelectionFromAnchor`, `reconcileRangeAfterScoreChange`, plus derived `deriveFullScoreRangeSelection`.
 
 Hidden instruments excluded. Ranges survive virtualization and Page/Continuous switches (hit geometry rebuilds separately).
+
+---
+
+## Caret / keyboard navigation (Phase 3B.5)
+
+Read-only musical caret. Prepares Phase 3C input; does **not** edit score data.
+
+### Creation
+
+- Empty staff click (clears selection; caret at staff×measure)
+- Note click (selection + caret at note musical position)
+- Keyboard navigation from a selected entity
+- Survives Page↔Continuous (viewport geometry rebuilds; caret locus unchanged)
+
+### Commands (UI-local — not command-bus mutations)
+
+| Key | Command |
+|---|---|
+| ← / → | Previous / next event or rational grid |
+| ↑ / ↓ | Adjacent visible staff (canonical orchestral order; piano upper/lower distinct) |
+| Ctrl/Cmd + ← / → | Previous / next measure |
+| Home / End | Measure start / end |
+| Ctrl/Cmd + Home / End | Score start / end |
+| Page Up / Page Down | Previous / next page or viewport system |
+
+### Rules
+
+- No note mutation, history, `EditRevision`, or engraving-cache invalidation
+- Hidden staffs skipped; clef does not change staff identity
+- System/page boundaries keep musical position stable when possible
+- Cross-system moves emit `scrollRequest` so virtualized targets scroll into view
+- Score changes reconcile to nearest valid staff/measure; new document clears caret
+
+### Selection coordination
+
+- Note click may set both selection and caret
+- Caret move without Shift clears range extension focus
+- Shift + navigation extends range selection
+- Escape clears selection first, then hides caret
+- Not coupled to Inspector edit focus
+
+### Accessibility
+
+`formatFullScoreCaretStatus` — e.g. “Piano, lower staff, measure 12, beat 3” (no internal IDs).

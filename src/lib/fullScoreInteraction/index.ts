@@ -1,7 +1,7 @@
 /**
- * Phase 3B.1–3B.4 — Full Score interaction contracts, hit-test, selection, range.
+ * Phase 3B.1–3B.5 — Full Score interaction: selection, hit-test, range, caret.
  *
- * Ephemeral read-only selection. No Full Score mutation. No Phase 3B.5.
+ * Ephemeral read-only interaction. No Full Score mutation. No Phase 3B.6.
  */
 
 export type {
@@ -134,6 +134,28 @@ export {
 
 export { buildFullScoreRangeUniverse } from "./buildRangeUniverse";
 
+export type {
+  FullScoreCaretNavCommand,
+  FullScoreScrollRequest,
+  FullScoreCaretNavResult,
+} from "./caretNavigation";
+
+export {
+  createVisibleFullScoreCaret,
+  hideFullScoreCaret,
+  caretFromMusicalPosition,
+  caretFromFullScoreEntity,
+  musicalPositionFromCaret,
+  navigateFullScoreCaret,
+  reconcileFullScoreCaret,
+  applyFullScoreEscape,
+  clearRangeExtensionFocus,
+  extendRangeWithCaretNavigation,
+  matchFullScoreCaretNavKey,
+} from "./caretNavigation";
+
+export { formatFullScoreCaretStatus } from "./caretStatus";
+
 export {
   getFullScoreInteractionSnapshot,
   getFullScoreInteractionServerSnapshot,
@@ -157,6 +179,10 @@ export {
   updateFullScoreDragSelectAction,
   commitFullScoreDragSelectAction,
   cancelFullScoreDragSelectAction,
+  navigateFullScoreCaretAction,
+  applyFullScoreEscapeAction,
+  setFullScoreCaretAction,
+  clearFullScoreScrollRequestAction,
   buildLayoutRevisionForSystem,
   type FullScoreInteractionSnapshot,
 } from "./fullScoreInteractionStore";

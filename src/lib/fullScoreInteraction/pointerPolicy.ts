@@ -27,7 +27,6 @@ import type {
 import type { NoteId } from "@/types/orchestralScore";
 import type { FullScoreRangeUniverse } from "./rangeSelection";
 import {
-  buildFullScoreStaffMeasureRange,
   buildFullScoreWholeMeasureRange,
   extendFullScoreSelectionFromAnchor,
   normalizeFullScoreRangeSelection,
@@ -231,7 +230,7 @@ export function applyFullScorePointerHit(
     }
   }
 
-  // Whole measure / staff-measure when universe available.
+  // Whole measure when universe available.
   if (universe && !modifiers.additive) {
     if (hit.box.entityType === "measure" && hit.box.measureId) {
       const range = buildFullScoreWholeMeasureRange(
@@ -240,29 +239,9 @@ export function applyFullScorePointerHit(
       );
       if (range) return normalizeFullScoreRangeSelection(state, range, universe);
     }
-    if (
-      hit.box.entityType === "staff" &&
-      hit.box.staffId &&
-      hit.box.instrumentId
-    ) {
-      const measureCandidate =
-        hit.candidates.find((c) => c.entityType === "measure" && c.measureId) ??
-        hit.box;
-      const measureId = measureCandidate.measureId;
-      if (measureId) {
-        const range = buildFullScoreStaffMeasureRange(
-          {
-            staffId: hit.box.staffId,
-            instrumentId: hit.box.instrumentId,
-            measureId,
-            systemId: hit.box.systemId,
-          },
-          universe
-        );
-        if (range) {
-          return normalizeFullScoreRangeSelection(state, range, universe);
-        }
-      }
+    // Staff empty-space: clear selection (caret is set by the interaction store).
+    if (hit.box.entityType === "staff") {
+      return clearFullScoreSelection(state);
     }
   }
 

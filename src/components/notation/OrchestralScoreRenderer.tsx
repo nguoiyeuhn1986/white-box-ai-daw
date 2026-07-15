@@ -67,18 +67,23 @@ import { useMusicStore } from "@/store/useMusicStore";
 import { effectiveScoreLevelFromDocument } from "@/lib/engraving/orchestralEffectiveScoreState";
 import { FullScoreSelectionStatus } from "@/components/notation/FullScoreSelectionStatus";
 import {
+  applyFullScoreEscapeAction,
   applyFullScorePointerSelect,
   beginFullScoreDragSelectAction,
   buildFullScoreRangeUniverse,
   cancelFullScoreDragSelectAction,
-  clearFullScoreSelectionAction,
+  clearFullScoreScrollRequestAction,
   commitFullScoreDragSelectAction,
+  getFullScoreInteractionSnapshot,
   isFullScoreBlockedMutationKey,
   isFullScoreClearSelectionKey,
+  matchFullScoreCaretNavKey,
+  navigateFullScoreCaretAction,
   reconcileFullScoreSelectionAction,
   setFullScoreRangeUniverse,
   setFullScoreScoreDocumentKey,
   shouldBlockFullScoreDragSelect,
+  subscribeFullScoreInteraction,
   updateFullScoreDragSelectAction,
 } from "@/lib/fullScoreInteraction";
 import { asNoteId } from "@/types/orchestralScore";
@@ -221,24 +226,6 @@ export function OrchestralScoreRenderer({
     [allNotes, document.groups, document.timeline.measures, measureBeats, measureCount, model.staves]
   );
 
-  useEffect(() => {
-    setFullScoreRangeUniverse(
-      buildFullScoreRangeUniverse({
-        model,
-        notesByStaff,
-        documentMeasures: document.timeline.measures,
-        systemPlans,
-        measureBeats,
-      })
-    );
-  }, [
-    document.timeline.measures,
-    measureBeats,
-    model,
-    notesByStaff,
-    systemPlans,
-  ]);
-
   const pagePlans = useMemo(
     () =>
       packSystemsIntoPages({
@@ -247,6 +234,26 @@ export function OrchestralScoreRenderer({
       }),
     [systemPlans]
   );
+
+  useEffect(() => {
+    setFullScoreRangeUniverse(
+      buildFullScoreRangeUniverse({
+        model,
+        notesByStaff,
+        documentMeasures: document.timeline.measures,
+        systemPlans,
+        measureBeats,
+        pagePlans,
+      })
+    );
+  }, [
+    document.timeline.measures,
+    measureBeats,
+    model,
+    notesByStaff,
+    pagePlans,
+    systemPlans,
+  ]);
 
   const continuousLayout = useMemo(
     () =>
@@ -583,6 +590,52 @@ export function OrchestralScoreRenderer({
     }
   };
 
+  const honorCaretScrollRequest = useCallback(
+    (systemId: string) => {
+      if (resolvedMode === "page") {
+        const pageIdx = pagePlans.findIndex((page) =>
+          page.systems.some((s) => String(s.systemId) === systemId)
+        );
+        if (pageIdx >= 0) {
+          setPageIndex(clampPageIndex(pageIdx, pageCount));
+        }
+        const systemIdx = systemPlans.findIndex(
+          (s) => String(s.systemId) === systemId
+        );
+        if (systemIdx >= 0) setSystemIndex(systemIdx);
+        return;
+      }
+      const systemIdx = continuousLayout.systems.findIndex(
+        (s) => String(s.systemId) === systemId
+      );
+      if (systemIdx < 0) return;
+      setSystemIndex(clampSystemIndex(systemIdx, systemCount));
+      const placement = continuousLayout.systems[systemIdx];
+      const el = viewportRef.current;
+      if (placement && el) {
+        el.scrollTo({ top: placement.y * zoom, behavior: "smooth" });
+      }
+    },
+    [
+      continuousLayout.systems,
+      pageCount,
+      pagePlans,
+      resolvedMode,
+      systemCount,
+      systemPlans,
+      zoom,
+    ]
+  );
+
+  useEffect(() => {
+    return subscribeFullScoreInteraction(() => {
+      const req = getFullScoreInteractionSnapshot().scrollRequest;
+      if (!req) return;
+      honorCaretScrollRequest(String(req.systemId));
+      clearFullScoreScrollRequestAction();
+    });
+  }, [honorCaretScrollRequest]);
+
   const jumpToMeasure = (oneBased: number) => {
     const zeroBased = clampMeasureIndex(oneBased - 1, measureCount);
     const system = findContinuousSystemForMeasure(
@@ -659,7 +712,7 @@ export function OrchestralScoreRenderer({
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (isFullScoreClearSelectionKey(event)) {
-      clearFullScoreSelectionAction();
+      applyFullScoreEscapeAction();
       event.preventDefault();
       return;
     }
@@ -691,6 +744,20 @@ export function OrchestralScoreRenderer({
       event.preventDefault();
       applyZoomValue(resetZoom());
       return;
+    }
+
+    const caretCommand = matchFullScoreCaretNavKey(event);
+    if (caretCommand) {
+      const snap = getFullScoreInteractionSnapshot();
+      const canNavigateCaret =
+        Boolean(snap.caret) || snap.selection.selectedEntities.length > 0;
+      if (canNavigateCaret) {
+        event.preventDefault();
+        navigateFullScoreCaretAction(caretCommand, {
+          shiftKey: event.shiftKey,
+        });
+        return;
+      }
     }
 
     if (resolvedMode === "page") {
