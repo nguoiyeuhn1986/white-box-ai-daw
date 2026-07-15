@@ -162,13 +162,26 @@ export function assignNotesToVoice(
 
   const activeCanonical = resolveCanonicalInstrumentId(input.instrumentId);
   const catalogInstrument = String(target.instrumentId);
+  const catalogCanonical = resolveCanonicalInstrumentId(catalogInstrument);
+  // Target was already resolved from the caller-supplied part catalog.
+  // Accept legacy/"piano" keys, canonical aliases, and OrchestralScoreDocument
+  // instrument.id hashes used by resolvePartVoiceCatalog.
   const instrumentOk =
     catalogInstrument === input.instrumentId ||
     catalogInstrument === activeCanonical ||
+    catalogCanonical === activeCanonical ||
+    catalogCanonical === input.instrumentId ||
     input.voiceDefinitions.some(
       (voice) =>
         String(voice.instrumentId) === input.instrumentId ||
-        String(voice.instrumentId) === activeCanonical
+        String(voice.instrumentId) === activeCanonical ||
+        resolveCanonicalInstrumentId(String(voice.instrumentId)) ===
+          activeCanonical
+    ) ||
+    // Definitions set is the part scope: target membership is the gate when
+    // ids are branded as document InstrumentIds rather than legacy track keys.
+    input.voiceDefinitions.some(
+      (voice) => String(voice.id) === String(target.id)
     );
   if (!instrumentOk) {
     return emptyResult(input.voiceRouting, [

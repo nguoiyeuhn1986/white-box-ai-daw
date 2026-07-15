@@ -296,6 +296,22 @@ export {
 } from "./fullScoreRhythmicCommands";
 
 export {
+  REASSIGN_FULL_SCORE_NOTES_TO_STAFF_V1,
+  REASSIGN_FULL_SCORE_NOTES_TO_VOICE_V1,
+  FULL_SCORE_REASSIGN_COMMAND_VERSION,
+  FULL_SCORE_REASSIGN_HANDLER_CAPABILITIES,
+  REASSIGN_DIAGNOSTIC_CODES,
+  reassignFullScoreNotesToStaffV1Handler,
+  reassignFullScoreNotesToVoiceV1Handler,
+  registerFullScoreReassignHandlers,
+  type ReassignFullScoreNotesToStaffPayloadV1,
+  type ReassignFullScoreNotesToStaffCommandV1,
+  type ReassignFullScoreNotesToVoicePayloadV1,
+  type ReassignFullScoreNotesToVoiceCommandV1,
+  type ReassignDiagnosticCode,
+} from "./fullScoreReassignCommands";
+
+export {
   getCurrentPartPilotDevMetadata,
   getCurrentPartPilotEditRevision,
   resetCurrentPartPilotDevMetadataForTests,
