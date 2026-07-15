@@ -66,8 +66,15 @@ export type EditCommandContext = {
    * Never serialized into command envelopes / history records.
    */
   scoreDocument?: EditCommandScoreDocumentSlice;
-  /** Runtime voice catalog for ASSIGN_NOTES_TO_VOICE_V1. */
+  /** Runtime voice catalog for ASSIGN_NOTES_TO_VOICE_V1 / insert. */
   voiceDefinitions?: readonly NotationVoiceDefinition[];
+  /**
+   * Optional measure catalog for Full Score insert validation (Phase 3C.2).
+   * Backward-compatible — omitted by Current Part pilots.
+   */
+  measures?: readonly { id: MeasureId; order: number }[];
+  /** Beats per measure for placement (defaults to 4 when omitted). */
+  measureBeats?: number;
 };
 
 export type EditCommandStatus = "applied" | "noop" | "rejected";

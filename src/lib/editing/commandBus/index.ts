@@ -230,6 +230,18 @@ export {
 } from "./currentPartPilotCommands";
 
 export {
+  INSERT_FULL_SCORE_NOTE_V1,
+  FULL_SCORE_INSERT_COMMAND_VERSION,
+  FULL_SCORE_INSERT_HANDLER_CAPABILITIES,
+  INSERT_NOTE_DIAGNOSTIC_CODES,
+  insertFullScoreNoteV1Handler,
+  registerFullScoreInsertHandlers,
+  type InsertFullScoreNotePayloadV1,
+  type InsertFullScoreNoteCommandV1,
+  type InsertNoteDiagnosticCode,
+} from "./fullScoreInsertCommands";
+
+export {
   getCurrentPartPilotDevMetadata,
   getCurrentPartPilotEditRevision,
   resetCurrentPartPilotDevMetadataForTests,

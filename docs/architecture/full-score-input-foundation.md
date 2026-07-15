@@ -1,10 +1,10 @@
 # Full Score Input Foundation
 
-**Status:** Phase 3C.1 — ephemeral edit-session contracts only.
-**Module:** `src/lib/fullScoreInput/`
-**Non-goals:** No note/chord mutation handlers, no surface-policy change, no React wiring, no Phase 3C.2.
+**Status:** Phase 3C.2 — insert-note command + pure handler registered; Full Score surface still read-only.
+**Modules:** `src/lib/fullScoreInput/`, `src/lib/editing/commandBus/fullScoreInsertCommands.ts`
+**Non-goals:** No React input wiring, no chord input, no Full Score surface policy open, no Phase 3C.3.
 
-Full Score remains read-only at the command bus (`EDIT_SURFACE_READ_ONLY`). This segment defines input *intent* state so Phase 3C can later open dedicated handlers safely.
+Full Score remains read-only at the command bus (`EDIT_SURFACE_READ_ONLY` when `surface === "fullScore"`). `INSERT_FULL_SCORE_NOTE_V1` is registered and executable under **headless** (and optionally Current Part) only.
 
 ---
 
@@ -111,4 +111,15 @@ Helpers: `createFullScoreEditSession`, `updateFullScoreInputTarget`, `normalizeF
 - History / `EditRevision` / ChangeSet / invalidation on apply
 - Full Score caret advancement after successful apply
 
-Until then: Full Score stays inspect/navigate/session-only — **no note input**.
+Until then: Full Score stays inspect/navigate/session-only at the **surface** — headless insert is available for tests and future adapters only.
+
+---
+
+## Phase 3C.2 — INSERT_FULL_SCORE_NOTE_V1
+
+- Payload: explicit `instrumentId`, `staffId`, `measureId`, Rational `position`, `voiceId`, pitch, duration, **caller-supplied** `noteId`
+- Pure handler creates note + explicit staff/voice assignments via existing Phase 2F helpers (`createVoiceAwarePartNote`)
+- Explicit `staffId` is authoritative — pitch split must not win
+- Diagnostics: `INSERT_NOTE_*` codes (duplicate, missing instrument/measure, invalid staff/voice/position/duration, overfull, overlap, routing failed)
+- Applied ChangeSet: note / instrument / staff / measure IDs; `structuralChange: false`
+- Capabilities: `headless` + `currentPart` surfaces; sources include `fullScore` for headless tests — **not** Full Score surface execution

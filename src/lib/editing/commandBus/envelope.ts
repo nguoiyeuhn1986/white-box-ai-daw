@@ -96,6 +96,8 @@ export type CreateEditCommandContextInput = {
   availableScope?: EditCommandScopeClaim;
   scoreDocument?: EditCommandScoreDocumentSlice;
   voiceDefinitions?: readonly NotationVoiceDefinition[];
+  measures?: EditCommandContext["measures"];
+  measureBeats?: number;
 };
 
 export function createEditCommandContext(
@@ -120,6 +122,12 @@ export function createEditCommandContext(
   }
   if (input.voiceDefinitions !== undefined) {
     context.voiceDefinitions = input.voiceDefinitions;
+  }
+  if (input.measures !== undefined) {
+    context.measures = input.measures;
+  }
+  if (input.measureBeats !== undefined) {
+    context.measureBeats = input.measureBeats;
   }
   return context;
 }

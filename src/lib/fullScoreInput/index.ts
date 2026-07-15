@@ -33,3 +33,11 @@ export {
   resetFullScoreEditSessionForNewDocument,
   requireFullScoreInputCaret,
 } from "./session";
+
+export {
+  fullScoreDurationToNotation,
+  fullScoreDurationToBeats,
+  fullScorePitchToString,
+  fullScorePositionToBeatInMeasure,
+  fullScoreAbsoluteBeat,
+} from "./durationPitch";
