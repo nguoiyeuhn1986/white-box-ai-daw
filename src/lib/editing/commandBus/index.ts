@@ -254,6 +254,18 @@ export {
 } from "./fullScoreChordCommands";
 
 export {
+  DELETE_FULL_SCORE_NOTES_V1,
+  FULL_SCORE_DELETE_COMMAND_VERSION,
+  FULL_SCORE_DELETE_HANDLER_CAPABILITIES,
+  DELETE_NOTES_DIAGNOSTIC_CODES,
+  deleteFullScoreNotesV1Handler,
+  registerFullScoreDeleteHandlers,
+  type DeleteFullScoreNotesPayloadV1,
+  type DeleteFullScoreNotesCommandV1,
+  type DeleteNotesDiagnosticCode,
+} from "./fullScoreDeleteCommands";
+
+export {
   getCurrentPartPilotDevMetadata,
   getCurrentPartPilotEditRevision,
   resetCurrentPartPilotDevMetadataForTests,

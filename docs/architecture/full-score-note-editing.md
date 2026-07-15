@@ -1,13 +1,15 @@
 # Full Score Note Editing Foundation
 
-**Status:** Phase 3D.1 — audit + mutation selection contracts only.
-**Module:** `src/lib/fullScoreEditing/`
-**Non-goals:** No mutation commands, no allowlist expansion, no React wiring, no Phase 3D.2.
+**Status:** Phase 3D.2 — `DELETE_FULL_SCORE_NOTES_V1` pure handler (headless).
+**Modules:** `src/lib/fullScoreEditing/` (selection targets) + `src/lib/editing/commandBus/fullScoreDeleteCommands.ts`
+**Non-goals:** No Full Score UI wiring, no allowlist expansion (blocked until 3D.7), no repitch/duration, no Phase 3D.3.
 
 Full Score surface allowlist remains exactly:
 
 - `INSERT_FULL_SCORE_NOTE_V1`
 - `INSERT_FULL_SCORE_CHORD_V1`
+
+`DELETE_FULL_SCORE_NOTES_V1` is registered and headless-safe; Full Score surface still returns `EDIT_SURFACE_READ_ONLY`.
 
 ---
 
@@ -23,80 +25,38 @@ Staff/voice-aware create and move (`partStaffAwareInput`, `partVoiceAwareInput`,
 
 ### 3. Chord selection normalization
 
-Full Score: chord entity with sorted unique `noteIds` (`normalizeFullScoreEntityRef` / `groupNotesIntoFullScoreChords`). Current Part: flat `selectedNoteIds`; chord semantics emerge later at mark/grouping time.
+Full Score: chord entity with sorted unique `noteIds`. Current Part: flat `selectedNoteIds`; chord semantics emerge later at mark/grouping time.
 
-### 4. Metadata keyed by note IDs
+### 4–10. (See Phase 3D.1 commit)
 
-`noteRouting`, `voiceRouting`, cross-staff placements/beams, ties/slurs/tuplets/beam overrides, articulations, tremolo/arpeggio/glissando targets — prune or normalize on delete.
-
-### 5. Metadata keyed by pitch / onset / duration
-
-Ties (pitch + onset contiguity), beams/tuplets (duration + onset ordering), chord identity (onset + voice), hairpin/pedal/ottava musical anchors (staff + measure + Rational). Explicit staff routing must not re-run pitch-split on redo.
-
-### 6. Edits that may affect multiple systems
-
-Any ChangeSet spanning measures maps to multiple system IDs via invalidation plan. Range selection already can cross systems.
-
-### 7. Edits that may affect multiple instruments
-
-Full Score selection/range/command targets can. Current Part store paths and most Part helpers are single-instrument.
-
-### 8. Current Part helpers safe to reuse
-
-Pure helpers that accept explicit `instrumentId` + note IDs (staff/voice move, repitch patches, relation/mark creators). Wrap per-instrument batches from a Full Score mutation target — do not call store `*Selected*` methods.
-
-### 9. Helpers that assume one active instrument
-
-Almost all store Part mutations; `moveNotesToPartStaff` / `assignNotesToVoice*`; bus `requiresActiveInstrument` + scope mismatch policy; Full Score input session (single instrument).
-
-### 10. Outside Phase 3D (until explicitly scoped)
-
-Relations, expressive/performance marks, MIDI/AI sources, playback/export/collaboration, Inspector Full Score mutation, paste/cut, tuplet input. Allowlist stays insert-only in 3D.1.
+Note-ID metadata, pitch/onset/duration-dependent metadata, multi-system/instrument effects, reusable pure helpers vs active-instrument assumptions, and out-of-scope mutation classes are unchanged from the 3D.1 audit.
 
 ---
 
-## Mutation target contracts
+## Mutation target contracts (3D.1)
 
-```ts
-FullScoreMutationEntity =
-  | { type: "note"; noteId; instrumentId; staffId; voiceId; measureId }
-  | { type: "chord"; noteIds; instrumentId; measureId }
-
-FullScoreMutationTarget = {
-  entities, noteIds, instrumentIds, staffIds, measureIds,
-  sourceSelectionRevision
-}
-
-FullScoreMutationScope = {
-  singleInstrument, singleStaff, singleVoice, singleMeasure, crossesSystems
-}
-
-FullScoreMutationPlan = { target, scope, diagnostics }
-```
-
-Helpers: `deriveFullScoreMutationTarget`, `normalizeFullScoreMutationTarget`, `analyzeFullScoreMutationScope`, `reconcileMutationTargetWithDocument`, `validateMutationSelectionRevision`.
-
-### Rules
-
-- Stable semantic IDs only — no SVG, pointer, or React events
-- Deterministic sorted unique note IDs
-- Chord members normalized; note+chord overlap deduped (standalone note dropped when covered by chord)
-- Missing notes pruned on reconcile; never silently remapped
-- Selection revision detects stale UI targeting
-- Multi-instrument targets require explicit command policy support
-- Separate from Current Part selection; not persisted in score document or command payloads beyond IDs
-- Projection never mutates selection and never touches history / EditRevision / cache
-
-### Diagnostics
-
-`FULL_SCORE_MUTATION_SELECTION_STALE`, `…_TARGET_EMPTY`, `…_NOTE_MISSING`, `…_SCOPE_UNSUPPORTED`, `…_DUPLICATE_NOTE`, `…_INSTRUMENT_MISMATCH`.
+Helpers in `src/lib/fullScoreEditing/`: `deriveFullScoreMutationTarget`, `normalizeFullScoreMutationTarget`, `analyzeFullScoreMutationScope`, `reconcileMutationTargetWithDocument`, `validateMutationSelectionRevision`.
 
 ---
 
-## Prerequisites for Phase 3D.2+
+## DELETE_FULL_SCORE_NOTES_V1 (3D.2)
 
-- Choose the first Full Score mutation class (e.g. delete or repitch) product-side
-- Add exact allowlisted command type(s) only for that class
-- Build payloads from reconciled `FullScoreMutationTarget` (per-instrument pure helpers)
-- One transaction → history + revision + ChangeSet invalidation
-- Keep non-allowlisted mutations rejected before handler execution
+Payload: `{ noteIds, expectedInstrumentIds?, deletionMode: "selectedNotes" | "wholeChord" }`.
+
+- Exact note IDs only — no selection/geometry
+- `wholeChord`: rejects if co-onset peers are omitted (`DELETE_CHORD_MEMBERSHIP_STALE`)
+- Atomic: any missing note / validation error → no mutation
+- Removes notes + `noteRouting` / `voiceRouting`
+- Cleanup: ties, slurs, articulations, tremolo, glissando, arpeggio (≥2 same-onset survivors), beams, cross-staff beams/placements; tuplets reject partial leave-≥2 (`DELETE_TUPLET_WOULD_CORRUPT_MEASURE`)
+- Preserves: dynamics, hairpins, expression text, pedal, ottava
+- ChangeSet: note / instrument / staff / measure IDs + removed relation / engraving mark IDs; `structuralChange: false`
+
+Diagnostics: `DELETE_NOTES_TARGET_EMPTY`, `DELETE_NOTE_NOT_FOUND`, `DELETE_NOTE_INSTRUMENT_MISMATCH`, `DELETE_CHORD_MEMBERSHIP_STALE`, `DELETE_DEPENDENCY_CLEANUP_FAILED`, `DELETE_TUPLET_WOULD_CORRUPT_MEASURE`, `DELETE_BEAM_GROUP_INVALID`, `DELETE_NOTES_PARTIAL_APPLICATION_BLOCKED`.
+
+---
+
+## Prerequisites for Phase 3D.3+
+
+- Choose next mutation class (e.g. repitch) or enable delete on Full Score surface in 3D.7
+- Build payloads from reconciled mutation targets
+- Keep non-allowlisted Full Score mutations rejected before handler execution
