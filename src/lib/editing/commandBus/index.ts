@@ -266,6 +266,19 @@ export {
 } from "./fullScoreDeleteCommands";
 
 export {
+  REPITCH_FULL_SCORE_NOTES_V1,
+  FULL_SCORE_REPITCH_COMMAND_VERSION,
+  FULL_SCORE_REPITCH_HANDLER_CAPABILITIES,
+  REPITCH_NOTES_DIAGNOSTIC_CODES,
+  repitchFullScoreNotesV1Handler,
+  registerFullScoreRepitchHandlers,
+  type FullScoreRepitchChangeV1,
+  type RepitchFullScoreNotesPayloadV1,
+  type RepitchFullScoreNotesCommandV1,
+  type RepitchNotesDiagnosticCode,
+} from "./fullScoreRepitchCommands";
+
+export {
   getCurrentPartPilotDevMetadata,
   getCurrentPartPilotEditRevision,
   resetCurrentPartPilotDevMetadataForTests,
