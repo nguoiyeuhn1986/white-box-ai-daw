@@ -1,8 +1,8 @@
 /**
- * Phase 3C.1 — Full Score input session contracts.
+ * Phase 3C.4 — Full Score input session + staff/voice routing for command construction.
  *
- * Ephemeral edit-session state only. No note/chord mutation handlers.
- * No Full Score surface-policy change. No React wiring. No Phase 3C.2.
+ * Ephemeral session state and pure routing helpers. No React wiring.
+ * No Full Score surface-policy change. No caret advancement changes.
  */
 
 export type {
@@ -23,6 +23,11 @@ export {
 } from "./diagnostics";
 
 export {
+  FULL_SCORE_INPUT_ROUTING_DIAGNOSTIC_CODES,
+  type FullScoreInputRoutingDiagnosticCode,
+} from "./routingDiagnostics";
+
+export {
   createInactiveFullScoreEditSession,
   createFullScoreEditSession,
   updateFullScoreInputTarget,
@@ -41,3 +46,25 @@ export {
   fullScorePositionToBeatInMeasure,
   fullScoreAbsoluteBeat,
 } from "./durationPitch";
+
+export {
+  resolveFullScoreInputRouting,
+  type FullScoreInputRoutingDocument,
+  type FullScoreInputStickyContext,
+  type FullScoreInputStaffOrigin,
+  type FullScoreInputVoiceOrigin,
+  type FullScoreInputRoutingResult,
+  type ResolveFullScoreInputRoutingInput,
+} from "./resolveInputRouting";
+
+export {
+  buildInsertFullScoreNotePayload,
+  resolveAndBuildInsertFullScoreNotePayload,
+  buildInsertFullScoreChordPayload,
+  resolveAndBuildInsertFullScoreChordPayload,
+  type BuildInsertFullScoreNotePayloadInput,
+  type BuildInsertFullScoreNotePayloadResult,
+  type BuildInsertFullScoreChordPayloadInput,
+  type BuildInsertFullScoreChordPayloadResult,
+  type BuildInsertFullScoreChordMemberInput,
+} from "./buildInsertCommands";

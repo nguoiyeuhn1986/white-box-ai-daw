@@ -1,8 +1,8 @@
 # Full Score Input Foundation
 
-**Status:** Phase 3C.3 — insert-note + insert-chord commands registered; Full Score surface still read-only.
-**Modules:** `src/lib/fullScoreInput/`, `src/lib/editing/commandBus/fullScoreInsertCommands.ts`, `fullScoreChordCommands.ts`
-**Non-goals:** No React input wiring, no Full Score surface policy open, no Phase 3C.4.
+**Status:** Phase 3C.4 — explicit staff/voice routing for command construction; Full Score surface still read-only.
+**Modules:** `src/lib/fullScoreInput/` (+ `resolveInputRouting.ts`, `buildInsertCommands.ts`)
+**Non-goals:** No React input wiring, no caret-advancement change, no Full Score surface policy open, no Phase 3C.5.
 
 Full Score remains read-only at the command bus (`EDIT_SURFACE_READ_ONLY` when `surface === "fullScore"`). `INSERT_FULL_SCORE_NOTE_V1` is registered and executable under **headless** (and optionally Current Part) only.
 
@@ -133,3 +133,19 @@ Until then: Full Score stays inspect/navigate/session-only at the **surface** �
 - Validates all members before apply; partial failures reject with original state (`INSERT_CHORD_PARTIAL_APPLICATION_BLOCKED`)
 - Split-staff Piano/Harp allowed; no cross-staff beam or arpeggio metadata
 - Reuses `createVoiceAwarePartNote` per member (no multi-command dispatch)
+
+---
+
+## Phase 3C.4 — Staff / voice input routing
+
+`resolveFullScoreInputRouting` builds explicit `staffId` + `voiceId` **before** command envelopes:
+
+| Staff precedence | Voice precedence |
+|---|---|
+| 1. Explicit pointer/caret staff | 1. Explicit active voice |
+| 2. Session staff | 2. Session voice |
+| 3. Sticky staff | 3. Sticky voice |
+| 4. Pitch split (paired only, no staff context) | 4. Voice 1 on resolved staff |
+| 5. Primary staff fallback | |
+
+Rules: physical staff beats pitch; pitch never selects voice; clef never identifies staff; staff change preserves matching voice ordinal when valid; `scoreFamily` drives semantics (`storageFamily` compatibility-only). Construction helpers (`buildInsertFullScoreNotePayload` / chord) embed resolved IDs only — no session objects in payloads. Handlers validate payload IDs and do not re-run UI heuristics (deterministic redo).
