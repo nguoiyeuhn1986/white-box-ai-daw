@@ -184,6 +184,7 @@ export {
   navigateFullScoreCaretAction,
   applyFullScoreEscapeAction,
   setFullScoreCaretAction,
+  applyFullScoreInputPostResultAction,
   clearFullScoreScrollRequestAction,
   buildLayoutRevisionForSystem,
   type FullScoreInteractionSnapshot,

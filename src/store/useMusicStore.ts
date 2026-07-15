@@ -51,6 +51,11 @@ import {
 } from "@/lib/editing/commandBus/currentPartPilotAdapter";
 import { asEditCommandId, asEditTransactionId } from "@/lib/editing/commandBus/ids";
 import {
+  commitFullScoreChordViaStore,
+  insertFullScoreNoteViaStore,
+  type FullScorePitchInput,
+} from "@/lib/fullScoreInput";
+import {
   placeNotesOnDisplayStaff,
   returnNotesToHomeStaff,
 } from "@/lib/notation/crossStaffPlacementCommands";
@@ -756,6 +761,10 @@ export interface MusicStore {
   moveSelectedNotesToPartStaff: (target: PartStaffMoveTarget) => void;
   /** Assign selected Current Part notes to Voice 1–4 (one transaction; staff unchanged). */
   assignSelectedNotesToVoice: (ordinal: VoiceOrdinal) => void;
+  /** Phase 3C.6 — Full Score allowlisted note insert via command bus. */
+  insertFullScoreNoteFromInput: (pitch: FullScorePitchInput) => void;
+  /** Phase 3C.6 — Full Score allowlisted chord commit via command bus. */
+  commitFullScoreChordFromInput: () => void;
   /** Set active input voice without changing staff (Current Part). */
   setInputVoice: (ordinal: VoiceOrdinal) => void;
   /** Explicit cross-staff display placement (Piano/Harp; voice ownership unchanged). */
@@ -2883,6 +2892,31 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       },
     });
     get().runValidation();
+  },
+
+  insertFullScoreNoteFromInput: (pitch) => {
+    insertFullScoreNoteViaStore(
+      {
+        getTracks: () => get().tracks,
+        getScoreEvents: () => get().scoreEvents,
+        getDocument: () => get().orchestralDocument,
+        pushHistory: () => get().pushHistory(),
+        setScoreState: (patch) => set(patch),
+        runValidation: () => get().runValidation(),
+      },
+      pitch
+    );
+  },
+
+  commitFullScoreChordFromInput: () => {
+    commitFullScoreChordViaStore({
+      getTracks: () => get().tracks,
+      getScoreEvents: () => get().scoreEvents,
+      getDocument: () => get().orchestralDocument,
+      pushHistory: () => get().pushHistory(),
+      setScoreState: (patch) => set(patch),
+      runValidation: () => get().runValidation(),
+    });
   },
 
   setInputVoice: (ordinal) => {

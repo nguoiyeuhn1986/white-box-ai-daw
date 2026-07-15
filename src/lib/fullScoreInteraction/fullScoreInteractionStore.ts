@@ -65,6 +65,12 @@ import {
   reconcileFullScoreCaret,
 } from "./caretNavigation";
 import { resetFullScoreReadOnlyFeedbackForTests } from "./readOnlyMutationPolicy";
+import {
+  exitFullScoreInputMode,
+  getFullScoreInputUiSnapshot,
+  resetFullScoreInputUiForTests,
+} from "@/lib/fullScoreInput/inputSessionStore";
+import { resolveFullScoreEscapeAction } from "@/lib/fullScoreInput/inputMode";
 
 export type FullScoreInteractionSnapshot = {
   selection: FullScoreSelectionState;
@@ -136,6 +142,7 @@ export function resetFullScoreInteractionForTests(): void {
   };
   emit();
   resetFullScoreReadOnlyFeedbackForTests();
+  resetFullScoreInputUiForTests();
 }
 
 export function selectFullScoreEntityAction(entity: FullScoreEntityRef): void {
@@ -493,6 +500,16 @@ export function navigateFullScoreCaretAction(
 }
 
 export function applyFullScoreEscapeAction(): void {
+  // Phase 3C.6: exit limited input mode before clearing broader interaction.
+  const snap = getFullScoreInputUiSnapshot();
+  const escape = resolveFullScoreEscapeAction({
+    interactionMode: snap.interactionMode,
+    chordPreviewCount: snap.chordPreview.pitches.length,
+  });
+  if (escape === "exitInputMode") {
+    exitFullScoreInputMode();
+    return;
+  }
   const result = applyFullScoreEscape(snapshot.selection, snapshot.caret);
   replaceSnapshot({
     ...snapshot,
@@ -505,6 +522,18 @@ export function setFullScoreCaretAction(
   caret: FullScoreCaretState | null
 ): void {
   replaceSnapshot({ ...snapshot, caret });
+}
+
+/** Phase 3C.6 — Apply selection + caret after allowlisted insert (no history). */
+export function applyFullScoreInputPostResultAction(input: {
+  selection: FullScoreSelectionState;
+  caret: FullScoreCaretState;
+}): void {
+  replaceSnapshot({
+    ...snapshot,
+    selection: input.selection,
+    caret: input.caret,
+  });
 }
 
 export function clearFullScoreScrollRequestAction(): void {

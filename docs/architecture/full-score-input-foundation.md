@@ -1,8 +1,8 @@
 # Full Score Input Foundation
 
-**Status:** Phase 3C.5 — rhythmic grid snap + post-input caret advancement; Full Score surface still read-only.
-**Modules:** `src/lib/fullScoreInput/` (`inputGrid.ts`, `postInputCoordination.ts`)
-**Non-goals:** No React note-entry wiring, no mutation policy change, no Phase 3C.6.
+**Status:** Phase 3C.6 — note/chord input UI wiring through allowlisted command-bus commands; all other Full Score mutations remain read-only.
+**Modules:** `src/lib/fullScoreInput/` (+ `fullScoreInsertAdapter.ts`, policy allowlist)
+**Non-goals:** No other Full Score mutation commands, no Phase 3C.7.
 
 Full Score remains read-only at the command bus (`EDIT_SURFACE_READ_ONLY` when `surface === "fullScore"`). `INSERT_FULL_SCORE_NOTE_V1` is registered and executable under **headless** (and optionally Current Part) only.
 
@@ -185,3 +185,23 @@ Pure helpers in `inputGrid.ts` and `postInputCoordination.ts`. No React, store, 
 ### Diagnostics
 
 `INPUT_GRID_POSITION_OFF_GRID`, `INPUT_GRID_SNAP_FAILED`, `INPUT_GRID_MEASURE_CAPACITY_INVALID`, `INPUT_CARET_ADVANCE_OUT_OF_RANGE`, `INPUT_CARET_NEXT_MEASURE_MISSING`, `INPUT_CARET_SCORE_END_REACHED`.
+
+---
+
+## Phase 3C.6 — Note / chord input UI wiring
+
+Exact Full Score surface allowlist (general read-only guard retained):
+
+- `INSERT_FULL_SCORE_NOTE_V1`
+- `INSERT_FULL_SCORE_CHORD_V1`
+
+All other mutations (delete, repitch, paste, staff/voice moves, relations, marks, Inspector) still reject with `EDIT_SURFACE_READ_ONLY`.
+
+### UX
+
+- Navigation remains default; user explicitly enters limited input mode
+- Status: **Full Score input mode — note/chord insertion only**
+- Escape exits input mode before clearing selection/caret
+- Chord: accumulate pitch preview → one `INSERT_FULL_SCORE_CHORD_V1` on commit; cancel leaves score unchanged
+- Applied insert → select entity + advance caret once through pure post-input helpers
+- Rejected insert → caret preserved + restrained diagnostic

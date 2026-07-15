@@ -61,11 +61,14 @@ import type {
 export const INSERT_FULL_SCORE_CHORD_V1 = "INSERT_FULL_SCORE_CHORD_V1" as const;
 export const FULL_SCORE_CHORD_COMMAND_VERSION = 1 as const;
 
-/** Same surface policy as insert-note — Full Score surface intentionally omitted. */
+/**
+ * Same surface policy as insert-note — Full Score allowed only via Phase 3C.6
+ * exact allowlist in validateCommandSurfacePolicy.
+ */
 export const FULL_SCORE_CHORD_HANDLER_CAPABILITIES: EditCommandHandlerCapabilities =
   {
     allowedSources: ["fullScore", "currentPart", "system"],
-    allowedSurfaces: ["headless", "currentPart"],
+    allowedSurfaces: ["headless", "currentPart", "fullScore"],
     requiresActiveInstrument: true,
     headlessSafe: true,
   };

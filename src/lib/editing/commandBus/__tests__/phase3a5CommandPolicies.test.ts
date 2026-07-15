@@ -22,6 +22,7 @@ import {
   createSequentialEditingIdFactory,
   dispatchEditCommand,
   executeEditTransactionWithHistory,
+  isFullScoreSurfaceMutationAllowed,
   registerEditCommandHandler,
   registerFoundationTestHandlers,
   registerHistoryTestHandlers,
@@ -487,5 +488,18 @@ describe("Phase 3A.5 command validation and surface policies", () => {
         (d) => d.code === EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_SURFACE_READ_ONLY
       )
     ).toBe(true);
+  });
+
+  it("15. Full Score allowlist opens INSERT_FULL_SCORE_NOTE_V1 only", () => {
+    expect(isFullScoreSurfaceMutationAllowed("INSERT_FULL_SCORE_NOTE_V1")).toBe(
+      true
+    );
+    expect(isFullScoreSurfaceMutationAllowed("INSERT_FULL_SCORE_CHORD_V1")).toBe(
+      true
+    );
+    expect(isFullScoreSurfaceMutationAllowed("MOVE_NOTES_TO_STAFF_V1")).toBe(
+      false
+    );
+    expect(isFullScoreSurfaceMutationAllowed("DELETE_NOTES_V1")).toBe(false);
   });
 });

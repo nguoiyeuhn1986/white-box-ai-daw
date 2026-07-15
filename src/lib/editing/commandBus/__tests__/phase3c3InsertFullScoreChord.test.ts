@@ -680,13 +680,13 @@ describe("Phase 3C.3 INSERT_FULL_SCORE_CHORD_V1", () => {
     expect(result.state).not.toBe(state);
   });
 
-  it("19. Full Score policy remains blocked", () => {
+  it("19. Full Score allowlist permits INSERT_FULL_SCORE_CHORD_V1", () => {
     const state = snapshotFrom({});
     const result = dispatchEditCommand({
       registry: makeRegistry(),
       state,
       command: createEditCommandEnvelope({
-        id: asEditCommandId("fs-blocked"),
+        id: asEditCommandId("fs-allowed"),
         type: INSERT_FULL_SCORE_CHORD_V1,
         version: FULL_SCORE_CHORD_COMMAND_VERSION,
         source: "fullScore",
@@ -694,13 +694,7 @@ describe("Phase 3C.3 INSERT_FULL_SCORE_CHORD_V1", () => {
       }),
       context: headlessContext({ surface: "fullScore" }),
     });
-    expect(result.status).toBe("rejected");
-    expect(result.state).toBe(state);
-    expect(
-      result.diagnostics.some(
-        (d) => d.code === EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_SURFACE_READ_ONLY
-      )
-    ).toBe(true);
+    expect(result.status).toBe("applied");
   });
 
   it("20. No partial state escapes", () => {

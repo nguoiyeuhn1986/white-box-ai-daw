@@ -11,9 +11,15 @@ import {
   subscribeFullScoreInteraction,
   subscribeFullScoreReadOnlyFeedback,
 } from "@/lib/fullScoreInteraction";
+import { formatFullScoreLimitedInputStatus } from "@/lib/fullScoreInput/inputMode";
+import {
+  getFullScoreInputUiServerSnapshot,
+  getFullScoreInputUiSnapshot,
+  subscribeFullScoreInputUi,
+} from "@/lib/fullScoreInput/inputSessionStore";
 
 /**
- * Accessible read-only Full Score selection / caret status.
+ * Accessible Full Score selection / caret / limited-input status.
  * Mutation rejections surface a restrained, non-spamming indication here.
  */
 export function FullScoreSelectionStatus() {
@@ -27,12 +33,23 @@ export function FullScoreSelectionStatus() {
     getFullScoreReadOnlyFeedbackSnapshot,
     getFullScoreReadOnlyFeedbackServerSnapshot
   );
+  const inputUi = useSyncExternalStore(
+    subscribeFullScoreInputUi,
+    getFullScoreInputUiSnapshot,
+    getFullScoreInputUiServerSnapshot
+  );
   const selectionStatus = formatFullScoreSelectionStatus(snapshot.selection);
   const caretStatus = formatFullScoreCaretStatus(
     snapshot.caret,
     snapshot.rangeUniverse
   );
-  const status = feedback.message ?? selectionStatus ?? caretStatus;
+  const inputStatus = formatFullScoreLimitedInputStatus(inputUi.interactionMode);
+  const status =
+    feedback.message ??
+    inputUi.diagnosticMessage ??
+    inputStatus ??
+    selectionStatus ??
+    caretStatus;
   if (!status) return null;
 
   return (
@@ -41,6 +58,7 @@ export function FullScoreSelectionStatus() {
       data-full-score-selection-status="true"
       data-full-score-caret-status={caretStatus ? "true" : undefined}
       data-full-score-readonly-feedback={feedback.message ? "true" : undefined}
+      data-full-score-input-status={inputStatus ? "true" : undefined}
       role="status"
       aria-live="polite"
     >

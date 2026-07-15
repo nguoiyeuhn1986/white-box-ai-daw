@@ -18,6 +18,7 @@ import {
   SCORE_EDIT_MODE_LABELS,
   type ScoreEditMode,
 } from "@/types/scoreEditMode";
+import { FullScoreInputModeControl } from "@/components/notation/FullScoreInputModeControl";
 
 const MODE_STYLE: Record<
   ScoreEditMode,
@@ -453,17 +454,21 @@ export function ScoreEditorHeader() {
 
       <div className="h-5 w-px shrink-0 bg-[#333]" aria-hidden />
 
-      <span
-        className="shrink-0 rounded border px-2.5 py-1 text-[11px] font-bold tracking-wide"
-        style={{
-          borderColor: modeStyle.border,
-          backgroundColor: modeStyle.bg,
-          color: modeStyle.text,
-        }}
-        title="Current editing mode"
-      >
-        {modeLabel}
-      </span>
+      {layoutMode === "part" ? (
+        <span
+          className="shrink-0 rounded border px-2.5 py-1 text-[11px] font-bold tracking-wide"
+          style={{
+            borderColor: modeStyle.border,
+            backgroundColor: modeStyle.bg,
+            color: modeStyle.text,
+          }}
+          title="Current editing mode"
+        >
+          {modeLabel}
+        </span>
+      ) : (
+        <FullScoreInputModeControl />
+      )}
 
       {surface.renderSource === "fixture-override" ? (
         <span

@@ -192,7 +192,31 @@ export function validateCommandSource(
 }
 
 /**
- * Surface policy: Full Score is read-only; headless requires headlessSafe.
+ * Phase 3C.6 — Exact Full Score surface mutation allowlist.
+ * All other Full Score mutations remain EDIT_SURFACE_READ_ONLY.
+ */
+export const FULL_SCORE_SURFACE_MUTATION_ALLOWLIST = Object.freeze([
+  "INSERT_FULL_SCORE_NOTE_V1",
+  "INSERT_FULL_SCORE_CHORD_V1",
+] as const);
+
+export type FullScoreSurfaceAllowedCommandType =
+  (typeof FULL_SCORE_SURFACE_MUTATION_ALLOWLIST)[number];
+
+export function isFullScoreSurfaceMutationAllowed(
+  commandType: string
+): boolean {
+  return (FULL_SCORE_SURFACE_MUTATION_ALLOWLIST as readonly string[]).includes(
+    commandType
+  );
+}
+
+/**
+ * Surface policy: Full Score is read-only except the exact Phase 3C allowlist;
+ * headless requires headlessSafe.
+ *
+ * Order: Full Score surface → allowlist check → non-allowlisted reject →
+ * allowlisted continues to capability validation.
  */
 export function validateCommandSurfacePolicy(
   command: Readonly<EditCommandEnvelope<string, unknown>>,
@@ -202,18 +226,30 @@ export function validateCommandSurfacePolicy(
   const commandId = commandIdOf(command);
   const diagnostics: EditCommandDiagnostic[] = [];
 
-  if (context.surface === "fullScore" || context.readOnly) {
+  if (context.readOnly) {
     diagnostics.push({
       code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_SURFACE_READ_ONLY,
       severity: "error",
       commandId,
-      message:
-        context.surface === "fullScore"
-          ? "Full Score is read-only; mutation commands are rejected"
-          : "Editing surface is read-only",
+      message: "Editing surface is read-only",
       entityIds: [context.surface],
     });
     return decision(diagnostics);
+  }
+
+  if (context.surface === "fullScore") {
+    if (!isFullScoreSurfaceMutationAllowed(command.type)) {
+      diagnostics.push({
+        code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_SURFACE_READ_ONLY,
+        severity: "error",
+        commandId,
+        message:
+          "Full Score is read-only; mutation commands are rejected unless allowlisted",
+        entityIds: [context.surface, command.type],
+      });
+      return decision(diagnostics);
+    }
+    // Allowlisted insert — continue to capability / headlessSafe checks.
   }
 
   if (context.surface === "headless" && !capabilities.headlessSafe) {

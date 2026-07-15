@@ -1065,16 +1065,19 @@ describe("Phase 3B.8 Full Score Selection and Caret Integration Gate", () => {
     expect(elapsed).toBeLessThan(250);
   });
 
-  it("34. Full Score remains read-only", () => {
+  it("34. Full Score remains limited (not fully editable)", () => {
     expect(FULL_SCORE_READ_ONLY_STATUS_SUFFIX).toMatch(/read-only/i);
     const chrome = readFileSync(
       join(process.cwd(), "src/components/notation/OrchestralScoreRenderer.tsx"),
       "utf8"
     );
     expect(chrome).toMatch(/read-only/);
-    expect(chrome).not.toMatch(/enableFullScoreEdit|fullScoreNoteInput/);
+    expect(chrome).not.toMatch(/enableFullScoreEdit/);
     expect(
-      evaluateFullScoreMutationAttempt("noteInput").allowed
+      evaluateFullScoreMutationAttempt("delete").allowed
+    ).toBe(false);
+    expect(
+      evaluateFullScoreMutationAttempt("paste").allowed
     ).toBe(false);
   });
 

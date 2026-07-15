@@ -276,4 +276,20 @@ export {
   type RunCurrentPartPilotTransactionInput,
 } from "./currentPartPilotAdapter";
 
+export {
+  FULL_SCORE_SURFACE_MUTATION_ALLOWLIST,
+  isFullScoreSurfaceMutationAllowed,
+  type FullScoreSurfaceAllowedCommandType,
+} from "./policy";
+
+export {
+  getFullScoreInsertRegistry,
+  resetFullScoreInsertRegistryForTests,
+  runFullScoreInsertTransaction,
+  createInsertFullScoreNoteTransaction,
+  createInsertFullScoreChordTransaction,
+  type FullScoreInsertDocumentSlice,
+  type RunFullScoreInsertTransactionInput,
+} from "./fullScoreInsertAdapter";
+
 export type { EditCommandScoreDocumentSlice } from "./types";

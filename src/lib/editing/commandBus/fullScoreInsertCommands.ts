@@ -82,13 +82,13 @@ export type InsertNoteDiagnosticCode =
   (typeof INSERT_NOTE_DIAGNOSTIC_CODES)[keyof typeof INSERT_NOTE_DIAGNOSTIC_CODES];
 
 /**
- * Headless tests + Current Part allowed; Full Score surface intentionally omitted
- * (global policy also rejects surface === "fullScore").
+ * Headless + Current Part + Full Score surface (Phase 3C.6 allowlist only).
+ * Global surface policy still rejects every non-allowlisted Full Score mutation.
  */
 export const FULL_SCORE_INSERT_HANDLER_CAPABILITIES: EditCommandHandlerCapabilities =
   {
     allowedSources: ["fullScore", "currentPart", "system"],
-    allowedSurfaces: ["headless", "currentPart"],
+    allowedSurfaces: ["headless", "currentPart", "fullScore"],
     requiresActiveInstrument: true,
     headlessSafe: true,
   };

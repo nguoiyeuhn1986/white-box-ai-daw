@@ -522,7 +522,7 @@ describe("Phase 3C.2 INSERT_FULL_SCORE_NOTE_V1", () => {
     expect(src).not.toMatch(/engraving\//);
   });
 
-  it("19. Full Score policy still rejects command", () => {
+  it("19. Full Score allowlist permits INSERT_FULL_SCORE_NOTE_V1", () => {
     const registry = makeRegistry();
     const state = snapshotFrom({});
     const result = dispatchEditCommand({
@@ -537,13 +537,7 @@ describe("Phase 3C.2 INSERT_FULL_SCORE_NOTE_V1", () => {
       }),
       context: headlessContext({ surface: "fullScore" }),
     });
-    expect(result.status).toBe("rejected");
-    expect(result.state).toBe(state);
-    expect(
-      result.diagnostics.some(
-        (d) => d.code === EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_SURFACE_READ_ONLY
-      )
-    ).toBe(true);
+    expect(result.status).toBe("applied");
   });
 
   it("20. No history before orchestration adapter executes it", () => {

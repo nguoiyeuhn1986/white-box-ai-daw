@@ -99,3 +99,74 @@ export {
   type CoordinateFullScorePostInputInput,
   type CoordinateFullScorePostInputResult,
 } from "./postInputCoordination";
+
+export {
+  FULL_SCORE_LIMITED_INPUT_STATUS,
+  FULL_SCORE_NAVIGATION_STATUS_SUFFIX,
+  canActivateFullScoreInputMode,
+  formatFullScoreLimitedInputStatus,
+  resolveFullScoreEscapeAction,
+  shouldBlockFullScoreInputShortcut,
+  type FullScoreUiInteractionMode,
+} from "./inputMode";
+
+export {
+  createEmptyFullScoreChordPreview,
+  accumulateFullScoreChordPreviewPitch,
+  cancelFullScoreChordPreview,
+  canCommitFullScoreChordPreview,
+  type FullScoreChordPreviewState,
+} from "./chordPreview";
+
+export {
+  isFullScoreInputAllowedShortcut,
+  parseFullScorePitchEntryKey,
+  parseFullScoreDurationKey,
+  notationDurationToFullScoreBase,
+} from "./keyboardPolicy";
+
+export {
+  buildFullScoreNoteInputPlan,
+  buildFullScoreChordInputPlan,
+  applyFullScorePostInputUi,
+  type BuildFullScoreNoteInputPlanInput,
+  type FullScoreNoteInputPlan,
+  type BuildFullScoreChordInputPlanInput,
+  type FullScoreChordInputPlan,
+  type ApplyFullScorePostInputUiInput,
+} from "./noteInputController";
+
+export {
+  commitFullScoreNoteInput,
+  commitFullScoreChordInput,
+  mintFullScoreInputNoteId,
+  defaultMeasureCatalogFromTimeline,
+  type CommitFullScoreNoteInputInput,
+  type CommitFullScoreChordInputInput,
+  type CommitFullScoreInputResult,
+} from "./commitFullScoreInput";
+
+export {
+  getFullScoreInputUiSnapshot,
+  getFullScoreInputUiServerSnapshot,
+  subscribeFullScoreInputUi,
+  resetFullScoreInputUiForTests,
+  syncFullScoreInputSessionFromCaret,
+  enterFullScoreInputMode,
+  exitFullScoreInputMode,
+  setFullScoreInputEntryMode,
+  setFullScoreInputDuration,
+  setFullScoreInputDurationFromNotation,
+  accumulateFullScoreChordPitch,
+  cancelFullScoreChordPreviewAction,
+  setFullScoreInputDiagnostic,
+  setFullScoreInputPitchOctave,
+  replaceFullScoreInputSession,
+  type FullScoreInputUiSnapshot,
+} from "./inputSessionStore";
+
+export {
+  insertFullScoreNoteViaStore,
+  commitFullScoreChordViaStore,
+  type FullScoreInputStoreHooks,
+} from "./applyFullScoreInputToStore";
