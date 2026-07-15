@@ -1,8 +1,8 @@
 # Full Score Input Foundation
 
-**Status:** Phase 3C.4 — explicit staff/voice routing for command construction; Full Score surface still read-only.
-**Modules:** `src/lib/fullScoreInput/` (+ `resolveInputRouting.ts`, `buildInsertCommands.ts`)
-**Non-goals:** No React input wiring, no caret-advancement change, no Full Score surface policy open, no Phase 3C.5.
+**Status:** Phase 3C.5 — rhythmic grid snap + post-input caret advancement; Full Score surface still read-only.
+**Modules:** `src/lib/fullScoreInput/` (`inputGrid.ts`, `postInputCoordination.ts`)
+**Non-goals:** No React note-entry wiring, no mutation policy change, no Phase 3C.6.
 
 Full Score remains read-only at the command bus (`EDIT_SURFACE_READ_ONLY` when `surface === "fullScore"`). `INSERT_FULL_SCORE_NOTE_V1` is registered and executable under **headless** (and optionally Current Part) only.
 
@@ -149,3 +149,39 @@ Until then: Full Score stays inspect/navigate/session-only at the **surface** �
 | 5. Primary staff fallback | |
 
 Rules: physical staff beats pitch; pitch never selects voice; clef never identifies staff; staff change preserves matching voice ordinal when valid; `scoreFamily` drives semantics (`storageFamily` compatibility-only). Construction helpers (`buildInsertFullScoreNotePayload` / chord) embed resolved IDs only — no session objects in payloads. Handlers validate payload IDs and do not re-run UI heuristics (deterministic redo).
+
+---
+
+## Phase 3C.5 — Input grid snap and caret advancement
+
+Pure helpers in `inputGrid.ts` and `postInputCoordination.ts`. No React, store, history, or cache coupling.
+
+| API | Role |
+|---|---|
+| `normalizeFullScoreInputPosition` | Validate measure-local Rational onset against meter capacity |
+| `snapFullScoreInputPosition` | Strict reject or nearest snap to configured subdivision |
+| `resolveNextInputMeasurePosition` | Advance one written duration; may cross measure boundary |
+| `advanceFullScoreCaretAfterInput` | Post-insert caret move (once per chord) |
+| `coordinateFullScorePostInput` | Select inserted entity + advance caret |
+| `deriveFullScoreInputGridFromDuration` | Initial grid from active duration base |
+
+### Grid rules
+
+- Subdivisions: whole through thirty-second, including dotted duration offsets for advancement
+- Rational arithmetic only — no floating-point beat positions
+- **Strict:** reject off-grid positions (`INPUT_GRID_POSITION_OFF_GRID`)
+- **Nearest:** snap to closest slot; ties break toward measure start; never outside measure
+- Meter-aware: 2/4, 3/4, 4/4, 6/8, 2/2; pickup measures use canonical capacity
+- Existing tuplets do not corrupt normal-grid resolution (tuplet input deferred)
+
+### Caret advancement
+
+- Advance by inserted duration; retain staff + voice
+- Exact measure-end onset → next measure at offset 0
+- Rejected insert → unchanged caret/session
+- Score end → clamp to last valid grid slot + `INPUT_CARET_SCORE_END_REACHED`
+- Selection update selects new note/chord; caret remains authoritative next input location; no `EditRevision` / cache invalidation
+
+### Diagnostics
+
+`INPUT_GRID_POSITION_OFF_GRID`, `INPUT_GRID_SNAP_FAILED`, `INPUT_GRID_MEASURE_CAPACITY_INVALID`, `INPUT_CARET_ADVANCE_OUT_OF_RANGE`, `INPUT_CARET_NEXT_MEASURE_MISSING`, `INPUT_CARET_SCORE_END_REACHED`.

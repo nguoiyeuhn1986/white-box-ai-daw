@@ -28,6 +28,12 @@ export {
 } from "./routingDiagnostics";
 
 export {
+  FULL_SCORE_INPUT_GRID_DIAGNOSTIC_CODES,
+  type FullScoreInputGridDiagnosticCode,
+  type FullScoreInputGridDiagnostic,
+} from "./gridDiagnostics";
+
+export {
   createInactiveFullScoreEditSession,
   createFullScoreEditSession,
   updateFullScoreInputTarget,
@@ -68,3 +74,28 @@ export {
   type BuildInsertFullScoreChordPayloadResult,
   type BuildInsertFullScoreChordMemberInput,
 } from "./buildInsertCommands";
+
+export {
+  fullScoreDurationToWholeNoteOffset,
+  deriveFullScoreInputGridFromDuration,
+  normalizeFullScoreInputPosition,
+  snapFullScoreInputPosition,
+  resolveNextInputMeasurePosition,
+  advanceFullScoreCaretAfterInput,
+  isExactMeasureEndAdvance,
+  type FullScoreMeasureCatalogEntry,
+  type NormalizeFullScoreInputPositionInput,
+  type NormalizeFullScoreInputPositionResult,
+  type SnapFullScoreInputPositionInput,
+  type SnapFullScoreInputPositionResult,
+  type ResolveNextInputMeasurePositionInput,
+  type ResolveNextInputMeasurePositionResult,
+  type AdvanceFullScoreCaretAfterInputInput,
+  type AdvanceFullScoreCaretAfterInputResult,
+} from "./inputGrid";
+
+export {
+  coordinateFullScorePostInput,
+  type CoordinateFullScorePostInputInput,
+  type CoordinateFullScorePostInputResult,
+} from "./postInputCoordination";
