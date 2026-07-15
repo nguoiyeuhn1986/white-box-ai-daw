@@ -1,7 +1,7 @@
 # Full Score Selection Foundation
 
-**Status:** Phase 3B.1 — contracts and pure helpers only.  
-**Module:** `src/lib/fullScoreInteraction/`  
+**Status:** Phase 3B.1 — contracts and pure helpers only.
+**Module:** `src/lib/fullScoreInteraction/`
 **Non-goals:** No VexFlow changes, no Full Score pointer handlers, no Full Score editing, no Phase 3B.2.
 
 ---
