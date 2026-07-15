@@ -242,6 +242,18 @@ export {
 } from "./fullScoreInsertCommands";
 
 export {
+  INSERT_FULL_SCORE_CHORD_V1,
+  FULL_SCORE_CHORD_COMMAND_VERSION,
+  FULL_SCORE_CHORD_HANDLER_CAPABILITIES,
+  INSERT_CHORD_DIAGNOSTIC_CODES,
+  insertFullScoreChordV1Handler,
+  type InsertFullScoreChordNoteV1,
+  type InsertFullScoreChordPayloadV1,
+  type InsertFullScoreChordCommandV1,
+  type InsertChordDiagnosticCode,
+} from "./fullScoreChordCommands";
+
+export {
   getCurrentPartPilotDevMetadata,
   getCurrentPartPilotEditRevision,
   resetCurrentPartPilotDevMetadataForTests,

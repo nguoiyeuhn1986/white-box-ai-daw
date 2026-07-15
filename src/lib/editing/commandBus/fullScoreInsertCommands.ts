@@ -60,6 +60,7 @@ import type {
   EditCommandEnvelope,
   EditCommandScoreDocumentSlice,
 } from "./types";
+import { insertFullScoreChordV1Handler } from "./fullScoreChordCommands";
 
 export const INSERT_FULL_SCORE_NOTE_V1 = "INSERT_FULL_SCORE_NOTE_V1" as const;
 export const FULL_SCORE_INSERT_COMMAND_VERSION = 1 as const;
@@ -658,5 +659,10 @@ export const insertFullScoreNoteV1Handler: EditCommandHandler<
 export function registerFullScoreInsertHandlers(
   registry: EditCommandRegistry<CommandBusHistoryState>
 ): { ok: true } | { ok: false; diagnostic: EditCommandDiagnostic } {
-  return registerEditCommandHandler(registry, insertFullScoreNoteV1Handler);
+  const note = registerEditCommandHandler(
+    registry,
+    insertFullScoreNoteV1Handler
+  );
+  if (!note.ok) return note;
+  return registerEditCommandHandler(registry, insertFullScoreChordV1Handler);
 }

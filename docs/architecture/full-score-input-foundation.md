@@ -1,8 +1,8 @@
 # Full Score Input Foundation
 
-**Status:** Phase 3C.2 — insert-note command + pure handler registered; Full Score surface still read-only.
-**Modules:** `src/lib/fullScoreInput/`, `src/lib/editing/commandBus/fullScoreInsertCommands.ts`
-**Non-goals:** No React input wiring, no chord input, no Full Score surface policy open, no Phase 3C.3.
+**Status:** Phase 3C.3 — insert-note + insert-chord commands registered; Full Score surface still read-only.
+**Modules:** `src/lib/fullScoreInput/`, `src/lib/editing/commandBus/fullScoreInsertCommands.ts`, `fullScoreChordCommands.ts`
+**Non-goals:** No React input wiring, no Full Score surface policy open, no Phase 3C.4.
 
 Full Score remains read-only at the command bus (`EDIT_SURFACE_READ_ONLY` when `surface === "fullScore"`). `INSERT_FULL_SCORE_NOTE_V1` is registered and executable under **headless** (and optionally Current Part) only.
 
@@ -123,3 +123,13 @@ Until then: Full Score stays inspect/navigate/session-only at the **surface** �
 - Diagnostics: `INSERT_NOTE_*` codes (duplicate, missing instrument/measure, invalid staff/voice/position/duration, overfull, overlap, routing failed)
 - Applied ChangeSet: note / instrument / staff / measure IDs; `structuralChange: false`
 - Capabilities: `headless` + `currentPart` surfaces; sources include `fullScore` for headless tests — **not** Full Score surface execution
+
+---
+
+## Phase 3C.3 — INSERT_FULL_SCORE_CHORD_V1
+
+- Atomic chord at one onset/duration: ≥2 notes, all IDs unique, unique pitch spellings
+- Per-note optional `staffId` / `voiceId` overrides; defaults from `defaultStaffId` / `defaultVoiceId`
+- Validates all members before apply; partial failures reject with original state (`INSERT_CHORD_PARTIAL_APPLICATION_BLOCKED`)
+- Split-staff Piano/Harp allowed; no cross-staff beam or arpeggio metadata
+- Reuses `createVoiceAwarePartNote` per member (no multi-command dispatch)
