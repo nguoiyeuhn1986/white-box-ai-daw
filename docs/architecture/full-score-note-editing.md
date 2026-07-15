@@ -1,41 +1,38 @@
 # Full Score Note Editing Foundation
 
-**Status:** Phase 3D.5 — staff + voice reassignment commands (headless).
-**Modules:** `fullScoreDeleteCommands.ts`, `fullScoreRepitchCommands.ts`, `fullScoreRhythmicCommands.ts`, `fullScoreReassignCommands.ts` + `src/lib/fullScoreEditing/`
-**Non-goals:** No Full Score UI, no allowlist expansion (until 3D.7), no measure insert/delete, no Phase 3D.6.
+**Status:** Phase 3D.6 — multi-staff / multi-instrument edit transactions (headless).
+**Modules:** Full Score command handlers + `src/lib/fullScoreEditing/` planner (`planFullScoreMultiScopeEdit`, `executeFullScoreMultiScopeEdit`)
+**Non-goals:** No Full Score UI, no allowlist expansion (until 3D.7), no generic arbitrary-state mutation command, no Phase 3D.7.
 
 Full Score surface allowlist remains exactly:
 
 - `INSERT_FULL_SCORE_NOTE_V1`
 - `INSERT_FULL_SCORE_CHORD_V1`
 
-Registered but not allowlisted: delete, repitch, rhythmic duration/move, `REASSIGN_FULL_SCORE_NOTES_TO_STAFF_V1`, `REASSIGN_FULL_SCORE_NOTES_TO_VOICE_V1`.
+---
+
+## Multi-instrument transactions (3D.6)
+
+One user action → one `EditTransaction` of existing versioned commands.
+
+Supported operations:
+
+- delete / repitch / duration / time-move (one command per instrument group)
+- staff / voice reassignment (grouped by instrument; instrument-specific targets)
+
+Planner rules:
+
+- Deterministic instrument grouping (`mutationTarget.instrumentIds` order)
+- Duplicate note IDs / stale selection / ambiguous staff|voice mapping reject before dispatch
+- `expectedRevision` stamped once on the transaction
+- Atomic apply-or-rollback via Phase 3A; one history entry; one revision increment
+- Merged ChangeSet + precise invalidation when mapping is reliable; otherwise conservative fallback (`MULTI_EDIT_INVALIDATION_FALLBACK`)
+
+Diagnostics: `MULTI_EDIT_*`.
 
 ---
 
-## REASSIGN_FULL_SCORE_NOTES_TO_STAFF_V1
+## Prerequisites for Phase 3D.7
 
-Payload: `{ instrumentId, noteIds, targetStaffId }`.
-
-- Physical staff only; voice / pitch / onset / duration unchanged
-- Same-instrument staves only; paired instruments may move between valid staves
-- Single-staff instruments: current staff → no-op; other staff → reject
-- Reuses `moveNotesToPartStaff` (explicit `NoteStaffAssignment`; no pitch-split; no inferred cross-staff beams)
-- Arpeggio `spansStaves` + existing cross-staff beam metadata revalidated conservatively
-
-## REASSIGN_FULL_SCORE_NOTES_TO_VOICE_V1
-
-Payload: `{ instrumentId, noteIds, targetVoiceId }`.
-
-- Semantic voice only; physical staff / pitch / onset / duration unchanged
-- Reuses `assignNotesToVoice` (exact VoiceId — never infers staff from home staff)
-- Rejects when ties, beams, between-tremolo, slurs, or cross-staff beams would lose same-voice identity
-
-Diagnostics include `REASSIGN_STAFF_*`, `REASSIGN_VOICE_*`, and `REASSIGN_PARTIAL_APPLICATION_BLOCKED`.
-
----
-
-## Prerequisites for Phase 3D.6+
-
-- Clipboard / paste or further structural edits
-- Keep non-allowlisted Full Score mutations rejected before handler execution (until 3D.7)
+- Surface enablement / allowlist decisions for Full Score mutation commands
+- Keep non-allowlisted Full Score mutations rejected on `surface: "fullScore"` until then

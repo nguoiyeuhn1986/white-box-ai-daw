@@ -1,7 +1,7 @@
 /**
- * Phase 3D.1 — Full Score editing target contracts (audit + pure projection).
+ * Phase 3D.1 / 3D.6 — Full Score editing target contracts + multi-scope planner.
  *
- * No mutation commands. No allowlist expansion. No React wiring.
+ * No allowlist expansion. No React wiring.
  */
 
 export type {
@@ -22,6 +22,13 @@ export {
 } from "./diagnostics";
 
 export {
+  MULTI_EDIT_DIAGNOSTIC_CODES,
+  FULL_SCORE_MULTI_EDIT_DIAGNOSTIC_COMMAND_ID,
+  multiEditDiagnostic,
+  type MultiEditDiagnosticCode,
+} from "./multiEditDiagnostics";
+
+export {
   deriveFullScoreMutationTarget,
   normalizeFullScoreMutationTarget,
   analyzeFullScoreMutationScope,
@@ -29,3 +36,31 @@ export {
   validateMutationSelectionRevision,
   validateFullScoreMutationScopePolicy,
 } from "./mutationTarget";
+
+export {
+  planFullScoreMultiScopeEdit,
+  groupFullScoreMutationTargetByInstrument,
+  listSupportedFullScoreMultiEditCommandTypes,
+  withMultiEditTransactionRollback,
+  type FullScoreEditTransactionPlan,
+  type FullScoreMultiEditGroupedTarget,
+  type FullScoreMultiScopeOperation,
+  type FullScoreMultiScopeDeleteOperation,
+  type FullScoreMultiScopeRepitchOperation,
+  type FullScoreMultiScopeDurationOperation,
+  type FullScoreMultiScopeTimeMoveOperation,
+  type FullScoreMultiScopeReassignStaffOperation,
+  type FullScoreMultiScopeReassignVoiceOperation,
+  type PlanFullScoreMultiScopeEditInput,
+} from "./multiScopeEditPlan";
+
+export {
+  deriveFullScoreMultiEditInvalidation,
+  type DeriveFullScoreMultiEditInvalidationResult,
+} from "./multiEditInvalidation";
+
+export {
+  executeFullScoreMultiScopeEdit,
+  type ExecuteFullScoreMultiScopeEditInput,
+  type ExecuteFullScoreMultiScopeEditResult,
+} from "./executeMultiScopeEdit";
