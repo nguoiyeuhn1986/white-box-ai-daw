@@ -251,7 +251,11 @@ describe("Phase 3B.1 Full Score selection contracts", () => {
     const forbidden =
       /\b(document|window|HTMLElement|VexFlow|vexflow|useMusicStore|zustand|localStorage|fetch\()\b/;
     for (const name of readdirSync(dir).filter(
-      (n) => n.endsWith(".ts") && !n.includes(".test.")
+      (n) =>
+        n.endsWith(".ts") &&
+        !n.includes(".test.") &&
+        // Phase 3B.2 optional post-apply hit-layer stamp (DOM boundary only).
+        n !== "hitLayerDom.ts"
     )) {
       const src = stripComments(readFileSync(join(dir, name), "utf8"));
       expect(src, name).not.toMatch(forbidden);

@@ -1,8 +1,8 @@
 # Full Score Selection Foundation
 
-**Status:** Phase 3B.1 — contracts and pure helpers only.
+**Status:** Phase 3B.2 — selection contracts + system-local hit-test index.
 **Module:** `src/lib/fullScoreInteraction/`
-**Non-goals:** No VexFlow changes, no Full Score pointer handlers, no Full Score editing, no Phase 3B.2.
+**Non-goals:** No Full Score selection UI, no pointer handlers wired to surfaces, no Full Score editing, no Phase 3B.3.
 
 ---
 
@@ -14,22 +14,24 @@
 |---|---|---|
 | `systemId` | `EngravedSystemPlan.systemId` | Slot `data-system-id`, host `dataset.systemId` |
 | `measureId` | Plan `measureIds` / indices | Measure range attrs on slots; not per-note |
-| `instrumentId` | `SystemStaffLayout` | Not on SVG nodes |
-| `staffId` | `SystemStaffLayout` | Not on SVG nodes |
-| `noteId` | `notesByStaff` / tickables during engrave | **Not** exposed as `data-note-id` |
-| `voiceId` | Content-hash / Part registries | Not on Full Score SVG |
+| `instrumentId` | `SystemStaffLayout` | Optional via hit-layer stamp (`data-instrument-id`) |
+| `staffId` | `SystemStaffLayout` | Optional via hit-layer stamp (`data-staff-id`) |
+| `noteId` | `notesByStaff` / tickables during engrave | Optional via hit-layer stamp (`data-note-id`) |
+| `voiceId` | Content-hash / Part registries | Optional via hit-layer stamp (`data-voice-id`) |
 
 ### Geometry
 
 - **Before paint:** system box, staff topology, estimated heights, continuous placements.
-- **After paint:** VexFlow SVG paths; Current Part rebuilds hitboxes from `StaveNote` bounds. Full Score keeps **no** post-paint note hit map today.
-- **Cached artifact:** `systemId`, `width`, `height`, `svgMarkup`, `noteCount`, diagnostics — not queryable note/staff hit geometry.
+- **After paint:** VexFlow SVG paths; Current Part rebuilds hitboxes from `StaveNote` bounds.
+- **Full Score hit index (3B.2):** plain `Rect` + semantic IDs collected from renderer-owned paint geometry callbacks. Never stored in engraving cache artifacts.
+- **Cached artifact:** `systemId`, `width`, `height`, `svgMarkup`, `noteCount`, diagnostics — unchanged by hit-index generation.
 
 ### Stale after zoom / virtualization
 
 - CSS zoom reuses cached SVG; pixel hitboxes go stale without rebuild.
-- Continuous unmount drops DOM hosts; semantic selection IDs remain valid if notes still exist.
-- Viewport anchors use `measureId` / `systemId` / relative Y — not note pixels.
+- Layout revision includes `zoom` + `viewMode` (`page` | `continuous`) so zoom and Page/Continuous switches invalidate hit geometry without touching `buildSystemRenderCacheKey`.
+- Continuous unmount drops DOM hosts and removes that system's hit index.
+- Semantic selection IDs remain valid if notes still exist.
 
 ### Current Part reuse
 
@@ -50,7 +52,7 @@
 
 ---
 
-## Contracts
+## Contracts (Phase 3B.1)
 
 See `FullScoreSelectionState`, `FullScoreCaretState`, `FullScoreEntityRef`, `FullScoreMusicalPosition` in `src/lib/fullScoreInteraction/`.
 
@@ -63,3 +65,36 @@ Pure helpers:
 - `compareFullScoreMusicalPositions`
 
 Rules: deterministic ID ordering; distinct anchor/focus; range start ≤ end by musical order; prune missing entities; local `revision` only.
+
+---
+
+## Hit-test index (Phase 3B.2)
+
+### Records
+
+- `FullScoreHitBox` — plain geometry + semantic IDs (no DOM / VexFlow).
+- `FullScoreSystemHitIndex` — one index per mounted system (`systemId`, `layoutRevision`, `boxes`).
+- `FullScorePaintGeometryRecord` — renderer-owned post-paint callback payload.
+
+### Pure helpers
+
+- `buildFullScoreLayoutRevision` — includes zoom + viewMode
+- `buildFullScoreSystemHitIndex`
+- `hitTestFullScorePoint` / `hitTestMountedFullScorePoint`
+- `mergeMountedSystemHitIndexes` — replace, never append for same system
+- `removeUnmountedSystemHitIndex`
+- `validateFullScoreHitIndex`
+- `fullScoreHitDataAttributes` — stable `data-*` map for optional overlay stamp
+
+### Priority
+
+`note` (100) → `chord` (90) → `staff` (50) → `measure` (20) → `system` (10).
+Ties: smaller area, then closer center-Y, then `entityId`.
+
+### DOM boundary
+
+`stampFullScoreHitLayer` / `clearFullScoreHitLayer` stamp a transparent overlay **after** artifact apply (`pointer-events: none`). Cached `svgMarkup` and engraving cache keys are never mutated.
+
+### Diagnostics
+
+`FULL_SCORE_HIT_ENTITY_ID_MISSING`, `FULL_SCORE_HIT_GEOMETRY_INVALID`, `FULL_SCORE_HIT_LAYOUT_STALE`, `FULL_SCORE_HIT_DUPLICATE_ENTITY`, `FULL_SCORE_HIT_SYSTEM_UNMOUNTED`, `FULL_SCORE_HIT_INDEX_EMPTY`.
