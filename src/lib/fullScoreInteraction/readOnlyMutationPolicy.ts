@@ -37,6 +37,11 @@ export const FULL_SCORE_READ_ONLY_MUTATION_MESSAGE = `Editing is disabled — ${
 /** Cooldown so held keys do not spam status revisions. */
 export const FULL_SCORE_READ_ONLY_FEEDBACK_COOLDOWN_MS = 900;
 
+/**
+ * Shortcuts still blocked on Full Score (Phase 3D.7).
+ * Delete / duration / voice assign / staff move are handled by the edit path.
+ * Paste, cut, relation creation remain blocked.
+ */
 const MUTATION_SHORTCUT_ACTIONS = new Set<ScoreShortcutAction>([
   "noteInputMode",
   "insertMode",
@@ -45,19 +50,11 @@ const MUTATION_SHORTCUT_ACTIONS = new Set<ScoreShortcutAction>([
   "rest",
   "tie",
   "dot",
-  "delete",
-  "duration",
   "insertAtCaret",
   "paste",
-  "moveSelectionToUpperStaff",
-  "moveSelectionToLowerStaff",
   "placeSelectionOnUpperStaff",
   "placeSelectionOnLowerStaff",
   "returnSelectionToHomeStaff",
-  "assignSelectionToVoice1",
-  "assignSelectionToVoice2",
-  "assignSelectionToVoice3",
-  "assignSelectionToVoice4",
   "createCrossStaffBeam",
   "removeCrossStaffBeam",
   "createTie",
@@ -138,11 +135,34 @@ export function evaluateFullScoreMutationAttempt(
   });
 }
 
+/** Inspector note fields allowlisted for Full Score commits (Phase 3D.7). */
+const FULL_SCORE_INSPECTOR_NOTE_FIELD_IDS = new Set([
+  "pitch",
+  "octave",
+  "duration",
+  "voice",
+]);
+
 export function canCommitCompositionInspectorEdit(
   layoutMode: "part" | "full" | undefined
 ): boolean {
   // Omitted layoutMode preserves Current Part backward compatibility.
-  return layoutMode === undefined || layoutMode === "part";
+  // Full Score may commit allowlisted note fields (see canCommitFullScoreInspectorNoteEdit).
+  return (
+    layoutMode === undefined || layoutMode === "part" || layoutMode === "full"
+  );
+}
+
+/**
+ * Field-level gate for Full Score inspector note edits.
+ * Use with canCommitCompositionInspectorEdit("full") when wiring Inspector.
+ */
+export function canCommitFullScoreInspectorNoteEdit(
+  layoutMode: "part" | "full" | undefined,
+  fieldId: string
+): boolean {
+  if (layoutMode !== "full") return false;
+  return FULL_SCORE_INSPECTOR_NOTE_FIELD_IDS.has(fieldId);
 }
 
 // --- Debounced status feedback (no toast spam) ---

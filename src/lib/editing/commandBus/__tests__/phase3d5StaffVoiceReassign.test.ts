@@ -709,17 +709,17 @@ describe("Phase 3D.5 Full Score staff and voice reassignment", () => {
     expect(state.noteRouting).toBe(before);
   });
 
-  it("22. Full Score policy remains blocked", () => {
+  it("22. Full Score policy allows reassign commands", () => {
     expect(
       isFullScoreSurfaceMutationAllowed(REASSIGN_FULL_SCORE_NOTES_TO_STAFF_V1)
-    ).toBe(false);
+    ).toBe(true);
     expect(
       isFullScoreSurfaceMutationAllowed(REASSIGN_FULL_SCORE_NOTES_TO_VOICE_V1)
-    ).toBe(false);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toEqual([
-      "INSERT_FULL_SCORE_NOTE_V1",
-      "INSERT_FULL_SCORE_CHORD_V1",
-    ]);
+    ).toBe(true);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toContain(
+      REASSIGN_FULL_SCORE_NOTES_TO_STAFF_V1
+    );
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(8);
     const a = makeNote("fs");
     const lower = staffFor("piano", 1);
     const state = snapshotFrom({
@@ -735,11 +735,9 @@ describe("Phase 3D.5 Full Score staff and voice reassignment", () => {
       },
       "fullScore"
     );
-    expect(result.status).toBe("rejected");
-    expect(
-      result.diagnostics.some(
-        (d) => d.code === EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_SURFACE_READ_ONLY
-      )
-    ).toBe(true);
+    expect(result.status).toBe("applied");
+    expect(String(result.state.noteRouting.assignments["fs"]?.staffId)).toBe(
+      String(lower)
+    );
   });
 });

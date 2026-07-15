@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import {
   buildCompositionInspector,
   buildInspectorActionCapabilities,
@@ -6,11 +6,31 @@ import {
 import { useMusicStore } from "@/store/useMusicStore";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import type { CompositionInspectorInput } from "@/types/compositionInspector";
+import {
+  deriveFullScoreCommandTarget,
+  getFullScoreInteractionSnapshot,
+  subscribeFullScoreInteraction,
+} from "@/lib/fullScoreInteraction";
+
+function useFullScoreSelectionNoteIds(layoutMode: "part" | "full"): string[] {
+  const revision = useSyncExternalStore(
+    subscribeFullScoreInteraction,
+    () => getFullScoreInteractionSnapshot().selection.revision,
+    () => 0
+  );
+  return useMemo(() => {
+    if (layoutMode !== "full") return [];
+    void revision;
+    return deriveFullScoreCommandTarget(
+      getFullScoreInteractionSnapshot().selection
+    ).noteIds.map(String);
+  }, [layoutMode, revision]);
+}
 
 function useInspectorInput(): CompositionInspectorInput {
   const projectTree = useMusicStore((s) => s.projectTree);
   const selectedProjectNodeId = useMusicStore((s) => s.selectedProjectNodeId);
-  const selectedNoteIds = useMusicStore((s) => s.selectedNoteIds);
+  const partSelectedNoteIds = useMusicStore((s) => s.selectedNoteIds);
   const selectedNotationRelation = useMusicStore(
     (s) => s.selectedNotationRelation
   );
@@ -43,15 +63,22 @@ function useInspectorInput(): CompositionInspectorInput {
     (s) => s.orchestralDocument?.performanceMarks ?? null
   );
   const { layoutMode } = useScoreEditorView();
+  const fullScoreNoteIds = useFullScoreSelectionNoteIds(layoutMode);
+
+  const selectedNoteIds =
+    layoutMode === "full" ? fullScoreNoteIds : partSelectedNoteIds;
 
   return useMemo(
     () => ({
       projectTree,
       selectedProjectNodeId,
       selectedNoteIds,
-      selectedNotationRelation,
-      selectedExpressiveMark,
-      selectedPerformanceMark,
+      selectedNotationRelation:
+        layoutMode === "full" ? null : selectedNotationRelation,
+      selectedExpressiveMark:
+        layoutMode === "full" ? null : selectedExpressiveMark,
+      selectedPerformanceMark:
+        layoutMode === "full" ? null : selectedPerformanceMark,
       activeTrack,
       activeMeasure,
       tracks,
@@ -122,5 +149,10 @@ export function useCompositionInspectorSnapshot() {
     [snapshot.contextKind, snapshot.fields, historyPastLength, input.layoutMode]
   );
 
-  return { snapshot, actions };
+  return {
+    snapshot,
+    actions,
+    selectedNoteIds: input.selectedNoteIds,
+    layoutMode: input.layoutMode,
+  };
 }

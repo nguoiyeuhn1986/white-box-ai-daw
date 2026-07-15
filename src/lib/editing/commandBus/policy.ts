@@ -192,12 +192,18 @@ export function validateCommandSource(
 }
 
 /**
- * Phase 3C.6 — Exact Full Score surface mutation allowlist.
+ * Phase 3D.7 — Exact Full Score surface mutation allowlist (8 commands).
  * All other Full Score mutations remain EDIT_SURFACE_READ_ONLY.
  */
 export const FULL_SCORE_SURFACE_MUTATION_ALLOWLIST = Object.freeze([
   "INSERT_FULL_SCORE_NOTE_V1",
   "INSERT_FULL_SCORE_CHORD_V1",
+  "DELETE_FULL_SCORE_NOTES_V1",
+  "REPITCH_FULL_SCORE_NOTES_V1",
+  "SET_FULL_SCORE_NOTE_DURATION_V1",
+  "MOVE_FULL_SCORE_NOTES_IN_TIME_V1",
+  "REASSIGN_FULL_SCORE_NOTES_TO_STAFF_V1",
+  "REASSIGN_FULL_SCORE_NOTES_TO_VOICE_V1",
 ] as const);
 
 export type FullScoreSurfaceAllowedCommandType =
@@ -212,7 +218,7 @@ export function isFullScoreSurfaceMutationAllowed(
 }
 
 /**
- * Surface policy: Full Score is read-only except the exact Phase 3C allowlist;
+ * Surface policy: Full Score is read-only except the exact Phase 3D.7 allowlist;
  * headless requires headlessSafe.
  *
  * Order: Full Score surface → allowlist check → non-allowlisted reject →
@@ -249,7 +255,7 @@ export function validateCommandSurfacePolicy(
       });
       return decision(diagnostics);
     }
-    // Allowlisted insert — continue to capability / headlessSafe checks.
+    // Allowlisted Full Score mutation — continue to capability / headlessSafe checks.
   }
 
   if (context.surface === "headless" && !capabilities.headlessSafe) {

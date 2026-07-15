@@ -198,14 +198,16 @@ describe("Phase 3C.6 Full Score note/chord input UI wiring", () => {
     expect(isFullScoreSurfaceMutationAllowed(INSERT_FULL_SCORE_CHORD_V1)).toBe(
       true
     );
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toEqual([
-      INSERT_FULL_SCORE_NOTE_V1,
-      INSERT_FULL_SCORE_CHORD_V1,
-    ]);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toContain(
+      INSERT_FULL_SCORE_NOTE_V1
+    );
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toContain(
+      INSERT_FULL_SCORE_CHORD_V1
+    );
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(8);
   });
 
-  it("3. Delete remains rejected", () => {
-    expect(evaluateFullScoreMutationAttempt("delete").allowed).toBe(false);
+  it("3. Non-allowlisted delete remains rejected", () => {
     expect(isFullScoreSurfaceMutationAllowed("DELETE_NOTES_V1")).toBe(false);
   });
 

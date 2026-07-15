@@ -233,6 +233,7 @@ export {
   classifyFullScoreShortcutMutation,
   evaluateFullScoreMutationAttempt,
   canCommitCompositionInspectorEdit,
+  canCommitFullScoreInspectorNoteEdit,
   signalFullScoreReadOnlyMutation,
   getFullScoreReadOnlyFeedbackSnapshot,
   getFullScoreReadOnlyFeedbackServerSnapshot,

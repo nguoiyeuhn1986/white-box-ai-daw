@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useComposerFocus } from "@/hooks/useComposerFocus";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useOrchestralToolbarSurface } from "@/hooks/useOrchestralToolbarSurface";
@@ -13,6 +13,17 @@ import {
   resolveVoiceAssignmentCommands,
   type VoiceOrdinal,
 } from "@/lib/notation/voices";
+import {
+  resolveFullScoreStaffMoveCommands,
+  resolveFullScoreStaffTargetsByDirection,
+  resolveFullScoreVoiceAssignCommands,
+  resolveFullScoreVoiceTargetsByOrdinal,
+} from "@/lib/fullScoreEdit";
+import {
+  deriveFullScoreCommandTarget,
+  getFullScoreInteractionSnapshot,
+  subscribeFullScoreInteraction,
+} from "@/lib/fullScoreInteraction";
 import { useMusicStore } from "@/store/useMusicStore";
 import {
   SCORE_EDIT_MODE_LABELS,
@@ -92,6 +103,14 @@ function SegmentedControl<T extends string>({
   );
 }
 
+function useFullScoreSelectionRevision() {
+  return useSyncExternalStore(
+    subscribeFullScoreInteraction,
+    () => getFullScoreInteractionSnapshot().selection.revision,
+    () => 0
+  );
+}
+
 function CompactVoiceSelector({
   editCommandsDisabled,
   editReason,
@@ -107,7 +126,11 @@ function CompactVoiceSelector({
   const assignSelectedNotesToVoice = useMusicStore(
     (s) => s.assignSelectedNotesToVoice
   );
+  const reassignFullScoreSelectionVoice = useMusicStore(
+    (s) => s.reassignFullScoreSelectionVoice
+  );
   const { layoutMode } = useScoreEditorView();
+  const fsSelectionRevision = useFullScoreSelectionRevision();
 
   const catalog = useMemo(
     () =>
@@ -138,10 +161,28 @@ function CompactVoiceSelector({
     [layoutMode, activeInstrument, selectedNoteIds, orchestralDocument]
   );
 
-  if (layoutMode !== "part") return null;
+  const fsVoiceAssign = useMemo(() => {
+    void fsSelectionRevision;
+    return resolveFullScoreVoiceAssignCommands({
+      layoutMode,
+      selection: getFullScoreInteractionSnapshot().selection,
+      document: orchestralDocument,
+      scoreEditorFocused: true,
+    });
+  }, [layoutMode, orchestralDocument, fsSelectionRevision]);
+
+  if (layoutMode !== "part" && layoutMode !== "full") return null;
+  if (layoutMode === "full" && !fsVoiceAssign.anyEnabled) return null;
 
   const ordinals: VoiceOrdinal[] = [1, 2, 3, 4];
-  const hasSelection = selectedNoteIds.length > 0;
+  const hasSelection =
+    layoutMode === "full"
+      ? deriveFullScoreCommandTarget(
+          getFullScoreInteractionSnapshot().selection
+        ).noteIds.length > 0
+      : selectedNoteIds.length > 0;
+  const assignAvailability =
+    layoutMode === "full" ? fsVoiceAssign : voiceAssign;
 
   return (
     <div
@@ -155,38 +196,59 @@ function CompactVoiceSelector({
         Voice
       </span>
       {ordinals.map((ordinal) => {
-        const validOnStaff = validOrdinals.includes(ordinal);
-        const assignState = voiceAssign.byOrdinal[ordinal];
-        const disabled = editCommandsDisabled || !validOnStaff;
-        const active = inputCaret.voice === ordinal;
-        const tooltip = editCommandsDisabled
-          ? editReason
-          : !validOnStaff
-            ? `Voice ${ordinal} is not available on this staff`
-            : hasSelection && assignState.enabled
-              ? `Assign selection + set active Voice ${ordinal} (Ctrl+Alt+${ordinal})`
-              : `Set active input Voice ${ordinal}`;
+        const validOnStaff =
+          layoutMode === "full" ? true : validOrdinals.includes(ordinal);
+        const assignState = assignAvailability.byOrdinal[ordinal];
+        const disabled =
+          layoutMode === "full"
+            ? !assignState.enabled
+            : editCommandsDisabled || !validOnStaff;
+        const active = layoutMode === "part" && inputCaret.voice === ordinal;
+        const tooltip =
+          layoutMode === "full"
+            ? assignState.enabled
+              ? assignState.tooltip
+              : assignState.disabledReason
+            : editCommandsDisabled
+              ? editReason
+              : !validOnStaff
+                ? `Voice ${ordinal} is not available on this staff`
+                : hasSelection && assignState.enabled
+                  ? `Assign selection + set active Voice ${ordinal} (Ctrl+Alt+${ordinal})`
+                  : `Set active input Voice ${ordinal}`;
         return (
           <button
             key={ordinal}
             type="button"
             disabled={disabled}
             title={tooltip}
-            data-command-name={
-              hasSelection ? `assign-voice-${ordinal}` : `active-voice-${ordinal}`
-            }
+            data-command-name="assignSelectionToVoice"
             data-command-policy={disabled ? "disabled" : "enabled"}
             onClick={() => {
+              if (disabled) return;
+              if (layoutMode === "full") {
+                if (!orchestralDocument) return;
+                const resolved = resolveFullScoreVoiceTargetsByOrdinal({
+                  selection: getFullScoreInteractionSnapshot().selection,
+                  document: orchestralDocument,
+                  ordinal,
+                });
+                if (!resolved.ok) return;
+                reassignFullScoreSelectionVoice(
+                  resolved.targetVoiceByInstrumentId
+                );
+                return;
+              }
               setInputVoice(ordinal);
               if (hasSelection && assignState.enabled) {
                 assignSelectedNotesToVoice(ordinal);
               }
             }}
-            className={`flex h-6 w-6 items-center justify-center rounded text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-40 ${
+            className={`flex h-6 min-w-6 items-center justify-center rounded px-1.5 text-[11px] font-semibold ${
               active
-                ? "bg-[#2a2a2a] text-white"
-                : "text-[#aaa] hover:bg-[#1f1f1f] hover:text-[#eee]"
-            }`}
+                ? "bg-[#2563eb] text-white"
+                : "text-[#aaa] hover:bg-[#222] hover:text-[#eee]"
+            } disabled:cursor-not-allowed disabled:opacity-40`}
           >
             {ordinal}
           </button>
@@ -231,9 +293,16 @@ function ViewOptionsMenu({
   const assignSelectedNotesToVoice = useMusicStore(
     (s) => s.assignSelectedNotesToVoice
   );
+  const reassignFullScoreSelectionStaff = useMusicStore(
+    (s) => s.reassignFullScoreSelectionStaff
+  );
+  const reassignFullScoreSelectionVoice = useMusicStore(
+    (s) => s.reassignFullScoreSelectionVoice
+  );
   const { layoutMode } = useScoreEditorView();
+  const fsSelectionRevision = useFullScoreSelectionRevision();
 
-  const staffMove = useMemo(
+  const partStaffMove = useMemo(
     () =>
       resolvePartStaffMoveCommands({
         layoutMode,
@@ -245,7 +314,7 @@ function ViewOptionsMenu({
     [layoutMode, activeInstrument, selectedNoteIds, orchestralDocument]
   );
 
-  const voiceAssign = useMemo(
+  const partVoiceAssign = useMemo(
     () =>
       resolveVoiceAssignmentCommands({
         layoutMode,
@@ -256,6 +325,29 @@ function ViewOptionsMenu({
       }),
     [layoutMode, activeInstrument, selectedNoteIds, orchestralDocument]
   );
+
+  const fsStaffMove = useMemo(() => {
+    void fsSelectionRevision;
+    return resolveFullScoreStaffMoveCommands({
+      layoutMode,
+      selection: getFullScoreInteractionSnapshot().selection,
+      document: orchestralDocument,
+      scoreEditorFocused: true,
+    });
+  }, [layoutMode, orchestralDocument, fsSelectionRevision]);
+
+  const fsVoiceAssign = useMemo(() => {
+    void fsSelectionRevision;
+    return resolveFullScoreVoiceAssignCommands({
+      layoutMode,
+      selection: getFullScoreInteractionSnapshot().selection,
+      document: orchestralDocument,
+      scoreEditorFocused: true,
+    });
+  }, [layoutMode, orchestralDocument, fsSelectionRevision]);
+
+  const staffMove = layoutMode === "full" ? fsStaffMove : partStaffMove;
+  const voiceAssign = layoutMode === "full" ? fsVoiceAssign : partVoiceAssign;
 
   useEffect(() => {
     const onDoc = (e: MouseEvent) => {
@@ -350,25 +442,67 @@ function ViewOptionsMenu({
           <div className="my-1 border-t border-[#333]" />
           {item(
             "Move to upper staff",
-            () => moveSelectedNotesToPartStaff("upper"),
+            () => {
+              if (layoutMode === "full") {
+                if (!orchestralDocument) return;
+                const resolved = resolveFullScoreStaffTargetsByDirection({
+                  selection: getFullScoreInteractionSnapshot().selection,
+                  document: orchestralDocument,
+                  direction: "upper",
+                });
+                if (!resolved.ok) return;
+                reassignFullScoreSelectionStaff(
+                  resolved.targetStaffByInstrumentId
+                );
+                return;
+              }
+              moveSelectedNotesToPartStaff("upper");
+            },
             undefined,
-            editCommandsDisabled || !staffMove.upper.enabled,
-            editCommandsDisabled
-              ? editReason
-              : staffMove.upper.enabled
+            layoutMode === "full"
+              ? !staffMove.upper.enabled
+              : editCommandsDisabled || !staffMove.upper.enabled,
+            layoutMode === "full"
+              ? staffMove.upper.enabled
                 ? staffMove.upper.tooltip
                 : staffMove.upper.disabledReason
+              : editCommandsDisabled
+                ? editReason
+                : staffMove.upper.enabled
+                  ? staffMove.upper.tooltip
+                  : staffMove.upper.disabledReason
           )}
           {item(
             "Move to lower staff",
-            () => moveSelectedNotesToPartStaff("lower"),
+            () => {
+              if (layoutMode === "full") {
+                if (!orchestralDocument) return;
+                const resolved = resolveFullScoreStaffTargetsByDirection({
+                  selection: getFullScoreInteractionSnapshot().selection,
+                  document: orchestralDocument,
+                  direction: "lower",
+                });
+                if (!resolved.ok) return;
+                reassignFullScoreSelectionStaff(
+                  resolved.targetStaffByInstrumentId
+                );
+                return;
+              }
+              moveSelectedNotesToPartStaff("lower");
+            },
             undefined,
-            editCommandsDisabled || !staffMove.lower.enabled,
-            editCommandsDisabled
-              ? editReason
-              : staffMove.lower.enabled
+            layoutMode === "full"
+              ? !staffMove.lower.enabled
+              : editCommandsDisabled || !staffMove.lower.enabled,
+            layoutMode === "full"
+              ? staffMove.lower.enabled
                 ? staffMove.lower.tooltip
                 : staffMove.lower.disabledReason
+              : editCommandsDisabled
+                ? editReason
+                : staffMove.lower.enabled
+                  ? staffMove.lower.tooltip
+                  : staffMove.lower.disabledReason
           )}
           <div className="my-1 border-t border-[#333]" />
           {listScoreVoiceCommands().map((command) => {
@@ -377,14 +511,35 @@ function ViewOptionsMenu({
               <div key={command.id}>
                 {item(
                   `${command.label} · ${command.shortcutHint}`,
-                  () => assignSelectedNotesToVoice(command.ordinal),
+                  () => {
+                    if (layoutMode === "full") {
+                      if (!orchestralDocument) return;
+                      const resolved = resolveFullScoreVoiceTargetsByOrdinal({
+                        selection: getFullScoreInteractionSnapshot().selection,
+                        document: orchestralDocument,
+                        ordinal: command.ordinal,
+                      });
+                      if (!resolved.ok) return;
+                      reassignFullScoreSelectionVoice(
+                        resolved.targetVoiceByInstrumentId
+                      );
+                      return;
+                    }
+                    assignSelectedNotesToVoice(command.ordinal);
+                  },
                   undefined,
-                  editCommandsDisabled || !state.enabled,
-                  editCommandsDisabled
-                    ? editReason
-                    : state.enabled
+                  layoutMode === "full"
+                    ? !state.enabled
+                    : editCommandsDisabled || !state.enabled,
+                  layoutMode === "full"
+                    ? state.enabled
                       ? state.tooltip
                       : state.disabledReason
+                    : editCommandsDisabled
+                      ? editReason
+                      : state.enabled
+                        ? state.tooltip
+                        : state.disabledReason
                 )}
               </div>
             );

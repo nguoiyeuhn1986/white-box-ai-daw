@@ -948,17 +948,17 @@ describe("Phase 3D.4 Full Score rhythmic edit commands", () => {
     expect(state.tracks).toBe(before);
   });
 
-  it("25. Full Score policy remains blocked", () => {
+  it("25. Full Score policy allows rhythmic commands", () => {
     expect(
       isFullScoreSurfaceMutationAllowed(SET_FULL_SCORE_NOTE_DURATION_V1)
-    ).toBe(false);
+    ).toBe(true);
     expect(
       isFullScoreSurfaceMutationAllowed(MOVE_FULL_SCORE_NOTES_IN_TIME_V1)
-    ).toBe(false);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toEqual([
-      "INSERT_FULL_SCORE_NOTE_V1",
-      "INSERT_FULL_SCORE_CHORD_V1",
-    ]);
+    ).toBe(true);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toContain(
+      SET_FULL_SCORE_NOTE_DURATION_V1
+    );
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(8);
     const a = makeNote("fs");
     const state = snapshotFrom({
       notes: [a.note],
@@ -973,11 +973,7 @@ describe("Phase 3D.4 Full Score rhythmic edit commands", () => {
       },
       "fullScore"
     );
-    expect(result.status).toBe("rejected");
-    expect(
-      result.diagnostics.some(
-        (d) => d.code === EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_SURFACE_READ_ONLY
-      )
-    ).toBe(true);
+    expect(result.status).toBe("applied");
+    expect(result.state.tracks.strings[0]?.duration).toBe(0.5);
   });
 });

@@ -384,8 +384,8 @@ describe("Phase 3B.3 Full Score note and chord selection", () => {
   });
 
   it("17. Keyboard Delete does not mutate score", () => {
-    expect(isFullScoreBlockedMutationKey({ key: "Delete" })).toBe(true);
-    expect(isFullScoreBlockedMutationKey({ key: "Backspace" })).toBe(true);
+    expect(isFullScoreBlockedMutationKey({ key: "Delete" })).toBe(false);
+    expect(isFullScoreBlockedMutationKey({ key: "Backspace" })).toBe(false);
     const beforeTracks = useMusicStore.getState().tracks;
     selectFullScoreEntityAction(noteEntity("n1"));
     expect(useMusicStore.getState().tracks).toBe(beforeTracks);

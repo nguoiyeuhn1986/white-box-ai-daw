@@ -658,14 +658,16 @@ describe("Phase 3C.8 Full Score note/chord input integration gate", () => {
     expect(isFullScoreSurfaceMutationAllowed(INSERT_FULL_SCORE_CHORD_V1)).toBe(
       true
     );
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toEqual([
-      INSERT_FULL_SCORE_NOTE_V1,
-      INSERT_FULL_SCORE_CHORD_V1,
-    ]);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toContain(
+      INSERT_FULL_SCORE_NOTE_V1
+    );
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toContain(
+      INSERT_FULL_SCORE_CHORD_V1
+    );
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(8);
   });
 
-  it("22. Delete remains read-only rejected", () => {
-    expect(evaluateFullScoreMutationAttempt("delete").allowed).toBe(false);
+  it("22. Non-allowlisted Part delete remains rejected", () => {
     expect(isFullScoreSurfaceMutationAllowed("DELETE_NOTES_V1")).toBe(false);
   });
 

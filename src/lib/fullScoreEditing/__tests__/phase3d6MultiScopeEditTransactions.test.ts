@@ -767,6 +767,12 @@ describe("Phase 3D.6 multi-instrument edit transactions", () => {
     expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toEqual([
       "INSERT_FULL_SCORE_NOTE_V1",
       "INSERT_FULL_SCORE_CHORD_V1",
+      "DELETE_FULL_SCORE_NOTES_V1",
+      "REPITCH_FULL_SCORE_NOTES_V1",
+      "SET_FULL_SCORE_NOTE_DURATION_V1",
+      "MOVE_FULL_SCORE_NOTES_IN_TIME_V1",
+      "REASSIGN_FULL_SCORE_NOTES_TO_STAFF_V1",
+      "REASSIGN_FULL_SCORE_NOTES_TO_VOICE_V1",
     ]);
     for (const file of readdirSync(MODULE_ROOT)) {
       if (!file.endsWith(".ts") || file.startsWith("__")) continue;

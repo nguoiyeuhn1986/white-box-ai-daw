@@ -68,7 +68,10 @@ import {
   emptyPerformanceMarkState,
   type PerformanceMarkState,
 } from "@/types/performanceMarks";
-import { canCommitCompositionInspectorEdit } from "@/lib/fullScoreInteraction/readOnlyMutationPolicy";
+import {
+  canCommitCompositionInspectorEdit,
+  canCommitFullScoreInspectorNoteEdit,
+} from "@/lib/fullScoreInteraction/readOnlyMutationPolicy";
 
 function applyFullScoreReadOnlyInspectorFields(
   fields: InspectorFieldDef[]
@@ -76,6 +79,17 @@ function applyFullScoreReadOnlyInspectorFields(
   return fields.map((f) =>
     f.editable ? { ...f, editable: false, editTarget: undefined } : f
   );
+}
+
+/** Keep only allowlisted note fields editable on Full Score (Phase 3D.7). */
+function applyFullScoreAllowlistedInspectorFields(
+  fields: InspectorFieldDef[]
+): InspectorFieldDef[] {
+  return fields.map((f) => {
+    if (!f.editable) return f;
+    if (canCommitFullScoreInspectorNoteEdit("full", f.id)) return f;
+    return { ...f, editable: false, editTarget: undefined };
+  });
 }
 
 function findArticulationsForSelection(
@@ -954,7 +968,60 @@ function buildNoteFields(input: CompositionInspectorInput): InspectorFieldDef[] 
 
   return [
     field("selection", "Selection", `${ids.length} notes`),
-    field("track", "Track", input.activeTrack),
+    ...(input.layoutMode === "full"
+      ? buildFullScoreMixedNoteFields(input, ids)
+      : [field("track", "Track", input.activeTrack)]),
+  ];
+}
+
+function uniqueOrMixed(values: string[]): string {
+  const uniq = [...new Set(values)];
+  if (uniq.length === 0) return "—";
+  if (uniq.length === 1) return uniq[0]!;
+  return "Mixed";
+}
+
+function buildFullScoreMixedNoteFields(
+  input: CompositionInspectorInput,
+  ids: readonly string[]
+): InspectorFieldDef[] {
+  const notes = ids
+    .map((id) => findNoteById(input.tracks, input.activeTrack, id)?.note)
+    .filter((n): n is NonNullable<typeof n> => Boolean(n));
+  if (notes.length === 0) return [field("track", "Track", input.activeTrack)];
+
+  const pitch = uniqueOrMixed(notes.map((n) => n.pitch));
+  const duration = uniqueOrMixed(
+    notes.map((n) =>
+      n.writtenDuration
+        ? `${n.writtenDuration}${n.dotted ? "." : ""}`
+        : `${n.duration} beats`
+    )
+  );
+  const voice = uniqueOrMixed(
+    notes.map((n) => {
+      const hit = findNoteById(input.tracks, input.activeTrack, n.id);
+      return hit ? noteVoiceLabel(n, hit.track) : "—";
+    })
+  );
+
+  return [
+    field("pitch", "Pitch", pitch, {
+      accent: ACCENT.control,
+      editable: pitch !== "Mixed",
+      editKind: "text",
+      editTarget: { type: "note", property: "pitch" },
+    }),
+    field("duration", "Duration", duration, {
+      editable: duration !== "Mixed",
+      editKind: "text",
+      editTarget: { type: "note", property: "duration" },
+    }),
+    field("voice", "Voice", voice, {
+      editable: voice !== "Mixed",
+      editKind: "number",
+      editTarget: { type: "voice", property: "ordinal" },
+    }),
   ];
 }
 
@@ -1439,11 +1506,15 @@ export function buildInspectorActionCapabilities(
   }
 ): InspectorActionCapabilities {
   const hasContext = contextKind !== "none";
-  const fullScoreReadOnly = !canCommitCompositionInspectorEdit(options.layoutMode);
+  const fullScoreReadOnly =
+    options.layoutMode === "full"
+      ? options.editableFieldCount === 0
+      : !canCommitCompositionInspectorEdit(options.layoutMode);
   const canEdit =
     !fullScoreReadOnly && options.editableFieldCount > 0;
-  const canUndo = !fullScoreReadOnly && options.historyPastLength > 0;
+  const canUndo = options.layoutMode !== "full" && !fullScoreReadOnly && options.historyPastLength > 0;
   const canImprove =
+    options.layoutMode !== "full" &&
     !fullScoreReadOnly &&
     contextKind !== "none" &&
     contextKind !== "track";
@@ -1453,9 +1524,12 @@ export function buildInspectorActionCapabilities(
       ? { enabled: true }
       : {
           enabled: false,
-          reason: fullScoreReadOnly
-            ? "Full Score is read-only"
-            : "No editable fields for this selection",
+          reason:
+            options.layoutMode === "full" && options.editableFieldCount === 0
+              ? "No allowlisted Full Score fields for this selection"
+              : fullScoreReadOnly
+                ? "Full Score is read-only"
+                : "No editable fields for this selection",
         },
     copy: hasContext
       ? { enabled: true }
@@ -1464,9 +1538,12 @@ export function buildInspectorActionCapabilities(
       ? { enabled: true }
       : {
           enabled: false,
-          reason: fullScoreReadOnly
-            ? "Full Score is read-only"
-            : "Nothing to undo",
+          reason:
+            options.layoutMode === "full"
+              ? "Full Score undo uses score history chrome"
+              : fullScoreReadOnly
+                ? "Full Score is read-only"
+                : "Nothing to undo",
         },
     history: hasContext
       ? { enabled: true }
@@ -1478,11 +1555,14 @@ export function buildInspectorActionCapabilities(
       ? { enabled: true }
       : {
           enabled: false,
-          reason: fullScoreReadOnly
-            ? "Full Score is read-only"
-            : contextKind === "track"
-              ? "AI improve is not available for track overview"
-              : "Select a score object to improve",
+          reason:
+            options.layoutMode === "full"
+              ? "AI improve is not available in Full Score yet"
+              : fullScoreReadOnly
+                ? "Full Score is read-only"
+                : contextKind === "track"
+                  ? "AI improve is not available for track overview"
+                  : "Select a score object to improve",
         },
   };
 }
@@ -1578,7 +1658,10 @@ export function buildCompositionInspector(
       fields = buildMeasureFields(input, measureBeats);
       break;
     case "range":
-      fields = buildRangeFields(input);
+      fields =
+        input.layoutMode === "full" && input.selectedNoteIds.length > 0
+          ? buildNoteFields(input)
+          : buildRangeFields(input);
       break;
     case "track":
       fields = buildTrackFields(input);
@@ -1630,7 +1713,9 @@ export function buildCompositionInspector(
     );
   }
 
-  if (!canCommitCompositionInspectorEdit(input.layoutMode)) {
+  if (input.layoutMode === "full") {
+    fields = applyFullScoreAllowlistedInspectorFields(fields);
+  } else if (!canCommitCompositionInspectorEdit(input.layoutMode)) {
     fields = applyFullScoreReadOnlyInspectorFields(fields);
   }
 

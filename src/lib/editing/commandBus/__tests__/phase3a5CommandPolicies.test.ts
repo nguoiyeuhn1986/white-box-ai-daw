@@ -490,11 +490,14 @@ describe("Phase 3A.5 command validation and surface policies", () => {
     ).toBe(true);
   });
 
-  it("15. Full Score allowlist opens INSERT_FULL_SCORE_NOTE_V1 only", () => {
+  it("15. Full Score allowlist opens insert + edit commands", () => {
     expect(isFullScoreSurfaceMutationAllowed("INSERT_FULL_SCORE_NOTE_V1")).toBe(
       true
     );
     expect(isFullScoreSurfaceMutationAllowed("INSERT_FULL_SCORE_CHORD_V1")).toBe(
+      true
+    );
+    expect(isFullScoreSurfaceMutationAllowed("DELETE_FULL_SCORE_NOTES_V1")).toBe(
       true
     );
     expect(isFullScoreSurfaceMutationAllowed("MOVE_NOTES_TO_STAFF_V1")).toBe(

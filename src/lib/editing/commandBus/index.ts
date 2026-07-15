@@ -350,4 +350,14 @@ export {
   type RunFullScoreInsertTransactionInput,
 } from "./fullScoreInsertAdapter";
 
+export {
+  getFullScoreEditRegistry,
+  resetFullScoreEditRegistryForTests,
+  registerAllFullScoreMutationHandlers,
+  registerFullScoreEditMutationHandlers,
+  runFullScoreMultiScopeEditTransaction,
+  type FullScoreEditDocumentSlice,
+  type RunFullScoreMultiScopeEditTransactionInput,
+} from "./fullScoreEditAdapter";
+
 export type { EditCommandScoreDocumentSlice } from "./types";

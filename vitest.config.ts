@@ -12,6 +12,7 @@ export default defineConfig({
       "src/lib/fullScoreInteraction/**/*.test.ts",
       "src/lib/fullScoreInput/**/*.test.ts",
       "src/lib/fullScoreEditing/**/*.test.ts",
+      "src/lib/fullScoreEdit/**/*.test.ts",
     ],
     coverage: {
       provider: "v8",

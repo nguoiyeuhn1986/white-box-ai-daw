@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
-import { buildCompositionInspector } from "@/lib/compositionInspector";
 import { runInspectorExplain, runInspectorImprove } from "@/lib/inspectorAiActions";
 import { pushInspectorHistory } from "@/lib/inspectorHistoryStore";
 import { durationToBeats } from "@/lib/notationUtils";
@@ -12,7 +11,17 @@ import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useWorkspaceLayout } from "@/hooks/useWorkspaceLayout";
 import { useMusicStore } from "@/store/useMusicStore";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
-import { signalFullScoreReadOnlyMutation } from "@/lib/fullScoreInteraction";
+import {
+  canCommitFullScoreInspectorNoteEdit,
+  signalFullScoreReadOnlyMutation,
+} from "@/lib/fullScoreInteraction";
+import {
+  buildRepitchChangesFromAbsolutePitch,
+  parsePitchStringToFullScoreInput,
+  resolveFullScoreVoiceTargetsByOrdinal,
+} from "@/lib/fullScoreEdit";
+import { getFullScoreInteractionSnapshot } from "@/lib/fullScoreInteraction";
+import { notationDurationToFullScoreBase } from "@/lib/fullScoreInput";
 import type {
   InspectorContextKind,
   InspectorFieldDef,
@@ -358,11 +367,14 @@ export function CompositionInspector() {
     fieldId: string;
   } | null>(null);
   const history = useInspectorHistory();
-  const { snapshot, actions } = useCompositionInspectorSnapshot();
+  const {
+    snapshot,
+    actions,
+    selectedNoteIds,
+  } = useCompositionInspectorSnapshot();
   const { focusInspectorVisible } = useScoreEditorView();
   const { panels } = useWorkspaceLayout();
 
-  const selectedNoteIds = useMusicStore((s) => s.selectedNoteIds);
   const selectedProjectNodeId = useMusicStore((s) => s.selectedProjectNodeId);
   const selectedNotationRelation = useMusicStore((s) => s.selectedNotationRelation);
   const selectedExpressiveMark = useMusicStore((s) => s.selectedExpressiveMark);
@@ -436,7 +448,74 @@ export function CompositionInspector() {
 
   const handleFieldEdit = useCallback(
     (field: InspectorFieldDef, nextValue: string) => {
-      if (getScoreEditorViewSnapshot().layoutMode !== "part") {
+      const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+
+      if (layoutMode === "full") {
+        if (!canCommitFullScoreInspectorNoteEdit("full", field.id)) {
+          signalFullScoreReadOnlyMutation("inspectorEdit");
+          return;
+        }
+        // Only commit when value actually changed (mixed/"—" cancels).
+        if (nextValue.trim() === field.value.trim()) return;
+        if (nextValue.trim() === "Mixed" || nextValue.trim() === "—") return;
+
+        const target = field.editTarget;
+        if (!target) return;
+        const store = useMusicStore.getState();
+        const pitchMap = new Map<string, string>();
+        for (const family of [
+          tracks.strings,
+          tracks.woodwinds,
+          tracks.brass,
+          tracks.percussion,
+        ] as const) {
+          for (const note of family) pitchMap.set(note.id, note.pitch);
+        }
+
+        if (target.type === "note" && target.property === "pitch") {
+          const pitch = parsePitchStringToFullScoreInput(nextValue);
+          if (!pitch || selectedNoteIds.length === 0) return;
+          const changes = buildRepitchChangesFromAbsolutePitch({
+            noteIds: selectedNoteIds,
+            pitchesByNoteId: pitchMap,
+            targetPitch: pitch,
+          });
+          if (changes) store.repitchFullScoreSelection(changes);
+          return;
+        }
+
+        if (target.type === "note" && target.property === "duration") {
+          const parsed = parseDurationEdit(nextValue);
+          if (!parsed?.writtenDuration) return;
+          const base = notationDurationToFullScoreBase(parsed.writtenDuration);
+          if (!base) return;
+          const interaction = getFullScoreInteractionSnapshot();
+          const chordPolicy =
+            interaction.selection.mode === "chord"
+              ? "wholeChord"
+              : "selectedNotes";
+          store.setFullScoreSelectionDuration(
+            { base, dots: parsed.dotted ? 1 : 0 },
+            chordPolicy
+          );
+          return;
+        }
+
+        if (target.type === "voice") {
+          const ordinal = Number(nextValue.replace(/\D/g, "")) as 1 | 2 | 3 | 4;
+          if (ordinal < 1 || ordinal > 4 || !store.orchestralDocument) return;
+          const resolved = resolveFullScoreVoiceTargetsByOrdinal({
+            selection: getFullScoreInteractionSnapshot().selection,
+            document: store.orchestralDocument,
+            ordinal,
+          });
+          if (!resolved.ok) return;
+          store.reassignFullScoreSelectionVoice(
+            resolved.targetVoiceByInstrumentId
+          );
+          return;
+        }
+
         signalFullScoreReadOnlyMutation("inspectorEdit");
         return;
       }

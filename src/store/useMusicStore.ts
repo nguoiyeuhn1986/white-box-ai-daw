@@ -56,6 +56,18 @@ import {
   type FullScorePitchInput,
 } from "@/lib/fullScoreInput";
 import {
+  deleteFullScoreSelectionViaStore,
+  moveFullScoreSelectionInTimeViaStore,
+  reassignFullScoreSelectionStaffViaStore,
+  reassignFullScoreSelectionVoiceViaStore,
+  repitchFullScoreSelectionViaStore,
+  setFullScoreSelectionDurationViaStore,
+  type FullScoreEditStoreHooks,
+  type MoveFullScoreSelectionInTimeInput,
+} from "@/lib/fullScoreEdit";
+import type { FullScoreRepitchChangeV1 } from "@/lib/editing/commandBus/fullScoreRepitchCommands";
+import type { FullScoreInputDuration } from "@/lib/fullScoreInput/types";
+import {
   notifyFullScoreInputHistoryRedo,
   notifyFullScoreInputHistoryUndo,
 } from "@/lib/fullScoreInput/historyBridge";
@@ -448,7 +460,7 @@ import {
 } from "@/lib/aiPipeline";
 import type { AiPipelineStage } from "@/types/aiPipeline";
 import { notifyGenerateComplete } from "@/lib/notifyGenerateComplete";
-import { asInstrumentId, type OrchestralScoreDocument, type StaffId } from "@/types/orchestralScore";
+import { asInstrumentId, type OrchestralScoreDocument, type StaffId, type VoiceId } from "@/types/orchestralScore";
 import type {
   DerivedScorePosition,
   IntegrityFlags,
@@ -769,6 +781,20 @@ export interface MusicStore {
   insertFullScoreNoteFromInput: (pitch: FullScorePitchInput) => void;
   /** Phase 3C.6 — Full Score allowlisted chord commit via command bus. */
   commitFullScoreChordFromInput: () => void;
+  /** Phase 3D.7 — Full Score note edit via command bus. */
+  deleteFullScoreSelection: () => void;
+  repitchFullScoreSelection: (changes: FullScoreRepitchChangeV1[]) => void;
+  setFullScoreSelectionDuration: (
+    duration: FullScoreInputDuration,
+    chordPolicy?: "selectedNotes" | "wholeChord"
+  ) => void;
+  moveFullScoreSelectionInTime: (input: MoveFullScoreSelectionInTimeInput) => void;
+  reassignFullScoreSelectionStaff: (
+    targetStaffByInstrumentId: Readonly<Record<string, StaffId>>
+  ) => void;
+  reassignFullScoreSelectionVoice: (
+    targetVoiceByInstrumentId: Readonly<Record<string, VoiceId>>
+  ) => void;
   /** Set active input voice without changing staff (Current Part). */
   setInputVoice: (ordinal: VoiceOrdinal) => void;
   /** Explicit cross-staff display placement (Piano/Harp; voice ownership unchanged). */
@@ -989,6 +1015,24 @@ function collectTrackNoteIds(tracks: Tracks): string[] {
     ...tracks.brass,
     ...tracks.percussion,
   ].map((note) => note.id);
+}
+
+function fullScoreEditHooks(
+  get: () => MusicStore,
+  set: (
+    partial:
+      | Partial<MusicStore>
+      | ((state: MusicStore) => Partial<MusicStore>)
+  ) => void
+): FullScoreEditStoreHooks {
+  return {
+    getTracks: () => get().tracks,
+    getScoreEvents: () => get().scoreEvents,
+    getDocument: () => get().orchestralDocument,
+    pushHistory: () => get().pushHistory(),
+    setScoreState: (patch) => set(patch),
+    runValidation: () => get().runValidation(),
+  };
 }
 
 function restoreOrchestralAfterHistory(
@@ -2923,6 +2967,40 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       setScoreState: (patch) => set(patch),
       runValidation: () => get().runValidation(),
     });
+  },
+
+  deleteFullScoreSelection: () => {
+    deleteFullScoreSelectionViaStore(fullScoreEditHooks(get, set));
+  },
+
+  repitchFullScoreSelection: (changes) => {
+    repitchFullScoreSelectionViaStore(fullScoreEditHooks(get, set), changes);
+  },
+
+  setFullScoreSelectionDuration: (duration, chordPolicy = "selectedNotes") => {
+    setFullScoreSelectionDurationViaStore(
+      fullScoreEditHooks(get, set),
+      duration,
+      chordPolicy
+    );
+  },
+
+  moveFullScoreSelectionInTime: (input) => {
+    moveFullScoreSelectionInTimeViaStore(fullScoreEditHooks(get, set), input);
+  },
+
+  reassignFullScoreSelectionStaff: (targetStaffByInstrumentId) => {
+    reassignFullScoreSelectionStaffViaStore(
+      fullScoreEditHooks(get, set),
+      targetStaffByInstrumentId
+    );
+  },
+
+  reassignFullScoreSelectionVoice: (targetVoiceByInstrumentId) => {
+    reassignFullScoreSelectionVoiceViaStore(
+      fullScoreEditHooks(get, set),
+      targetVoiceByInstrumentId
+    );
   },
 
   setInputVoice: (ordinal) => {

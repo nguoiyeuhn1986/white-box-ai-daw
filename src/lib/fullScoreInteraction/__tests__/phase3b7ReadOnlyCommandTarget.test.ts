@@ -282,7 +282,11 @@ describe("Phase 3B.7 Full Score read-only command targets", () => {
     expect(rejection.code).toBe(
       EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_SURFACE_READ_ONLY
     );
-    expect(isFullScoreBlockedMutationKey({ key: "Delete" })).toBe(true);
+    expect(isFullScoreBlockedMutationKey({ key: "Delete" })).toBe(false);
+    expect(isFullScoreBlockedMutationKey({ key: "Backspace" })).toBe(false);
+    expect(
+      isFullScoreBlockedMutationKey({ key: "x", ctrlKey: true })
+    ).toBe(true);
   });
 
   it("7. Note input rejected", () => {
@@ -294,15 +298,14 @@ describe("Phase 3B.7 Full Score read-only command targets", () => {
     expect(isFullScoreBlockedScoreShortcutAction("insertAtCaret")).toBe(true);
   });
 
-  it("8. Voice/staff command rejected", () => {
-    expect(evaluateFullScoreMutationAttempt("voiceAssign").allowed).toBe(false);
-    expect(evaluateFullScoreMutationAttempt("staffMove").allowed).toBe(false);
+  it("8. Voice/staff edit shortcuts are no longer blocked", () => {
     expect(isFullScoreBlockedScoreShortcutAction("assignSelectionToVoice1")).toBe(
-      true
+      false
     );
     expect(
       isFullScoreBlockedScoreShortcutAction("moveSelectionToUpperStaff")
-    ).toBe(true);
+    ).toBe(false);
+    expect(isFullScoreBlockedScoreShortcutAction("paste")).toBe(true);
   });
 
   it("9. Relation command rejected", () => {
@@ -311,8 +314,8 @@ describe("Phase 3B.7 Full Score read-only command targets", () => {
     expect(isFullScoreBlockedScoreShortcutAction("createSlur")).toBe(true);
   });
 
-  it("10. Inspector edit rejected/read-only", () => {
-    expect(canCommitCompositionInspectorEdit("full")).toBe(false);
+  it("10. Inspector edit allowlists Full Score note fields", () => {
+    expect(canCommitCompositionInspectorEdit("full")).toBe(true);
     expect(canCommitCompositionInspectorEdit("part")).toBe(true);
     expect(canCommitCompositionInspectorEdit(undefined)).toBe(true);
 
@@ -350,10 +353,14 @@ describe("Phase 3B.7 Full Score read-only command targets", () => {
 
     expect(snap.contextKind).toBe("note");
     expect(snap.fields.some((f) => f.label === "Pitch")).toBe(true);
-    expect(snap.fields.every((f) => !f.editable)).toBe(true);
-    expect(
-      evaluateFullScoreMutationAttempt("inspectorEdit").code
-    ).toBe(EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_SURFACE_READ_ONLY);
+    const pitch = snap.fields.find((f) => f.id === "pitch");
+    const duration = snap.fields.find((f) => f.id === "duration");
+    const voice = snap.fields.find((f) => f.id === "voice");
+    const velocity = snap.fields.find((f) => f.id === "velocity");
+    expect(pitch?.editable).toBe(true);
+    expect(duration?.editable).toBe(true);
+    expect(voice?.editable).toBe(true);
+    expect(velocity?.editable ?? false).toBe(false);
   });
 
   it("11. Selection preserved after rejection", () => {

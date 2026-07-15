@@ -1,8 +1,16 @@
 "use client";
 
 import { useEffect } from "react";
-import { isScoreEditorFocused, isTypingTarget, shouldHandleScoreEditorShortcut } from "@/lib/scoreEditorFocus";
-import { matchScoreShortcut, toggleInsertMode } from "@/lib/scoreEditorShortcuts";
+import {
+  isScoreEditorFocused,
+  isTypingTarget,
+  shouldHandleScoreEditorShortcut,
+} from "@/lib/scoreEditorFocus";
+import {
+  DURATION_KEY_MAP,
+  matchScoreShortcut,
+  toggleInsertMode,
+} from "@/lib/scoreEditorShortcuts";
 import { resolvePartStaffMoveCommands } from "@/lib/notation/partStaffMoveCommandPolicy";
 import { resolveCrossStaffPlacementCommands } from "@/lib/notation/crossStaffPlacementCommandPolicy";
 import { resolveCrossStaffBeamCommands } from "@/lib/notation/crossStaffBeamCommandPolicy";
@@ -16,6 +24,7 @@ import {
   isFullScoreBlockedScoreShortcutAction,
   signalFullScoreReadOnlyMutation,
   getFullScoreInteractionSnapshot,
+  deriveFullScoreCommandTarget,
 } from "@/lib/fullScoreInteraction";
 import {
   accumulateFullScoreChordPitch,
@@ -23,33 +32,167 @@ import {
   exitFullScoreInputMode,
   getFullScoreInputUiSnapshot,
   isFullScoreInputAllowedShortcut,
+  notationDurationToFullScoreBase,
   parseFullScorePitchEntryKey,
   setFullScoreInputDuration,
   setFullScoreInputDurationFromNotation,
   setFullScoreInputEntryMode,
   shouldBlockFullScoreInputShortcut,
 } from "@/lib/fullScoreInput";
+import {
+  buildRepitchChangesFromAbsolutePitch,
+  buildRepitchChangesFromSemitoneDelta,
+  resolveFullScoreStaffTargetsByDirection,
+  resolveFullScoreVoiceTargetsByOrdinal,
+  selectionIsNoteOrChordEdit,
+  shouldRouteFullScoreEditShortcut,
+} from "@/lib/fullScoreEdit";
 import { asVoiceId } from "@/types/orchestralScore";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { useMusicStore } from "@/store/useMusicStore";
 
-function executeScoreShortcut(action: ReturnType<typeof matchScoreShortcut>): boolean {
+function pitchesBySelectedNoteIds(): Map<string, string> {
+  const tracks = useMusicStore.getState().tracks;
+  const map = new Map<string, string>();
+  for (const family of [
+    tracks.strings,
+    tracks.woodwinds,
+    tracks.brass,
+    tracks.percussion,
+  ] as const) {
+    for (const note of family) {
+      map.set(note.id, note.pitch);
+    }
+  }
+  return map;
+}
+
+function tryExecuteFullScoreEditShortcut(
+  action: ReturnType<typeof matchScoreShortcut>
+): boolean {
+  if (!action) return false;
+
+  const interaction = getFullScoreInteractionSnapshot();
+  const inputUi = getFullScoreInputUiSnapshot();
+  const hasNoteSelection = selectionIsNoteOrChordEdit(interaction.selection);
+
+  if (
+    !shouldRouteFullScoreEditShortcut({
+      action: action.action,
+      layoutMode: "full",
+      scoreEditorFocused: isScoreEditorFocused(),
+      textOrInspectorFocused: false,
+      hasNoteSelection,
+      inputMode: inputUi.interactionMode,
+    })
+  ) {
+    return false;
+  }
+
+  const store = useMusicStore.getState();
+  const document = store.orchestralDocument;
+
+  switch (action.action) {
+    case "delete": {
+      store.deleteFullScoreSelection();
+      return true;
+    }
+    case "duration": {
+      if (!action.duration) return false;
+      const base = notationDurationToFullScoreBase(action.duration);
+      if (!base) return false;
+      const chordPolicy =
+        interaction.selection.mode === "chord" ? "wholeChord" : "selectedNotes";
+      store.setFullScoreSelectionDuration({ base, dots: 0 }, chordPolicy);
+      return true;
+    }
+    case "caretLeft":
+    case "caretRight": {
+      store.moveFullScoreSelectionInTime({
+        deltaSubdivisions: action.action === "caretLeft" ? -1 : 1,
+      });
+      return true;
+    }
+    case "moveSelectionToUpperStaff":
+    case "moveSelectionToLowerStaff": {
+      if (!document) return true;
+      const direction =
+        action.action === "moveSelectionToUpperStaff" ? "upper" : "lower";
+      const resolved = resolveFullScoreStaffTargetsByDirection({
+        selection: interaction.selection,
+        document,
+        direction,
+      });
+      if (!resolved.ok) return true;
+      store.reassignFullScoreSelectionStaff(resolved.targetStaffByInstrumentId);
+      return true;
+    }
+    case "assignSelectionToVoice1":
+    case "assignSelectionToVoice2":
+    case "assignSelectionToVoice3":
+    case "assignSelectionToVoice4": {
+      if (!document) return true;
+      const ordinal =
+        action.action === "assignSelectionToVoice1"
+          ? 1
+          : action.action === "assignSelectionToVoice2"
+            ? 2
+            : action.action === "assignSelectionToVoice3"
+              ? 3
+              : 4;
+      const resolved = resolveFullScoreVoiceTargetsByOrdinal({
+        selection: interaction.selection,
+        document,
+        ordinal,
+      });
+      if (!resolved.ok) return true;
+      store.reassignFullScoreSelectionVoice(resolved.targetVoiceByInstrumentId);
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
+function executeScoreShortcut(
+  action: ReturnType<typeof matchScoreShortcut>,
+  options?: { textOrInspectorFocused?: boolean }
+): boolean {
   if (!action) return false;
 
   const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+  const textFocused = Boolean(options?.textOrInspectorFocused);
 
-  // Full Score: limited input mode allows a small shortcut allowlist; else reject.
+  // Full Score: edit path first, then limited input mode, else reject blocked.
   if (layoutMode !== "part") {
     const inputUi = getFullScoreInputUiSnapshot();
+
+    if (!textFocused && tryExecuteFullScoreEditShortcut(action)) {
+      return true;
+    }
+
     if (
       inputUi.interactionMode === "input" &&
       isFullScoreInputAllowedShortcut(action.action)
     ) {
-      // Handled below in Full Score branch — do not fall through to Part store.
+      // Handled below — do not fall through to Part store.
     } else if (isFullScoreBlockedScoreShortcutAction(action.action)) {
       const kind = classifyFullScoreShortcutMutation(action.action) ?? "other";
       signalFullScoreReadOnlyMutation(kind);
       return true;
+    } else if (
+      action.action === "delete" ||
+      action.action === "duration" ||
+      action.action === "moveSelectionToUpperStaff" ||
+      action.action === "moveSelectionToLowerStaff" ||
+      action.action === "assignSelectionToVoice1" ||
+      action.action === "assignSelectionToVoice2" ||
+      action.action === "assignSelectionToVoice3" ||
+      action.action === "assignSelectionToVoice4"
+    ) {
+      // Edit-allowed but not routed (no selection / input mode / typing) — swallow
+      // so Part handlers never run. Leave caret keys free for caret navigation.
+      return textFocused ? false : true;
     } else {
       return false;
     }
@@ -334,18 +477,26 @@ export function useScoreEditorKeyboard() {
 
       const layoutMode = getScoreEditorViewSnapshot().layoutMode;
       const inputUi = getFullScoreInputUiSnapshot();
+      const typing = isTypingTarget(event.target);
+      const interaction = getFullScoreInteractionSnapshot();
+      const hasNoteSelection = selectionIsNoteOrChordEdit(interaction.selection);
 
-      // Full Score pitch / chord keys — only when limited input mode is live.
+      // Full Score pitch / chord keys — only when limited input mode is live,
+      // OR repitch selected notes via letter keys when not in input mode.
       if (layoutMode !== "part") {
         const blocked = shouldBlockFullScoreInputShortcut({
           fullScoreActive: true,
           interactionMode: inputUi.interactionMode,
           scoreEditorFocused: isScoreEditorFocused(),
           sessionValid: inputUi.session.active,
-          textOrInspectorFocused: isTypingTarget(event.target),
+          textOrInspectorFocused: typing,
         });
         if (!blocked && !event.ctrlKey && !event.metaKey && !event.altKey) {
-          if (event.key.toLowerCase() === "c" && event.key.length === 1) {
+          if (
+            inputUi.interactionMode === "input" &&
+            event.key.toLowerCase() === "c" &&
+            event.key.length === 1
+          ) {
             setFullScoreInputEntryMode(
               inputUi.session.mode === "chord" ? "note" : "chord"
             );
@@ -358,14 +509,86 @@ export function useScoreEditorKeyboard() {
             inputUi.pitchOctave
           );
           if (pitch) {
-            if (inputUi.session.mode === "chord") {
-              accumulateFullScoreChordPitch(pitch);
-            } else {
-              useMusicStore.getState().insertFullScoreNoteFromInput(pitch);
+            if (inputUi.interactionMode === "input") {
+              if (inputUi.session.mode === "chord") {
+                accumulateFullScoreChordPitch(pitch);
+              } else {
+                useMusicStore.getState().insertFullScoreNoteFromInput(pitch);
+              }
+              event.preventDefault();
+              event.stopPropagation();
+              return;
             }
+            if (hasNoteSelection && isScoreEditorFocused() && !typing) {
+              const noteIds = deriveFullScoreCommandTarget(
+                interaction.selection
+              ).noteIds.map(String);
+              const changes = buildRepitchChangesFromAbsolutePitch({
+                noteIds,
+                pitchesByNoteId: pitchesBySelectedNoteIds(),
+                targetPitch: pitch,
+              });
+              if (changes) {
+                useMusicStore.getState().repitchFullScoreSelection(changes);
+                event.preventDefault();
+                event.stopPropagation();
+                return;
+              }
+            }
+          }
+        }
+
+        // Semitone nudge: Ctrl/Cmd + Up/Down with note selection (not input mode).
+        if (
+          hasNoteSelection &&
+          isScoreEditorFocused() &&
+          !typing &&
+          inputUi.interactionMode !== "input" &&
+          (event.ctrlKey || event.metaKey) &&
+          !event.altKey &&
+          (event.key === "ArrowUp" || event.key === "ArrowDown")
+        ) {
+          const noteIds = deriveFullScoreCommandTarget(
+            interaction.selection
+          ).noteIds.map(String);
+          const changes = buildRepitchChangesFromSemitoneDelta({
+            noteIds,
+            pitchesByNoteId: pitchesBySelectedNoteIds(),
+            semitones: event.key === "ArrowUp" ? 1 : -1,
+          });
+          if (changes) {
+            useMusicStore.getState().repitchFullScoreSelection(changes);
             event.preventDefault();
             event.stopPropagation();
             return;
+          }
+        }
+
+        // Duration digits with selection outside input mode (select-mode match gap).
+        if (
+          hasNoteSelection &&
+          isScoreEditorFocused() &&
+          !typing &&
+          inputUi.interactionMode !== "input" &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.altKey
+        ) {
+          const notation = DURATION_KEY_MAP[event.key];
+          if (notation) {
+            const base = notationDurationToFullScoreBase(notation);
+            if (base) {
+              const chordPolicy =
+                interaction.selection.mode === "chord"
+                  ? "wholeChord"
+                  : "selectedNotes";
+              useMusicStore
+                .getState()
+                .setFullScoreSelectionDuration({ base, dots: 0 }, chordPolicy);
+              event.preventDefault();
+              event.stopPropagation();
+              return;
+            }
           }
         }
       }
@@ -373,7 +596,9 @@ export function useScoreEditorKeyboard() {
       const mode =
         layoutMode !== "part" && inputUi.interactionMode === "input"
           ? "noteInput"
-          : useMusicStore.getState().scoreEditMode;
+          : layoutMode !== "part" && hasNoteSelection
+            ? "select"
+            : useMusicStore.getState().scoreEditMode;
       const match = matchScoreShortcut(event, mode);
       if (!match) return;
 
@@ -386,7 +611,7 @@ export function useScoreEditorKeyboard() {
 
       if (!scorePriority) return;
 
-      if (executeScoreShortcut(match)) {
+      if (executeScoreShortcut(match, { textOrInspectorFocused: typing })) {
         event.preventDefault();
         event.stopPropagation();
       }

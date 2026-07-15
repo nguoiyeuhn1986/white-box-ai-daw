@@ -1,7 +1,8 @@
 /**
- * Phase 3D.1 / 3D.6 — Full Score editing target contracts + multi-scope planner.
+ * Phase 3D.1 / 3D.6 / 3D.7 — Full Score editing targets, multi-scope planner,
+ * execute, and post-edit coordination.
  *
- * No allowlist expansion. No React wiring.
+ * Surface allowlist lives in commandBus/policy.ts (expanded in 3D.7).
  */
 
 export type {
@@ -64,3 +65,11 @@ export {
   type ExecuteFullScoreMultiScopeEditInput,
   type ExecuteFullScoreMultiScopeEditResult,
 } from "./executeMultiScopeEdit";
+
+export {
+  coordinateFullScorePostEdit,
+  type CoordinateFullScorePostEditInput,
+  type CoordinateFullScorePostEditResult,
+  type FullScorePostEditEntityPatch,
+  type FullScoreMultiScopeEditOperationType,
+} from "./postEditCoordination";

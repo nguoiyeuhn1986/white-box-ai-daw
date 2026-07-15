@@ -851,7 +851,7 @@ describe("Phase 3B.8 Full Score Selection and Caret Integration Gate", () => {
     expect(evaluateFullScoreMutationAttempt("delete").code).toBe(
       EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_SURFACE_READ_ONLY
     );
-    expect(isFullScoreBlockedMutationKey({ key: "Delete" })).toBe(true);
+    expect(isFullScoreBlockedMutationKey({ key: "Delete" })).toBe(false);
     expect(isFullScoreBlockedScoreShortcutAction("noteInputMode")).toBe(true);
     expect(isFullScoreBlockedScoreShortcutAction("paste")).toBe(true);
     expect(isFullScoreBlockedScoreShortcutAction("repitchMode")).toBe(true);
@@ -1221,7 +1221,7 @@ describe("Phase 3B.8 Full Score Selection and Caret Integration Gate", () => {
           /\b(insertAtInputCaret|deleteSelectedMaterial|repitchNote|pasteClipboard)\b/
         );
       }
-      expect(isFullScoreBlockedScoreShortcutAction("delete")).toBe(true);
+      expect(isFullScoreBlockedScoreShortcutAction("delete")).toBe(false);
       expect(isFullScoreBlockedScoreShortcutAction("paste")).toBe(true);
       expect(isFullScoreBlockedScoreShortcutAction("repitchMode")).toBe(true);
       expect(isFullScoreBlockedScoreShortcutAction("insertAtCaret")).toBe(true);

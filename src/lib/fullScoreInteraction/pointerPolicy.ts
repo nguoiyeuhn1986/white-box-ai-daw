@@ -276,7 +276,7 @@ export function isFullScoreBlockedMutationKey(event: {
   ctrlKey?: boolean;
   metaKey?: boolean;
 }): boolean {
-  if (event.key === "Delete" || event.key === "Backspace") return true;
+  // Delete/Backspace are handled by the Full Score edit keyboard path (3D.7).
   const meta = Boolean(event.ctrlKey || event.metaKey);
   // Cut / paste without entering note-input shortcut matcher.
   if (meta && (event.key === "x" || event.key === "X")) return true;

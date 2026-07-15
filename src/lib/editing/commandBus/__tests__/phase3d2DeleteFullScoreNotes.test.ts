@@ -786,14 +786,14 @@ describe("Phase 3D.2 DELETE_FULL_SCORE_NOTES_V1", () => {
     expect(src).not.toMatch(/SystemRenderCache/);
   });
 
-  it("22. Full Score surface still rejects command", () => {
+  it("22. Full Score surface allows delete command", () => {
     expect(isFullScoreSurfaceMutationAllowed(DELETE_FULL_SCORE_NOTES_V1)).toBe(
-      false
+      true
     );
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toEqual([
-      "INSERT_FULL_SCORE_NOTE_V1",
-      "INSERT_FULL_SCORE_CHORD_V1",
-    ]);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toContain(
+      DELETE_FULL_SCORE_NOTES_V1
+    );
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(8);
     const a = makeNote("fs");
     const state = snapshotFrom({
       notes: [a.note],
@@ -804,13 +804,8 @@ describe("Phase 3D.2 DELETE_FULL_SCORE_NOTES_V1", () => {
       { noteIds: [asNoteId("fs")], deletionMode: "selectedNotes" },
       "fullScore"
     );
-    expect(result.status).toBe("rejected");
-    expect(
-      result.diagnostics.some(
-        (d) => d.code === EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_SURFACE_READ_ONLY
-      )
-    ).toBe(true);
-    expect(result.state.tracks.strings).toHaveLength(1);
+    expect(result.status).toBe("applied");
+    expect(result.state.tracks.strings).toHaveLength(0);
   });
 
   it("wholeChord membership stale rejects", () => {
