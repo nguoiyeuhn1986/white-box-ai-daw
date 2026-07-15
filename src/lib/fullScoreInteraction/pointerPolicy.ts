@@ -1,12 +1,14 @@
 /**
- * Phase 3B.3 — Pointer → selection policy (pure).
+ * Phase 3B.3–3B.4 — Pointer → selection policy (pure).
  *
  * Policy:
  * - notehead hit (detail 1) → select one note
  * - double-click note OR chord hit → select whole chord
- * - empty / non-entity background → clear
- * - Ctrl/Cmd → toggle
- * - Shift range reserved for Phase 3B.4 (ignored here)
+ * - Shift-click → extend range from anchor (or create anchor if none)
+ * - measure background click → whole-measure range
+ * - staff background click → staff×measure range when measure known
+ * - empty / system background → clear
+ * - Ctrl/Cmd → toggle (note/chord)
  */
 
 import type { FullScoreHitBox, FullScoreHitTestResult } from "./hitTestTypes";
@@ -17,15 +19,26 @@ import {
   toggleFullScoreEntity,
 } from "./selectionActions";
 import { buildFullScoreChordEntity } from "./chordIdentity";
-import type { FullScoreEntityRef, FullScoreSelectionState } from "./types";
+import type {
+  FullScoreEntityRef,
+  FullScoreMusicalPosition,
+  FullScoreSelectionState,
+} from "./types";
 import type { NoteId } from "@/types/orchestralScore";
+import type { FullScoreRangeUniverse } from "./rangeSelection";
+import {
+  buildFullScoreStaffMeasureRange,
+  buildFullScoreWholeMeasureRange,
+  extendFullScoreSelectionFromAnchor,
+  normalizeFullScoreRangeSelection,
+} from "./rangeSelection";
 
 export type FullScorePointerModifiers = {
   /** Ctrl (Windows/Linux) or Cmd (macOS). */
   additive: boolean;
   /** Click count: 2+ prefers chord. */
   detail: number;
-  /** Reserved — range selection is Phase 3B.4. */
+  /** Shift extends range from anchor. */
   shiftKey?: boolean;
 };
 
@@ -91,7 +104,6 @@ function resolveChordFromHit(
     const chord = hitBoxToChordEntity(candidate);
     if (chord) return chord;
   }
-  // Note hit with sibling noteIds on the winning box.
   if (hit.box.noteIds && hit.box.noteIds.length >= 2) {
     return hitBoxToChordEntity({ ...hit.box, entityType: "chord" });
   }
@@ -112,17 +124,84 @@ function resolveNoteFromHit(
   return null;
 }
 
+function hitToMusicalPosition(
+  hit: FullScoreHitTestResult
+): FullScoreMusicalPosition | null {
+  const note = resolveNoteFromHit(hit);
+  if (note) {
+    return {
+      instrumentId: note.instrumentId,
+      staffId: note.staffId,
+      measureId: note.measureId,
+      systemId: note.systemId,
+      position: { numerator: 0, denominator: 1 },
+    };
+  }
+  const box = hit.box;
+  if (
+    box.instrumentId !== undefined &&
+    box.staffId !== undefined &&
+    box.measureId !== undefined
+  ) {
+    return {
+      instrumentId: box.instrumentId,
+      staffId: box.staffId,
+      measureId: box.measureId,
+      systemId: box.systemId,
+      position: { numerator: 0, denominator: 1 },
+    };
+  }
+  for (const candidate of hit.candidates) {
+    if (
+      candidate.instrumentId !== undefined &&
+      candidate.staffId !== undefined &&
+      candidate.measureId !== undefined
+    ) {
+      return {
+        instrumentId: candidate.instrumentId,
+        staffId: candidate.staffId,
+        measureId: candidate.measureId,
+        systemId: candidate.systemId,
+        position: { numerator: 0, denominator: 1 },
+      };
+    }
+  }
+  return null;
+}
+
+export type ApplyFullScorePointerHitOptions = {
+  universe?: FullScoreRangeUniverse;
+};
+
 /**
  * Map a pointer hit to the next selection state.
- * Shift is intentionally ignored (Phase 3B.4).
  */
 export function applyFullScorePointerHit(
   state: Readonly<FullScoreSelectionState>,
   hit: FullScoreHitTestResult | null,
-  modifiers: FullScorePointerModifiers
+  modifiers: FullScorePointerModifiers,
+  options: ApplyFullScorePointerHitOptions = {}
 ): FullScoreSelectionState {
   if (!hit) {
-    return modifiers.additive ? (state as FullScoreSelectionState) : clearFullScoreSelection(state);
+    return modifiers.additive
+      ? (state as FullScoreSelectionState)
+      : clearFullScoreSelection(state);
+  }
+
+  const universe = options.universe;
+
+  // Shift-click range extension.
+  if (modifiers.shiftKey && universe && !modifiers.additive) {
+    const focus = hitToMusicalPosition(hit);
+    if (focus) {
+      const extended = extendFullScoreSelectionFromAnchor(
+        state,
+        focus,
+        universe
+      );
+      if (extended) return extended;
+      // No anchor: fall through to normal selection (creates anchor).
+    }
   }
 
   const preferChord =
@@ -152,6 +231,41 @@ export function applyFullScorePointerHit(
     }
   }
 
+  // Whole measure / staff-measure when universe available.
+  if (universe && !modifiers.additive) {
+    if (hit.box.entityType === "measure" && hit.box.measureId) {
+      const range = buildFullScoreWholeMeasureRange(
+        { measureId: hit.box.measureId, systemId: hit.box.systemId },
+        universe
+      );
+      if (range) return normalizeFullScoreRangeSelection(state, range, universe);
+    }
+    if (
+      hit.box.entityType === "staff" &&
+      hit.box.staffId &&
+      hit.box.instrumentId
+    ) {
+      const measureCandidate =
+        hit.candidates.find((c) => c.entityType === "measure" && c.measureId) ??
+        hit.box;
+      const measureId = measureCandidate.measureId;
+      if (measureId) {
+        const range = buildFullScoreStaffMeasureRange(
+          {
+            staffId: hit.box.staffId,
+            instrumentId: hit.box.instrumentId,
+            measureId,
+            systemId: hit.box.systemId,
+          },
+          universe
+        );
+        if (range) {
+          return normalizeFullScoreRangeSelection(state, range, universe);
+        }
+      }
+    }
+  }
+
   // Staff / measure / system background → clear (empty score click).
   if (
     hit.box.entityType === "staff" ||
@@ -168,18 +282,12 @@ export function applyFullScorePointerHit(
     : clearFullScoreSelection(state);
 }
 
-/**
- * Whether a keyboard event should clear selection (Escape).
- */
 export function isFullScoreClearSelectionKey(event: {
   key: string;
 }): boolean {
   return event.key === "Escape";
 }
 
-/**
- * Mutation keys that must be swallowed in Full Score (read-only).
- */
 export function isFullScoreBlockedMutationKey(event: {
   key: string;
 }): boolean {

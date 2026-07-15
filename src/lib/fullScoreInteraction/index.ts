@@ -1,7 +1,7 @@
 /**
- * Phase 3B.1–3B.3 — Full Score interaction contracts, hit-test index, selection.
+ * Phase 3B.1–3B.4 — Full Score interaction contracts, hit-test, selection, range.
  *
- * Ephemeral read-only selection. No Full Score mutation. No Phase 3B.4 range/caret.
+ * Ephemeral read-only selection. No Full Score mutation. No Phase 3B.5.
  */
 
 export type {
@@ -90,12 +90,49 @@ export {
   isFullScoreClearSelectionKey,
   isFullScoreBlockedMutationKey,
   type FullScorePointerModifiers,
+  type ApplyFullScorePointerHitOptions,
 } from "./pointerPolicy";
 
 export {
   formatFullScoreSelectionStatus,
   FULL_SCORE_READ_ONLY_STATUS_SUFFIX,
 } from "./selectionStatus";
+
+export type {
+  FullScoreStaffTopologyEntry,
+  FullScoreRangeNote,
+  FullScoreRangeUniverse,
+  FullScoreDerivedRangeSelection,
+} from "./rangeSelection";
+
+export {
+  compareFullScoreRangeEndpoints,
+  normalizeFullScoreSelectionRangeWithOrder,
+  resolveStaffsInVerticalRange,
+  resolveNotesInFullScoreRange,
+  deriveFullScoreRangeSelection,
+  normalizeFullScoreRangeSelection,
+  extendFullScoreSelectionFromAnchor,
+  buildFullScoreWholeMeasureRange,
+  buildFullScoreStaffMeasureRange,
+  buildFullScoreRangeFromEndpoints,
+  reconcileRangeAfterScoreChange,
+  FULL_SCORE_RANGE_POSITION_START,
+  FULL_SCORE_RANGE_POSITION_END,
+} from "./rangeSelection";
+
+export {
+  FULL_SCORE_DRAG_SELECT_THRESHOLD_PX,
+  beginFullScoreDragSelect,
+  updateFullScoreDragSelect,
+  dragSelectContentRect,
+  musicalPositionFromFullScoreHit,
+  commitFullScoreDragSelect,
+  shouldBlockFullScoreDragSelect,
+  type FullScoreDragSelectSession,
+} from "./dragSelect";
+
+export { buildFullScoreRangeUniverse } from "./buildRangeUniverse";
 
 export {
   getFullScoreInteractionSnapshot,
@@ -109,11 +146,17 @@ export {
   reconcileFullScoreSelectionAction,
   setFullScoreScoreDocumentKey,
   setFullScoreHitViewContext,
+  setFullScoreRangeUniverse,
+  selectFullScoreRangeAction,
   replaceFullScoreSystemHitIndex,
   publishFullScoreSystemHitIndex,
   removeFullScoreSystemHitIndex,
   hitTestFullScoreInteractionPoint,
   applyFullScorePointerSelect,
+  beginFullScoreDragSelectAction,
+  updateFullScoreDragSelectAction,
+  commitFullScoreDragSelectAction,
+  cancelFullScoreDragSelectAction,
   buildLayoutRevisionForSystem,
   type FullScoreInteractionSnapshot,
 } from "./fullScoreInteractionStore";

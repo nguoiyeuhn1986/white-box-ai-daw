@@ -38,6 +38,17 @@ import type {
   FullScoreSelectionState,
   FullScoreSelectionUniverse,
 } from "./types";
+import type { FullScoreRangeUniverse } from "./rangeSelection";
+import {
+  normalizeFullScoreRangeSelection,
+  reconcileRangeAfterScoreChange,
+} from "./rangeSelection";
+import type { FullScoreDragSelectSession } from "./dragSelect";
+import {
+  beginFullScoreDragSelect,
+  commitFullScoreDragSelect,
+  updateFullScoreDragSelect,
+} from "./dragSelect";
 
 export type FullScoreInteractionSnapshot = {
   selection: FullScoreSelectionState;
@@ -45,6 +56,9 @@ export type FullScoreInteractionSnapshot = {
   scoreDocumentKey: string | null;
   mountedHits: FullScoreMountedHitIndexes;
   metrics: FullScoreHitIndexMetrics;
+  /** Topology + notes for range resolution (may include unmounted systems). */
+  rangeUniverse: FullScoreRangeUniverse | null;
+  dragSelect: FullScoreDragSelectSession | null;
 };
 
 const listeners = new Set<() => void>();
@@ -54,6 +68,8 @@ let snapshot: FullScoreInteractionSnapshot = {
   scoreDocumentKey: null,
   mountedHits: createEmptyMountedHitIndexes({ viewMode: "continuous", zoom: 1 }),
   metrics: createFullScoreHitIndexMetrics(),
+  rangeUniverse: null,
+  dragSelect: null,
 };
 
 function emit(): void {
@@ -75,6 +91,8 @@ export function getFullScoreInteractionServerSnapshot(): FullScoreInteractionSna
     scoreDocumentKey: null,
     mountedHits: createEmptyMountedHitIndexes({ viewMode: "continuous", zoom: 1 }),
     metrics: createFullScoreHitIndexMetrics(),
+    rangeUniverse: null,
+    dragSelect: null,
   };
 }
 
@@ -89,6 +107,8 @@ export function resetFullScoreInteractionForTests(): void {
     scoreDocumentKey: null,
     mountedHits: createEmptyMountedHitIndexes({ viewMode: "continuous", zoom: 1 }),
     metrics: createFullScoreHitIndexMetrics(),
+    rangeUniverse: null,
+    dragSelect: null,
   };
   emit();
 }
@@ -126,9 +146,40 @@ export function clearFullScoreSelectionAction(): void {
 export function reconcileFullScoreSelectionAction(
   universe: FullScoreSelectionUniverse
 ): void {
+  const selection =
+    snapshot.selection.mode === "range" && snapshot.rangeUniverse
+      ? reconcileRangeAfterScoreChange(
+          snapshot.selection,
+          snapshot.rangeUniverse,
+          universe
+        )
+      : reconcileFullScoreSelection(snapshot.selection, universe);
   replaceSnapshot({
     ...snapshot,
-    selection: reconcileFullScoreSelection(snapshot.selection, universe),
+    selection,
+  });
+}
+
+export function setFullScoreRangeUniverse(
+  universe: FullScoreRangeUniverse | null
+): void {
+  replaceSnapshot({
+    ...snapshot,
+    rangeUniverse: universe,
+  });
+}
+
+export function selectFullScoreRangeAction(
+  range: Parameters<typeof normalizeFullScoreRangeSelection>[1]
+): void {
+  if (!snapshot.rangeUniverse) return;
+  replaceSnapshot({
+    ...snapshot,
+    selection: normalizeFullScoreRangeSelection(
+      snapshot.selection,
+      range,
+      snapshot.rangeUniverse
+    ),
   });
 }
 
@@ -216,13 +267,82 @@ export function applyFullScorePointerSelect(input: {
   shiftKey?: boolean;
 }): FullScoreSelectionState {
   const hit = hitTestFullScoreInteractionPoint(input.x, input.y);
-  const selection = applyFullScorePointerHit(snapshot.selection, hit, {
-    additive: input.additive,
-    detail: input.detail,
-    shiftKey: input.shiftKey,
-  });
-  replaceSnapshot({ ...snapshot, selection });
+  const selection = applyFullScorePointerHit(
+    snapshot.selection,
+    hit,
+    {
+      additive: input.additive,
+      detail: input.detail,
+      shiftKey: input.shiftKey,
+    },
+    { universe: snapshot.rangeUniverse ?? undefined }
+  );
+  replaceSnapshot({ ...snapshot, selection, dragSelect: null });
   return selection;
+}
+
+export function beginFullScoreDragSelectAction(input: {
+  pointerId: number;
+  x: number;
+  y: number;
+  clientX: number;
+  clientY: number;
+}): void {
+  const hit = hitTestFullScoreInteractionPoint(input.x, input.y);
+  const dragSelect = beginFullScoreDragSelect({
+    ...input,
+    hit,
+  });
+  replaceSnapshot({ ...snapshot, dragSelect });
+}
+
+export function updateFullScoreDragSelectAction(input: {
+  x: number;
+  y: number;
+  clientX: number;
+  clientY: number;
+}): void {
+  if (!snapshot.dragSelect) return;
+  const dragSelect = updateFullScoreDragSelect(snapshot.dragSelect, input);
+  if (dragSelect === snapshot.dragSelect) return;
+  replaceSnapshot({ ...snapshot, dragSelect });
+}
+
+export function commitFullScoreDragSelectAction(input: {
+  x: number;
+  y: number;
+  additive: boolean;
+  detail: number;
+  shiftKey?: boolean;
+}): FullScoreSelectionState {
+  const session = snapshot.dragSelect;
+  if (!session || !snapshot.rangeUniverse) {
+    return applyFullScorePointerSelect(input);
+  }
+  const originHit = hitTestMountedFullScorePoint(
+    snapshot.mountedHits,
+    session.originX,
+    session.originY
+  );
+  const focusHit = hitTestFullScoreInteractionPoint(input.x, input.y);
+  const committed = commitFullScoreDragSelect({
+    state: snapshot.selection,
+    session,
+    originHit,
+    focusHit,
+    universe: snapshot.rangeUniverse,
+  });
+  if (committed) {
+    replaceSnapshot({ ...snapshot, selection: committed, dragSelect: null });
+    return committed;
+  }
+  // Below threshold — treat as click (note vs clear).
+  return applyFullScorePointerSelect(input);
+}
+
+export function cancelFullScoreDragSelectAction(): void {
+  if (!snapshot.dragSelect) return;
+  replaceSnapshot({ ...snapshot, dragSelect: null });
 }
 
 export function buildLayoutRevisionForSystem(input: {

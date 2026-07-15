@@ -1,8 +1,8 @@
 # Full Score Selection Foundation
 
-**Status:** Phase 3B.3 — read-only note/chord selection on Full Score.
+**Status:** Phase 3B.4 — read-only note/chord/range selection on Full Score.
 **Module:** `src/lib/fullScoreInteraction/`
-**Non-goals:** No range selection, no caret navigation, no Full Score mutation, no Phase 3B.4.
+**Non-goals:** No editing commands, no caret navigation UX, no Full Score mutation, no Phase 3B.5.
 
 ---
 
@@ -107,8 +107,8 @@ Ties: smaller area, then closer center-Y, then `entityId`.
 
 - Single notehead click → one note
 - Double-click note or chord hit → whole chord (normalized note IDs)
-- Empty / staff / measure / system background → clear
-- Ctrl/Cmd → toggle; Shift reserved for Phase 3B.4
+- Empty / system background → clear
+- Ctrl/Cmd → toggle
 - Escape → clear; Delete/Backspace swallowed (no mutation)
 
 ### State
@@ -120,3 +120,24 @@ Actions: `selectFullScoreEntity`, `toggleFullScoreEntity`, `selectFullScoreChord
 ### UX
 
 `FullScoreSelectionStatus` — e.g. “1 note selected — Full Score read-only”.
+
+---
+
+## Range / multi-instrument selection (Phase 3B.4)
+
+### Semantic range
+
+`FullScoreSelectionRange`: start/end Rational positions, measure locus, instrument IDs, staff IDs. Drag rectangles are temporary only.
+
+### Modes
+
+- Shift-click extends from anchor (no anchor → normal select creates anchor)
+- Drag-select after movement threshold (`FULL_SCORE_DRAG_SELECT_THRESHOLD_PX`)
+- Whole measure / staff×measure from measure/staff hits
+- Vertical multi-instrument via canonical `scoreOrder`
+
+### Helpers
+
+`resolveNotesInFullScoreRange`, `resolveStaffsInVerticalRange`, `normalizeFullScoreRangeSelection`, `extendFullScoreSelectionFromAnchor`, `reconcileRangeAfterScoreChange`, plus derived `deriveFullScoreRangeSelection`.
+
+Hidden instruments excluded. Ranges survive virtualization and Page/Continuous switches (hit geometry rebuilds separately).

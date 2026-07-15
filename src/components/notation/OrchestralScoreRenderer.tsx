@@ -68,11 +68,18 @@ import { effectiveScoreLevelFromDocument } from "@/lib/engraving/orchestralEffec
 import { FullScoreSelectionStatus } from "@/components/notation/FullScoreSelectionStatus";
 import {
   applyFullScorePointerSelect,
+  beginFullScoreDragSelectAction,
+  buildFullScoreRangeUniverse,
+  cancelFullScoreDragSelectAction,
   clearFullScoreSelectionAction,
+  commitFullScoreDragSelectAction,
   isFullScoreBlockedMutationKey,
   isFullScoreClearSelectionKey,
   reconcileFullScoreSelectionAction,
+  setFullScoreRangeUniverse,
   setFullScoreScoreDocumentKey,
+  shouldBlockFullScoreDragSelect,
+  updateFullScoreDragSelectAction,
 } from "@/lib/fullScoreInteraction";
 import { asNoteId } from "@/types/orchestralScore";
 
@@ -213,6 +220,24 @@ export function OrchestralScoreRenderer({
       }),
     [allNotes, document.groups, document.timeline.measures, measureBeats, measureCount, model.staves]
   );
+
+  useEffect(() => {
+    setFullScoreRangeUniverse(
+      buildFullScoreRangeUniverse({
+        model,
+        notesByStaff,
+        documentMeasures: document.timeline.measures,
+        systemPlans,
+        measureBeats,
+      })
+    );
+  }, [
+    document.timeline.measures,
+    measureBeats,
+    model,
+    notesByStaff,
+    systemPlans,
+  ]);
 
   const pagePlans = useMemo(
     () =>
@@ -710,7 +735,14 @@ export function OrchestralScoreRenderer({
     if (isInteractiveTarget(event.target)) return;
     const allowPan =
       event.button === 1 || (event.button === 0 && spaceHeldRef.current);
-    if (allowPan) {
+    if (
+      shouldBlockFullScoreDragSelect({
+        button: event.button,
+        spaceHeld: spaceHeldRef.current,
+      }) ||
+      allowPan
+    ) {
+      if (!allowPan) return;
       const viewport = viewportRef.current;
       if (!viewport) {
         logOrchestralDiagnostic(
@@ -734,10 +766,11 @@ export function OrchestralScoreRenderer({
         originTop: viewport.scrollTop,
       };
       setIsPanning(true);
+      cancelFullScoreDragSelectAction();
       return;
     }
 
-    // Read-only note/chord selection (Phase 3B.3). Shift range is Phase 3B.4.
+    // Read-only note/chord/range selection (Phase 3B.3–3B.4).
     if (event.button !== 0) return;
     const content = viewportRef.current?.querySelector(
       "[data-orchestral-scaled-content='true']"
@@ -747,33 +780,85 @@ export function OrchestralScoreRenderer({
     const scale = Math.max(zoom, 0.01);
     const x = (event.clientX - rect.left) / scale;
     const y = (event.clientY - rect.top) / scale;
-    applyFullScorePointerSelect({
+
+    // Shift-click commits immediately as range extension / selection.
+    if (event.shiftKey) {
+      applyFullScorePointerSelect({
+        x,
+        y,
+        additive: event.ctrlKey || event.metaKey,
+        detail: event.detail,
+        shiftKey: true,
+      });
+      return;
+    }
+
+    beginFullScoreDragSelectAction({
+      pointerId: event.pointerId,
       x,
       y,
-      additive: event.ctrlKey || event.metaKey,
-      detail: event.detail,
-      shiftKey: event.shiftKey,
+      clientX: event.clientX,
+      clientY: event.clientY,
     });
+    viewportRef.current?.setPointerCapture?.(event.pointerId);
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const pan = panRef.current;
     const viewport = viewportRef.current;
-    if (!pan?.active || !viewport || pan.pointerId !== event.pointerId) return;
-    event.preventDefault();
-    viewport.scrollLeft = pan.originLeft - (event.clientX - pan.startX);
-    viewport.scrollTop = pan.originTop - (event.clientY - pan.startY);
+    if (pan?.active && viewport && pan.pointerId === event.pointerId) {
+      event.preventDefault();
+      viewport.scrollLeft = pan.originLeft - (event.clientX - pan.startX);
+      viewport.scrollTop = pan.originTop - (event.clientY - pan.startY);
+      return;
+    }
+
+    const content = viewport?.querySelector(
+      "[data-orchestral-scaled-content='true']"
+    ) as HTMLElement | null;
+    if (!content) return;
+    const rect = content.getBoundingClientRect();
+    const scale = Math.max(zoom, 0.01);
+    updateFullScoreDragSelectAction({
+      x: (event.clientX - rect.left) / scale,
+      y: (event.clientY - rect.top) / scale,
+      clientX: event.clientX,
+      clientY: event.clientY,
+    });
   };
 
   const endPan = (event: ReactPointerEvent<HTMLDivElement>) => {
     const pan = panRef.current;
     const viewport = viewportRef.current;
-    if (!pan?.active || pan.pointerId !== event.pointerId) return;
+    if (pan?.active && pan.pointerId === event.pointerId) {
+      if (viewport?.hasPointerCapture(event.pointerId)) {
+        viewport.releasePointerCapture(event.pointerId);
+      }
+      panRef.current = null;
+      setIsPanning(false);
+      return;
+    }
+
+    // Commit drag-select or fall back to click selection.
+    const content = viewport?.querySelector(
+      "[data-orchestral-scaled-content='true']"
+    ) as HTMLElement | null;
+    if (content) {
+      const rect = content.getBoundingClientRect();
+      const scale = Math.max(zoom, 0.01);
+      commitFullScoreDragSelectAction({
+        x: (event.clientX - rect.left) / scale,
+        y: (event.clientY - rect.top) / scale,
+        additive: event.ctrlKey || event.metaKey,
+        detail: event.detail,
+        shiftKey: event.shiftKey,
+      });
+    } else {
+      cancelFullScoreDragSelectAction();
+    }
     if (viewport?.hasPointerCapture(event.pointerId)) {
       viewport.releasePointerCapture(event.pointerId);
     }
-    panRef.current = null;
-    setIsPanning(false);
   };
 
   const prevModeRef = useRef(resolvedMode);
