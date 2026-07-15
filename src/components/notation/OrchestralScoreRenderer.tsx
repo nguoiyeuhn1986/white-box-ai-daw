@@ -65,6 +65,16 @@ import {
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useMusicStore } from "@/store/useMusicStore";
 import { effectiveScoreLevelFromDocument } from "@/lib/engraving/orchestralEffectiveScoreState";
+import { FullScoreSelectionStatus } from "@/components/notation/FullScoreSelectionStatus";
+import {
+  applyFullScorePointerSelect,
+  clearFullScoreSelectionAction,
+  isFullScoreBlockedMutationKey,
+  isFullScoreClearSelectionKey,
+  reconcileFullScoreSelectionAction,
+  setFullScoreScoreDocumentKey,
+} from "@/lib/fullScoreInteraction";
+import { asNoteId } from "@/types/orchestralScore";
 
 type OrchestralScoreRendererProps = {
   hostState: Extract<OrchestralRendererHostState, { mode: "orchestral" }>;
@@ -136,6 +146,19 @@ export function OrchestralScoreRenderer({
   const notationZoom = useMusicStore((s) => s.notationZoom);
   const setNotationZoom = useMusicStore((s) => s.setNotationZoom);
   const { model, document, notesByStaff } = hostState;
+
+  const scoreDocumentKey = `${document.title ?? ""}|${model.revision}|${document.scoreEventsRevision ?? ""}`;
+
+  useEffect(() => {
+    setFullScoreScoreDocumentKey(scoreDocumentKey);
+  }, [scoreDocumentKey]);
+
+  useEffect(() => {
+    const noteIds = collectAllRenderNotes(notesByStaff).map((note) =>
+      asNoteId(note.id)
+    );
+    reconcileFullScoreSelectionAction({ noteIds });
+  }, [notesByStaff, model.revision]);
 
   const viewState = useMemo(
     () =>
@@ -610,6 +633,18 @@ export function OrchestralScoreRenderer({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (isFullScoreClearSelectionKey(event)) {
+      clearFullScoreSelectionAction();
+      event.preventDefault();
+      return;
+    }
+    if (isFullScoreBlockedMutationKey(event)) {
+      // Full Score is read-only — never mutate on Delete/Backspace.
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+
     if (event.code === "Space" && !isInteractiveTarget(event.target)) {
       spaceHeldRef.current = true;
       setSpaceHeld(true);
@@ -675,30 +710,50 @@ export function OrchestralScoreRenderer({
     if (isInteractiveTarget(event.target)) return;
     const allowPan =
       event.button === 1 || (event.button === 0 && spaceHeldRef.current);
-    if (!allowPan) return;
-    const viewport = viewportRef.current;
-    if (!viewport) {
-      logOrchestralDiagnostic(
-        createOrchestralDiagnostic(
-          "PAN_POINTER_CAPTURE_FAILED",
-          "Viewport missing for pan",
-          undefined,
-          { category: "layout" }
-        )
-      );
+    if (allowPan) {
+      const viewport = viewportRef.current;
+      if (!viewport) {
+        logOrchestralDiagnostic(
+          createOrchestralDiagnostic(
+            "PAN_POINTER_CAPTURE_FAILED",
+            "Viewport missing for pan",
+            undefined,
+            { category: "layout" }
+          )
+        );
+        return;
+      }
+      event.preventDefault();
+      viewport.setPointerCapture(event.pointerId);
+      panRef.current = {
+        active: true,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        originLeft: viewport.scrollLeft,
+        originTop: viewport.scrollTop,
+      };
+      setIsPanning(true);
       return;
     }
-    event.preventDefault();
-    viewport.setPointerCapture(event.pointerId);
-    panRef.current = {
-      active: true,
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      originLeft: viewport.scrollLeft,
-      originTop: viewport.scrollTop,
-    };
-    setIsPanning(true);
+
+    // Read-only note/chord selection (Phase 3B.3). Shift range is Phase 3B.4.
+    if (event.button !== 0) return;
+    const content = viewportRef.current?.querySelector(
+      "[data-orchestral-scaled-content='true']"
+    ) as HTMLElement | null;
+    if (!content) return;
+    const rect = content.getBoundingClientRect();
+    const scale = Math.max(zoom, 0.01);
+    const x = (event.clientX - rect.left) / scale;
+    const y = (event.clientY - rect.top) / scale;
+    applyFullScorePointerSelect({
+      x,
+      y,
+      additive: event.ctrlKey || event.metaKey,
+      detail: event.detail,
+      shiftKey: event.shiftKey,
+    });
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -795,6 +850,7 @@ export function OrchestralScoreRenderer({
             {resolvedMode === "page" ? "Page View" : "Continuous View"} • read-only
             <span className="ml-2 text-[#999]">Hold Space + drag to pan</span>
           </p>
+          <FullScoreSelectionStatus />
         </div>
 
         <div className="flex flex-wrap items-center gap-1">
@@ -940,6 +996,7 @@ export function OrchestralScoreRenderer({
                 pageMargins={document.layoutSettings.pageMargins}
                 title={document.title}
                 composer={document.composer}
+                zoom={zoom}
                 renderRevision={model.revision}
                 systemCache={sharedSystemCache}
                 expressiveMarks={document.expressiveMarks ?? null}

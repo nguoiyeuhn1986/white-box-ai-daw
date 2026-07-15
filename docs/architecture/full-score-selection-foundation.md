@@ -1,8 +1,8 @@
 # Full Score Selection Foundation
 
-**Status:** Phase 3B.2 — selection contracts + system-local hit-test index.
+**Status:** Phase 3B.3 — read-only note/chord selection on Full Score.
 **Module:** `src/lib/fullScoreInteraction/`
-**Non-goals:** No Full Score selection UI, no pointer handlers wired to surfaces, no Full Score editing, no Phase 3B.3.
+**Non-goals:** No range selection, no caret navigation, no Full Score mutation, no Phase 3B.4.
 
 ---
 
@@ -98,3 +98,25 @@ Ties: smaller area, then closer center-Y, then `entityId`.
 ### Diagnostics
 
 `FULL_SCORE_HIT_ENTITY_ID_MISSING`, `FULL_SCORE_HIT_GEOMETRY_INVALID`, `FULL_SCORE_HIT_LAYOUT_STALE`, `FULL_SCORE_HIT_DUPLICATE_ENTITY`, `FULL_SCORE_HIT_SYSTEM_UNMOUNTED`, `FULL_SCORE_HIT_INDEX_EMPTY`.
+
+---
+
+## Note/chord selection (Phase 3B.3)
+
+### Policy
+
+- Single notehead click → one note
+- Double-click note or chord hit → whole chord (normalized note IDs)
+- Empty / staff / measure / system background → clear
+- Ctrl/Cmd → toggle; Shift reserved for Phase 3B.4
+- Escape → clear; Delete/Backspace swallowed (no mutation)
+
+### State
+
+Ephemeral `fullScoreInteractionStore` — separate from Current Part, not persisted, not in history, no `EditRevision`, no engraving cache invalidation.
+
+Actions: `selectFullScoreEntity`, `toggleFullScoreEntity`, `selectFullScoreChord`, `clearFullScoreSelection`, `reconcileFullScoreSelection`.
+
+### UX
+
+`FullScoreSelectionStatus` — e.g. “1 note selected — Full Score read-only”.

@@ -48,6 +48,12 @@ import type {
   OrchestralRenderPerformanceTracker,
 } from "@/lib/engraving/orchestralRenderPerformance";
 import { metricsFromCacheStats } from "@/lib/engraving/orchestralRenderPerformance";
+import { parseTimeSignature } from "@/lib/notationUtils";
+import {
+  publishEstimatedFullScoreSystemHitIndex,
+  setFullScoreHitViewContext,
+  unpublishFullScoreSystemHitIndex,
+} from "@/lib/fullScoreInteraction";
 
 export type VirtualizedContinuousScoreSurfaceProps = {
   layout: ContinuousViewLayout;
@@ -317,6 +323,20 @@ export function VirtualizedContinuousScoreSurface({
         break;
       }
       applyOrchestralSystemArtifact(host, applyCommit.value);
+      const { measureBeats } = parseTimeSignature(timeSignature);
+      publishEstimatedFullScoreSystemHitIndex({
+        engraved,
+        notesByStaff,
+        layoutWidth: layout.width,
+        height: applyCommit.value.height,
+        measureBeats,
+        zoom,
+        viewMode: "continuous",
+        pageMargins,
+        offsetY: placement.y,
+        contentHash: fingerprint.contentHash,
+        layoutHash: fingerprint.layoutHash,
+      });
       if (applyCommit.value.diagnostics && !failed) {
         failed = applyCommit.value.diagnostics;
       }
@@ -375,11 +395,19 @@ export function VirtualizedContinuousScoreSurface({
     plansById,
     renderRevision,
     timeSignature,
+    zoom,
   ]);
+
+  useEffect(() => {
+    setFullScoreHitViewContext({ viewMode: "continuous", zoom });
+  }, [zoom]);
 
   const setSlotRef = (systemId: string, node: HTMLDivElement | null) => {
     if (node) slotRefs.current.set(systemId, node);
-    else slotRefs.current.delete(systemId);
+    else {
+      slotRefs.current.delete(systemId);
+      unpublishFullScoreSystemHitIndex(systemId);
+    }
   };
 
   return (

@@ -1,8 +1,7 @@
 /**
- * Phase 3B.1–3B.2 — Full Score interaction contracts + hit-test index.
+ * Phase 3B.1–3B.3 — Full Score interaction contracts, hit-test index, selection.
  *
- * Pure TypeScript selection/caret contracts and system-local hit geometry.
- * No selection UI behavior. No Full Score editing.
+ * Ephemeral read-only selection. No Full Score mutation. No Phase 3B.4 range/caret.
  */
 
 export type {
@@ -68,3 +67,60 @@ export {
   stampFullScoreHitLayer,
   clearFullScoreHitLayer,
 } from "./hitLayerDom";
+
+export {
+  selectFullScoreEntity,
+  toggleFullScoreEntity,
+  selectFullScoreChord,
+  clearFullScoreSelection,
+  reconcileFullScoreSelection,
+  countSelectedFullScoreNotes,
+  fullScoreEntityKey,
+  resetFullScoreSelectionForNewDocument,
+} from "./selectionActions";
+
+export {
+  buildFullScoreChordEntity,
+  groupNotesIntoFullScoreChords,
+  fullScoreChordGroupKey,
+} from "./chordIdentity";
+
+export {
+  applyFullScorePointerHit,
+  isFullScoreClearSelectionKey,
+  isFullScoreBlockedMutationKey,
+  type FullScorePointerModifiers,
+} from "./pointerPolicy";
+
+export {
+  formatFullScoreSelectionStatus,
+  FULL_SCORE_READ_ONLY_STATUS_SUFFIX,
+} from "./selectionStatus";
+
+export {
+  getFullScoreInteractionSnapshot,
+  getFullScoreInteractionServerSnapshot,
+  subscribeFullScoreInteraction,
+  resetFullScoreInteractionForTests,
+  selectFullScoreEntityAction,
+  toggleFullScoreEntityAction,
+  selectFullScoreChordAction,
+  clearFullScoreSelectionAction,
+  reconcileFullScoreSelectionAction,
+  setFullScoreScoreDocumentKey,
+  setFullScoreHitViewContext,
+  replaceFullScoreSystemHitIndex,
+  publishFullScoreSystemHitIndex,
+  removeFullScoreSystemHitIndex,
+  hitTestFullScoreInteractionPoint,
+  applyFullScorePointerSelect,
+  buildLayoutRevisionForSystem,
+  type FullScoreInteractionSnapshot,
+} from "./fullScoreInteractionStore";
+
+export { estimateFullScorePaintGeometry } from "./estimatePaintGeometry";
+
+export {
+  publishEstimatedFullScoreSystemHitIndex,
+  unpublishFullScoreSystemHitIndex,
+} from "./publishHitIndex";

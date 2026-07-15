@@ -48,6 +48,12 @@ import {
   type OrchestralRenderPerformanceMetrics,
   type OrchestralRenderPerformanceTracker,
 } from "@/lib/engraving/orchestralRenderPerformance";
+import { parseTimeSignature } from "@/lib/notationUtils";
+import {
+  publishEstimatedFullScoreSystemHitIndex,
+  setFullScoreHitViewContext,
+  unpublishFullScoreSystemHitIndex,
+} from "@/lib/fullScoreInteraction";
 
 export type IncrementalPageScoreSurfaceProps = {
   pagePlans: EngravedPagePlan[];
@@ -58,6 +64,8 @@ export type IncrementalPageScoreSurfaceProps = {
   pageMargins?: Partial<PageMargins>;
   title?: string;
   composer?: string;
+  /** CSS zoom from parent — used for hit-index layout revision only. */
+  zoom?: number;
   /** Engraving invalidation key (e.g. model.revision). */
   renderRevision: string;
   /** Shared with Continuous View when provided. */
@@ -87,6 +95,7 @@ export function IncrementalPageScoreSurface({
   pageMargins,
   title,
   composer,
+  zoom = 1,
   renderRevision,
   systemCache,
   expressiveMarks,
@@ -254,6 +263,20 @@ export function IncrementalPageScoreSurface({
         break;
       }
       applyOrchestralSystemArtifact(host, applyCommit.value);
+      const { measureBeats } = parseTimeSignature(timeSignature);
+      publishEstimatedFullScoreSystemHitIndex({
+        engraved,
+        notesByStaff,
+        layoutWidth: ORCHESTRAL_PAGE_WIDTH,
+        height: applyCommit.value.height,
+        measureBeats,
+        zoom,
+        viewMode: "page",
+        pageMargins,
+        offsetY: placement.y,
+        contentHash: fingerprint.contentHash,
+        layoutHash: fingerprint.layoutHash,
+      });
       maxHeight = Math.max(
         maxHeight,
         placement.y + applyCommit.value.height + 48
@@ -323,6 +346,7 @@ export function IncrementalPageScoreSurface({
     performanceTracker,
     renderRevision,
     timeSignature,
+    zoom,
   ]);
 
   // Prefetch previous/next page systems into shared cache; cancel on navigate.
@@ -402,9 +426,16 @@ export function IncrementalPageScoreSurface({
     title,
   ]);
 
+  useEffect(() => {
+    setFullScoreHitViewContext({ viewMode: "page", zoom });
+  }, [zoom]);
+
   const setSlotRef = (systemId: string, node: HTMLDivElement | null) => {
     if (node) slotRefs.current.set(systemId, node);
-    else slotRefs.current.delete(systemId);
+    else {
+      slotRefs.current.delete(systemId);
+      unpublishFullScoreSystemHitIndex(systemId);
+    }
   };
 
   const includeTitle =
