@@ -279,6 +279,23 @@ export {
 } from "./fullScoreRepitchCommands";
 
 export {
+  SET_FULL_SCORE_NOTE_DURATION_V1,
+  MOVE_FULL_SCORE_NOTES_IN_TIME_V1,
+  FULL_SCORE_RHYTHMIC_COMMAND_VERSION,
+  FULL_SCORE_RHYTHMIC_HANDLER_CAPABILITIES,
+  RHYTHMIC_EDIT_DIAGNOSTIC_CODES,
+  setFullScoreNoteDurationV1Handler,
+  moveFullScoreNotesInTimeV1Handler,
+  registerFullScoreRhythmicHandlers,
+  type SetFullScoreNoteDurationPayloadV1,
+  type SetFullScoreNoteDurationCommandV1,
+  type FullScoreTimeMoveTargetV1,
+  type MoveFullScoreNotesInTimePayloadV1,
+  type MoveFullScoreNotesInTimeCommandV1,
+  type RhythmicEditDiagnosticCode,
+} from "./fullScoreRhythmicCommands";
+
+export {
   getCurrentPartPilotDevMetadata,
   getCurrentPartPilotEditRevision,
   resetCurrentPartPilotDevMetadataForTests,
