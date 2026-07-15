@@ -66,6 +66,7 @@ import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useMusicStore } from "@/store/useMusicStore";
 import { effectiveScoreLevelFromDocument } from "@/lib/engraving/orchestralEffectiveScoreState";
 import { FullScoreSelectionStatus } from "@/components/notation/FullScoreSelectionStatus";
+import { FullScoreSelectionOverlay } from "@/components/notation/FullScoreSelectionOverlay";
 import {
   applyFullScoreEscapeAction,
   applyFullScorePointerSelect,
@@ -1182,6 +1183,12 @@ export function OrchestralScoreRenderer({
                 onPaintComplete={clearContinuousFailed}
               />
             )}
+            <FullScoreSelectionOverlay
+              width={unscaledWidth}
+              height={unscaledHeight}
+              zoom={zoom}
+              viewMode={resolvedMode === "page" ? "page" : "continuous"}
+            />
           </div>
         </div>
       </div>

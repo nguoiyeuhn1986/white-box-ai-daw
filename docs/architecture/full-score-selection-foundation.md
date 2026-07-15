@@ -1,8 +1,8 @@
 # Full Score Selection Foundation
 
-**Status:** Phase 3B.5 — read-only note/chord/range selection + caret navigation on Full Score.
+**Status:** Phase 3B.6 — selection/caret overlay independent of cached VexFlow system SVG.
 **Module:** `src/lib/fullScoreInteraction/`
-**Non-goals:** No editing commands, no note input, no Full Score mutation, no Phase 3B.6.
+**Non-goals:** No editing commands, no note input, no Full Score mutation, no Phase 3B.7.
 
 ---
 
@@ -185,3 +185,31 @@ Read-only musical caret. Prepares Phase 3C input; does **not** edit score data.
 ### Accessibility
 
 `formatFullScoreCaretStatus` — e.g. “Piano, lower staff, measure 12, beat 3” (no internal IDs).
+
+---
+
+## Selection overlay (Phase 3B.6)
+
+Cache-independent visual layer for selected notes/chords/ranges and the caret.
+
+### Architecture
+
+- `resolveFullScoreSelectionOverlay` — pure geometry from semantic selection + `mountedHits`
+- `FullScoreSelectionOverlay` — SVG sibling under the CSS `scale(zoom)` wrapper in `OrchestralScoreRenderer`
+- Never clones or mutates VexFlow SVG nodes
+- Never embedded in cached engraving `svgMarkup`
+- Does not change system content hash or invalidate system render cache
+
+### Stale / zoom / Fit Width
+
+- Layout-stamped: `expectedZoom` / `expectedViewMode` vs `mountedHits` (no setState-in-effect clears)
+- Unmounted systems keep semantic selection; overlay emits no geometry until remount
+- `layoutRevision` (includes zoom + viewMode) keys validity of marks
+
+### Visuals
+
+Muted note/chord/range fills, caret line; `pointer-events: none` so note hit testing is not blocked. No editing handles.
+
+### Metrics (dev)
+
+`visibleOverlayItemCount`, `lastResolveDurationMs`, `staleGeometryDiscardCount`.

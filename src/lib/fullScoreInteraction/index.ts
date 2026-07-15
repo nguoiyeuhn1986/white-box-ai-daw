@@ -1,7 +1,7 @@
 /**
- * Phase 3B.1–3B.5 — Full Score interaction: selection, hit-test, range, caret.
+ * Phase 3B.1–3B.6 — Full Score interaction: selection, hit-test, range, caret, overlay.
  *
- * Ephemeral read-only interaction. No Full Score mutation. No Phase 3B.6.
+ * Ephemeral read-only interaction. No Full Score mutation. No Phase 3B.7.
  */
 
 export type {
@@ -193,3 +193,20 @@ export {
   publishEstimatedFullScoreSystemHitIndex,
   unpublishFullScoreSystemHitIndex,
 } from "./publishHitIndex";
+
+export type {
+  FullScoreOverlayKind,
+  FullScoreOverlayItem,
+  ResolveFullScoreOverlayInput,
+  FullScoreOverlayResolveResult,
+} from "./overlayGeometry";
+
+export {
+  resolveFullScoreSelectionOverlay,
+  countOffscreenSelectedNotes,
+} from "./overlayGeometry";
+
+export {
+  createFullScoreOverlayMetrics,
+  type FullScoreOverlayMetrics,
+} from "./overlayMetrics";
