@@ -1,8 +1,8 @@
 /**
- * Phase 3B.1–3B.7 — Full Score interaction: selection, hit-test, range, caret,
- * overlay, and read-only command-target preparation.
+ * Phase 3B.1–3B.8 — Full Score interaction: selection, hit-test, range, caret,
+ * overlay, read-only policy, and integration gate.
  *
- * Ephemeral read-only interaction. No Full Score mutation. No Phase 3B.8.
+ * Ephemeral read-only interaction. No Full Score mutation. No Phase 3C.
  */
 
 export type {
