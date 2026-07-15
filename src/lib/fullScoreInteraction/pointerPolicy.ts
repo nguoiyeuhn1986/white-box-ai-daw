@@ -267,8 +267,32 @@ export function isFullScoreClearSelectionKey(event: {
   return event.key === "Escape";
 }
 
+/**
+ * Keys that must never mutate the score while Full Score is active.
+ * Broader letter / mode shortcuts are gated via score-shortcut classification.
+ */
 export function isFullScoreBlockedMutationKey(event: {
   key: string;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
 }): boolean {
-  return event.key === "Delete" || event.key === "Backspace";
+  if (event.key === "Delete" || event.key === "Backspace") return true;
+  const meta = Boolean(event.ctrlKey || event.metaKey);
+  // Cut / paste without entering note-input shortcut matcher.
+  if (meta && (event.key === "x" || event.key === "X")) return true;
+  if (meta && (event.key === "v" || event.key === "V")) return true;
+  return false;
+}
+
+export function classifyFullScoreBlockedMutationKey(event: {
+  key: string;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+}): "delete" | "backspace" | "cut" | "paste" | null {
+  if (event.key === "Delete") return "delete";
+  if (event.key === "Backspace") return "backspace";
+  const meta = Boolean(event.ctrlKey || event.metaKey);
+  if (meta && (event.key === "x" || event.key === "X")) return "cut";
+  if (meta && (event.key === "v" || event.key === "V")) return "paste";
+  return null;
 }

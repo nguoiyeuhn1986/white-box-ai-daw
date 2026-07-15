@@ -1,8 +1,8 @@
 # Full Score Selection Foundation
 
-**Status:** Phase 3B.6 — selection/caret overlay independent of cached VexFlow system SVG.
+**Status:** Phase 3B.7 — semantic command targets under Full Score read-only policy.
 **Module:** `src/lib/fullScoreInteraction/`
-**Non-goals:** No editing commands, no note input, no Full Score mutation, no Phase 3B.7.
+**Non-goals:** No editing commands, no note input, no Full Score mutation, no Phase 3B.8.
 
 ---
 
@@ -213,3 +213,33 @@ Muted note/chord/range fills, caret line; `pointer-events: none` so note hit tes
 ### Metrics (dev)
 
 `visibleOverlayItemCount`, `lastResolveDurationMs`, `staleGeometryDiscardCount`.
+
+---
+
+## Read-only policy + command targets (Phase 3B.7)
+
+### Semantic command target
+
+`deriveFullScoreCommandTarget(selection, caret)` projects:
+
+- `instrumentIds` / `staffIds` / `measureIds` / `noteIds` (sorted, unique)
+- optional `range` and `caret` musical positions
+
+Pure semantic payload for Phase 3C — no SVG geometry, viewport coords, React events, or store references. Does **not** dispatch.
+
+### Mutation rejection
+
+Every Full Score mutation attempt rejects with `EDIT_SURFACE_READ_ONLY`:
+
+- Delete / Backspace / cut / paste
+- Note input / pitch edit / staff / voice / relation shortcuts
+- Expressive / performance / inspector edit / drag mutation
+
+Rejected attempts create no history, no `EditRevision` bump, no ChangeSet, no engraving invalidation. Selection and caret are preserved.
+
+### UI
+
+- Selection / caret remain enabled; mutation toolbar stays disabled
+- Inspector fields are non-editable when `layoutMode === "full"`; commits are blocked
+- Restrained status feedback via `signalFullScoreReadOnlyMutation` (cooldown avoids held-key spam)
+- Current Part command-bus paths remain unchanged when `surface === "currentPart"`

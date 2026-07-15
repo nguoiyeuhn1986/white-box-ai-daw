@@ -68,6 +68,15 @@ import {
   emptyPerformanceMarkState,
   type PerformanceMarkState,
 } from "@/types/performanceMarks";
+import { canCommitCompositionInspectorEdit } from "@/lib/fullScoreInteraction/readOnlyMutationPolicy";
+
+function applyFullScoreReadOnlyInspectorFields(
+  fields: InspectorFieldDef[]
+): InspectorFieldDef[] {
+  return fields.map((f) =>
+    f.editable ? { ...f, editable: false, editTarget: undefined } : f
+  );
+}
 
 function findArticulationsForSelection(
   marks: ExpressiveMarkState | null | undefined,
@@ -1423,23 +1432,42 @@ function contextTitle(
 
 export function buildInspectorActionCapabilities(
   contextKind: InspectorContextKind,
-  options: { historyPastLength: number; editableFieldCount: number }
+  options: {
+    historyPastLength: number;
+    editableFieldCount: number;
+    layoutMode?: "part" | "full";
+  }
 ): InspectorActionCapabilities {
   const hasContext = contextKind !== "none";
-  const canEdit = options.editableFieldCount > 0;
-  const canUndo = options.historyPastLength > 0;
-  const canImprove = contextKind !== "none" && contextKind !== "track";
+  const fullScoreReadOnly = !canCommitCompositionInspectorEdit(options.layoutMode);
+  const canEdit =
+    !fullScoreReadOnly && options.editableFieldCount > 0;
+  const canUndo = !fullScoreReadOnly && options.historyPastLength > 0;
+  const canImprove =
+    !fullScoreReadOnly &&
+    contextKind !== "none" &&
+    contextKind !== "track";
 
   return {
     edit: canEdit
       ? { enabled: true }
-      : { enabled: false, reason: "No editable fields for this selection" },
+      : {
+          enabled: false,
+          reason: fullScoreReadOnly
+            ? "Full Score is read-only"
+            : "No editable fields for this selection",
+        },
     copy: hasContext
       ? { enabled: true }
       : { enabled: false, reason: "Select an object to copy its properties" },
     undo: canUndo
       ? { enabled: true }
-      : { enabled: false, reason: "Nothing to undo" },
+      : {
+          enabled: false,
+          reason: fullScoreReadOnly
+            ? "Full Score is read-only"
+            : "Nothing to undo",
+        },
     history: hasContext
       ? { enabled: true }
       : { enabled: false, reason: "Inspector history appears after edits" },
@@ -1450,8 +1478,9 @@ export function buildInspectorActionCapabilities(
       ? { enabled: true }
       : {
           enabled: false,
-          reason:
-            contextKind === "track"
+          reason: fullScoreReadOnly
+            ? "Full Score is read-only"
+            : contextKind === "track"
               ? "AI improve is not available for track overview"
               : "Select a score object to improve",
         },
@@ -1599,6 +1628,10 @@ export function buildCompositionInspector(
     fields.push(
       field("ai-improve", "Improve with AI", aiSuggestions[0]!.title)
     );
+  }
+
+  if (!canCommitCompositionInspectorEdit(input.layoutMode)) {
+    fields = applyFullScoreReadOnlyInspectorFields(fields);
   }
 
   return {

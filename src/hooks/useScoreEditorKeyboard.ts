@@ -13,9 +13,24 @@ import { resolveBeamOverrideCommands } from "@/lib/notation/beamOverrideCommandP
 import { resolveVoiceAssignmentCommands } from "@/lib/notation/voices";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { useMusicStore } from "@/store/useMusicStore";
+import {
+  classifyFullScoreShortcutMutation,
+  isFullScoreBlockedScoreShortcutAction,
+  signalFullScoreReadOnlyMutation,
+} from "@/lib/fullScoreInteraction";
 
 function executeScoreShortcut(action: ReturnType<typeof matchScoreShortcut>): boolean {
   if (!action) return false;
+
+  // Full Score is read-only — reject mutations without silent no-ops.
+  if (getScoreEditorViewSnapshot().layoutMode !== "part") {
+    if (isFullScoreBlockedScoreShortcutAction(action.action)) {
+      const kind = classifyFullScoreShortcutMutation(action.action) ?? "other";
+      signalFullScoreReadOnlyMutation(kind);
+      return true;
+    }
+  }
+
   const store = useMusicStore.getState();
 
   switch (action.action) {

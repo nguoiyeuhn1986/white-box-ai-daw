@@ -11,6 +11,8 @@ import { useInspectorHistory } from "@/hooks/useInspectorHistory";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useWorkspaceLayout } from "@/hooks/useWorkspaceLayout";
 import { useMusicStore } from "@/store/useMusicStore";
+import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
+import { signalFullScoreReadOnlyMutation } from "@/lib/fullScoreInteraction";
 import type {
   InspectorContextKind,
   InspectorFieldDef,
@@ -434,6 +436,11 @@ export function CompositionInspector() {
 
   const handleFieldEdit = useCallback(
     (field: InspectorFieldDef, nextValue: string) => {
+      if (getScoreEditorViewSnapshot().layoutMode !== "part") {
+        signalFullScoreReadOnlyMutation("inspectorEdit");
+        return;
+      }
+
       pushInspectorHistory({
         contextKind: snapshot.contextKind,
         title: snapshot.title,

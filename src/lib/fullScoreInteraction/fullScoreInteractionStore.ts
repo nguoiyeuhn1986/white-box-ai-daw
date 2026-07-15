@@ -64,6 +64,7 @@ import {
   navigateFullScoreCaret,
   reconcileFullScoreCaret,
 } from "./caretNavigation";
+import { resetFullScoreReadOnlyFeedbackForTests } from "./readOnlyMutationPolicy";
 
 export type FullScoreInteractionSnapshot = {
   selection: FullScoreSelectionState;
@@ -134,6 +135,7 @@ export function resetFullScoreInteractionForTests(): void {
     scrollRequest: null,
   };
   emit();
+  resetFullScoreReadOnlyFeedbackForTests();
 }
 
 export function selectFullScoreEntityAction(entity: FullScoreEntityRef): void {

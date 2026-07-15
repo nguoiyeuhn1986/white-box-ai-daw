@@ -117,8 +117,9 @@ export function useCompositionInspectorSnapshot() {
       buildInspectorActionCapabilities(snapshot.contextKind, {
         historyPastLength,
         editableFieldCount: snapshot.fields.filter((f) => f.editable).length,
+        layoutMode: input.layoutMode,
       }),
-    [snapshot.contextKind, snapshot.fields, historyPastLength]
+    [snapshot.contextKind, snapshot.fields, historyPastLength, input.layoutMode]
   );
 
   return { snapshot, actions };

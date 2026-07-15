@@ -73,6 +73,7 @@ import {
   beginFullScoreDragSelectAction,
   buildFullScoreRangeUniverse,
   cancelFullScoreDragSelectAction,
+  classifyFullScoreBlockedMutationKey,
   clearFullScoreScrollRequestAction,
   commitFullScoreDragSelectAction,
   getFullScoreInteractionSnapshot,
@@ -84,6 +85,7 @@ import {
   setFullScoreRangeUniverse,
   setFullScoreScoreDocumentKey,
   shouldBlockFullScoreDragSelect,
+  signalFullScoreReadOnlyMutation,
   subscribeFullScoreInteraction,
   updateFullScoreDragSelectAction,
 } from "@/lib/fullScoreInteraction";
@@ -718,7 +720,9 @@ export function OrchestralScoreRenderer({
       return;
     }
     if (isFullScoreBlockedMutationKey(event)) {
-      // Full Score is read-only — never mutate on Delete/Backspace.
+      // Full Score is read-only — never mutate; restrained status indication.
+      const kind = classifyFullScoreBlockedMutationKey(event) ?? "other";
+      signalFullScoreReadOnlyMutation(kind);
       event.preventDefault();
       event.stopPropagation();
       return;

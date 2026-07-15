@@ -1,7 +1,8 @@
 /**
- * Phase 3B.1–3B.6 — Full Score interaction: selection, hit-test, range, caret, overlay.
+ * Phase 3B.1–3B.7 — Full Score interaction: selection, hit-test, range, caret,
+ * overlay, and read-only command-target preparation.
  *
- * Ephemeral read-only interaction. No Full Score mutation. No Phase 3B.7.
+ * Ephemeral read-only interaction. No Full Score mutation. No Phase 3B.8.
  */
 
 export type {
@@ -89,6 +90,7 @@ export {
   applyFullScorePointerHit,
   isFullScoreClearSelectionKey,
   isFullScoreBlockedMutationKey,
+  classifyFullScoreBlockedMutationKey,
   type FullScorePointerModifiers,
   type ApplyFullScorePointerHitOptions,
 } from "./pointerPolicy";
@@ -210,3 +212,29 @@ export {
   createFullScoreOverlayMetrics,
   type FullScoreOverlayMetrics,
 } from "./overlayMetrics";
+
+export type { FullScoreCommandTarget } from "./commandTarget";
+
+export {
+  deriveFullScoreCommandTarget,
+  assertFullScoreCommandTargetIsSemantic,
+} from "./commandTarget";
+
+export type {
+  FullScoreMutationAttemptKind,
+  FullScoreMutationRejection,
+} from "./readOnlyMutationPolicy";
+
+export {
+  FULL_SCORE_READ_ONLY_MUTATION_MESSAGE,
+  FULL_SCORE_READ_ONLY_FEEDBACK_COOLDOWN_MS,
+  isFullScoreBlockedScoreShortcutAction,
+  classifyFullScoreShortcutMutation,
+  evaluateFullScoreMutationAttempt,
+  canCommitCompositionInspectorEdit,
+  signalFullScoreReadOnlyMutation,
+  getFullScoreReadOnlyFeedbackSnapshot,
+  getFullScoreReadOnlyFeedbackServerSnapshot,
+  subscribeFullScoreReadOnlyFeedback,
+  resetFullScoreReadOnlyFeedbackForTests,
+} from "./readOnlyMutationPolicy";
