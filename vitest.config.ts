@@ -9,6 +9,7 @@ export default defineConfig({
       "src/lib/orchestralScore/**/*.test.ts",
       "src/lib/engraving/**/*.test.ts",
       "src/lib/editing/**/*.test.ts",
+      "src/lib/fullScoreInteraction/**/*.test.ts",
     ],
     coverage: {
       provider: "v8",
