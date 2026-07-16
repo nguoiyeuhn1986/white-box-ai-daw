@@ -545,7 +545,7 @@ describe("Phase 3D.7 — Full Score note editing UI wiring", () => {
     expect(post.caret).not.toBeNull();
   });
 
-  it("18. Exact allowlist permits Phase 3D commands", () => {
+  it("18. Exact allowlist permits Phase 3D + 3E.9 commands", () => {
     expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toEqual([
       INSERT_FULL_SCORE_NOTE_V1,
       INSERT_FULL_SCORE_CHORD_V1,
@@ -555,20 +555,26 @@ describe("Phase 3D.7 — Full Score note editing UI wiring", () => {
       MOVE_FULL_SCORE_NOTES_IN_TIME_V1,
       REASSIGN_FULL_SCORE_NOTES_TO_STAFF_V1,
       REASSIGN_FULL_SCORE_NOTES_TO_VOICE_V1,
+      "COPY_SELECTION_V1",
+      "CUT_SELECTION_V1",
+      "PASTE_CLIPBOARD_V1",
+      "DELETE_RANGE_V1",
+      "DUPLICATE_RANGE_V1",
+      "TRANSPOSE_RANGE_V1",
     ]);
     for (const cmd of FULL_SCORE_SURFACE_MUTATION_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }
   });
 
-  it("19. Cut/paste remains blocked", () => {
+  it("19. Cut/paste keyboard path is surface-activated (3E.9)", () => {
     expect(isFullScoreBlockedMutationKey({ key: "x", ctrlKey: true })).toBe(
-      true
+      false
     );
     expect(isFullScoreBlockedMutationKey({ key: "v", ctrlKey: true })).toBe(
-      true
+      false
     );
-    expect(isFullScoreBlockedScoreShortcutAction("paste")).toBe(true);
+    expect(isFullScoreBlockedScoreShortcutAction("paste")).toBe(false);
     expect(evaluateFullScoreMutationAttempt("cut").allowed).toBe(false);
   });
 

@@ -336,6 +336,8 @@ export {
 
 export {
   FULL_SCORE_SURFACE_MUTATION_ALLOWLIST,
+  FULL_SCORE_NOTE_EDIT_SURFACE_ALLOWLIST,
+  FULL_SCORE_CLIPBOARD_SURFACE_ALLOWLIST,
   isFullScoreSurfaceMutationAllowed,
   type FullScoreSurfaceAllowedCommandType,
 } from "./policy";

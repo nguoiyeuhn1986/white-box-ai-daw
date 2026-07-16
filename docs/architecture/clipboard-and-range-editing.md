@@ -102,10 +102,12 @@ Unrelated systems remain reusable when mapping is complete.
 - MIDI / AI / playback / export / collaboration side effects from clipboard commands
 - Automatic OS clipboard bridging
 
-Clipboard orchestration commands (`COPY_*`, `CUT_*`, `PASTE_*`, range ops) remain headless — they are not added to the Full Score surface mutation allowlist.
+Clipboard orchestration commands (`COPY_*`, `CUT_*`, `PASTE_*`, range ops) are Full Score surface-allowlisted as of Phase 3E.9. Domain executors remain headless-safe; UI adapters pass selection/caret into ViaStore bridges.
 
 ---
 
 ## Future Phase 3F boundary
 
-Phase 3F may cover UI wiring, OS clipboard bridging, broader structural edits, or collaboration — not in scope here.
+Phase 3F may cover OS clipboard bridging, broader structural edits, or collaboration.
+
+Phase 3E.9 (surface activation) wires Ctrl/Cmd+C/X/V and range shortcuts into the Full Score UI without changing fragment/planner/history domain logic. Clipboard orchestration types are on the Full Score surface allowlist (6 commands; 14 total with Phase 3D note-edit).

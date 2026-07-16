@@ -1249,17 +1249,17 @@ describe("Phase 3E.8 clipboard and range editing integration gate", () => {
     expect(joined.includes("navigator.clipboard")).toBe(false);
   });
 
-  it("47–48. Full Score relation/expressive direct editing and measure structure still disabled", () => {
-    expect(isFullScoreSurfaceMutationAllowed("PASTE_CLIPBOARD_V1")).toBe(false);
-    expect(isFullScoreSurfaceMutationAllowed("COPY_SELECTION_V1")).toBe(false);
-    expect(isFullScoreSurfaceMutationAllowed("CUT_SELECTION_V1")).toBe(false);
-    expect(isFullScoreSurfaceMutationAllowed("DELETE_RANGE_V1")).toBe(false);
-    expect(isFullScoreSurfaceMutationAllowed("TRANSPOSE_RANGE_V1")).toBe(false);
+  it("47–48. Full Score relation/expressive direct editing and measure structure still disabled; clipboard surface-activated", () => {
+    expect(isFullScoreSurfaceMutationAllowed("PASTE_CLIPBOARD_V1")).toBe(true);
+    expect(isFullScoreSurfaceMutationAllowed("COPY_SELECTION_V1")).toBe(true);
+    expect(isFullScoreSurfaceMutationAllowed("CUT_SELECTION_V1")).toBe(true);
+    expect(isFullScoreSurfaceMutationAllowed("DELETE_RANGE_V1")).toBe(true);
+    expect(isFullScoreSurfaceMutationAllowed("TRANSPOSE_RANGE_V1")).toBe(true);
     expect(isFullScoreSurfaceMutationAllowed("INSERT_MEASURE_V1")).toBe(false);
     expect(isFullScoreSurfaceMutationAllowed("DELETE_MEASURE_V1")).toBe(false);
     expect(isFullScoreSurfaceMutationAllowed("ADD_TIE_V1")).toBe(false);
     expect(isFullScoreSurfaceMutationAllowed("ADD_DYNAMIC_V1")).toBe(false);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(8);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(14);
   });
 
   describe("architectural assertions", () => {

@@ -33,6 +33,12 @@ export type ScoreShortcutAction =
   | "duration"
   | "insertAtCaret"
   | "paste"
+  | "copy"
+  | "cut"
+  | "deleteRange"
+  | "duplicateRange"
+  | "transposeRangeUp"
+  | "transposeRangeDown"
   | "moveSelectionToUpperStaff"
   | "moveSelectionToLowerStaff"
   | "placeSelectionOnUpperStaff"
@@ -141,8 +147,15 @@ export function matchScoreShortcut(
   }
 
   if (event.ctrlKey || event.metaKey) {
-    if (lower === "v" && mode === "noteInput") {
-      return { action: "paste" };
+    if (lower === "c") return { action: "copy" };
+    if (lower === "x") return { action: "cut" };
+    if (lower === "v") return { action: "paste" };
+    if (lower === "d") return { action: "duplicateRange" };
+    if (event.shiftKey && key === "ArrowUp") {
+      return { action: "transposeRangeUp" };
+    }
+    if (event.shiftKey && key === "ArrowDown") {
+      return { action: "transposeRangeDown" };
     }
     return null;
   }
@@ -174,6 +187,9 @@ export function matchScoreShortcut(
   }
 
   if (mode === "select" || mode === "insert" || mode === "repitch" || mode === "chordInput") {
+    if ((key === "Delete" || key === "Backspace") && event.shiftKey) {
+      return { action: "deleteRange" };
+    }
     if (key === "Delete" || key === "Backspace") return { action: "delete" };
 
     if (key === "ArrowLeft") {

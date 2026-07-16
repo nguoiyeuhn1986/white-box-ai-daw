@@ -38,9 +38,9 @@ export const FULL_SCORE_READ_ONLY_MUTATION_MESSAGE = `Editing is disabled — ${
 export const FULL_SCORE_READ_ONLY_FEEDBACK_COOLDOWN_MS = 900;
 
 /**
- * Shortcuts still blocked on Full Score (Phase 3D.7).
- * Delete / duration / voice assign / staff move are handled by the edit path.
- * Paste, cut, relation creation remain blocked.
+ * Shortcuts still blocked on Full Score (Phase 3E.9).
+ * Delete / duration / voice / staff / clipboard are handled by edit/clipboard paths.
+ * Relation creation and Part-only placement remain blocked.
  */
 const MUTATION_SHORTCUT_ACTIONS = new Set<ScoreShortcutAction>([
   "noteInputMode",
@@ -51,7 +51,6 @@ const MUTATION_SHORTCUT_ACTIONS = new Set<ScoreShortcutAction>([
   "tie",
   "dot",
   "insertAtCaret",
-  "paste",
   "placeSelectionOnUpperStaff",
   "placeSelectionOnLowerStaff",
   "returnSelectionToHomeStaff",

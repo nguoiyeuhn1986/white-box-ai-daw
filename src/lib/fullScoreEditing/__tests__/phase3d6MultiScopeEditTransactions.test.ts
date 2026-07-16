@@ -773,6 +773,12 @@ describe("Phase 3D.6 multi-instrument edit transactions", () => {
       "MOVE_FULL_SCORE_NOTES_IN_TIME_V1",
       "REASSIGN_FULL_SCORE_NOTES_TO_STAFF_V1",
       "REASSIGN_FULL_SCORE_NOTES_TO_VOICE_V1",
+      "COPY_SELECTION_V1",
+      "CUT_SELECTION_V1",
+      "PASTE_CLIPBOARD_V1",
+      "DELETE_RANGE_V1",
+      "DUPLICATE_RANGE_V1",
+      "TRANSPOSE_RANGE_V1",
     ]);
     for (const file of readdirSync(MODULE_ROOT)) {
       if (!file.endsWith(".ts") || file.startsWith("__")) continue;

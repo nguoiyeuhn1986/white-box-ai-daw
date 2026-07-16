@@ -42,9 +42,11 @@ import {
 import {
   buildRepitchChangesFromAbsolutePitch,
   buildRepitchChangesFromSemitoneDelta,
+  getFullScoreClipboardFragmentStore,
   resolveFullScoreStaffTargetsByDirection,
   resolveFullScoreVoiceTargetsByOrdinal,
   selectionIsNoteOrChordEdit,
+  shouldRouteFullScoreClipboardShortcut,
   shouldRouteFullScoreEditShortcut,
 } from "@/lib/fullScoreEdit";
 import { asVoiceId } from "@/types/orchestralScore";
@@ -65,6 +67,66 @@ function pitchesBySelectedNoteIds(): Map<string, string> {
     }
   }
   return map;
+}
+
+function tryExecuteFullScoreClipboardShortcut(
+  action: ReturnType<typeof matchScoreShortcut>
+): boolean {
+  if (!action) return false;
+
+  const interaction = getFullScoreInteractionSnapshot();
+  const inputUi = getFullScoreInputUiSnapshot();
+  const hasNoteSelection = selectionIsNoteOrChordEdit(interaction.selection);
+  const hasClipboardFragment = Boolean(
+    getFullScoreClipboardFragmentStore().read()
+  );
+
+  if (
+    !shouldRouteFullScoreClipboardShortcut({
+      action: action.action,
+      layoutMode: "full",
+      scoreEditorFocused: isScoreEditorFocused(),
+      textOrInspectorFocused: false,
+      hasNoteSelection,
+      hasClipboardFragment,
+      inputMode: inputUi.interactionMode,
+    })
+  ) {
+    return false;
+  }
+
+  const store = useMusicStore.getState();
+  switch (action.action) {
+    case "copy":
+      store.copyFullScoreSelection();
+      return true;
+    case "cut":
+      store.cutFullScoreSelection();
+      return true;
+    case "paste":
+      store.pasteFullScoreClipboard();
+      return true;
+    case "deleteRange":
+      store.deleteFullScoreRange();
+      return true;
+    case "duplicateRange":
+      store.duplicateFullScoreRange();
+      return true;
+    case "transposeRangeUp":
+      store.transposeFullScoreRange({
+        type: "chromatic",
+        semitones: 1,
+      });
+      return true;
+    case "transposeRangeDown":
+      store.transposeFullScoreRange({
+        type: "chromatic",
+        semitones: -1,
+      });
+      return true;
+    default:
+      return false;
+  }
 }
 
 function tryExecuteFullScoreEditShortcut(
@@ -163,9 +225,13 @@ function executeScoreShortcut(
   const layoutMode = getScoreEditorViewSnapshot().layoutMode;
   const textFocused = Boolean(options?.textOrInspectorFocused);
 
-  // Full Score: edit path first, then limited input mode, else reject blocked.
+  // Full Score: clipboard path first, then edit, then limited input, else reject blocked.
   if (layoutMode !== "part") {
     const inputUi = getFullScoreInputUiSnapshot();
+
+    if (!textFocused && tryExecuteFullScoreClipboardShortcut(action)) {
+      return true;
+    }
 
     if (!textFocused && tryExecuteFullScoreEditShortcut(action)) {
       return true;
@@ -188,9 +254,16 @@ function executeScoreShortcut(
       action.action === "assignSelectionToVoice1" ||
       action.action === "assignSelectionToVoice2" ||
       action.action === "assignSelectionToVoice3" ||
-      action.action === "assignSelectionToVoice4"
+      action.action === "assignSelectionToVoice4" ||
+      action.action === "copy" ||
+      action.action === "cut" ||
+      action.action === "paste" ||
+      action.action === "deleteRange" ||
+      action.action === "duplicateRange" ||
+      action.action === "transposeRangeUp" ||
+      action.action === "transposeRangeDown"
     ) {
-      // Edit-allowed but not routed (no selection / input mode / typing) — swallow
+      // Allowlisted but not routed (no selection / empty clipboard / typing) — swallow
       // so Part handlers never run. Leave caret keys free for caret navigation.
       return textFocused ? false : true;
     } else {
@@ -299,6 +372,13 @@ function executeScoreShortcut(
       return true;
     case "insertAtCaret":
       store.insertAtInputCaret();
+      return true;
+    case "copy":
+      store.copySelection();
+      return true;
+    case "cut":
+      store.copySelection();
+      store.deleteSelectedMaterial();
       return true;
     case "paste":
       store.pasteClipboard(store.activeMeasure ?? store.inputCaret.measure);

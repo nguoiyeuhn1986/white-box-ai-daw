@@ -853,7 +853,7 @@ describe("Phase 3B.8 Full Score Selection and Caret Integration Gate", () => {
     );
     expect(isFullScoreBlockedMutationKey({ key: "Delete" })).toBe(false);
     expect(isFullScoreBlockedScoreShortcutAction("noteInputMode")).toBe(true);
-    expect(isFullScoreBlockedScoreShortcutAction("paste")).toBe(true);
+    expect(isFullScoreBlockedScoreShortcutAction("paste")).toBe(false);
     expect(isFullScoreBlockedScoreShortcutAction("repitchMode")).toBe(true);
   });
 
@@ -1222,7 +1222,7 @@ describe("Phase 3B.8 Full Score Selection and Caret Integration Gate", () => {
         );
       }
       expect(isFullScoreBlockedScoreShortcutAction("delete")).toBe(false);
-      expect(isFullScoreBlockedScoreShortcutAction("paste")).toBe(true);
+      expect(isFullScoreBlockedScoreShortcutAction("paste")).toBe(false);
       expect(isFullScoreBlockedScoreShortcutAction("repitchMode")).toBe(true);
       expect(isFullScoreBlockedScoreShortcutAction("insertAtCaret")).toBe(true);
     });

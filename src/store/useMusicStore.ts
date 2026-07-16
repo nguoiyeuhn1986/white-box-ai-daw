@@ -56,15 +56,22 @@ import {
   type FullScorePitchInput,
 } from "@/lib/fullScoreInput";
 import {
+  copyFullScoreSelectionViaStore,
+  cutFullScoreSelectionViaStore,
+  deleteFullScoreRangeViaStore,
   deleteFullScoreSelectionViaStore,
+  duplicateFullScoreRangeViaStore,
   moveFullScoreSelectionInTimeViaStore,
+  pasteFullScoreClipboardViaStore,
   reassignFullScoreSelectionStaffViaStore,
   reassignFullScoreSelectionVoiceViaStore,
   repitchFullScoreSelectionViaStore,
   setFullScoreSelectionDurationViaStore,
+  transposeFullScoreRangeViaStore,
   type FullScoreEditStoreHooks,
   type MoveFullScoreSelectionInTimeInput,
 } from "@/lib/fullScoreEdit";
+import type { TransposeRangeInterval } from "@/lib/clipboard";
 import type { FullScoreRepitchChangeV1 } from "@/lib/editing/commandBus/fullScoreRepitchCommands";
 import type { FullScoreInputDuration } from "@/lib/fullScoreInput/types";
 import {
@@ -795,6 +802,13 @@ export interface MusicStore {
   reassignFullScoreSelectionVoice: (
     targetVoiceByInstrumentId: Readonly<Record<string, VoiceId>>
   ) => void;
+  /** Phase 3E.9 — Full Score clipboard / range orchestration. */
+  copyFullScoreSelection: () => void;
+  cutFullScoreSelection: () => void;
+  pasteFullScoreClipboard: () => void;
+  deleteFullScoreRange: () => void;
+  duplicateFullScoreRange: () => void;
+  transposeFullScoreRange: (interval: TransposeRangeInterval) => void;
   /** Set active input voice without changing staff (Current Part). */
   setInputVoice: (ordinal: VoiceOrdinal) => void;
   /** Explicit cross-staff display placement (Piano/Harp; voice ownership unchanged). */
@@ -3001,6 +3015,30 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       fullScoreEditHooks(get, set),
       targetVoiceByInstrumentId
     );
+  },
+
+  copyFullScoreSelection: () => {
+    copyFullScoreSelectionViaStore(fullScoreEditHooks(get, set));
+  },
+
+  cutFullScoreSelection: () => {
+    cutFullScoreSelectionViaStore(fullScoreEditHooks(get, set));
+  },
+
+  pasteFullScoreClipboard: () => {
+    pasteFullScoreClipboardViaStore(fullScoreEditHooks(get, set));
+  },
+
+  deleteFullScoreRange: () => {
+    deleteFullScoreRangeViaStore(fullScoreEditHooks(get, set));
+  },
+
+  duplicateFullScoreRange: () => {
+    duplicateFullScoreRangeViaStore(fullScoreEditHooks(get, set));
+  },
+
+  transposeFullScoreRange: (interval) => {
+    transposeFullScoreRangeViaStore(fullScoreEditHooks(get, set), interval);
   },
 
   setInputVoice: (ordinal) => {

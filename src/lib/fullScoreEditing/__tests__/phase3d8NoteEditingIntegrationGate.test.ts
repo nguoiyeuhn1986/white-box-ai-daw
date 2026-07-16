@@ -1396,7 +1396,7 @@ describe("Phase 3D.8 Full Score note editing integration gate", () => {
     expect(snap.fields.find((f) => f.id === "duration")?.editable).toBe(false);
   });
 
-  it("44. Exact Phase 3D allowlist", () => {
+  it("44. Exact Phase 3D+3E allowlist", () => {
     expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toEqual([
       INSERT_FULL_SCORE_NOTE_V1,
       INSERT_FULL_SCORE_CHORD_V1,
@@ -1406,21 +1406,27 @@ describe("Phase 3D.8 Full Score note editing integration gate", () => {
       MOVE_FULL_SCORE_NOTES_IN_TIME_V1,
       REASSIGN_FULL_SCORE_NOTES_TO_STAFF_V1,
       REASSIGN_FULL_SCORE_NOTES_TO_VOICE_V1,
+      "COPY_SELECTION_V1",
+      "CUT_SELECTION_V1",
+      "PASTE_CLIPBOARD_V1",
+      "DELETE_RANGE_V1",
+      "DUPLICATE_RANGE_V1",
+      "TRANSPOSE_RANGE_V1",
     ]);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(8);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(14);
     for (const cmd of FULL_SCORE_SURFACE_MUTATION_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }
   });
 
-  it("45. Cut/paste remain rejected", () => {
+  it("45. Legacy cut/paste command types remain rejected; keys surface-activated (3E.9)", () => {
     expect(isFullScoreBlockedMutationKey({ key: "x", ctrlKey: true })).toBe(
-      true
+      false
     );
     expect(isFullScoreBlockedMutationKey({ key: "v", ctrlKey: true })).toBe(
-      true
+      false
     );
-    expect(isFullScoreBlockedScoreShortcutAction("paste")).toBe(true);
+    expect(isFullScoreBlockedScoreShortcutAction("paste")).toBe(false);
     expect(evaluateFullScoreMutationAttempt("cut").allowed).toBe(false);
     expect(evaluateFullScoreMutationAttempt("paste").allowed).toBe(false);
     expect(isFullScoreSurfaceMutationAllowed("CUT_NOTES_V1")).toBe(false);
@@ -1847,7 +1853,7 @@ describe("Phase 3D.8 Full Score note editing integration gate", () => {
       }
     });
 
-    it("multi-instrument editing uses transactions; cut/paste and measure structure disabled", () => {
+    it("multi-instrument editing uses transactions; measure structure still disabled", () => {
       const planner = stripComments(
         readFileSync(join(MODULE_ROOT, "multiScopeEditPlan.ts"), "utf8")
       );
@@ -1856,8 +1862,9 @@ describe("Phase 3D.8 Full Score note editing integration gate", () => {
       expect(isFullScoreSurfaceMutationAllowed("INSERT_MEASURE_V1")).toBe(false);
       expect(isFullScoreSurfaceMutationAllowed("DELETE_MEASURE_V1")).toBe(false);
       expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST.join(",")).not.toMatch(
-        /CUT|COPY|PASTE|MEASURE/
+        /MEASURE/
       );
+      expect(isFullScoreSurfaceMutationAllowed("PASTE_CLIPBOARD_V1")).toBe(true);
       const ui = stripComments(
         readFileSync(join(EDIT_UI_ROOT, "editKeyboardPolicy.ts"), "utf8")
       );

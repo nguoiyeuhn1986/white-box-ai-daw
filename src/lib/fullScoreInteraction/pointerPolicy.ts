@@ -270,6 +270,7 @@ export function isFullScoreClearSelectionKey(event: {
 /**
  * Keys that must never mutate the score while Full Score is active.
  * Broader letter / mode shortcuts are gated via score-shortcut classification.
+ * Phase 3E.9: Ctrl/Cmd+C/X/V are handled by the clipboard keyboard path.
  */
 export function isFullScoreBlockedMutationKey(event: {
   key: string;
@@ -277,10 +278,8 @@ export function isFullScoreBlockedMutationKey(event: {
   metaKey?: boolean;
 }): boolean {
   // Delete/Backspace are handled by the Full Score edit keyboard path (3D.7).
-  const meta = Boolean(event.ctrlKey || event.metaKey);
-  // Cut / paste without entering note-input shortcut matcher.
-  if (meta && (event.key === "x" || event.key === "X")) return true;
-  if (meta && (event.key === "v" || event.key === "V")) return true;
+  // Cut / paste / copy are handled by clipboard surface activation (3E.9).
+  void event;
   return false;
 }
 
@@ -291,6 +290,7 @@ export function classifyFullScoreBlockedMutationKey(event: {
 }): "delete" | "backspace" | "cut" | "paste" | null {
   if (event.key === "Delete") return "delete";
   if (event.key === "Backspace") return "backspace";
+  // Cut/paste keys are no longer hard-blocked; classification retained for diagnostics.
   const meta = Boolean(event.ctrlKey || event.metaKey);
   if (meta && (event.key === "x" || event.key === "X")) return "cut";
   if (meta && (event.key === "v" || event.key === "V")) return "paste";

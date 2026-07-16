@@ -194,10 +194,10 @@ export function validateCommandSource(
 }
 
 /**
- * Phase 3D.7 — Exact Full Score surface mutation allowlist (8 commands).
+ * Phase 3D.7 note-edit commands (8) + Phase 3E.9 clipboard/range orchestration (6).
  * All other Full Score mutations remain EDIT_SURFACE_READ_ONLY.
  */
-export const FULL_SCORE_SURFACE_MUTATION_ALLOWLIST = Object.freeze([
+export const FULL_SCORE_NOTE_EDIT_SURFACE_ALLOWLIST = Object.freeze([
   "INSERT_FULL_SCORE_NOTE_V1",
   "INSERT_FULL_SCORE_CHORD_V1",
   "DELETE_FULL_SCORE_NOTES_V1",
@@ -206,6 +206,21 @@ export const FULL_SCORE_SURFACE_MUTATION_ALLOWLIST = Object.freeze([
   "MOVE_FULL_SCORE_NOTES_IN_TIME_V1",
   "REASSIGN_FULL_SCORE_NOTES_TO_STAFF_V1",
   "REASSIGN_FULL_SCORE_NOTES_TO_VOICE_V1",
+] as const);
+
+/** Phase 3E.9 — Clipboard / range orchestration command types. */
+export const FULL_SCORE_CLIPBOARD_SURFACE_ALLOWLIST = Object.freeze([
+  "COPY_SELECTION_V1",
+  "CUT_SELECTION_V1",
+  "PASTE_CLIPBOARD_V1",
+  "DELETE_RANGE_V1",
+  "DUPLICATE_RANGE_V1",
+  "TRANSPOSE_RANGE_V1",
+] as const);
+
+export const FULL_SCORE_SURFACE_MUTATION_ALLOWLIST = Object.freeze([
+  ...FULL_SCORE_NOTE_EDIT_SURFACE_ALLOWLIST,
+  ...FULL_SCORE_CLIPBOARD_SURFACE_ALLOWLIST,
 ] as const);
 
 export type FullScoreSurfaceAllowedCommandType =
@@ -220,7 +235,7 @@ export function isFullScoreSurfaceMutationAllowed(
 }
 
 /**
- * Surface policy: Full Score is read-only except the exact Phase 3D.7 allowlist;
+ * Surface policy: Full Score is read-only except the Phase 3D.7 + 3E.9 allowlist;
  * headless requires headlessSafe.
  *
  * Order: Full Score surface → allowlist check → non-allowlisted reject →

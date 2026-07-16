@@ -286,7 +286,7 @@ describe("Phase 3B.7 Full Score read-only command targets", () => {
     expect(isFullScoreBlockedMutationKey({ key: "Backspace" })).toBe(false);
     expect(
       isFullScoreBlockedMutationKey({ key: "x", ctrlKey: true })
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it("7. Note input rejected", () => {
@@ -305,7 +305,7 @@ describe("Phase 3B.7 Full Score read-only command targets", () => {
     expect(
       isFullScoreBlockedScoreShortcutAction("moveSelectionToUpperStaff")
     ).toBe(false);
-    expect(isFullScoreBlockedScoreShortcutAction("paste")).toBe(true);
+    expect(isFullScoreBlockedScoreShortcutAction("paste")).toBe(false);
   });
 
   it("9. Relation command rejected", () => {
