@@ -55,3 +55,11 @@ export function structuralDiagnostic(
     ...(entityIds ? { entityIds: Object.freeze([...entityIds]) } : {}),
   });
 }
+
+export {
+  TIMELINE_DIAGNOSTIC_CODES,
+  timelineDiagnostic,
+  type TimelineDiagnosticCode,
+  type TimelineDiagnosticSeverity,
+  type TimelineDiagnostic,
+} from "./timelineDiagnostics";

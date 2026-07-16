@@ -1,6 +1,6 @@
 # Phase 3F Structural Editing Model
 
-**Status:** Phase 3F.3 — atomic measure insertion + deletion (no ranges, no UI).
+**Status:** Phase 3F.4 — meter-aware rational remapping (no split/join, no UI).
 **Module:** `src/lib/structuralEditing/`
 
 ---
@@ -13,55 +13,39 @@
 - Deleted measure IDs are removed from topology; undo restores the exact same ID from history.
 
 Owner of measure order: `OrchestralScoreDocument.timeline` (`ScoreTimeline`).
-Command-bus history may carry optional `timeline` so undo/redo restores opaque IDs.
 
 ---
 
-## Measure duration policy
+## Canonical time model (Phase 3F.4)
 
-`MeasureDurationSpec`:
+```ts
+GlobalRationalPosition = { measureId, position: Rational } // whole-note offset
+AbsoluteRational = { absolute: Rational } // derived from score start only
+```
 
-| Spec | Meaning |
-|------|---------|
-| `inherit` | Effective meter of a reference neighbor (default 4/4) |
-| `meter` | Explicit `{ numerator, denominator }` → whole-note Rational |
-| `explicit` | Rational duration; `pickup: true` marks anacrusis-style bars |
+- Measure duration is semantic Rational from meter / explicit pickup
+- Compound meters stay exact (`6/8` → `3/4`, `12/8` → `3/2`)
+- No pixels, no float results, no auto-create-measure
+- Overflow policy is explicit: `reject` | `continueAcrossMeasures`
 
-All instruments share one global measure topology.
+Helpers: `addDurationAcrossMeasures`, `subtractDurationAcrossMeasures`,
+`convertGlobalPositionToAbsoluteRational`, `shiftAnchorAcrossTopology`,
+`validateEntityFitsMeasure`, …
 
 ---
 
 ## Structural command boundary
 
 ### Phase 3F.2 — `INSERT_MEASURE_V1`
-
-- Pure planner / apply / history transaction
-- Empty new measure; no synthesized rests
-- Meter events created only when needed; restore following meters when required
-
 ### Phase 3F.3 — `DELETE_MEASURE_V1`
 
-- Pre-flight: `analyzeMeasureDeletion`
-- Explicit `contentPolicy`: `requireEmpty` | `deleteContents`
-- Explicit `spanPolicy`: `rejectCrossing` | `remapSafely`
-- Last remaining measure is rejected (`DELETE_MEASURE_LAST_MEASURE`)
-- Visual rendering rests are not canonical content
-- Tempo / key / meter events use pure repair planning so following measures keep effective state
-- One history entry, one revision; redo deletes the same MeasureId (no heuristic remint)
-
----
-
-## Timeline remapping responsibility
-
-`StructuralTimelineRemapEntry` actions:
-
-`preserve` · `move` · `remove` · `split` · `truncate` · `reject`
+Explicit content/span policies; last-measure protection; event repair.
 
 ---
 
 ## Explicit exclusions
 
-- No measure range insert/delete (Phase 3F.4+)
-- No split / join execution yet
+- No split / join execution (Phase 3F.5+)
+- No measure-range commands yet
 - No React / Zustand UI wiring
 - No Full Score surface allowlist expansion for structural commands

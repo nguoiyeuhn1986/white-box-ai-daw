@@ -1,19 +1,25 @@
 /**
- * Phase 3F.1–3F.3 — Canonical structural editing model.
+ * Phase 3F.1–3F.4 — Canonical structural editing model.
  *
  * Phase 3F.1: contracts / validation / planning foundation.
  * Phase 3F.2: atomic INSERT_MEASURE_V1.
  * Phase 3F.3: atomic DELETE_MEASURE_V1.
- * No measure ranges. No React UI wiring.
+ * Phase 3F.4: meter-aware rational timeline remapping (pure).
+ * No split/join. No React UI wiring.
  */
 
 export {
   STRUCTURAL_DIAGNOSTIC_CODES,
   DELETE_MEASURE_DIAGNOSTIC_CODES,
+  TIMELINE_DIAGNOSTIC_CODES,
   structuralDiagnostic,
+  timelineDiagnostic,
   type StructuralDiagnosticCode,
   type StructuralDiagnosticSeverity,
   type StructuralEditDiagnostic,
+  type TimelineDiagnosticCode,
+  type TimelineDiagnosticSeverity,
+  type TimelineDiagnostic,
 } from "./diagnostics";
 
 export type {
@@ -127,3 +133,29 @@ export {
   createStructuralMeasureRegistry,
   type DeleteMeasureCommandV1,
 } from "./deleteMeasureCommand";
+
+export type {
+  GlobalRationalPosition,
+  AbsoluteRational,
+  TimelineOverflowPolicy,
+  TimelineMeasureDurationEntry,
+  TimelineDurationTopology,
+  TimelineShiftResult,
+  TimelineAbsoluteResult,
+  TimelineFitResult,
+  TimelineDistanceResult,
+} from "./timelineTypes";
+
+export {
+  buildTimelineDurationTopology,
+  compareGlobalPositions,
+  convertGlobalPositionToAbsoluteRational,
+  convertAbsoluteRationalToGlobalPosition,
+  measureDistance,
+  addDurationAcrossMeasures,
+  subtractDurationAcrossMeasures,
+  resolveDestinationFromRelativeOffset,
+  shiftAnchorAcrossTopology,
+  validateEntityFitsMeasure,
+  isCanonicalExactRational,
+} from "./timelineRemap";
