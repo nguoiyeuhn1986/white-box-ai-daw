@@ -14,6 +14,7 @@ export default defineConfig({
       "src/lib/fullScoreEditing/**/*.test.ts",
       "src/lib/fullScoreEdit/**/*.test.ts",
       "src/lib/clipboard/**/*.test.ts",
+      "src/lib/structuralEditing/**/*.test.ts",
     ],
     coverage: {
       provider: "v8",
