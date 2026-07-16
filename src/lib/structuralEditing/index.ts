@@ -1,8 +1,9 @@
 /**
- * Phase 3F.1 — Canonical structural editing model (contracts only).
+ * Phase 3F.1–3F.2 — Canonical structural editing model.
  *
- * No measure insert/delete/split/join execution.
- * No React UI wiring.
+ * Phase 3F.1: contracts / validation / planning foundation.
+ * Phase 3F.2: atomic INSERT_MEASURE_V1 planner + command handler.
+ * No measure deletion. No React UI wiring.
  */
 
 export {
@@ -60,3 +61,30 @@ export {
   structuralChangeSetFromPlan,
   type StructuralEditChangeSetInput,
 } from "./structuralChangeSet";
+
+export {
+  planInsertMeasure,
+  validateInsertMeasurePlan,
+  insertMeasureDurationBeats,
+  insertMeasureWholeNoteDuration,
+  type InsertMeasureMeterPolicy,
+  type InsertMeasureCommandPayloadV1,
+  type PlannedMeterEvent,
+  type InsertMeasurePlanDetails,
+  type StructuralEditPlanResult,
+} from "./planInsertMeasure";
+
+export {
+  applyInsertMeasurePlan,
+  countCanonicalRestNotes,
+} from "./applyInsertMeasure";
+
+export {
+  INSERT_MEASURE_V1,
+  INSERT_MEASURE_COMMAND_VERSION,
+  INSERT_MEASURE_HANDLER_CAPABILITIES,
+  insertMeasureV1Handler,
+  registerInsertMeasureHandlers,
+  createInsertMeasureRegistry,
+  type InsertMeasureCommandV1,
+} from "./insertMeasureCommand";

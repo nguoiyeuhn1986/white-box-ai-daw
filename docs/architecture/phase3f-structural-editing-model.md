@@ -1,6 +1,6 @@
 # Phase 3F Structural Editing Model
 
-**Status:** Phase 3F.1 — contracts only (no execution, no UI).
+**Status:** Phase 3F.2 — atomic measure insertion (no deletion, no UI).
 **Module:** `src/lib/structuralEditing/`
 
 ---
@@ -13,6 +13,7 @@
 - Live and retired IDs must not overlap (`retiredMeasureIds` vs topology).
 
 Owner of measure order: `OrchestralScoreDocument.timeline` (`ScoreTimeline`).
+Command-bus history may carry optional `timeline` so undo/redo restores opaque IDs.
 
 ---
 
@@ -30,21 +31,21 @@ All instruments share one global measure topology.
 
 ---
 
-## Structural command boundary (3F.1)
+## Structural command boundary
 
-Kinds (planned, not executed yet):
+Kinds:
 
 `insertMeasure` · `deleteMeasure` · `splitMeasure` · `joinMeasures` · `insertMeasureRange` · `deleteMeasureRange`
 
-Phase 3F.1 provides:
+### Phase 3F.2 — `INSERT_MEASURE_V1`
 
-- types + diagnostics
-- topology / insertion-point / target validation
-- duration resolution
-- empty/normalized `StructuralEditPlan`
-- `StructuralEditChangeSet` composing `EditChangeSet` with `structuralChange: true`
-
-Planners are pure. Rejected plans do not mutate state.
+- Pure planner: `planInsertMeasure` / `validateInsertMeasurePlan`
+- Pure apply: `applyInsertMeasurePlan`
+- Handler executes via EditTransaction + history (one entry, one revision)
+- New measure is empty (no synthesized rests)
+- Existing opaque measure IDs and Rational anchors are preserved
+- Legacy absolute `Note.time` / score-event `mN` indices rebase when order shifts
+- Meter: create an event only when the inserted meter differs from the active predecessor; restore following measures when required
 
 ---
 
@@ -54,20 +55,19 @@ Planners are pure. Rejected plans do not mutate state.
 
 `preserve` · `move` · `remove` · `split` · `truncate` · `reject`
 
-Execution layers (later) must keep synchronized:
+Execution keeps synchronized:
 
 1. `timeline.measures` ↔ effective meters / scoreEvents meters
-2. note `derivedScorePositions` ↔ legacy `Note.time`
+2. note `derivedScorePositions` ↔ legacy `Note.time` (absolute rebase only)
 3. staff/time spans (pedal, ottava, hairpin) and note-anchored relations
 
 Do not encode page/system geometry in structural commands.
 
 ---
 
-## Explicit exclusions (Phase 3F.1)
+## Explicit exclusions
 
-- No insert / delete / split / join execution
+- No measure delete / split / join execution (Phase 3F.3+)
 - No React / Zustand UI wiring
-- No Full Score allowlist expansion for structural commands
+- No Full Score surface allowlist expansion for structural commands
 - No OS clipboard, MIDI, AI, playback, export, or collaboration side effects
-- No Phase 3F.2 planners or command handlers yet

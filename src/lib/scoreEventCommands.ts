@@ -13,6 +13,11 @@ import {
 export interface NotationHistorySnapshot {
   tracks: import("@/types/music").Tracks;
   scoreEvents: ScoreEventsState;
+  /**
+   * Optional global measure topology (Phase 3F.2+).
+   * When present, structural undo/redo restores opaque MeasureIds and order.
+   */
+  timeline?: import("@/types/scoreTimeline").ScoreTimeline;
   /** Restored with tracks so Piano/Harp staff routing survives undo/redo. */
   noteRouting: import("@/types/noteRouting").NoteRoutingState;
   /** Phase 2F.3B — voice membership restored with tracks (optional on older snapshots). */

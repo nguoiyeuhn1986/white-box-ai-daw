@@ -48,7 +48,7 @@ export function computeEngravingMetaFingerprint(
 export function toNotationHistorySnapshot(
   state: CommandBusHistoryState
 ): NotationHistorySnapshot {
-  return {
+  const snapshot: NotationHistorySnapshot = {
     tracks: state.tracks,
     scoreEvents: state.scoreEvents,
     noteRouting: state.noteRouting,
@@ -62,6 +62,10 @@ export function toNotationHistorySnapshot(
     expressiveMarks: state.expressiveMarks,
     performanceMarks: state.performanceMarks,
   };
+  if (state.timeline !== undefined) {
+    snapshot.timeline = state.timeline;
+  }
+  return snapshot;
 }
 
 export function cloneNotationHistorySnapshot(
