@@ -29,9 +29,18 @@ export const DELETE_MEASURE_DIAGNOSTIC_CODES = {
   DELETE_MEASURE_CLEANUP_INCOMPLETE: "DELETE_MEASURE_CLEANUP_INCOMPLETE",
 } as const;
 
+/** Phase 3F.5 — Split / join diagnostics (re-exported). */
+export {
+  SPLIT_JOIN_DIAGNOSTIC_CODES,
+  type SplitJoinDiagnosticCode,
+} from "./splitJoinDiagnostics";
+
+import type { SplitJoinDiagnosticCode } from "./splitJoinDiagnostics";
+
 export type StructuralDiagnosticCode =
   | (typeof STRUCTURAL_DIAGNOSTIC_CODES)[keyof typeof STRUCTURAL_DIAGNOSTIC_CODES]
-  | (typeof DELETE_MEASURE_DIAGNOSTIC_CODES)[keyof typeof DELETE_MEASURE_DIAGNOSTIC_CODES];
+  | (typeof DELETE_MEASURE_DIAGNOSTIC_CODES)[keyof typeof DELETE_MEASURE_DIAGNOSTIC_CODES]
+  | SplitJoinDiagnosticCode;
 
 export type StructuralDiagnosticSeverity = "error" | "warning";
 

@@ -25,7 +25,6 @@ import {
   type StructuralEditDiagnostic,
 } from "./diagnostics";
 import { applyDeleteMeasurePlan } from "./applyDeleteMeasure";
-import { registerInsertMeasureHandlers } from "./insertMeasureCommand";
 import {
   planDeleteMeasure,
   validateDeleteMeasurePlan,
@@ -171,17 +170,9 @@ export function registerDeleteMeasureHandlers(
   );
 }
 
-/** Fresh registry with INSERT + DELETE structural handlers (tests / headless). */
+/** Fresh registry with only DELETE_MEASURE_V1 (tests / headless). */
 export function createDeleteMeasureRegistry(): EditCommandRegistry<CommandBusHistoryState> {
   const registry = createEditCommandRegistry<CommandBusHistoryState>();
-  registerDeleteMeasureHandlers(registry);
-  return registry;
-}
-
-/** Registry with both insert and delete structural commands. */
-export function createStructuralMeasureRegistry(): EditCommandRegistry<CommandBusHistoryState> {
-  const registry = createEditCommandRegistry<CommandBusHistoryState>();
-  registerInsertMeasureHandlers(registry);
   registerDeleteMeasureHandlers(registry);
   return registry;
 }

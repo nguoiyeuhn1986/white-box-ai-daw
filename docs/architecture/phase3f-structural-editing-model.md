@@ -1,6 +1,6 @@
 # Phase 3F Structural Editing Model
 
-**Status:** Phase 3F.4 — meter-aware rational remapping (no split/join, no UI).
+**Status:** Phase 3F.5 — split / join (no multi-measure ranges, no UI).
 **Module:** `src/lib/structuralEditing/`
 
 ---
@@ -8,44 +8,37 @@
 ## Canonical measure identity
 
 - Opaque branded `MeasureId` is identity.
-- `order` is sequence metadata only — never treat array index or `order` as identity.
-- New measure IDs are minted through `EditingIdFactory` via `createStructuralMeasureIdFactory`.
-- Deleted measure IDs are removed from topology; undo restores the exact same ID from history.
+- `order` is sequence metadata only.
 
-Owner of measure order: `OrchestralScoreDocument.timeline` (`ScoreTimeline`).
+### Split / join ID policy
+
+| Operation | Policy |
+|-----------|--------|
+| **Split** | Preserve original `MeasureId` for the **left** fragment; mint a new ID for the **right** fragment via `EditingIdFactory`. |
+| **Join** | Preserve `firstMeasureId` for the combined measure; remove `secondMeasureId`. |
+
+Undo/redo restores exact IDs from history snapshots (no heuristic remint on redo).
 
 ---
 
 ## Canonical time model (Phase 3F.4)
 
-```ts
-GlobalRationalPosition = { measureId, position: Rational } // whole-note offset
-AbsoluteRational = { absolute: Rational } // derived from score start only
-```
-
-- Measure duration is semantic Rational from meter / explicit pickup
-- Compound meters stay exact (`6/8` → `3/4`, `12/8` → `3/2`)
-- No pixels, no float results, no auto-create-measure
-- Overflow policy is explicit: `reject` | `continueAcrossMeasures`
-
-Helpers: `addDurationAcrossMeasures`, `subtractDurationAcrossMeasures`,
-`convertGlobalPositionToAbsoluteRational`, `shiftAnchorAcrossTopology`,
-`validateEntityFitsMeasure`, …
+`GlobalRationalPosition` + derived `AbsoluteRational`. Exact Rational meters; overflow policies `reject` | `continueAcrossMeasures`.
 
 ---
 
-## Structural command boundary
+## Split / join (Phase 3F.5)
 
-### Phase 3F.2 — `INSERT_MEASURE_V1`
-### Phase 3F.3 — `DELETE_MEASURE_V1`
-
-Explicit content/span policies; last-measure protection; event repair.
+- `SPLIT_MEASURE_V1` — split strictly inside a measure; crossing notes rejected
+- `JOIN_MEASURES_V1` — adjacent measures only
+- Meter policies: preserve explicit durations / derive representable meters
+- Staff anchors and span endpoints remap; note IDs and absolute `Note.time` stay stable
+- One history entry, one revision; topology invalidation via `structuralChange`
 
 ---
 
 ## Explicit exclusions
 
-- No split / join execution (Phase 3F.5+)
-- No measure-range commands yet
+- No multi-measure range insert/delete (Phase 3F.6+)
 - No React / Zustand UI wiring
 - No Full Score surface allowlist expansion for structural commands

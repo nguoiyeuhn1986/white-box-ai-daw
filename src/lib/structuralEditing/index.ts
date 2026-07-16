@@ -1,22 +1,25 @@
 /**
- * Phase 3F.1–3F.4 — Canonical structural editing model.
+ * Phase 3F.1–3F.5 — Canonical structural editing model.
  *
  * Phase 3F.1: contracts / validation / planning foundation.
  * Phase 3F.2: atomic INSERT_MEASURE_V1.
  * Phase 3F.3: atomic DELETE_MEASURE_V1.
  * Phase 3F.4: meter-aware rational timeline remapping (pure).
- * No split/join. No React UI wiring.
+ * Phase 3F.5: SPLIT_MEASURE_V1 / JOIN_MEASURES_V1.
+ * No multi-measure ranges. No React UI wiring.
  */
 
 export {
   STRUCTURAL_DIAGNOSTIC_CODES,
   DELETE_MEASURE_DIAGNOSTIC_CODES,
+  SPLIT_JOIN_DIAGNOSTIC_CODES,
   TIMELINE_DIAGNOSTIC_CODES,
   structuralDiagnostic,
   timelineDiagnostic,
   type StructuralDiagnosticCode,
   type StructuralDiagnosticSeverity,
   type StructuralEditDiagnostic,
+  type SplitJoinDiagnosticCode,
   type TimelineDiagnosticCode,
   type TimelineDiagnosticSeverity,
   type TimelineDiagnostic,
@@ -130,7 +133,6 @@ export {
   deleteMeasureV1Handler,
   registerDeleteMeasureHandlers,
   createDeleteMeasureRegistry,
-  createStructuralMeasureRegistry,
   type DeleteMeasureCommandV1,
 } from "./deleteMeasureCommand";
 
@@ -159,3 +161,43 @@ export {
   validateEntityFitsMeasure,
   isCanonicalExactRational,
 } from "./timelineRemap";
+
+export {
+  planSplitMeasure,
+  validateSplitMeasurePlan,
+  type SplitMeasureMeterPolicy,
+  type SplitMeasureCommandPayloadV1,
+  type SplitAnchorRemap,
+  type SplitMeasurePlanDetails,
+  type SplitMeasurePlanResult,
+} from "./planSplitMeasure";
+
+export { applySplitMeasurePlan } from "./applySplitMeasure";
+
+export {
+  planJoinMeasures,
+  validateJoinMeasuresPlan,
+  type JoinMeasuresMeterPolicy,
+  type JoinMeasuresCommandPayloadV1,
+  type JoinMeasuresPlanDetails,
+  type JoinMeasuresPlanResult,
+} from "./planJoinMeasures";
+
+export {
+  applyJoinMeasuresPlan,
+  type ApplyJoinMeasuresResult,
+} from "./applyJoinMeasures";
+
+export {
+  SPLIT_MEASURE_V1,
+  JOIN_MEASURES_V1,
+  SPLIT_JOIN_COMMAND_VERSION,
+  SPLIT_JOIN_HANDLER_CAPABILITIES,
+  splitMeasureV1Handler,
+  joinMeasuresV1Handler,
+  registerSplitJoinHandlers,
+  createSplitJoinRegistry,
+  createStructuralMeasureRegistry,
+  type SplitMeasureCommandV1,
+  type JoinMeasuresCommandV1,
+} from "./splitJoinCommands";
