@@ -1,18 +1,33 @@
 # Full Score Note Editing Foundation
 
-**Status:** Phase 3D.7 complete — note editing UI wired (keyboard, Inspector, staff/voice controls).
+**Status:** Phase 3D complete (3D.8 integration gate).
 **Modules:**
-- `src/lib/editing/commandBus/policy.ts` (8-command allowlist)
-- `src/lib/editing/commandBus/fullScoreEditAdapter.ts`
-- `src/lib/fullScoreEditing/` (planner + `postEditCoordination`)
-- `src/lib/fullScoreEdit/` (store apply, keyboard policy, pitch/staff/voice resolve)
-- `src/hooks/useScoreEditorKeyboard.ts` (Full Score edit routing)
-- `src/components/CompositionInspector.tsx` + `useCompositionInspectorSnapshot.ts`
-- `src/components/notation/ScoreEditorHeader.tsx` (compact Voice + View staff/voice)
+- `src/lib/editing/commandBus/policy.ts` — exact 8-command Full Score allowlist
+- `src/lib/editing/commandBus/fullScore*Commands.ts` — pure handlers
+- `src/lib/editing/commandBus/fullScoreEditAdapter.ts` — store/history boundary
+- `src/lib/fullScoreEditing/` — mutation targets, multi-scope planner/execute, post-edit
+- `src/lib/fullScoreEdit/` — UI store helpers, keyboard/Inspector policy
+- UI: `useScoreEditorKeyboard`, `CompositionInspector`, `ScoreEditorHeader`
 
-**Non-goals (Phase 3D.8+):** cut/copy/paste, relation/expressive/performance editing, measure insert/delete, free drag-to-pitch, arbitrary Inspector property mutation.
+---
 
-Full Score surface allowlist (exact):
+## Mutation target lifecycle
+
+```
+Full Score selection
+  → deriveFullScoreMutationTarget
+  → normalizeFullScoreMutationTarget
+  → analyzeFullScoreMutationScope / stale-revision checks
+  → planFullScoreMultiScopeEdit (one command per instrument group)
+  → executeFullScoreMultiScopeEdit (atomic EditTransaction + history)
+  → coordinateFullScorePostEdit (selection/caret only)
+```
+
+Selection and caret remain ephemeral UI state (not history, not persisted).
+
+---
+
+## Exact Phase 3D command allowlist
 
 - `INSERT_FULL_SCORE_NOTE_V1`
 - `INSERT_FULL_SCORE_CHORD_V1`
@@ -25,55 +40,66 @@ Full Score surface allowlist (exact):
 
 ---
 
-## Multi-instrument transactions (3D.6)
+## Dependency cleanup (delete)
 
-One user action → one `EditTransaction` of existing versioned commands.
+- Removes noteRouting / voiceRouting for deleted IDs
+- Prunes ties, slurs, tuplets, beams that become invalid
+- Removes note-attached expressive/performance marks tied to deleted notes
+- Preserves staff/time-anchored marks (pedal, ottava spans)
+- Rejects tuplet deletions that would corrupt measure membership
 
-Supported operations:
+## Repitch relation policy
 
-- delete / repitch / duration / time-move (one command per instrument group)
-- staff / voice reassignment (grouped by instrument; instrument-specific targets)
+- Pitch/spelling only — staff, voice, onset, duration unchanged
+- Tie endpoints must remain pitch-compatible or the command rejects (`REPITCH_TIE_CONFLICT`)
+- Glissando endpoints revalidated (`REPITCH_GLISSANDO_CONFLICT` on same-pitch collapse)
 
-Planner rules:
+## Rhythmic edit conflict policy
 
-- Deterministic instrument grouping (`mutationTarget.instrumentIds` order)
-- Duplicate note IDs / stale selection / ambiguous staff|voice mapping reject before dispatch
-- `expectedRevision` stamped once on the transaction
-- Atomic apply-or-rollback via Phase 3A; one history entry; one revision increment
-- Merged ChangeSet + precise invalidation when mapping is reliable; otherwise conservative fallback (`MULTI_EDIT_INVALIDATION_FALLBACK`)
+- Duration: measure capacity + voice overlap checks; `DURATION_MEASURE_OVERFULL`
+- Tuplet / beam / tremolo groups reject unsafe duration changes
+- Time-move requires explicit Rational destinations (no pixel deltas)
+- Cross-measure moves allowed only into existing measures
+- Tie / glissando / arpeggio ordering conflicts reject the move
 
-Diagnostics: `MULTI_EDIT_*`.
+## Staff / voice independence
+
+- Staff reassignment updates physical staff only
+- Voice reassignment updates semantic voice only
+- Targets are per-instrument maps; ambiguous multi-staff/voice mappings reject
+- Piano and Harp paired-staff moves supported; Current Part shortcuts unchanged
+
+## Multi-instrument transactions
+
+- One user action → one `EditTransaction` of versioned commands
+- Invalid group → full rollback; no history entry; no revision bump
+- Success → one history entry, one `EditRevision` increment, merged ChangeSet
+- Precise system invalidation when mapping is reliable; else conservative fallback
+
+## Inspector supported fields (Full Score)
+
+Editable: pitch, duration, voice (allowlisted).
+
+Read-only: relations, expressive marks, performance marks, structural properties, unsupported mixed values (`Mixed`).
+
+Cancel / identical draft / selection change → no command.
 
 ---
 
-## Phase 3D.7 UI path
+## Explicit non-goals (remain disabled)
 
-```
-FS selection + focus
-  → shouldRouteFullScoreEditShortcut / Inspector field gate
-  → deriveFullScoreMutationTarget
-  → planFullScoreMultiScopeEdit
-  → runFullScoreMultiScopeEditTransaction (surface: fullScore)
-  → setScoreState + history bridge
-  → coordinateFullScorePostEdit → interaction selection/caret
-```
+- Cut / copy / paste
+- Measure insert / delete
+- Relation create/edit from Full Score
+- Expressive / performance editing from Full Score
+- Free drag-to-pitch / pixel mutation payloads
+- Arbitrary Inspector property mutation
+- Playback / MIDI / AI / export / collaboration changes
 
-### Keyboard (score-editor focus only; not global)
+---
 
-| Intention | Routing |
-|---|---|
-| Delete/Backspace | `DELETE_FULL_SCORE_NOTES_V1` |
-| Duration digits (outside input mode) | `SET_FULL_SCORE_NOTE_DURATION_V1` |
-| Arrow Left/Right with note selection | `MOVE_FULL_SCORE_NOTES_IN_TIME_V1` (grid subdivision) |
-| Alt+Up/Down | staff reassign (paired instruments only) |
-| Ctrl+Alt+1–4 | voice reassign |
-| Letter pitch / Ctrl+UpDown | explicit target pitches → `REPITCH_FULL_SCORE_NOTES_V1` |
-| Typing targets / Escape / input mode | unchanged; text fields keep Delete |
+## Prerequisites for Phase 3E
 
-### Inspector
-
-Editable on Full Score: pitch, duration, voice (allowlisted fields only).
-
-Read-only: relations, expressive marks, performance marks, unsupported mixed fields.
-
-Rules: mixed values show `Mixed`; Cancel/Escape/identical draft = no command; one commit = one transaction; selection change cancels stale field edit.
+- Stable 3D allowlist + gate green
+- Selection/caret + input (3B/3C) + note edits (3D) synchronized with Current Part
+- No expansion of Full Score surface beyond the exact allowlist without a new phase charter
