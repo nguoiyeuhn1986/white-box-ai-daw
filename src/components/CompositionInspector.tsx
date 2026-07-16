@@ -11,8 +11,14 @@ import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useWorkspaceLayout } from "@/hooks/useWorkspaceLayout";
 import { useMusicStore } from "@/store/useMusicStore";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
+import { FullScoreStructuralMenuSection } from "@/components/notation/FullScoreStructuralMenuSection";
+import {
+  measureHasCanonicalContent,
+  resolveFullScoreStructuralCommands,
+} from "@/lib/fullScoreStructural";
 import {
   canCommitFullScoreInspectorNoteEdit,
+  getFullScoreInteractionSnapshot,
   signalFullScoreReadOnlyMutation,
 } from "@/lib/fullScoreInteraction";
 import {
@@ -20,7 +26,6 @@ import {
   parsePitchStringToFullScoreInput,
   resolveFullScoreVoiceTargetsByOrdinal,
 } from "@/lib/fullScoreEdit";
-import { getFullScoreInteractionSnapshot } from "@/lib/fullScoreInteraction";
 import { notationDurationToFullScoreBase } from "@/lib/fullScoreInput";
 import type {
   InspectorContextKind,
@@ -894,6 +899,49 @@ export function CompositionInspector() {
             />
           ))}
         </dl>
+
+        {getScoreEditorViewSnapshot().layoutMode === "full" &&
+        (snapshot.contextKind === "measure" ||
+          snapshot.contextKind === "note" ||
+          snapshot.contextKind === "range") ? (
+          <div
+            className="mt-3 border-t border-[#252525] pt-3"
+            data-inspector-structural-section="true"
+          >
+            <FullScoreStructuralMenuSection
+              compact
+              availability={(() => {
+                const interaction = getFullScoreInteractionSnapshot();
+                const document = useMusicStore.getState().orchestralDocument;
+                const activeId = interaction.caret?.measureId
+                  ? String(interaction.caret.measureId)
+                  : null;
+                const hasContent =
+                  activeId != null &&
+                  measureHasCanonicalContent(
+                    {
+                      getTracks: () => useMusicStore.getState().tracks,
+                      getScoreEvents: () => useMusicStore.getState().scoreEvents,
+                      getDocument: () => document,
+                      pushHistory: () => undefined,
+                      setScoreState: () => undefined,
+                      runValidation: () => undefined,
+                    },
+                    activeId
+                  );
+                return resolveFullScoreStructuralCommands({
+                  layoutMode: "full",
+                  selection: interaction.selection,
+                  caret: interaction.caret,
+                  timeline: document?.timeline,
+                  scoreEditorFocused: true,
+                  activeMeasureHasContent: hasContent,
+                  destructiveDeleteConfirmed: true,
+                });
+              })()}
+            />
+          </div>
+        ) : null}
 
         {snapshot.aiSuggestions.length > 0 && (
           <div className="mt-3 border-t border-[#252525] pt-3">

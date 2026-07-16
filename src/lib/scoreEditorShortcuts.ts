@@ -39,6 +39,8 @@ export type ScoreShortcutAction =
   | "duplicateRange"
   | "transposeRangeUp"
   | "transposeRangeDown"
+  | "insertMeasureAfter"
+  | "deleteSelectedMeasure"
   | "moveSelectionToUpperStaff"
   | "moveSelectionToLowerStaff"
   | "placeSelectionOnUpperStaff"
@@ -84,6 +86,9 @@ export function matchScoreShortcut(
   // Current Part + focus + selection before executing.
   // Explicit cross-staff beams: Ctrl/Cmd+Alt+B / Ctrl/Cmd+Shift+Alt+B.
   if ((event.ctrlKey || event.metaKey) && event.altKey) {
+    if (key === "Backspace") {
+      return { action: "deleteSelectedMeasure" };
+    }
     const digit =
       event.code === "Digit1"
         ? 1
@@ -147,6 +152,9 @@ export function matchScoreShortcut(
   }
 
   if (event.ctrlKey || event.metaKey) {
+    if (event.shiftKey && key === "Enter") {
+      return { action: "insertMeasureAfter" };
+    }
     if (lower === "c") return { action: "copy" };
     if (lower === "x") return { action: "cut" };
     if (lower === "v") return { action: "paste" };

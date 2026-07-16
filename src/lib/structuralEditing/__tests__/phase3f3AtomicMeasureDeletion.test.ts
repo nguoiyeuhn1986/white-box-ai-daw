@@ -919,7 +919,7 @@ describe("Phase 3F.3 atomic measure deletion", () => {
     const fullScoreView = result.state.timeline!.measures.map((m) => m.id);
     const currentPartView = result.state.timeline!.measures.map((m) => m.id);
     expect(fullScoreView).toEqual(currentPartView);
-    expect(isFullScoreSurfaceMutationAllowed(DELETE_MEASURE_V1)).toBe(false);
+    expect(isFullScoreSurfaceMutationAllowed(DELETE_MEASURE_V1)).toBe(true);
     expect(measureIdFromIndex(0)).toBe("m0");
   });
 });

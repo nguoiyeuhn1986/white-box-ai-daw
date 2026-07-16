@@ -338,6 +338,7 @@ export {
   FULL_SCORE_SURFACE_MUTATION_ALLOWLIST,
   FULL_SCORE_NOTE_EDIT_SURFACE_ALLOWLIST,
   FULL_SCORE_CLIPBOARD_SURFACE_ALLOWLIST,
+  FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST,
   isFullScoreSurfaceMutationAllowed,
   type FullScoreSurfaceAllowedCommandType,
 } from "./policy";
@@ -361,5 +362,9 @@ export {
   type FullScoreEditDocumentSlice,
   type RunFullScoreMultiScopeEditTransactionInput,
 } from "./fullScoreEditAdapter";
+
+// Phase 3F.9 structural adapter is imported from
+// `@/lib/editing/commandBus/fullScoreStructuralAdapter` directly (not this
+// barrel) to avoid circular init with structuralEditing.
 
 export type { EditCommandScoreDocumentSlice } from "./types";

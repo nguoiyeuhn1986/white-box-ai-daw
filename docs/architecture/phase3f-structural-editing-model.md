@@ -1,7 +1,7 @@
 # Phase 3F Structural Editing Model
 
-**Status:** Phase 3F.8 — history, cache, persistence, and surface synchronization.
-**Module:** `src/lib/structuralEditing/`
+**Status:** Phase 3F.9 — Full Score surface activation (structural commands on allowlist / UI wiring).
+**Module:** `src/lib/structuralEditing/` (domain unchanged since 3F.8)
 
 ---
 
@@ -24,7 +24,17 @@ Undo/redo restores exact IDs from history snapshots (no heuristic remint on redo
 - Persistence round-trip preserves topology + events + marks; migration idempotent
 - Full Score and Current Part share one timeline; stale clipboard destinations reject
 
-No new structural commands. No relation editing UI. No Full Score allowlist expansion.
+No new structural domain commands in 3F.8.
+
+---
+
+## Surface activation (Phase 3F.9)
+
+- Six structural command types added to `FULL_SCORE_SURFACE_MUTATION_ALLOWLIST` via `FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST`
+- Full Score UI / keyboard / command-bus policy may dispatch them
+- Domain planners and apply paths in `structuralEditing/` are unchanged
+
+Still excluded: relation / expressive editing UI.
 
 ---
 
@@ -32,5 +42,4 @@ No new structural commands. No relation editing UI. No Full Score allowlist expa
 
 - No arbitrary measure reordering
 - No measure duplication structural command
-- No React / Zustand UI wiring in this module
-- No Phase 3F.9
+- No React / Zustand UI wiring in the `structuralEditing` domain module

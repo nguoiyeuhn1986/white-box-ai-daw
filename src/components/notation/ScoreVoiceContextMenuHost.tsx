@@ -83,6 +83,12 @@ import {
 } from "@/lib/notation/performance/glissandoCommandPolicy";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { useMusicStore } from "@/store/useMusicStore";
+import {
+  measureHasCanonicalContent,
+  resolveFullScoreStructuralCommands,
+} from "@/lib/fullScoreStructural";
+import { FullScoreStructuralMenuSection } from "@/components/notation/FullScoreStructuralMenuSection";
+import { getFullScoreInteractionSnapshot } from "@/lib/fullScoreInteraction";
 
 type MenuState = { x: number; y: number } | null;
 
@@ -494,6 +500,11 @@ export function ScoreVoiceContextMenuHost({
     <div
       className="relative flex min-h-0 min-w-0 flex-1 flex-col"
       onContextMenu={(event) => {
+        if (layoutMode === "full") {
+          event.preventDefault();
+          setMenu({ x: event.clientX, y: event.clientY });
+          return;
+        }
         if (layoutMode !== "part") return;
         if (selectedNoteIds.length === 0 && !inputCaret.staffId) return;
         event.preventDefault();
@@ -501,7 +512,50 @@ export function ScoreVoiceContextMenuHost({
       }}
     >
       {children}
-      {menu ? (
+      {menu && layoutMode === "full" ? (
+        <div
+          role="menu"
+          aria-label="Full Score structural commands"
+          data-full-score-structural-context-menu="true"
+          data-score-structural-command-palette="true"
+          className="fixed z-[60] min-w-[220px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-xl"
+          style={{ left: menu.x, top: menu.y }}
+          onMouseDown={(event) => event.stopPropagation()}
+        >
+          <FullScoreStructuralMenuSection
+            availability={(() => {
+              const interaction = getFullScoreInteractionSnapshot();
+              const activeId = interaction.caret?.measureId
+                ? String(interaction.caret.measureId)
+                : null;
+              const hasContent =
+                activeId != null &&
+                measureHasCanonicalContent(
+                  {
+                    getTracks: () => tracks,
+                    getScoreEvents: () => useMusicStore.getState().scoreEvents,
+                    getDocument: () => orchestralDocument,
+                    pushHistory: () => undefined,
+                    setScoreState: () => undefined,
+                    runValidation: () => undefined,
+                  },
+                  activeId
+                );
+              return resolveFullScoreStructuralCommands({
+                layoutMode: "full",
+                selection: interaction.selection,
+                caret: interaction.caret,
+                timeline: orchestralDocument?.timeline,
+                scoreEditorFocused: true,
+                activeMeasureHasContent: hasContent,
+                destructiveDeleteConfirmed: true,
+              });
+            })()}
+            onAfterAction={() => setMenu(null)}
+          />
+        </div>
+      ) : null}
+      {menu && layoutMode === "part" ? (
         <div
           role="menu"
           aria-label="Score note commands"

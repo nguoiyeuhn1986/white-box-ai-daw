@@ -779,6 +779,12 @@ describe("Phase 3D.6 multi-instrument edit transactions", () => {
       "DELETE_RANGE_V1",
       "DUPLICATE_RANGE_V1",
       "TRANSPOSE_RANGE_V1",
+      "INSERT_MEASURE_V1",
+      "DELETE_MEASURE_V1",
+      "SPLIT_MEASURE_V1",
+      "JOIN_MEASURES_V1",
+      "INSERT_MEASURE_RANGE_V1",
+      "DELETE_MEASURE_RANGE_V1",
     ]);
     for (const file of readdirSync(MODULE_ROOT)) {
       if (!file.endsWith(".ts") || file.startsWith("__")) continue;

@@ -194,7 +194,8 @@ export function validateCommandSource(
 }
 
 /**
- * Phase 3D.7 note-edit commands (8) + Phase 3E.9 clipboard/range orchestration (6).
+ * Phase 3D.7 note-edit (8) + Phase 3E.9 clipboard/range (6) + Phase 3F.9 structural (6).
+ * Membership is exact string match only — never inferred by prefix.
  * All other Full Score mutations remain EDIT_SURFACE_READ_ONLY.
  */
 export const FULL_SCORE_NOTE_EDIT_SURFACE_ALLOWLIST = Object.freeze([
@@ -218,9 +219,20 @@ export const FULL_SCORE_CLIPBOARD_SURFACE_ALLOWLIST = Object.freeze([
   "TRANSPOSE_RANGE_V1",
 ] as const);
 
+/** Phase 3F.9 — Structural measure command types (exact names). */
+export const FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST = Object.freeze([
+  "INSERT_MEASURE_V1",
+  "DELETE_MEASURE_V1",
+  "SPLIT_MEASURE_V1",
+  "JOIN_MEASURES_V1",
+  "INSERT_MEASURE_RANGE_V1",
+  "DELETE_MEASURE_RANGE_V1",
+] as const);
+
 export const FULL_SCORE_SURFACE_MUTATION_ALLOWLIST = Object.freeze([
   ...FULL_SCORE_NOTE_EDIT_SURFACE_ALLOWLIST,
   ...FULL_SCORE_CLIPBOARD_SURFACE_ALLOWLIST,
+  ...FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST,
 ] as const);
 
 export type FullScoreSurfaceAllowedCommandType =
@@ -235,8 +247,8 @@ export function isFullScoreSurfaceMutationAllowed(
 }
 
 /**
- * Surface policy: Full Score is read-only except the Phase 3D.7 + 3E.9 allowlist;
- * headless requires headlessSafe.
+ * Surface policy: Full Score is read-only except the Phase 3D.7 + 3E.9 + 3F.9
+ * allowlist; headless requires headlessSafe.
  *
  * Order: Full Score surface → allowlist check → non-allowlisted reject →
  * allowlisted continues to capability validation.

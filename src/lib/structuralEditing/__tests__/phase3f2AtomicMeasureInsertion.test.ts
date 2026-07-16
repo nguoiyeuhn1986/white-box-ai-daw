@@ -552,7 +552,7 @@ describe("Phase 3F.2 atomic measure insertion", () => {
     const currentPartView = result.state.timeline!.measures.map((m) => m.id);
     expect(fullScoreView).toEqual(currentPartView);
     expect(fullScoreView).toHaveLength(4);
-    expect(isFullScoreSurfaceMutationAllowed(INSERT_MEASURE_V1)).toBe(false);
+    expect(isFullScoreSurfaceMutationAllowed(INSERT_MEASURE_V1)).toBe(true);
   });
 
   it("22. Stale revision rejected", () => {

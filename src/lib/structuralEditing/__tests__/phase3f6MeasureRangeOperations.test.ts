@@ -650,10 +650,10 @@ describe("Phase 3F.6 multi-measure structural range operations", () => {
     const currentPartView = result.state.timeline!.measures.map((m) => m.id);
     expect(fullScoreView).toEqual(currentPartView);
     expect(isFullScoreSurfaceMutationAllowed(INSERT_MEASURE_RANGE_V1)).toBe(
-      false
+      true
     );
     expect(isFullScoreSurfaceMutationAllowed(DELETE_MEASURE_RANGE_V1)).toBe(
-      false
+      true
     );
   });
 

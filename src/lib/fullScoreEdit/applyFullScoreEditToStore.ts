@@ -74,6 +74,8 @@ export type FullScoreEditStoreHooks = {
   setScoreState: (patch: {
     tracks: Tracks;
     orchestralDocument: OrchestralScoreDocument;
+    /** Structural edits may rewrite meter/key/tempo events. */
+    scoreEvents?: ScoreEventsState;
   }) => void;
   runValidation: () => void;
 };

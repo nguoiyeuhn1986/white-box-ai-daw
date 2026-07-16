@@ -71,6 +71,15 @@ import {
   type FullScoreEditStoreHooks,
   type MoveFullScoreSelectionInTimeInput,
 } from "@/lib/fullScoreEdit";
+import {
+  deleteFullScoreMeasureRangeViaStore,
+  deleteFullScoreMeasureViaStore,
+  insertFullScoreMeasureAfterViaStore,
+  insertFullScoreMeasureBeforeViaStore,
+  insertFullScoreMeasureRangeViaStore,
+  joinFullScoreMeasureWithNextViaStore,
+  splitFullScoreMeasureAtCaretViaStore,
+} from "@/lib/fullScoreStructural";
 import type { TransposeRangeInterval } from "@/lib/clipboard";
 import type { FullScoreRepitchChangeV1 } from "@/lib/editing/commandBus/fullScoreRepitchCommands";
 import type { FullScoreInputDuration } from "@/lib/fullScoreInput/types";
@@ -809,6 +818,20 @@ export interface MusicStore {
   deleteFullScoreRange: () => void;
   duplicateFullScoreRange: () => void;
   transposeFullScoreRange: (interval: TransposeRangeInterval) => void;
+  /** Phase 3F.9 — Full Score structural measure edits via command bus. */
+  insertFullScoreMeasureBefore: () => void;
+  insertFullScoreMeasureAfter: () => void;
+  deleteFullScoreMeasure: (options?: {
+    confirmDestructive?: boolean;
+    contentPolicy?: "requireEmpty" | "deleteContents";
+  }) => void;
+  splitFullScoreMeasureAtCaret: () => void;
+  joinFullScoreMeasureWithNext: () => void;
+  insertFullScoreMeasureRange: (options?: { count?: number }) => void;
+  deleteFullScoreMeasureRange: (options?: {
+    confirmDestructive?: boolean;
+    contentPolicy?: "requireEmpty" | "deleteContents";
+  }) => void;
   /** Set active input voice without changing staff (Current Part). */
   setInputVoice: (ordinal: VoiceOrdinal) => void;
   /** Explicit cross-staff display placement (Piano/Harp; voice ownership unchanged). */
@@ -3039,6 +3062,34 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   transposeFullScoreRange: (interval) => {
     transposeFullScoreRangeViaStore(fullScoreEditHooks(get, set), interval);
+  },
+
+  insertFullScoreMeasureBefore: () => {
+    insertFullScoreMeasureBeforeViaStore(fullScoreEditHooks(get, set));
+  },
+
+  insertFullScoreMeasureAfter: () => {
+    insertFullScoreMeasureAfterViaStore(fullScoreEditHooks(get, set));
+  },
+
+  deleteFullScoreMeasure: (options) => {
+    deleteFullScoreMeasureViaStore(fullScoreEditHooks(get, set), options);
+  },
+
+  splitFullScoreMeasureAtCaret: () => {
+    splitFullScoreMeasureAtCaretViaStore(fullScoreEditHooks(get, set));
+  },
+
+  joinFullScoreMeasureWithNext: () => {
+    joinFullScoreMeasureWithNextViaStore(fullScoreEditHooks(get, set));
+  },
+
+  insertFullScoreMeasureRange: (options) => {
+    insertFullScoreMeasureRangeViaStore(fullScoreEditHooks(get, set), options);
+  },
+
+  deleteFullScoreMeasureRange: (options) => {
+    deleteFullScoreMeasureRangeViaStore(fullScoreEditHooks(get, set), options);
   },
 
   setInputVoice: (ordinal) => {

@@ -9,7 +9,7 @@
  * Phase 3F.6: INSERT_MEASURE_RANGE_V1 / DELETE_MEASURE_RANGE_V1.
  * Phase 3F.7: relation / span / structural-event metadata remapping.
  * Phase 3F.8: history, cache, persistence, and surface synchronization.
- * No new structural commands. No Phase 3F.9.
+ * Phase 3F.9: Full Score surface activation (allowlist / UI); domain unchanged.
  */
 
 export {

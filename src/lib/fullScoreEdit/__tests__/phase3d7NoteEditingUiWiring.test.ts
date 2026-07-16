@@ -545,7 +545,7 @@ describe("Phase 3D.7 — Full Score note editing UI wiring", () => {
     expect(post.caret).not.toBeNull();
   });
 
-  it("18. Exact allowlist permits Phase 3D + 3E.9 commands", () => {
+  it("18. Exact allowlist permits Phase 3D + 3E.9 + 3F.9 structural commands", () => {
     expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toEqual([
       INSERT_FULL_SCORE_NOTE_V1,
       INSERT_FULL_SCORE_CHORD_V1,
@@ -561,6 +561,12 @@ describe("Phase 3D.7 — Full Score note editing UI wiring", () => {
       "DELETE_RANGE_V1",
       "DUPLICATE_RANGE_V1",
       "TRANSPOSE_RANGE_V1",
+      "INSERT_MEASURE_V1",
+      "DELETE_MEASURE_V1",
+      "SPLIT_MEASURE_V1",
+      "JOIN_MEASURES_V1",
+      "INSERT_MEASURE_RANGE_V1",
+      "DELETE_MEASURE_RANGE_V1",
     ]);
     for (const cmd of FULL_SCORE_SURFACE_MUTATION_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);

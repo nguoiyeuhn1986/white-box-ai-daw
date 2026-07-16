@@ -361,7 +361,7 @@ describe("Phase 3D.1 Full Score mutation selection contracts", () => {
     expect(plan.target.noteIds).toEqual([asNoteId("n1"), asNoteId("n2")]);
   });
 
-  it("allowlist includes insert + Phase 3D.7 edit + Phase 3E.9 clipboard commands", () => {
+  it("allowlist includes insert + Phase 3D.7 edit + Phase 3E.9 clipboard + Phase 3F.9 structural commands", () => {
     expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toEqual([
       INSERT_FULL_SCORE_NOTE_V1,
       INSERT_FULL_SCORE_CHORD_V1,
@@ -377,6 +377,12 @@ describe("Phase 3D.1 Full Score mutation selection contracts", () => {
       "DELETE_RANGE_V1",
       "DUPLICATE_RANGE_V1",
       "TRANSPOSE_RANGE_V1",
+      "INSERT_MEASURE_V1",
+      "DELETE_MEASURE_V1",
+      "SPLIT_MEASURE_V1",
+      "JOIN_MEASURES_V1",
+      "INSERT_MEASURE_RANGE_V1",
+      "DELETE_MEASURE_RANGE_V1",
     ]);
   });
 });

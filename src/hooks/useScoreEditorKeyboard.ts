@@ -49,6 +49,11 @@ import {
   shouldRouteFullScoreClipboardShortcut,
   shouldRouteFullScoreEditShortcut,
 } from "@/lib/fullScoreEdit";
+import {
+  measureHasCanonicalContent,
+  resolveActiveStructuralMeasureId,
+  shouldRouteFullScoreStructuralShortcut,
+} from "@/lib/fullScoreStructural";
 import { asVoiceId } from "@/types/orchestralScore";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { useMusicStore } from "@/store/useMusicStore";
@@ -123,6 +128,59 @@ function tryExecuteFullScoreClipboardShortcut(
         type: "chromatic",
         semitones: -1,
       });
+      return true;
+    default:
+      return false;
+  }
+}
+
+function tryExecuteFullScoreStructuralShortcut(
+  action: ReturnType<typeof matchScoreShortcut>,
+  options?: { textOrInspectorFocused?: boolean }
+): boolean {
+  if (!action) return false;
+
+  const store = useMusicStore.getState();
+  const document = store.orchestralDocument;
+  const interaction = getFullScoreInteractionSnapshot();
+  const measureId = resolveActiveStructuralMeasureId({
+    caret: interaction.caret,
+    selection: interaction.selection,
+    timeline: document?.timeline,
+  });
+  const activeMeasureEmpty =
+    measureId != null &&
+    !measureHasCanonicalContent(
+      {
+        getTracks: () => store.tracks,
+        getScoreEvents: () => store.scoreEvents,
+        getDocument: () => store.orchestralDocument,
+        pushHistory: () => undefined,
+        setScoreState: () => undefined,
+        runValidation: () => undefined,
+      },
+      String(measureId)
+    );
+
+  if (
+    !shouldRouteFullScoreStructuralShortcut({
+      action: action.action,
+      layoutMode: "full",
+      scoreEditorFocused: isScoreEditorFocused(),
+      textOrInspectorFocused: Boolean(options?.textOrInspectorFocused),
+      hasMeasureContext: measureId != null,
+      activeMeasureEmpty,
+    })
+  ) {
+    return false;
+  }
+
+  switch (action.action) {
+    case "insertMeasureAfter":
+      store.insertFullScoreMeasureAfter();
+      return true;
+    case "deleteSelectedMeasure":
+      store.deleteFullScoreMeasure();
       return true;
     default:
       return false;
@@ -233,6 +291,10 @@ function executeScoreShortcut(
       return true;
     }
 
+    if (!textFocused && tryExecuteFullScoreStructuralShortcut(action, { textOrInspectorFocused: textFocused })) {
+      return true;
+    }
+
     if (!textFocused && tryExecuteFullScoreEditShortcut(action)) {
       return true;
     }
@@ -261,7 +323,9 @@ function executeScoreShortcut(
       action.action === "deleteRange" ||
       action.action === "duplicateRange" ||
       action.action === "transposeRangeUp" ||
-      action.action === "transposeRangeDown"
+      action.action === "transposeRangeDown" ||
+      action.action === "insertMeasureAfter" ||
+      action.action === "deleteSelectedMeasure"
     ) {
       // Allowlisted but not routed (no selection / empty clipboard / typing) — swallow
       // so Part handlers never run. Leave caret keys free for caret navigation.

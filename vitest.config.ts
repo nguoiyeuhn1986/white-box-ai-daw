@@ -13,6 +13,7 @@ export default defineConfig({
       "src/lib/fullScoreInput/**/*.test.ts",
       "src/lib/fullScoreEditing/**/*.test.ts",
       "src/lib/fullScoreEdit/**/*.test.ts",
+      "src/lib/fullScoreStructural/**/*.test.ts",
       "src/lib/clipboard/**/*.test.ts",
       "src/lib/structuralEditing/**/*.test.ts",
     ],

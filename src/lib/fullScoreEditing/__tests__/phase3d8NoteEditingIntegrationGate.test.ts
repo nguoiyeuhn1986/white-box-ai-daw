@@ -1396,7 +1396,7 @@ describe("Phase 3D.8 Full Score note editing integration gate", () => {
     expect(snap.fields.find((f) => f.id === "duration")?.editable).toBe(false);
   });
 
-  it("44. Exact Phase 3D+3E allowlist", () => {
+  it("44. Exact Phase 3D+3E+3F.9 allowlist", () => {
     expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toEqual([
       INSERT_FULL_SCORE_NOTE_V1,
       INSERT_FULL_SCORE_CHORD_V1,
@@ -1412,8 +1412,14 @@ describe("Phase 3D.8 Full Score note editing integration gate", () => {
       "DELETE_RANGE_V1",
       "DUPLICATE_RANGE_V1",
       "TRANSPOSE_RANGE_V1",
+      "INSERT_MEASURE_V1",
+      "DELETE_MEASURE_V1",
+      "SPLIT_MEASURE_V1",
+      "JOIN_MEASURES_V1",
+      "INSERT_MEASURE_RANGE_V1",
+      "DELETE_MEASURE_RANGE_V1",
     ]);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(14);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(20);
     for (const cmd of FULL_SCORE_SURFACE_MUTATION_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }
@@ -1853,15 +1859,15 @@ describe("Phase 3D.8 Full Score note editing integration gate", () => {
       }
     });
 
-    it("multi-instrument editing uses transactions; measure structure still disabled", () => {
+    it("multi-instrument editing uses transactions; measure structure surface-activated (3F.9)", () => {
       const planner = stripComments(
         readFileSync(join(MODULE_ROOT, "multiScopeEditPlan.ts"), "utf8")
       );
       expect(planner).toMatch(/createEditTransactionEnvelope|transaction/);
       expect(planner).not.toMatch(/\b(MUTATE_ARBITRARY|batchMutateScore)\b/);
-      expect(isFullScoreSurfaceMutationAllowed("INSERT_MEASURE_V1")).toBe(false);
-      expect(isFullScoreSurfaceMutationAllowed("DELETE_MEASURE_V1")).toBe(false);
-      expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST.join(",")).not.toMatch(
+      expect(isFullScoreSurfaceMutationAllowed("INSERT_MEASURE_V1")).toBe(true);
+      expect(isFullScoreSurfaceMutationAllowed("DELETE_MEASURE_V1")).toBe(true);
+      expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST.join(",")).toMatch(
         /MEASURE/
       );
       expect(isFullScoreSurfaceMutationAllowed("PASTE_CLIPBOARD_V1")).toBe(true);

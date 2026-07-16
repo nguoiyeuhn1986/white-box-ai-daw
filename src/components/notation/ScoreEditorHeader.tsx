@@ -20,6 +20,13 @@ import {
   resolveFullScoreVoiceTargetsByOrdinal,
 } from "@/lib/fullScoreEdit";
 import {
+  measureHasCanonicalContent,
+  resolveFullScoreStructuralCommands,
+} from "@/lib/fullScoreStructural";
+import {
+  FullScoreStructuralMenuSection,
+} from "@/components/notation/FullScoreStructuralMenuSection";
+import {
   deriveFullScoreCommandTarget,
   getFullScoreInteractionSnapshot,
   subscribeFullScoreInteraction,
@@ -346,6 +353,37 @@ function ViewOptionsMenu({
     });
   }, [layoutMode, orchestralDocument, fsSelectionRevision]);
 
+  const fsStructural = useMemo(() => {
+    void fsSelectionRevision;
+    const interaction = getFullScoreInteractionSnapshot();
+    const activeId = interaction.caret?.measureId
+      ? String(interaction.caret.measureId)
+      : null;
+    const hasContent =
+      activeId != null &&
+      orchestralDocument != null &&
+      measureHasCanonicalContent(
+        {
+          getTracks: () => useMusicStore.getState().tracks,
+          getScoreEvents: () => useMusicStore.getState().scoreEvents,
+          getDocument: () => useMusicStore.getState().orchestralDocument,
+          pushHistory: () => undefined,
+          setScoreState: () => undefined,
+          runValidation: () => undefined,
+        },
+        activeId
+      );
+    return resolveFullScoreStructuralCommands({
+      layoutMode,
+      selection: interaction.selection,
+      caret: interaction.caret,
+      timeline: orchestralDocument?.timeline,
+      scoreEditorFocused: true,
+      activeMeasureHasContent: hasContent,
+      destructiveDeleteConfirmed: true,
+    });
+  }, [layoutMode, orchestralDocument, fsSelectionRevision]);
+
   const staffMove = layoutMode === "full" ? fsStaffMove : partStaffMove;
   const voiceAssign = layoutMode === "full" ? fsVoiceAssign : partVoiceAssign;
 
@@ -439,6 +477,15 @@ function ViewOptionsMenu({
             editCommandsDisabled,
             editCommandsDisabled ? editReason : undefined
           )}
+          {layoutMode === "full" ? (
+            <>
+              <div className="my-1 border-t border-[#333]" />
+              <FullScoreStructuralMenuSection
+                availability={fsStructural}
+                onAfterAction={() => setOpen(false)}
+              />
+            </>
+          ) : null}
           <div className="my-1 border-t border-[#333]" />
           {item(
             "Move to upper staff",

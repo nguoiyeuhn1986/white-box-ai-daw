@@ -789,8 +789,8 @@ describe("Phase 3F.5 split and join measures", () => {
     const a = result.state.timeline!.measures.map((m) => m.id);
     const b = result.state.timeline!.measures.map((m) => m.id);
     expect(a).toEqual(b);
-    expect(isFullScoreSurfaceMutationAllowed(SPLIT_MEASURE_V1)).toBe(false);
-    expect(isFullScoreSurfaceMutationAllowed(JOIN_MEASURES_V1)).toBe(false);
+    expect(isFullScoreSurfaceMutationAllowed(SPLIT_MEASURE_V1)).toBe(true);
+    expect(isFullScoreSurfaceMutationAllowed(JOIN_MEASURES_V1)).toBe(true);
   });
 
   it("22. No clipboard changes", () => {
