@@ -1,7 +1,7 @@
 /**
- * Phase 3E.1–3E.2 — Canonical clipboard fragment model and copy/cut commands.
+ * Phase 3E.1–3E.3 — Canonical clipboard fragment model, copy/cut, and paste planning.
  *
- * Paste and UI wiring are out of scope (Phase 3E.3+).
+ * Paste commit / UI wiring are out of scope (Phase 3E.4+).
  */
 
 export {
@@ -81,3 +81,25 @@ export {
   type ExecuteCopySelectionInput,
   type ExecuteCutSelectionInput,
 } from "./copyCutCommands";
+
+export {
+  defaultClipboardPasteOptions,
+  type ClipboardPasteContext,
+  type ClipboardPasteDestination,
+  type ClipboardPasteInstrumentMapping,
+  type ClipboardPasteMeasureEntry,
+  type ClipboardPasteMeasurePosition,
+  type ClipboardPasteOptions,
+  type ClipboardPasteOverflowPolicy,
+  type ClipboardPastePlan,
+  type ClipboardPastePlanResult,
+  type ClipboardPasteStaffMapping,
+  type ClipboardPasteVoiceMapping,
+  type PlannedPasteMetadataRemap,
+  type PlannedPasteNoteInsert,
+} from "./pasteTypes";
+
+export {
+  planClipboardPaste,
+  type PlanClipboardPasteInput,
+} from "./pastePlanner";

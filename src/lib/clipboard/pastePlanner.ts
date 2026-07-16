@@ -1,0 +1,887 @@
+/**
+ * Phase 3E.3 — Pure clipboard paste planner.
+ *
+ * Maps a ClipboardFragment onto a validated destination and emits planned
+ * INSERT payloads + remapping tables. Never mutates score state, history,
+ * EditRevision, cache, or the clipboard store.
+ */
+
+import {
+  FULL_SCORE_INSERT_COMMAND_VERSION,
+  INSERT_FULL_SCORE_NOTE_V1,
+  type InsertFullScoreNotePayloadV1,
+} from "@/lib/editing/commandBus/fullScoreInsertCommands";
+import type { CommandBusHistoryState } from "@/lib/editing/commandBus/historyState";
+import { parsePitchStringToFullScoreInput } from "@/lib/fullScoreEdit/pitchEdit";
+import {
+  fullScorePositionToBeatInMeasure,
+} from "@/lib/fullScoreInput/durationPitch";
+import { notationDurationToFullScoreBase } from "@/lib/fullScoreInput/keyboardPolicy";
+import type { FullScoreInputDuration } from "@/lib/fullScoreInput/types";
+import { resolvePartVoiceInputContext } from "@/lib/notation/voices/partVoiceAwareInput";
+import type { VoiceOrdinal } from "@/lib/notation/voices/types";
+import { beatsToNotationDuration } from "@/lib/notationUtils";
+import {
+  beatUnitsToWholeOffset,
+  isNegativeRational,
+  normalizeRational,
+} from "@/lib/orchestralScore/position/rational";
+import {
+  asInstrumentId,
+  asMeasureId,
+  asNoteId,
+  asStaffId,
+  asVoiceId,
+  type InstrumentId,
+  type MeasureId,
+  type NoteId,
+  type StaffId,
+  type VoiceId,
+} from "@/types/orchestralScore";
+import type { Rational } from "@/types/scorePosition";
+import {
+  CLIPBOARD_DIAGNOSTIC_CODES,
+  type ClipboardDiagnostic,
+} from "./diagnostics";
+import {
+  CLIPBOARD_FRAGMENT_VERSION,
+  type ClipboardFragment,
+  type ClipboardNoteEntry,
+} from "./types";
+import { validateClipboardFragment } from "./fragment";
+import type {
+  ClipboardPasteContext,
+  ClipboardPasteDestination,
+  ClipboardPasteOptions,
+  ClipboardPastePlan,
+  ClipboardPastePlanResult,
+  PlannedPasteMetadataRemap,
+  PlannedPasteNoteInsert,
+} from "./pasteTypes";
+import { defaultClipboardPasteOptions } from "./pasteTypes";
+
+export type PlanClipboardPasteInput = {
+  /** Read-only score snapshot for existing-ID collision checks only. */
+  state: Readonly<CommandBusHistoryState>;
+  fragment: ClipboardFragment;
+  destination: ClipboardPasteDestination;
+  options?: Partial<ClipboardPasteOptions>;
+  context: ClipboardPasteContext;
+};
+
+function pushDiag(
+  diagnostics: ClipboardDiagnostic[],
+  code: ClipboardDiagnostic["code"],
+  message: string,
+  entityIds?: string[]
+): void {
+  diagnostics.push({
+    code,
+    severity: "error",
+    message,
+    ...(entityIds && entityIds.length > 0 ? { entityIds } : {}),
+  });
+}
+
+function inIdList(
+  list: ReadonlySet<string> | readonly string[] | undefined,
+  id: string
+): boolean {
+  if (list === undefined) return true;
+  if (list instanceof Set) return list.has(id);
+  return (list as readonly string[]).map(String).includes(id);
+}
+
+function staffIdsForInstrument(
+  table: ClipboardPasteContext["staffIdsByInstrument"],
+  instrumentId: string
+): readonly StaffId[] {
+  if (table instanceof Map) {
+    return table.get(instrumentId) ?? [];
+  }
+  return (table as Readonly<Record<string, readonly StaffId[]>>)[instrumentId] ?? [];
+}
+
+function collectExistingNoteIds(
+  state: Readonly<CommandBusHistoryState>
+): Set<string> {
+  const ids = new Set<string>();
+  for (const family of [
+    state.tracks.strings,
+    state.tracks.woodwinds,
+    state.tracks.brass,
+    state.tracks.percussion,
+  ]) {
+    for (const note of family) {
+      ids.add(note.id);
+    }
+  }
+  return ids;
+}
+
+function isValidRational(r: Rational): boolean {
+  return (
+    typeof r === "object" &&
+    r !== null &&
+    Number.isFinite(r.numerator) &&
+    Number.isFinite(r.denominator) &&
+    r.denominator !== 0
+  );
+}
+
+function durationPayloadForNote(
+  entry: ClipboardNoteEntry,
+  measureBeats: number
+): FullScoreInputDuration | null {
+  const written = entry.note.writtenDuration;
+  if (written) {
+    const base = notationDurationToFullScoreBase(written);
+    if (!base) return null;
+    const dots: 0 | 1 | 2 = entry.note.dotted ? 1 : 0;
+    return { base, dots };
+  }
+  const notation = beatsToNotationDuration(entry.note.duration, measureBeats);
+  const base = notationDurationToFullScoreBase(notation);
+  if (!base) return null;
+  return { base, dots: 0 };
+}
+
+function resolveSourceVoiceOrdinal(
+  sourceVoiceId: VoiceId,
+  voiceDefinitions: ClipboardPasteContext["voiceDefinitions"]
+): VoiceOrdinal | null {
+  const def = voiceDefinitions.find(
+    (v) => String(v.id) === String(sourceVoiceId)
+  );
+  return def ? def.ordinal : null;
+}
+
+function buildStaffMap(
+  fragment: ClipboardFragment,
+  destination: ClipboardPasteDestination,
+  options: ClipboardPasteOptions,
+  context: ClipboardPasteContext,
+  diagnostics: ClipboardDiagnostic[]
+): Map<string, StaffId> | null {
+  const map = new Map<string, StaffId>();
+  const lanes =
+    fragment.lanes.length > 0
+      ? [...fragment.lanes].sort(
+          (a, b) => a.sourceStaffIndex - b.sourceStaffIndex
+        )
+      : Array.from(
+          new Map(
+            fragment.notes.map((n) => [
+              String(n.sourceStaffId),
+              {
+                sourceInstrumentId: n.sourceInstrumentId,
+                sourceStaffId: n.sourceStaffId,
+                sourceStaffIndex: 0,
+              },
+            ])
+          ).values()
+        );
+
+  const destStaffs = context.destinationStaffOrder;
+  const destIndex = destStaffs.findIndex(
+    (id) => String(id) === String(destination.staffId)
+  );
+
+  if (options.staffMapping === "collapseToDestination") {
+    for (const lane of lanes) {
+      map.set(String(lane.sourceStaffId), destination.staffId);
+    }
+    for (const note of fragment.notes) {
+      if (!map.has(String(note.sourceStaffId))) {
+        map.set(String(note.sourceStaffId), destination.staffId);
+      }
+    }
+    return map;
+  }
+
+  if (options.staffMapping === "explicit") {
+    const explicit = options.explicitStaffMap;
+    if (!explicit) {
+      pushDiag(
+        diagnostics,
+        CLIPBOARD_DIAGNOSTIC_CODES.PASTE_MAPPING_INCOMPLETE,
+        "explicit staffMapping requires explicitStaffMap"
+      );
+      return null;
+    }
+    for (const lane of lanes) {
+      const key = String(lane.sourceStaffId);
+      const dest = explicit[key];
+      if (!dest) {
+        pushDiag(
+          diagnostics,
+          CLIPBOARD_DIAGNOSTIC_CODES.PASTE_MAPPING_INCOMPLETE,
+          `Missing explicit staff mapping for ${key}`,
+          [key]
+        );
+        return null;
+      }
+      map.set(key, asStaffId(String(dest)));
+    }
+    for (const note of fragment.notes) {
+      const key = String(note.sourceStaffId);
+      if (!map.has(key)) {
+        const dest = explicit[key];
+        if (!dest) {
+          pushDiag(
+            diagnostics,
+            CLIPBOARD_DIAGNOSTIC_CODES.PASTE_MAPPING_INCOMPLETE,
+            `Missing explicit staff mapping for note staff ${key}`,
+            [key]
+          );
+          return null;
+        }
+        map.set(key, asStaffId(String(dest)));
+      }
+    }
+    return map;
+  }
+
+  // relative
+  if (lanes.length <= 1) {
+    const staffId = destination.staffId;
+    for (const lane of lanes) {
+      map.set(String(lane.sourceStaffId), staffId);
+    }
+    for (const note of fragment.notes) {
+      if (!map.has(String(note.sourceStaffId))) {
+        map.set(String(note.sourceStaffId), staffId);
+      }
+    }
+    return map;
+  }
+
+  if (destIndex < 0) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_STAFF_MAPPING_INVALID,
+      "Destination staff is not in destinationStaffOrder",
+      [String(destination.staffId)]
+    );
+    return null;
+  }
+
+  if (destIndex + lanes.length > destStaffs.length) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_STAFF_MAPPING_INVALID,
+      "Relative paired-staff mapping exceeds destination staff order",
+      lanes.map((l) => String(l.sourceStaffId))
+    );
+    return null;
+  }
+
+  for (let i = 0; i < lanes.length; i++) {
+    const lane = lanes[i]!;
+    const destStaff = destStaffs[destIndex + i]!;
+    map.set(String(lane.sourceStaffId), destStaff);
+  }
+  for (const note of fragment.notes) {
+    if (!map.has(String(note.sourceStaffId))) {
+      pushDiag(
+        diagnostics,
+        CLIPBOARD_DIAGNOSTIC_CODES.PASTE_STAFF_MAPPING_INVALID,
+        `Note staff ${note.sourceStaffId} has no relative lane mapping`,
+        [String(note.sourceStaffId)]
+      );
+      return null;
+    }
+  }
+  return map;
+}
+
+function buildInstrumentMap(
+  fragment: ClipboardFragment,
+  destination: ClipboardPasteDestination,
+  options: ClipboardPasteOptions,
+  diagnostics: ClipboardDiagnostic[]
+): Map<string, InstrumentId> | null {
+  const map = new Map<string, InstrumentId>();
+  const sourceInstruments = new Set(
+    fragment.notes.map((n) => String(n.sourceInstrumentId))
+  );
+
+  if (options.instrumentMapping === "sameInstrument") {
+    for (const id of sourceInstruments) {
+      map.set(id, destination.instrumentId);
+    }
+    return map;
+  }
+
+  if (options.instrumentMapping === "explicit") {
+    const explicit = options.explicitInstrumentMap;
+    if (!explicit) {
+      pushDiag(
+        diagnostics,
+        CLIPBOARD_DIAGNOSTIC_CODES.PASTE_MAPPING_INCOMPLETE,
+        "explicit instrumentMapping requires explicitInstrumentMap"
+      );
+      return null;
+    }
+    for (const id of sourceInstruments) {
+      const dest = explicit[id];
+      if (!dest) {
+        pushDiag(
+          diagnostics,
+          CLIPBOARD_DIAGNOSTIC_CODES.PASTE_MAPPING_INCOMPLETE,
+          `Missing explicit instrument mapping for ${id}`,
+          [id]
+        );
+        return null;
+      }
+      map.set(id, asInstrumentId(String(dest)));
+    }
+    return map;
+  }
+
+  // relativeOrder — model support; multi-instrument paste deferred to 3E.4
+  if (sourceInstruments.size > 1) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_MAPPING_INCOMPLETE,
+      "Multi-instrument relativeOrder paste planning is deferred to Phase 3E.4"
+    );
+    return null;
+  }
+  for (const id of sourceInstruments) {
+    map.set(id, destination.instrumentId);
+  }
+  return map;
+}
+
+function mintDestinationNoteId(
+  idFactory: ClipboardPasteContext["idFactory"],
+  sourceNoteId: NoteId,
+  existing: ReadonlySet<string>,
+  generated: ReadonlySet<string>,
+  sourceIds: ReadonlySet<string>,
+  diagnostics: ClipboardDiagnostic[]
+): NoteId | null {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const cmdId = idFactory.nextCommandId();
+    const candidate = asNoteId(`paste-${String(cmdId)}`);
+    const key = String(candidate);
+    if (key === String(sourceNoteId) || sourceIds.has(key)) {
+      continue;
+    }
+    if (existing.has(key) || generated.has(key)) {
+      continue;
+    }
+    return candidate;
+  }
+  pushDiag(
+    diagnostics,
+    CLIPBOARD_DIAGNOSTIC_CODES.PASTE_ID_COLLISION,
+    `Unable to mint collision-free destination ID for ${sourceNoteId}`,
+    [String(sourceNoteId)]
+  );
+  return null;
+}
+
+function mapNoteOnset(
+  entry: ClipboardNoteEntry,
+  destination: ClipboardPasteDestination,
+  context: ClipboardPasteContext,
+  diagnostics: ClipboardDiagnostic[]
+): { measureId: MeasureId; position: Rational } | null {
+  const measureBeats = context.measureBeats ?? 4;
+  const measures = context.measures;
+  const destMeasure = measures.find(
+    (m) => String(m.id) === String(destination.measureId)
+  );
+  if (!destMeasure) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_MEASURE_NOT_FOUND,
+      `Destination measure ${destination.measureId} not found`,
+      [String(destination.measureId)]
+    );
+    return null;
+  }
+
+  const destBeatInMeasure = fullScorePositionToBeatInMeasure(
+    destination.position
+  );
+  const relativeBeatInMeasure = fullScorePositionToBeatInMeasure(
+    entry.relativePosition
+  );
+  if (destBeatInMeasure === null || relativeBeatInMeasure === null) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_DESTINATION_INVALID,
+      "Invalid Rational destination or relative position",
+      [String(entry.sourceNoteId)]
+    );
+    return null;
+  }
+
+  if (
+    !Number.isInteger(entry.relativeMeasureOffset) ||
+    entry.relativeMeasureOffset < 0
+  ) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_DESTINATION_INVALID,
+      `Invalid relativeMeasureOffset for ${entry.sourceNoteId}`,
+      [String(entry.sourceNoteId)]
+    );
+    return null;
+  }
+
+  const startBeat =
+    destMeasure.order * measureBeats +
+    destBeatInMeasure +
+    entry.relativeMeasureOffset * measureBeats +
+    relativeBeatInMeasure;
+  const endBeat = startBeat + entry.note.duration;
+
+  const maxOrder = measures.reduce(
+    (max, m) => (m.order > max ? m.order : max),
+    -1
+  );
+  const timelineEndOrder =
+    context.timelineEndMeasureOrder ?? maxOrder + 1;
+  const timelineEndBeat = timelineEndOrder * measureBeats;
+
+  if (startBeat >= timelineEndBeat) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_TIMELINE_OVERFLOW,
+      `Paste onset for ${entry.sourceNoteId} exceeds project timeline`,
+      [String(entry.sourceNoteId)]
+    );
+    return null;
+  }
+
+  if (endBeat > timelineEndBeat) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_DURATION_OVERFLOW,
+      `Paste duration for ${entry.sourceNoteId} overflows available measures`,
+      [String(entry.sourceNoteId)]
+    );
+    return null;
+  }
+
+  const noteMeasureOrder = Math.floor(startBeat / measureBeats);
+  const noteBeatInMeasure = startBeat - noteMeasureOrder * measureBeats;
+  const measure = measures.find((m) => m.order === noteMeasureOrder);
+  if (!measure) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_MEASURE_NOT_FOUND,
+      `No measure at order ${noteMeasureOrder} for ${entry.sourceNoteId}`,
+      [String(entry.sourceNoteId)]
+    );
+    return null;
+  }
+
+  // End must also land within an existing measure span (no measure creation).
+  const endMeasureOrder = Math.floor((endBeat - 1e-9) / measureBeats);
+  for (let order = noteMeasureOrder; order <= endMeasureOrder; order++) {
+    if (!measures.some((m) => m.order === order)) {
+      pushDiag(
+        diagnostics,
+        CLIPBOARD_DIAGNOSTIC_CODES.PASTE_DURATION_OVERFLOW,
+        `Paste would require missing measure order ${order}`,
+        [String(entry.sourceNoteId)]
+      );
+      return null;
+    }
+  }
+
+  return {
+    measureId: asMeasureId(String(measure.id)),
+    position: beatUnitsToWholeOffset(noteBeatInMeasure),
+  };
+}
+
+function planMetadataRemaps(
+  fragment: ClipboardFragment,
+  noteIdMap: ReadonlyMap<string, NoteId>
+): PlannedPasteMetadataRemap[] {
+  const remaps: PlannedPasteMetadataRemap[] = [];
+  const mapIds = (ids: readonly NoteId[]): NoteId[] | null => {
+    const out: NoteId[] = [];
+    for (const id of ids) {
+      const dest = noteIdMap.get(String(id));
+      if (!dest) return null;
+      out.push(dest);
+    }
+    return out;
+  };
+
+  for (const relation of fragment.metadata.relations) {
+    const destIds = mapIds(relation.sourceNoteIds);
+    if (!destIds) continue;
+    remaps.push({
+      kind: relation.kind,
+      sourceId: relation.sourceRelationId,
+      sourceNoteIds: [...relation.sourceNoteIds],
+      destinationNoteIds: destIds,
+    });
+  }
+  for (const mark of fragment.metadata.expressiveMarks) {
+    if (!mark.sourceNoteIds) continue;
+    const destIds = mapIds(mark.sourceNoteIds);
+    if (!destIds) continue;
+    remaps.push({
+      kind: mark.kind,
+      sourceId: mark.sourceMarkId,
+      sourceNoteIds: [...mark.sourceNoteIds],
+      destinationNoteIds: destIds,
+    });
+  }
+  for (const mark of fragment.metadata.performanceMarks) {
+    if (!mark.sourceNoteIds) continue;
+    const destIds = mapIds(mark.sourceNoteIds);
+    if (!destIds) continue;
+    remaps.push({
+      kind: mark.kind,
+      sourceId: mark.sourceMarkId,
+      sourceNoteIds: [...mark.sourceNoteIds],
+      destinationNoteIds: destIds,
+    });
+  }
+  return remaps;
+}
+
+/**
+ * Plan a paste of `fragment` at `destination` without mutating score state.
+ */
+export function planClipboardPaste(
+  input: PlanClipboardPasteInput
+): ClipboardPastePlanResult {
+  const diagnostics: ClipboardDiagnostic[] = [];
+  const options: ClipboardPasteOptions = {
+    ...defaultClipboardPasteOptions(),
+    ...input.options,
+  };
+  const { fragment, destination, context, state } = input;
+
+  if (fragment.version !== CLIPBOARD_FRAGMENT_VERSION) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.CLIPBOARD_VERSION_UNSUPPORTED,
+      `Unsupported clipboard fragment version: ${String(fragment.version)}`
+    );
+    return { ok: false, plan: null, diagnostics };
+  }
+
+  const validation = validateClipboardFragment(fragment);
+  diagnostics.push(...validation.diagnostics.filter((d) => d.severity === "error"));
+
+  if (fragment.notes.length === 0) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_CLIPBOARD_EMPTY,
+      "Cannot paste an empty clipboard fragment"
+    );
+    return { ok: false, plan: null, diagnostics };
+  }
+
+  if (!isValidRational(destination.position) || isNegativeRational(destination.position)) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_DESTINATION_INVALID,
+      "Destination position must be a non-negative Rational"
+    );
+  }
+
+  const destMeasure = context.measures.find(
+    (m) => String(m.id) === String(destination.measureId)
+  );
+  if (!destMeasure) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_MEASURE_NOT_FOUND,
+      `Destination measure ${destination.measureId} does not exist`,
+      [String(destination.measureId)]
+    );
+  }
+
+  const instrumentKey = String(destination.instrumentId);
+  if (!inIdList(context.editableInstrumentIds, instrumentKey)) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_INSTRUMENT_NOT_EDITABLE,
+      `Instrument ${instrumentKey} is not editable`,
+      [instrumentKey]
+    );
+  }
+  if (!inIdList(context.visibleInstrumentIds, instrumentKey)) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_INSTRUMENT_NOT_EDITABLE,
+      `Instrument ${instrumentKey} is not visible`,
+      [instrumentKey]
+    );
+  }
+
+  const ownedStaffs = staffIdsForInstrument(
+    context.staffIdsByInstrument,
+    instrumentKey
+  );
+  if (
+    ownedStaffs.length > 0 &&
+    !ownedStaffs.some((id) => String(id) === String(destination.staffId))
+  ) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_STAFF_MAPPING_INVALID,
+      `Staff ${destination.staffId} does not belong to instrument ${instrumentKey}`,
+      [String(destination.staffId), instrumentKey]
+    );
+  }
+
+  if (options.voiceMapping === "destinationVoice" && !destination.voiceId) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_VOICE_MAPPING_INVALID,
+      "destinationVoice mapping requires destination.voiceId"
+    );
+  }
+
+  if (options.overflowPolicy !== "reject") {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_DESTINATION_INVALID,
+      "Only overflowPolicy \"reject\" is supported in Phase 3E.3"
+    );
+  }
+
+  if (diagnostics.some((d) => d.severity === "error")) {
+    return { ok: false, plan: null, diagnostics };
+  }
+
+  const staffMap = buildStaffMap(
+    fragment,
+    destination,
+    options,
+    context,
+    diagnostics
+  );
+  const instrumentMap = buildInstrumentMap(
+    fragment,
+    destination,
+    options,
+    diagnostics
+  );
+  if (!staffMap || !instrumentMap) {
+    return { ok: false, plan: null, diagnostics };
+  }
+
+  // Validate mapped staves belong to mapped instruments.
+  for (const note of fragment.notes) {
+    const destInstrument = instrumentMap.get(String(note.sourceInstrumentId));
+    const destStaff = staffMap.get(String(note.sourceStaffId));
+    if (!destInstrument || !destStaff) {
+      pushDiag(
+        diagnostics,
+        CLIPBOARD_DIAGNOSTIC_CODES.PASTE_MAPPING_INCOMPLETE,
+        `Incomplete instrument/staff map for ${note.sourceNoteId}`,
+        [String(note.sourceNoteId)]
+      );
+      continue;
+    }
+    const owned = staffIdsForInstrument(
+      context.staffIdsByInstrument,
+      String(destInstrument)
+    );
+    if (
+      owned.length > 0 &&
+      !owned.some((id) => String(id) === String(destStaff))
+    ) {
+      pushDiag(
+        diagnostics,
+        CLIPBOARD_DIAGNOSTIC_CODES.PASTE_STAFF_MAPPING_INVALID,
+        `Mapped staff ${destStaff} does not belong to ${destInstrument}`,
+        [String(destStaff), String(destInstrument)]
+      );
+    }
+  }
+
+  if (diagnostics.some((d) => d.severity === "error")) {
+    return { ok: false, plan: null, diagnostics };
+  }
+
+  const existingIds = collectExistingNoteIds(state);
+  const sourceIds = new Set(fragment.notes.map((n) => String(n.sourceNoteId)));
+  const generated = new Set<string>();
+  const noteIdMap = new Map<string, NoteId>();
+  const voiceMap = new Map<string, VoiceId>();
+  const measurePositionMap: Array<{
+    sourceNoteId: NoteId;
+    measureId: MeasureId;
+    position: Rational;
+  }> = [];
+  const plannedInserts: PlannedPasteNoteInsert[] = [];
+  const affectedMeasures = new Set<string>();
+  const measureBeats = context.measureBeats ?? 4;
+
+  // Deterministic note order from fragment (already normalized by callers ideally).
+  const notes = [...fragment.notes].sort((a, b) => {
+    if (a.relativeMeasureOffset !== b.relativeMeasureOffset) {
+      return a.relativeMeasureOffset - b.relativeMeasureOffset;
+    }
+    const pa = a.relativePosition.numerator * b.relativePosition.denominator;
+    const pb = b.relativePosition.numerator * a.relativePosition.denominator;
+    if (pa !== pb) return pa < pb ? -1 : 1;
+    return String(a.sourceNoteId) < String(b.sourceNoteId) ? -1 : 1;
+  });
+
+  for (const entry of notes) {
+    const destNoteId = mintDestinationNoteId(
+      context.idFactory,
+      entry.sourceNoteId,
+      existingIds,
+      generated,
+      sourceIds,
+      diagnostics
+    );
+    if (!destNoteId) {
+      return { ok: false, plan: null, diagnostics };
+    }
+    if (String(destNoteId) === String(entry.sourceNoteId)) {
+      pushDiag(
+        diagnostics,
+        CLIPBOARD_DIAGNOSTIC_CODES.PASTE_ID_COLLISION,
+        "Destination note ID must not reuse source note ID",
+        [String(entry.sourceNoteId)]
+      );
+      return { ok: false, plan: null, diagnostics };
+    }
+
+    generated.add(String(destNoteId));
+    noteIdMap.set(String(entry.sourceNoteId), destNoteId);
+
+    const destInstrument = instrumentMap.get(String(entry.sourceInstrumentId))!;
+    const destStaff = staffMap.get(String(entry.sourceStaffId))!;
+
+    let destVoice: VoiceId;
+    if (options.voiceMapping === "destinationVoice") {
+      destVoice = asVoiceId(String(destination.voiceId));
+    } else {
+      const ordinal = resolveSourceVoiceOrdinal(
+        entry.sourceVoiceId,
+        context.voiceDefinitions
+      );
+      if (ordinal == null) {
+        if (destination.voiceId) {
+          destVoice = destination.voiceId;
+        } else {
+          pushDiag(
+            diagnostics,
+            CLIPBOARD_DIAGNOSTIC_CODES.PASTE_VOICE_MAPPING_INVALID,
+            `Cannot resolve voice ordinal for source voice ${entry.sourceVoiceId}`,
+            [String(entry.sourceVoiceId)]
+          );
+          return { ok: false, plan: null, diagnostics };
+        }
+      } else {
+        const resolved = resolvePartVoiceInputContext({
+          instrumentId: String(destInstrument),
+          staffId: destStaff,
+          voiceOrdinal: ordinal,
+          voiceDefinitions: context.voiceDefinitions,
+        });
+        if (!resolved.ok) {
+          pushDiag(
+            diagnostics,
+            CLIPBOARD_DIAGNOSTIC_CODES.PASTE_VOICE_MAPPING_INVALID,
+            resolved.message,
+            [String(destStaff), String(ordinal)]
+          );
+          return { ok: false, plan: null, diagnostics };
+        }
+        destVoice = resolved.context.voiceId;
+      }
+    }
+    voiceMap.set(String(entry.sourceVoiceId), destVoice);
+
+    const onset = mapNoteOnset(entry, destination, context, diagnostics);
+    if (!onset) {
+      return { ok: false, plan: null, diagnostics };
+    }
+    affectedMeasures.add(String(onset.measureId));
+    measurePositionMap.push({
+      sourceNoteId: entry.sourceNoteId,
+      measureId: onset.measureId,
+      position: normalizeRational(onset.position),
+    });
+
+    const pitch = parsePitchStringToFullScoreInput(entry.note.pitch);
+    if (!pitch) {
+      pushDiag(
+        diagnostics,
+        CLIPBOARD_DIAGNOSTIC_CODES.PASTE_DESTINATION_INVALID,
+        `Unparseable pitch "${entry.note.pitch}" for ${entry.sourceNoteId}`,
+        [String(entry.sourceNoteId)]
+      );
+      return { ok: false, plan: null, diagnostics };
+    }
+
+    const duration = durationPayloadForNote(entry, measureBeats);
+    if (!duration) {
+      pushDiag(
+        diagnostics,
+        CLIPBOARD_DIAGNOSTIC_CODES.PASTE_DESTINATION_INVALID,
+        `Unsupported duration for ${entry.sourceNoteId}`,
+        [String(entry.sourceNoteId)]
+      );
+      return { ok: false, plan: null, diagnostics };
+    }
+
+    const payload: InsertFullScoreNotePayloadV1 = {
+      instrumentId: destInstrument,
+      staffId: destStaff,
+      measureId: onset.measureId,
+      position: normalizeRational(onset.position),
+      voiceId: destVoice,
+      pitch,
+      duration,
+      noteId: destNoteId,
+    };
+
+    plannedInserts.push({
+      type: INSERT_FULL_SCORE_NOTE_V1,
+      version: FULL_SCORE_INSERT_COMMAND_VERSION,
+      payload,
+      sourceNoteId: entry.sourceNoteId,
+    });
+  }
+
+  if (diagnostics.some((d) => d.severity === "error")) {
+    return { ok: false, plan: null, diagnostics };
+  }
+
+  const noteIdRecord: Record<string, NoteId> = {};
+  for (const [k, v] of noteIdMap) noteIdRecord[k] = v;
+  const instrumentRecord: Record<string, InstrumentId> = {};
+  for (const [k, v] of instrumentMap) instrumentRecord[k] = v;
+  const staffRecord: Record<string, StaffId> = {};
+  for (const [k, v] of staffMap) staffRecord[k] = v;
+  const voiceRecord: Record<string, VoiceId> = {};
+  for (const [k, v] of voiceMap) voiceRecord[k] = v;
+
+  const plan: ClipboardPastePlan = {
+    generatedNoteIds: plannedInserts.map((p) => p.payload.noteId),
+    noteIdMap: noteIdRecord,
+    instrumentMap: instrumentRecord,
+    staffMap: staffRecord,
+    voiceMap: voiceRecord,
+    measurePositionMap,
+    plannedInserts,
+    plannedMetadataRemaps: planMetadataRemaps(fragment, noteIdMap),
+    affectedMeasureIds: [...affectedMeasures]
+      .sort()
+      .map((id) => asMeasureId(id)),
+  };
+
+  return { ok: true, plan, diagnostics };
+}
