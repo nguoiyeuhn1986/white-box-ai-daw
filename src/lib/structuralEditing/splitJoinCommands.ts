@@ -31,8 +31,6 @@ import {
   validateJoinMeasuresPlan,
   type JoinMeasuresCommandPayloadV1,
 } from "./planJoinMeasures";
-import { registerInsertMeasureHandlers } from "./insertMeasureCommand";
-import { registerDeleteMeasureHandlers } from "./deleteMeasureCommand";
 
 export const SPLIT_MEASURE_V1 = "SPLIT_MEASURE_V1" as const;
 export const JOIN_MEASURES_V1 = "JOIN_MEASURES_V1" as const;
@@ -256,15 +254,6 @@ export function registerSplitJoinHandlers(
 
 export function createSplitJoinRegistry(): EditCommandRegistry<CommandBusHistoryState> {
   const registry = createEditCommandRegistry<CommandBusHistoryState>();
-  registerSplitJoinHandlers(registry);
-  return registry;
-}
-
-/** Full structural measure command registry (insert/delete/split/join). */
-export function createStructuralMeasureRegistry(): EditCommandRegistry<CommandBusHistoryState> {
-  const registry = createEditCommandRegistry<CommandBusHistoryState>();
-  registerInsertMeasureHandlers(registry);
-  registerDeleteMeasureHandlers(registry);
   registerSplitJoinHandlers(registry);
   return registry;
 }

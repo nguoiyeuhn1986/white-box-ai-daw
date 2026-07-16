@@ -1,18 +1,20 @@
 /**
- * Phase 3F.1–3F.5 — Canonical structural editing model.
+ * Phase 3F.1–3F.6 — Canonical structural editing model.
  *
  * Phase 3F.1: contracts / validation / planning foundation.
  * Phase 3F.2: atomic INSERT_MEASURE_V1.
  * Phase 3F.3: atomic DELETE_MEASURE_V1.
  * Phase 3F.4: meter-aware rational timeline remapping (pure).
  * Phase 3F.5: SPLIT_MEASURE_V1 / JOIN_MEASURES_V1.
- * No multi-measure ranges. No React UI wiring.
+ * Phase 3F.6: INSERT_MEASURE_RANGE_V1 / DELETE_MEASURE_RANGE_V1.
+ * No arbitrary reordering. No React UI wiring.
  */
 
 export {
   STRUCTURAL_DIAGNOSTIC_CODES,
   DELETE_MEASURE_DIAGNOSTIC_CODES,
   SPLIT_JOIN_DIAGNOSTIC_CODES,
+  MEASURE_RANGE_DIAGNOSTIC_CODES,
   TIMELINE_DIAGNOSTIC_CODES,
   structuralDiagnostic,
   timelineDiagnostic,
@@ -20,6 +22,7 @@ export {
   type StructuralDiagnosticSeverity,
   type StructuralEditDiagnostic,
   type SplitJoinDiagnosticCode,
+  type MeasureRangeDiagnosticCode,
   type TimelineDiagnosticCode,
   type TimelineDiagnosticSeverity,
   type TimelineDiagnostic,
@@ -29,6 +32,7 @@ export type {
   StructuralEditKind,
   MeasureDurationSpec,
   StructuralMeasureTarget,
+  StructuralMeasureRange,
   StructuralInsertionPoint,
   StructuralTimelineRemapAction,
   StructuralTimelineRemapEntry,
@@ -57,6 +61,12 @@ export {
   type ValidateMeasureTopologyResult,
   type ValidateStructuralTargetResult,
 } from "./measureTopology";
+
+export {
+  resolveStructuralMeasureRange,
+  type ResolvedStructuralMeasureRange,
+  type ResolveStructuralMeasureRangeResult,
+} from "./measureRange";
 
 export {
   normalizeStructuralEditPlan,
@@ -197,7 +207,60 @@ export {
   joinMeasuresV1Handler,
   registerSplitJoinHandlers,
   createSplitJoinRegistry,
-  createStructuralMeasureRegistry,
   type SplitMeasureCommandV1,
   type JoinMeasuresCommandV1,
 } from "./splitJoinCommands";
+
+export {
+  MAX_INSERT_MEASURE_RANGE_COUNT,
+  planInsertMeasureRange,
+  validateInsertMeasureRangePlan,
+  type InsertMeasureRangeMeterTemplate,
+  type InsertMeasureRangeCommandPayloadV1,
+  type InsertedMeasurePlan,
+  type InsertMeasureRangePlanDetails,
+  type InsertMeasureRangePlanResult,
+} from "./planInsertMeasureRange";
+
+export { applyInsertMeasureRangePlan } from "./applyInsertMeasureRange";
+
+export {
+  analyzeMeasureRangeDeletion,
+  isMeasureRangeDeletionAnalysis,
+  type MeasureRangeDeletionAnalysis,
+} from "./analyzeMeasureRangeDeletion";
+
+export {
+  planDeleteMeasureRange,
+  validateDeleteMeasureRangePlan,
+  type DeleteMeasureRangeCommandPayloadV1,
+  type DeleteMeasureRangePlanDetails,
+  type DeleteMeasureRangePlanResult,
+} from "./planDeleteMeasureRange";
+
+export {
+  applyDeleteMeasureRangePlan,
+  type ApplyDeleteMeasureRangeResult,
+} from "./applyDeleteMeasureRange";
+
+export {
+  resolveCaretAfterMeasureRangeDeletion,
+  resolveSelectionAfterMeasureRangeDeletion,
+  resolveUiFocusAfterMeasureRangeDeletion,
+  type StructuralEphemeralSelection,
+  type StructuralEphemeralUiFocus,
+} from "./structuralUiFocus";
+
+export {
+  INSERT_MEASURE_RANGE_V1,
+  DELETE_MEASURE_RANGE_V1,
+  MEASURE_RANGE_COMMAND_VERSION,
+  MEASURE_RANGE_HANDLER_CAPABILITIES,
+  insertMeasureRangeV1Handler,
+  deleteMeasureRangeV1Handler,
+  registerMeasureRangeHandlers,
+  createMeasureRangeRegistry,
+  createStructuralMeasureRegistry,
+  type InsertMeasureRangeCommandV1,
+  type DeleteMeasureRangeCommandV1,
+} from "./measureRangeCommands";

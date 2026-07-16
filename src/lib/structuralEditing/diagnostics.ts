@@ -35,12 +35,20 @@ export {
   type SplitJoinDiagnosticCode,
 } from "./splitJoinDiagnostics";
 
+/** Phase 3F.6 — Measure range diagnostics (re-exported). */
+export {
+  MEASURE_RANGE_DIAGNOSTIC_CODES,
+  type MeasureRangeDiagnosticCode,
+} from "./measureRangeDiagnostics";
+
 import type { SplitJoinDiagnosticCode } from "./splitJoinDiagnostics";
+import type { MeasureRangeDiagnosticCode } from "./measureRangeDiagnostics";
 
 export type StructuralDiagnosticCode =
   | (typeof STRUCTURAL_DIAGNOSTIC_CODES)[keyof typeof STRUCTURAL_DIAGNOSTIC_CODES]
   | (typeof DELETE_MEASURE_DIAGNOSTIC_CODES)[keyof typeof DELETE_MEASURE_DIAGNOSTIC_CODES]
-  | SplitJoinDiagnosticCode;
+  | SplitJoinDiagnosticCode
+  | MeasureRangeDiagnosticCode;
 
 export type StructuralDiagnosticSeverity = "error" | "warning";
 

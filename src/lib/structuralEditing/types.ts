@@ -42,6 +42,15 @@ export type StructuralMeasureTarget = {
   measureId: MeasureId;
 };
 
+/**
+ * Contiguous inclusive measure range by opaque MeasureId.
+ * Must be resolved against live topology before mutation.
+ */
+export type StructuralMeasureRange = {
+  startMeasureId: MeasureId;
+  endMeasureId: MeasureId;
+};
+
 export type StructuralInsertionPoint =
   | {
       position: "before" | "after";
