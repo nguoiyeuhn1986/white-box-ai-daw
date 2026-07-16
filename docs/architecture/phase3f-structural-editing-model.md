@@ -1,6 +1,6 @@
 # Phase 3F Structural Editing Model
 
-**Status:** Phase 3F.6 — multi-measure range insert/delete (no reordering UI).
+**Status:** Phase 3F.7 — relation / span / structural-event metadata remapping.
 **Module:** `src/lib/structuralEditing/`
 
 ---
@@ -28,27 +28,25 @@ Undo/redo restores exact IDs from history snapshots (no heuristic remint on redo
 
 ---
 
-## Canonical time model (Phase 3F.4)
+## Metadata remapping (Phase 3F.7)
 
-`GlobalRationalPosition` + derived `AbsoluteRational`. Exact Rational meters; overflow policies `reject` | `continueAcrossMeasures`.
+Classifies dependencies:
 
----
+| Class | Examples |
+|-------|----------|
+| **A** Note-ID | articulations, ties, slurs, tuplets, beams, tremolos, arpeggios, glissando |
+| **B** Point anchors | dynamics, expression/technique text |
+| **C** Spans | hairpins, pedal (+ changeAnchors), ottava |
+| **D** Structural events | meter, key, tempo |
 
-## Split / join (Phase 3F.5)
+Policies:
 
-- `SPLIT_MEASURE_V1` / `JOIN_MEASURES_V1`
-- Crossing notes on split rejected; adjacent join only
-- One history entry, one revision; topology invalidation via `structuralChange`
+- **Insert:** note-ID relations and measure-ID anchors stay attached; no metadata duplication
+- **Delete:** `requireEmpty` / `deleteContents` + `rejectCrossing` / `remapSafely`; never silent clamp
+- **Split/Join:** remaps point/span anchors (including pedal changes); relation IDs stable; join rejects duplicate point marks
+- **Structural events:** preserve effective state; mint IDs only for genuine restores
 
----
-
-## Multi-measure ranges (Phase 3F.6)
-
-- `StructuralMeasureRange = { startMeasureId, endMeasureId }` — ordered, contiguous, resolved before mutation
-- `INSERT_MEASURE_RANGE_V1` — insert `count` empty measures (max 64); meter template `inherit` or explicit list; no canonical rests; one transaction
-- `DELETE_MEASURE_RANGE_V1` — preflight entire range; one unsafe dependency rejects all; minimum one surviving measure
-- Ephemeral caret/selection resolved via pure helpers in the same logical mutation (no second history entry)
-- Not clipboard duplication; not Full Score surface-allowlisted
+No relation editing UI. No Full Score allowlist expansion.
 
 ---
 
@@ -58,4 +56,4 @@ Undo/redo restores exact IDs from history snapshots (no heuristic remint on redo
 - No measure duplication structural command
 - No React / Zustand UI wiring
 - No Full Score surface allowlist expansion for structural commands
-- No Phase 3F.7
+- No Phase 3F.8

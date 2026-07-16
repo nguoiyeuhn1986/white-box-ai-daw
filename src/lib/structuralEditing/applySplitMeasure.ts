@@ -17,6 +17,7 @@ import { emptyPerformanceMarkState } from "@/types/performanceMarks";
 import type { MeasureDefinition, ScoreTimeline } from "@/types/scoreTimeline";
 import type { ScoreEventsState } from "@/types/scoreEvents";
 import type { SplitMeasurePlanDetails } from "./planSplitMeasure";
+import { applyOneAnchorRemap } from "./planMeasureAnchorRemaps";
 
 function shiftScoreEventsForSplit(
   events: ScoreEventsState,
@@ -89,115 +90,7 @@ function applyAnchorRemaps(
   };
 
   for (const remap of details.anchorRemaps) {
-    if (remap.entityType === "dynamic" && expressive.dynamics[remap.entityId]) {
-      const mark = expressive.dynamics[remap.entityId]!;
-      expressive.dynamics[remap.entityId] = {
-        ...mark,
-        anchor: {
-          ...mark.anchor,
-          measureId: remap.destinationMeasureId,
-          position: { ...remap.destinationPosition },
-        },
-      };
-    }
-    if (
-      remap.entityType === "expressionText" &&
-      expressive.expressionTexts[remap.entityId]
-    ) {
-      const mark = expressive.expressionTexts[remap.entityId]!;
-      expressive.expressionTexts[remap.entityId] = {
-        ...mark,
-        anchor: {
-          ...mark.anchor,
-          measureId: remap.destinationMeasureId,
-          position: { ...remap.destinationPosition },
-        },
-      };
-    }
-    if (
-      remap.entityType === "hairpin-start" &&
-      expressive.hairpins[remap.entityId]
-    ) {
-      const span = expressive.hairpins[remap.entityId]!;
-      expressive.hairpins[remap.entityId] = {
-        ...span,
-        start: {
-          ...span.start,
-          measureId: remap.destinationMeasureId,
-          position: { ...remap.destinationPosition },
-        },
-      };
-    }
-    if (
-      remap.entityType === "hairpin-end" &&
-      expressive.hairpins[remap.entityId]
-    ) {
-      const span = expressive.hairpins[remap.entityId]!;
-      expressive.hairpins[remap.entityId] = {
-        ...span,
-        end: {
-          ...span.end,
-          measureId: remap.destinationMeasureId,
-          position: { ...remap.destinationPosition },
-        },
-      };
-    }
-    if (
-      remap.entityType === "pedal-start" &&
-      performance.pedals[remap.entityId]
-    ) {
-      const span = performance.pedals[remap.entityId]!;
-      performance.pedals[remap.entityId] = {
-        ...span,
-        start: {
-          ...span.start,
-          measureId: remap.destinationMeasureId,
-          position: { ...remap.destinationPosition },
-        },
-      };
-    }
-    if (
-      remap.entityType === "pedal-end" &&
-      performance.pedals[remap.entityId]
-    ) {
-      const span = performance.pedals[remap.entityId]!;
-      performance.pedals[remap.entityId] = {
-        ...span,
-        end: {
-          ...span.end,
-          measureId: remap.destinationMeasureId,
-          position: { ...remap.destinationPosition },
-        },
-      };
-    }
-    if (
-      remap.entityType === "ottava-start" &&
-      performance.ottavas[remap.entityId]
-    ) {
-      const span = performance.ottavas[remap.entityId]!;
-      performance.ottavas[remap.entityId] = {
-        ...span,
-        start: {
-          ...span.start,
-          measureId: remap.destinationMeasureId,
-          position: { ...remap.destinationPosition },
-        },
-      };
-    }
-    if (
-      remap.entityType === "ottava-end" &&
-      performance.ottavas[remap.entityId]
-    ) {
-      const span = performance.ottavas[remap.entityId]!;
-      performance.ottavas[remap.entityId] = {
-        ...span,
-        end: {
-          ...span.end,
-          measureId: remap.destinationMeasureId,
-          position: { ...remap.destinationPosition },
-        },
-      };
-    }
+    applyOneAnchorRemap({ expressive, performance, remap });
   }
 
   return { expressiveMarks: expressive, performanceMarks: performance };

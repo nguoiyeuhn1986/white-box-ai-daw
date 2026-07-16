@@ -1,5 +1,5 @@
 /**
- * Phase 3F.1–3F.6 — Canonical structural editing model.
+ * Phase 3F.1–3F.7 — Canonical structural editing model.
  *
  * Phase 3F.1: contracts / validation / planning foundation.
  * Phase 3F.2: atomic INSERT_MEASURE_V1.
@@ -7,7 +7,8 @@
  * Phase 3F.4: meter-aware rational timeline remapping (pure).
  * Phase 3F.5: SPLIT_MEASURE_V1 / JOIN_MEASURES_V1.
  * Phase 3F.6: INSERT_MEASURE_RANGE_V1 / DELETE_MEASURE_RANGE_V1.
- * No arbitrary reordering. No React UI wiring.
+ * Phase 3F.7: relation / span / structural-event metadata remapping.
+ * No relation editing UI. No Phase 3F.8.
  */
 
 export {
@@ -15,6 +16,7 @@ export {
   DELETE_MEASURE_DIAGNOSTIC_CODES,
   SPLIT_JOIN_DIAGNOSTIC_CODES,
   MEASURE_RANGE_DIAGNOSTIC_CODES,
+  METADATA_REMAP_DIAGNOSTIC_CODES,
   TIMELINE_DIAGNOSTIC_CODES,
   structuralDiagnostic,
   timelineDiagnostic,
@@ -23,6 +25,7 @@ export {
   type StructuralEditDiagnostic,
   type SplitJoinDiagnosticCode,
   type MeasureRangeDiagnosticCode,
+  type MetadataRemapDiagnosticCode,
   type TimelineDiagnosticCode,
   type TimelineDiagnosticSeverity,
   type TimelineDiagnostic,
@@ -264,3 +267,33 @@ export {
   type InsertMeasureRangeCommandV1,
   type DeleteMeasureRangeCommandV1,
 } from "./measureRangeCommands";
+
+export {
+  classifyStructuralDependencies,
+  type StructuralDependencyClass,
+  type ClassifiedStructuralDependency,
+  type StructuralDependencyInventory,
+  type NoteIdDependencyKind,
+  type PointAnchorDependencyKind,
+  type SpanDependencyKind,
+  type StructuralEventDependencyKind,
+} from "./classifyStructuralDependencies";
+
+export {
+  planSplitAnchorRemaps,
+  planJoinAnchorRemaps,
+  applyOneAnchorRemap,
+} from "./planMeasureAnchorRemaps";
+
+export { detectJoinMarkDuplicates } from "./joinMarkDuplicatePolicy";
+
+export {
+  assertInsertMetadataIdentityPreserved,
+  freezeMetadataIdentitySnapshot,
+  type MetadataIdentitySnapshot,
+} from "./assertInsertMetadataIdentity";
+
+export {
+  validateNoDanglingStructuralMetadata,
+  assertNoPersistedRenderFragments,
+} from "./validateStructuralMetadataIntegrity";

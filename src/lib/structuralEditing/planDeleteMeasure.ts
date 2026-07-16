@@ -25,6 +25,7 @@ import {
   structuralDiagnostic,
   type StructuralEditDiagnostic,
 } from "./diagnostics";
+import { METADATA_REMAP_DIAGNOSTIC_CODES } from "./metadataRemapDiagnostics";
 import {
   analyzeMeasureDeletion,
   type MeasureDeletionAnalysis,
@@ -206,6 +207,18 @@ export function validateDeleteMeasurePlan(input: {
         ]
       )
     );
+    for (const mark of analysis.marksFullyInside) {
+      if (mark.entityType === "dynamic" || mark.entityType === "expressionText") {
+        diagnostics.push(
+          structuralDiagnostic(
+            METADATA_REMAP_DIAGNOSTIC_CODES.STRUCTURAL_POINT_ANCHOR_DELETED,
+            "error",
+            `Point mark "${mark.entityId}" inside deleted measure requires explicit deleteContents policy`,
+            [mark.entityId]
+          )
+        );
+      }
+    }
   }
 
   if (spanPolicy === "rejectCrossing") {
@@ -225,6 +238,14 @@ export function validateDeleteMeasurePlan(input: {
           DELETE_MEASURE_DIAGNOSTIC_CODES.DELETE_MEASURE_CROSSING_SPAN,
           "error",
           `Crossing ${span.entityType} "${span.entityId}" rejected`,
+          [span.entityId]
+        )
+      );
+      diagnostics.push(
+        structuralDiagnostic(
+          METADATA_REMAP_DIAGNOSTIC_CODES.STRUCTURAL_SPAN_ENDPOINT_DELETED,
+          "error",
+          `Span "${span.entityId}" has an endpoint in the deleted measure; clamp requires explicit remapSafely policy`,
           [span.entityId]
         )
       );
@@ -355,6 +376,14 @@ export function planDeleteMeasure(input: {
           DELETE_MEASURE_DIAGNOSTIC_CODES.DELETE_MEASURE_STRUCTURAL_EVENT_UNSAFE,
           "error",
           `Cannot safely remap crossing ${span.entityType} "${span.entityId}"`,
+          [span.entityId]
+        )
+      );
+      diagnostics.push(
+        structuralDiagnostic(
+          METADATA_REMAP_DIAGNOSTIC_CODES.STRUCTURAL_SPAN_REMAP_AMBIGUOUS,
+          "error",
+          `No surviving replacement measure for crossing span "${span.entityId}"`,
           [span.entityId]
         )
       );

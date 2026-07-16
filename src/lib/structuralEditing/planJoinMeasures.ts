@@ -22,8 +22,6 @@ import type {
 } from "@/types/orchestralScore";
 import type { Rational, TimeSignature } from "@/types/scorePosition";
 import type { MeasureDefinition } from "@/types/scoreTimeline";
-import { emptyExpressiveMarkState } from "@/types/expressiveMarks";
-import { emptyPerformanceMarkState } from "@/types/performanceMarks";
 import {
   STRUCTURAL_DIAGNOSTIC_CODES,
   structuralDiagnostic,
@@ -51,6 +49,8 @@ import {
   durationAsExplicitMeter,
 } from "./splitJoinMeter";
 import type { SplitAnchorRemap } from "./planSplitMeasure";
+import { planJoinAnchorRemaps } from "./planMeasureAnchorRemaps";
+import { detectJoinMarkDuplicates } from "./joinMarkDuplicatePolicy";
 
 export type JoinMeasuresMeterPolicy =
   | "explicitCombinedDuration"
@@ -307,75 +307,26 @@ export function planJoinMeasures(input: {
     if (nextOrder !== m.order) reordered.push(m.id);
   }
 
-  const anchorRemaps: SplitAnchorRemap[] = [];
-  const expressive = input.state.expressiveMarks ?? emptyExpressiveMarkState();
-  const performance =
-    input.state.performanceMarks ?? emptyPerformanceMarkState();
+  const anchorRemaps = planJoinAnchorRemaps({
+    state: input.state,
+    firstMeasureId: firstId,
+    secondMeasureId: secondId,
+    firstDuration,
+  });
 
-  const remapFromSecond = (
-    entityType: string,
-    entityId: string,
-    anchorMeasureId: MeasureId,
-    position: Rational
-  ) => {
-    if (String(anchorMeasureId) !== String(secondId)) {
-      if (String(anchorMeasureId) === String(firstId)) {
-        anchorRemaps.push({
-          entityType,
-          entityId,
-          sourceMeasureId: firstId,
-          sourcePosition: normalizeRational(position),
-          destinationMeasureId: firstId,
-          destinationPosition: normalizeRational(position),
-        });
-      }
-      return;
-    }
-    anchorRemaps.push({
-      entityType,
-      entityId,
-      sourceMeasureId: secondId,
-      sourcePosition: normalizeRational(position),
-      destinationMeasureId: firstId,
-      destinationPosition: addRational(
-        firstDuration,
-        normalizeRational(position)
-      ),
-    });
-  };
-
-  for (const [id, mark] of Object.entries(expressive.dynamics)) {
-    remapFromSecond("dynamic", id, mark.anchor.measureId, mark.anchor.position);
-  }
-  for (const [id, mark] of Object.entries(expressive.expressionTexts)) {
-    remapFromSecond(
-      "expressionText",
-      id,
-      mark.anchor.measureId,
-      mark.anchor.position
-    );
-  }
-  for (const [id, span] of Object.entries(expressive.hairpins)) {
-    remapFromSecond(
-      "hairpin-start",
-      id,
-      span.start.measureId,
-      span.start.position
-    );
-    remapFromSecond("hairpin-end", id, span.end.measureId, span.end.position);
-  }
-  for (const [id, span] of Object.entries(performance.pedals)) {
-    remapFromSecond("pedal-start", id, span.start.measureId, span.start.position);
-    remapFromSecond("pedal-end", id, span.end.measureId, span.end.position);
-  }
-  for (const [id, span] of Object.entries(performance.ottavas)) {
-    remapFromSecond(
-      "ottava-start",
-      id,
-      span.start.measureId,
-      span.start.position
-    );
-    remapFromSecond("ottava-end", id, span.end.measureId, span.end.position);
+  const duplicates = detectJoinMarkDuplicates({
+    state: input.state,
+    anchorRemaps,
+  });
+  diagnostics.push(...duplicates.diagnostics);
+  if (!duplicates.ok) {
+    return {
+      ok: false,
+      plan: null,
+      changeSet: null,
+      details: null,
+      diagnostics,
+    };
   }
 
   const timelineRemap: StructuralTimelineRemapEntry[] = [

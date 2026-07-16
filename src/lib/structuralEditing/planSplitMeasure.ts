@@ -27,8 +27,6 @@ import type {
 import type { Note, Tracks } from "@/types/music";
 import type { Rational, TimeSignature } from "@/types/scorePosition";
 import type { MeasureDefinition } from "@/types/scoreTimeline";
-import { emptyExpressiveMarkState } from "@/types/expressiveMarks";
-import { emptyPerformanceMarkState } from "@/types/performanceMarks";
 import {
   STRUCTURAL_DIAGNOSTIC_CODES,
   structuralDiagnostic,
@@ -57,6 +55,7 @@ import {
   durationAsExplicitMeter,
   rationalToQuarterBeats,
 } from "./splitJoinMeter";
+import { planSplitAnchorRemaps } from "./planMeasureAnchorRemaps";
 
 export type SplitMeasureMeterPolicy =
   | "preserveExplicitDurations"
@@ -388,64 +387,12 @@ export function planSplitMeasure(input: {
   const noteIdsCrossing: NoteId[] = [];
   // Crossing already rejected in validate; keep empty list for details.
 
-  const anchorRemaps: SplitAnchorRemap[] = [];
-  const expressive = input.state.expressiveMarks ?? emptyExpressiveMarkState();
-  const performance =
-    input.state.performanceMarks ?? emptyPerformanceMarkState();
-
-  const maybeRemapAnchor = (
-    entityType: string,
-    entityId: string,
-    anchorMeasureId: MeasureId,
-    position: Rational
-  ) => {
-    if (String(anchorMeasureId) !== String(measureId)) return;
-    const p = normalizeRational(position);
-    if (compareRational(p, splitPos) < 0) {
-      anchorRemaps.push({
-        entityType,
-        entityId,
-        sourceMeasureId: measureId,
-        sourcePosition: p,
-        destinationMeasureId: measureId,
-        destinationPosition: p,
-      });
-      return;
-    }
-    // At or after split → right fragment, relative to split.
-    anchorRemaps.push({
-      entityType,
-      entityId,
-      sourceMeasureId: measureId,
-      sourcePosition: p,
-      destinationMeasureId: createdMeasureId,
-      destinationPosition: subtractRational(p, splitPos),
-    });
-  };
-
-  for (const [id, mark] of Object.entries(expressive.dynamics)) {
-    maybeRemapAnchor("dynamic", id, mark.anchor.measureId, mark.anchor.position);
-  }
-  for (const [id, mark] of Object.entries(expressive.expressionTexts)) {
-    maybeRemapAnchor(
-      "expressionText",
-      id,
-      mark.anchor.measureId,
-      mark.anchor.position
-    );
-  }
-  for (const [id, span] of Object.entries(expressive.hairpins)) {
-    maybeRemapAnchor("hairpin-start", id, span.start.measureId, span.start.position);
-    maybeRemapAnchor("hairpin-end", id, span.end.measureId, span.end.position);
-  }
-  for (const [id, span] of Object.entries(performance.pedals)) {
-    maybeRemapAnchor("pedal-start", id, span.start.measureId, span.start.position);
-    maybeRemapAnchor("pedal-end", id, span.end.measureId, span.end.position);
-  }
-  for (const [id, span] of Object.entries(performance.ottavas)) {
-    maybeRemapAnchor("ottava-start", id, span.start.measureId, span.start.position);
-    maybeRemapAnchor("ottava-end", id, span.end.measureId, span.end.position);
-  }
+  const anchorRemaps = planSplitAnchorRemaps({
+    state: input.state,
+    measureId,
+    rightMeasureId: createdMeasureId,
+    splitPosition: splitPos,
+  });
 
   // Classify notes for documentation in remaps (absolute time unchanged).
   for (const note of allNotes(input.state.tracks)) {
