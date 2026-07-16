@@ -13,6 +13,7 @@ export default defineConfig({
       "src/lib/fullScoreInput/**/*.test.ts",
       "src/lib/fullScoreEditing/**/*.test.ts",
       "src/lib/fullScoreEdit/**/*.test.ts",
+      "src/lib/clipboard/**/*.test.ts",
     ],
     coverage: {
       provider: "v8",
