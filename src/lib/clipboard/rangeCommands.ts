@@ -57,6 +57,7 @@ import {
 } from "./rangeTypes";
 import { mutationTargetFromClipboardSelectionScope } from "./selectionScope";
 import type { EditCommandScoreDocumentSlice } from "@/lib/editing/commandBus/types";
+import { clipboardStaleSelectionDiagnostic } from "./clipboardHistorySync";
 
 export const DELETE_RANGE_V1 = "DELETE_RANGE_V1" as const;
 export const DUPLICATE_RANGE_V1 = "DUPLICATE_RANGE_V1" as const;
@@ -277,6 +278,8 @@ export type ExecuteDeleteRangeInput = {
   historyAdapter: EditHistoryAdapter;
   systemMapping?: EditSystemMapping;
   command?: DeleteRangeCommandV1;
+  /** Live UI selection revision for stale rejection. */
+  currentSelectionRevision?: number;
 };
 
 export function executeDeleteRangeV1(
@@ -323,7 +326,9 @@ export function executeDeleteRangeV1(
     },
     currentRevision: asEditRevision(Number(state.editRevision)),
     idFactory,
-    currentSelectionRevision: normalized.selection.sourceSelectionRevision,
+    currentSelectionRevision:
+      input.currentSelectionRevision ??
+      normalized.selection.sourceSelectionRevision,
   });
 
   const registry = input.registry ?? defaultDeleteRegistry();
@@ -337,6 +342,19 @@ export function executeDeleteRangeV1(
   });
 
   if (result.status !== "applied") {
+    const stale = result.diagnostics.some(
+      (d) => d.code === "MULTI_EDIT_STALE_SELECTION"
+    )
+      ? [
+          {
+            ...clipboardStaleSelectionDiagnostic(
+              Number(normalized.selection.sourceSelectionRevision ?? -1),
+              Number(state.editRevision)
+            ),
+            commandId: command.id,
+          },
+        ]
+      : [];
     return {
       ...rejectedBase(state, [
         {
@@ -346,6 +364,7 @@ export function executeDeleteRangeV1(
           message: "Range delete failed; score left unchanged",
         },
         ...toEditDiagnostics(command.id, normalized.diagnostics),
+        ...stale,
         ...result.diagnostics,
       ]),
       command,

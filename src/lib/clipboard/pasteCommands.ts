@@ -502,6 +502,17 @@ export function executePasteClipboardV1(
           systemId: "sys-paste",
         });
 
+  const syncDiagnostics: EditCommandDiagnostic[] = [];
+  if (invalidation.usedConservativeFallback) {
+    syncDiagnostics.push({
+      code: CLIPBOARD_DIAGNOSTIC_CODES.CLIPBOARD_CACHE_INVALIDATION_INCOMPLETE,
+      severity: "warning",
+      commandId: command.id,
+      message:
+        "Clipboard paste invalidation fell back to conservative all-systems plan",
+    });
+  }
+
   return {
     status: "applied",
     state: afterState,
@@ -511,6 +522,7 @@ export function executePasteClipboardV1(
       ...toEditDiagnostics(command.id, planned.diagnostics),
       ...txResult.diagnostics,
       ...invalidation.diagnostics,
+      ...syncDiagnostics,
     ],
     historyEntryCreated: true,
     revisionIncremented: true,

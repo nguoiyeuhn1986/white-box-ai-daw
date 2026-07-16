@@ -43,6 +43,7 @@ import {
   type ClipboardDiagnostic,
 } from "./diagnostics";
 import type { ClipboardFragmentStore } from "./fragmentStore";
+import { clipboardStaleSelectionDiagnostic } from "./clipboardHistorySync";
 import {
   mutationTargetFromClipboardSelectionScope,
   normalizeClipboardSelectionScope,
@@ -238,6 +239,11 @@ export type ExecuteCutSelectionInput = {
   historyAdapter: EditHistoryAdapter;
   systemMapping?: EditSystemMapping;
   command?: CutSelectionCommandV1;
+  /**
+   * Live UI selection revision. When set and different from
+   * payload.scope.sourceSelectionRevision, cut rejects as stale.
+   */
+  currentSelectionRevision?: number;
 };
 
 function defaultDeleteRegistry(): EditCommandRegistry<CommandBusHistoryState> {
@@ -325,7 +331,8 @@ export function executeCutSelectionV1(
     },
     currentRevision: asEditRevision(Number(state.editRevision)),
     idFactory,
-    currentSelectionRevision: scope.sourceSelectionRevision,
+    currentSelectionRevision:
+      input.currentSelectionRevision ?? scope.sourceSelectionRevision,
   });
 
   const registry = input.registry ?? defaultDeleteRegistry();
@@ -345,6 +352,23 @@ export function executeCutSelectionV1(
       commandId: command.id,
       message: "Cut deletion failed; score and clipboard left unchanged",
     };
+    const stale = deleteResult.diagnostics.some(
+      (d) => d.code === "MULTI_EDIT_STALE_SELECTION"
+    )
+      ? [
+          {
+            ...clipboardStaleSelectionDiagnostic(
+              Number(scope.sourceSelectionRevision ?? -1),
+              Number(
+                input.currentSelectionRevision ??
+                  scope.sourceSelectionRevision ??
+                  -1
+              )
+            ),
+            commandId: command.id,
+          } satisfies EditCommandDiagnostic,
+        ]
+      : [];
     return {
       status: "rejected",
       state,
@@ -353,6 +377,7 @@ export function executeCutSelectionV1(
       diagnostics: [
         ...toEditDiagnostics(command.id, built.diagnostics),
         cutDiag,
+        ...stale,
         ...deleteResult.diagnostics,
       ],
       historyEntryCreated: false,

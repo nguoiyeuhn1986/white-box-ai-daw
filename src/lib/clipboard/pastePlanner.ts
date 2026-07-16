@@ -508,6 +508,12 @@ function mintDestinationNoteId(
     `Unable to mint collision-free destination ID for ${sourceNoteId}`,
     [String(sourceNoteId)]
   );
+  pushDiag(
+    diagnostics,
+    CLIPBOARD_DIAGNOSTIC_CODES.CLIPBOARD_DESTINATION_ID_COLLISION,
+    `Unable to mint collision-free destination ID for ${sourceNoteId}`,
+    [String(sourceNoteId)]
+  );
   return null;
 }
 

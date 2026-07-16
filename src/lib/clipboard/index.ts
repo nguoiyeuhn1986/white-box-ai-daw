@@ -1,8 +1,8 @@
 /**
- * Phase 3E.1–3E.6 — Canonical clipboard fragment model, copy/cut, paste,
- * range ops, and relation/metadata dependency remapping.
+ * Phase 3E.1–3E.7 — Canonical clipboard fragment model, copy/cut, paste,
+ * range ops, metadata remapping, and history/cache/surface synchronization.
  *
- * UI wiring is out of scope (Phase 3E.7+).
+ * UI wiring remains out of scope (Phase 3E.8+).
  */
 
 export {
@@ -186,3 +186,21 @@ export {
   type TransposeRangeCommandV1,
   type TransposeRangeResult,
 } from "./rangeCommands";
+
+export {
+  assertClipboardAbsentFromHistorySnapshot,
+  buildClipboardSystemMapping,
+  clipboardCacheInvalidationIncompleteDiagnostic,
+  clipboardDestinationIdCollisionDiagnostic,
+  clipboardStaleSelectionDiagnostic,
+  collectTrackNoteIds,
+  deriveClipboardInvalidationWithDiagnostics,
+  verifyClipboardCopySideEffects,
+  verifyClipboardHistoryShape,
+  verifyClipboardInspectorResolvesPastedEntity,
+  verifyClipboardRedoIds,
+  verifyClipboardSelectionOnlyNoInvalidation,
+  verifyClipboardStoreRetained,
+  verifyClipboardSurfaceSync,
+  type ClipboardMutationResultShape,
+} from "./clipboardHistorySync";
