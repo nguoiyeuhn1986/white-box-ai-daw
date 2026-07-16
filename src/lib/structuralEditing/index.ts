@@ -1,5 +1,5 @@
 /**
- * Phase 3F.1–3F.7 — Canonical structural editing model.
+ * Phase 3F.1–3F.8 — Canonical structural editing model.
  *
  * Phase 3F.1: contracts / validation / planning foundation.
  * Phase 3F.2: atomic INSERT_MEASURE_V1.
@@ -8,7 +8,8 @@
  * Phase 3F.5: SPLIT_MEASURE_V1 / JOIN_MEASURES_V1.
  * Phase 3F.6: INSERT_MEASURE_RANGE_V1 / DELETE_MEASURE_RANGE_V1.
  * Phase 3F.7: relation / span / structural-event metadata remapping.
- * No relation editing UI. No Phase 3F.8.
+ * Phase 3F.8: history, cache, persistence, and surface synchronization.
+ * No new structural commands. No Phase 3F.9.
  */
 
 export {
@@ -17,6 +18,7 @@ export {
   SPLIT_JOIN_DIAGNOSTIC_CODES,
   MEASURE_RANGE_DIAGNOSTIC_CODES,
   METADATA_REMAP_DIAGNOSTIC_CODES,
+  STRUCTURAL_HARDENING_DIAGNOSTIC_CODES,
   TIMELINE_DIAGNOSTIC_CODES,
   structuralDiagnostic,
   timelineDiagnostic,
@@ -26,6 +28,7 @@ export {
   type SplitJoinDiagnosticCode,
   type MeasureRangeDiagnosticCode,
   type MetadataRemapDiagnosticCode,
+  type StructuralHardeningDiagnosticCode,
   type TimelineDiagnosticCode,
   type TimelineDiagnosticSeverity,
   type TimelineDiagnostic,
@@ -297,3 +300,43 @@ export {
   validateNoDanglingStructuralMetadata,
   assertNoPersistedRenderFragments,
 } from "./validateStructuralMetadataIntegrity";
+
+export {
+  assertExactStructuralTopologyRestore,
+  collectCreatedMeasureIds,
+  assertRedoRestoredExactMeasureIds,
+} from "./assertStructuralHistoryExactRestore";
+
+export {
+  resolveEarliestAffectedMeasureOrder,
+  planStructuralSystemCacheReuse,
+  diagnoseUnsafeSystemReuse,
+  rebuildContinuousSystemPlanDescriptor,
+  rebuildPagePlanDescriptor,
+  type StructuralSystemCacheEntry,
+  type StructuralCacheReusePlan,
+} from "./structuralCacheReusePolicy";
+
+export {
+  remapStructuralViewportAnchor,
+  didAvoidSpuriousMeasureOneJump,
+  type StructuralViewportAnchorRemapResult,
+} from "./structuralViewportAnchorRemap";
+
+export {
+  remapStructuralCaretAfterEdit,
+  type StructuralCaretRemapKind,
+} from "./structuralCaretRemap";
+
+export {
+  validateStructuralClipboardDestination,
+  assertClipboardFragmentImmutable,
+  type StructuralClipboardDestinationCheck,
+} from "./structuralClipboardStaleDestination";
+
+export {
+  captureStructuralPersistenceSlice,
+  roundTripStructuralPersistenceSlice,
+  assertStructuralPersistenceRoundTrip,
+  type StructuralPersistenceSlice,
+} from "./structuralPersistenceRoundTrip";

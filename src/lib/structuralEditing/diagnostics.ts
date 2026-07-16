@@ -47,16 +47,24 @@ export {
   type MetadataRemapDiagnosticCode,
 } from "./metadataRemapDiagnostics";
 
+/** Phase 3F.8 — History / cache / persistence hardening diagnostics. */
+export {
+  STRUCTURAL_HARDENING_DIAGNOSTIC_CODES,
+  type StructuralHardeningDiagnosticCode,
+} from "./structuralHardeningDiagnostics";
+
 import type { SplitJoinDiagnosticCode } from "./splitJoinDiagnostics";
 import type { MeasureRangeDiagnosticCode } from "./measureRangeDiagnostics";
 import type { MetadataRemapDiagnosticCode } from "./metadataRemapDiagnostics";
+import type { StructuralHardeningDiagnosticCode } from "./structuralHardeningDiagnostics";
 
 export type StructuralDiagnosticCode =
   | (typeof STRUCTURAL_DIAGNOSTIC_CODES)[keyof typeof STRUCTURAL_DIAGNOSTIC_CODES]
   | (typeof DELETE_MEASURE_DIAGNOSTIC_CODES)[keyof typeof DELETE_MEASURE_DIAGNOSTIC_CODES]
   | SplitJoinDiagnosticCode
   | MeasureRangeDiagnosticCode
-  | MetadataRemapDiagnosticCode;
+  | MetadataRemapDiagnosticCode
+  | StructuralHardeningDiagnosticCode;
 
 export type StructuralDiagnosticSeverity = "error" | "warning";
 
