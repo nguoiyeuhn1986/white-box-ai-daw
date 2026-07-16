@@ -1,13 +1,15 @@
 /**
- * Phase 3F.1–3F.2 — Canonical structural editing model.
+ * Phase 3F.1–3F.3 — Canonical structural editing model.
  *
  * Phase 3F.1: contracts / validation / planning foundation.
- * Phase 3F.2: atomic INSERT_MEASURE_V1 planner + command handler.
- * No measure deletion. No React UI wiring.
+ * Phase 3F.2: atomic INSERT_MEASURE_V1.
+ * Phase 3F.3: atomic DELETE_MEASURE_V1.
+ * No measure ranges. No React UI wiring.
  */
 
 export {
   STRUCTURAL_DIAGNOSTIC_CODES,
+  DELETE_MEASURE_DIAGNOSTIC_CODES,
   structuralDiagnostic,
   type StructuralDiagnosticCode,
   type StructuralDiagnosticSeverity,
@@ -88,3 +90,40 @@ export {
   createInsertMeasureRegistry,
   type InsertMeasureCommandV1,
 } from "./insertMeasureCommand";
+
+export {
+  analyzeMeasureDeletion,
+  type MeasureDeletionAnalysis,
+  type MeasureContentClass,
+  type ClassifiedEntity,
+  type AnalyzeMeasureDeletionInput,
+} from "./analyzeMeasureDeletion";
+
+export {
+  planDeleteMeasure,
+  validateDeleteMeasurePlan,
+  deleteMeasureLegacyId,
+  type DeleteMeasureContentPolicy,
+  type DeleteMeasureSpanPolicy,
+  type DeleteMeasureCommandPayloadV1,
+  type PlannedScoreEventRestore,
+  type PlannedSpanRemap,
+  type DeleteMeasurePlanDetails,
+  type DeleteMeasurePlanResult,
+} from "./planDeleteMeasure";
+
+export {
+  applyDeleteMeasurePlan,
+  type ApplyDeleteMeasureResult,
+} from "./applyDeleteMeasure";
+
+export {
+  DELETE_MEASURE_V1,
+  DELETE_MEASURE_COMMAND_VERSION,
+  DELETE_MEASURE_HANDLER_CAPABILITIES,
+  deleteMeasureV1Handler,
+  registerDeleteMeasureHandlers,
+  createDeleteMeasureRegistry,
+  createStructuralMeasureRegistry,
+  type DeleteMeasureCommandV1,
+} from "./deleteMeasureCommand";
