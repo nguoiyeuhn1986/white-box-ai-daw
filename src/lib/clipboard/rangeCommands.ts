@@ -431,6 +431,7 @@ export function executeDuplicateRangeV1(
     state,
     scope: selectionToClipboardScope(normalized.selection),
     includeSupportedMetadata: input.payload.includeSupportedMetadata ?? false,
+    metadataPolicy: input.payload.metadataPolicy,
     measures: input.measures ?? input.pasteContext.measures,
     measureBeats: input.measureBeats ?? input.pasteContext.measureBeats,
   });

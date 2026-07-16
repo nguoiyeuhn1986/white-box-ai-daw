@@ -50,6 +50,7 @@ function cloneMetadata(
     relations: metadata.relations.map((e) => ({
       ...e,
       sourceNoteIds: [...e.sourceNoteIds],
+      fields: e.fields ? { ...e.fields } : undefined,
     })),
     expressiveMarks: metadata.expressiveMarks.map((e) => ({
       ...e,

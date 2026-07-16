@@ -48,6 +48,7 @@ export type DuplicateRangePayloadV1 = {
   destination: ClipboardPasteDestination;
   options?: Partial<ClipboardPasteOptions>;
   includeSupportedMetadata?: boolean;
+  metadataPolicy?: import("./metadataPolicy").ClipboardMetadataPolicy;
 };
 
 export type TransposeRangeInterval =

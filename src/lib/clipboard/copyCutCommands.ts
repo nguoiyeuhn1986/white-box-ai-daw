@@ -58,12 +58,14 @@ export const CLIPBOARD_SELECTION_COMMAND_VERSION = 1 as const;
 export type CopySelectionPayloadV1 = {
   scope: ClipboardSelectionScope;
   includeSupportedMetadata: boolean;
+  metadataPolicy?: import("./metadataPolicy").ClipboardMetadataPolicy;
   sourceDocumentId?: string;
 };
 
 export type CutSelectionPayloadV1 = {
   scope: ClipboardSelectionScope;
   includeSupportedMetadata: boolean;
+  metadataPolicy?: import("./metadataPolicy").ClipboardMetadataPolicy;
   sourceDocumentId?: string;
   deletionMode?: "selectedNotes" | "wholeChord";
 };
@@ -192,6 +194,7 @@ export function executeCopySelectionV1(
     state,
     scope,
     includeSupportedMetadata: input.payload.includeSupportedMetadata,
+    metadataPolicy: input.payload.metadataPolicy,
     measures: input.measures,
     measureBeats: input.measureBeats,
     sourceDocumentId: input.payload.sourceDocumentId,
@@ -280,6 +283,7 @@ export function executeCutSelectionV1(
     state,
     scope,
     includeSupportedMetadata: input.payload.includeSupportedMetadata,
+    metadataPolicy: input.payload.metadataPolicy,
     measures: input.measures,
     measureBeats: input.measureBeats,
     sourceDocumentId: input.payload.sourceDocumentId,

@@ -8,9 +8,10 @@ import {
   compareRational,
   normalizeRational,
 } from "@/lib/orchestralScore/position/rational";
+import { fullScorePositionToBeatInMeasure } from "@/lib/fullScoreInput/durationPitch";
 import type { Note } from "@/types/music";
 import type { CommandBusHistoryState } from "@/lib/editing/commandBus/historyState";
-import type { MeasureId, NoteId } from "@/types/orchestralScore";
+import type { MeasureId } from "@/types/orchestralScore";
 import type { Rational } from "@/types/scorePosition";
 import {
   CLIPBOARD_DIAGNOSTIC_CODES,
@@ -21,24 +22,21 @@ import {
   normalizeClipboardFragment,
   validateClipboardFragment,
 } from "./fragment";
+import { collectFragmentMetadata } from "./collectFragmentMetadata";
+import type { ClipboardMetadataPolicy } from "./metadataPolicy";
 import type { ClipboardSelectionScope } from "./selectionScope";
 import { normalizeClipboardSelectionScope } from "./selectionScope";
 import type {
   ClipboardFragment,
-  ClipboardFragmentMetadata,
   ClipboardNoteEntry,
-  ClipboardNoteRoutingFragment,
-  ClipboardRelationFragment,
   ClipboardStaffLane,
-  ClipboardVoiceRoutingFragment,
-  ClipboardExpressiveMarkFragment,
-  ClipboardPerformanceMarkFragment,
 } from "./types";
 
 export type BuildClipboardFragmentInput = {
   state: Readonly<CommandBusHistoryState>;
   scope: Readonly<ClipboardSelectionScope>;
   includeSupportedMetadata: boolean;
+  metadataPolicy?: ClipboardMetadataPolicy;
   measures?: readonly { id: MeasureId; order: number }[];
   measureBeats?: number;
   sourceDocumentId?: string;
@@ -80,172 +78,6 @@ function beatInMeasure(time: number, measureBeats: number): number {
   const beats = measureBeats > 0 ? measureBeats : 4;
   const mod = ((time % beats) + beats) % beats;
   return mod;
-}
-
-function emptyMetadata(): ClipboardFragmentMetadata {
-  return {
-    noteRouting: [],
-    voiceRouting: [],
-    relations: [],
-    expressiveMarks: [],
-    performanceMarks: [],
-    staffTimeSpans: [],
-  };
-}
-
-function collectMetadata(
-  state: Readonly<CommandBusHistoryState>,
-  noteIdSet: ReadonlySet<string>
-): ClipboardFragmentMetadata {
-  const noteRouting: ClipboardNoteRoutingFragment[] = [];
-  const voiceRouting: ClipboardVoiceRoutingFragment[] = [];
-  const relations: ClipboardRelationFragment[] = [];
-  const expressiveMarks: ClipboardExpressiveMarkFragment[] = [];
-  const performanceMarks: ClipboardPerformanceMarkFragment[] = [];
-
-  const assignments = state.noteRouting?.assignments ?? {};
-  for (const noteId of noteIdSet) {
-    const a = assignments[noteId];
-    if (!a) continue;
-    noteRouting.push({
-      sourceNoteId: a.noteId,
-      sourceStaffId: a.staffId,
-      sourceVoiceId: a.voiceId,
-      origin: a.origin,
-    });
-  }
-
-  const voiceAssignments = state.voiceRouting?.assignments ?? {};
-  for (const noteId of noteIdSet) {
-    const a = voiceAssignments[noteId];
-    if (!a) continue;
-    voiceRouting.push({
-      sourceNoteId: a.noteId,
-      sourceVoiceId: a.voiceId,
-      origin: a.origin,
-    });
-  }
-
-  const allInSet = (ids: readonly string[]) =>
-    ids.length > 0 && ids.every((id) => noteIdSet.has(String(id)));
-
-  for (const [id, tie] of Object.entries(state.ties?.ties ?? {})) {
-    const ends = [String(tie.fromNoteId), String(tie.toNoteId)];
-    if (!allInSet(ends)) continue;
-    relations.push({
-      kind: "tie",
-      sourceRelationId: id,
-      sourceNoteIds: [tie.fromNoteId, tie.toNoteId],
-      sourceInstrumentId: tie.instrumentId,
-      sourceVoiceId: tie.voiceId,
-    });
-  }
-
-  for (const [id, slur] of Object.entries(state.slurs?.slurs ?? {})) {
-    const ends = [String(slur.startNoteId), String(slur.endNoteId)];
-    if (!allInSet(ends)) continue;
-    relations.push({
-      kind: "slur",
-      sourceRelationId: id,
-      sourceNoteIds: [slur.startNoteId, slur.endNoteId],
-      sourceInstrumentId: slur.instrumentId,
-      sourceVoiceId: slur.voiceId,
-    });
-  }
-
-  for (const [id, tuplet] of Object.entries(state.tuplets?.tuplets ?? {})) {
-    const members = tuplet.noteIds.map(String);
-    if (!allInSet(members)) continue;
-    relations.push({
-      kind: "tuplet",
-      sourceRelationId: id,
-      sourceNoteIds: [...tuplet.noteIds],
-      sourceInstrumentId: tuplet.instrumentId,
-      sourceVoiceId: tuplet.voiceId,
-    });
-  }
-
-  for (const [id, beam] of Object.entries(
-    state.beamOverrides?.overrides ?? {}
-  )) {
-    const members = beam.noteIds.map(String);
-    if (!allInSet(members)) continue;
-    relations.push({
-      kind: "beam",
-      sourceRelationId: id,
-      sourceNoteIds: [...beam.noteIds],
-      sourceInstrumentId: beam.instrumentId,
-      sourceVoiceId: beam.voiceId,
-    });
-  }
-
-  for (const [id, art] of Object.entries(
-    state.expressiveMarks?.articulations ?? {}
-  )) {
-    const targetIds =
-      art.target.type === "note"
-        ? [String(art.target.noteId)]
-        : art.target.noteIds.map(String);
-    if (!allInSet(targetIds)) continue;
-    expressiveMarks.push({
-      kind: "articulation",
-      sourceMarkId: id,
-      sourceNoteIds: targetIds as NoteId[],
-      fields: { articulationKind: art.kind },
-    });
-  }
-
-  for (const [id, mark] of Object.entries(
-    state.performanceMarks?.tremolos ?? {}
-  )) {
-    if (mark.mark !== "singleTremolo") continue;
-    const targetIds =
-      mark.target.type === "note"
-        ? [String(mark.target.noteId)]
-        : mark.target.noteIds.map(String);
-    if (!allInSet(targetIds)) continue;
-    performanceMarks.push({
-      kind: "singleTremolo",
-      sourceMarkId: id,
-      sourceNoteIds: targetIds as NoteId[],
-      fields: { strokes: mark.strokes },
-    });
-  }
-
-  for (const [id, gliss] of Object.entries(
-    state.performanceMarks?.glissandos ?? {}
-  )) {
-    const ends = [String(gliss.fromNoteId), String(gliss.toNoteId)];
-    if (!allInSet(ends)) continue;
-    performanceMarks.push({
-      kind: "glissando",
-      sourceMarkId: id,
-      sourceNoteIds: [gliss.fromNoteId, gliss.toNoteId],
-      fields: {},
-    });
-  }
-
-  for (const [id, arp] of Object.entries(
-    state.performanceMarks?.arpeggios ?? {}
-  )) {
-    const targets = arp.targetNoteIds.map(String);
-    if (!allInSet(targets)) continue;
-    performanceMarks.push({
-      kind: "arpeggio",
-      sourceMarkId: id,
-      sourceNoteIds: [...arp.targetNoteIds],
-      fields: {},
-    });
-  }
-
-  return {
-    noteRouting,
-    voiceRouting,
-    relations,
-    expressiveMarks,
-    performanceMarks,
-    staffTimeSpans: [],
-  };
 }
 
 /**
@@ -376,9 +208,35 @@ export function buildClipboardFragmentFromScope(
   }
 
   const noteIdSet = new Set(normalized.noteIds.map(String));
-  const metadata = input.includeSupportedMetadata
-    ? collectMetadata(input.state, noteIdSet)
-    : emptyMetadata();
+  const lanes = [...laneKeys.values()];
+  const duration = computeClipboardFragmentDuration(entries);
+  const originBeat =
+    originMeasureOrder * measureBeats +
+    (fullScorePositionToBeatInMeasure(originPosition) ?? 0);
+  const durationBeats = entries.reduce((max, e) => {
+    const start =
+      e.relativeMeasureOffset * measureBeats +
+      (fullScorePositionToBeatInMeasure(e.relativePosition) ?? 0);
+    return Math.max(max, start + e.note.duration);
+  }, 0);
+
+  const collected = collectFragmentMetadata({
+    state: input.state,
+    noteIdSet,
+    lanes,
+    originMeasureId,
+    originMeasureOrder,
+    originPosition: normalizeRational(originPosition),
+    fragmentEndAbsoluteBeat: originBeat + durationBeats,
+    measures,
+    measureBeats,
+    includeSupportedMetadata: input.includeSupportedMetadata,
+    metadataPolicy: input.metadataPolicy,
+  });
+  diagnostics.push(...collected.diagnostics);
+  if (!collected.ok) {
+    return { ok: false, fragment: null, diagnostics };
+  }
 
   const raw: ClipboardFragment = {
     version: 1,
@@ -387,10 +245,10 @@ export function buildClipboardFragmentFromScope(
       startPosition: normalizeRational(originPosition),
     },
     sourceDocumentId: input.sourceDocumentId,
-    duration: computeClipboardFragmentDuration(entries),
-    lanes: [...laneKeys.values()],
+    duration,
+    lanes,
     notes: entries,
-    metadata,
+    metadata: collected.metadata,
   };
 
   const fragment = normalizeClipboardFragment(raw);

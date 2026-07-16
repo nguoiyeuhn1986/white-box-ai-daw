@@ -1,8 +1,8 @@
 /**
- * Phase 3E.1–3E.5 — Canonical clipboard fragment model, copy/cut, paste,
- * and range delete / duplicate / transpose.
+ * Phase 3E.1–3E.6 — Canonical clipboard fragment model, copy/cut, paste,
+ * range ops, and relation/metadata dependency remapping.
  *
- * Relation/metadata remapping polish and UI wiring are out of scope (Phase 3E.6+).
+ * UI wiring is out of scope (Phase 3E.7+).
  */
 
 export {
@@ -127,6 +127,24 @@ export {
   applyClipboardPasteMetadataRemaps,
   type ApplyPasteMetadataResult,
 } from "./pasteMetadata";
+
+export {
+  defaultClipboardMetadataPolicy,
+  resolveClipboardMetadataPolicy,
+  classifyClipboardMetadataKind,
+  NOTE_ATTACHED_KINDS,
+  NOTE_RELATION_KINDS,
+  GROUP_METADATA_KINDS,
+  STAFF_TIME_KINDS,
+  type ClipboardMetadataPolicy,
+  type ClipboardMetadataClass,
+} from "./metadataPolicy";
+
+export {
+  collectFragmentMetadata,
+  type CollectFragmentMetadataInput,
+  type CollectFragmentMetadataResult,
+} from "./collectFragmentMetadata";
 
 export {
   RANGE_COMMAND_VERSION,

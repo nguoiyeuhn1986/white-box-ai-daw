@@ -416,7 +416,33 @@ export function executePasteClipboardV1(
     state: txResult.state,
     fragment,
     remaps: plan.plannedMetadataRemaps,
+    plan,
+    destination: input.payload.destination,
+    measures: input.measures ?? [...planContext.measures],
+    measureBeats: input.measureBeats ?? planContext.measureBeats ?? 4,
+    metadataPolicy: {
+      ...defaultClipboardPasteOptions(),
+      ...input.payload.options,
+    }.metadataPolicy,
   });
+
+  if (!meta.ok) {
+    return rejectedPaste(
+      state,
+      command,
+      [
+        {
+          code: CLIPBOARD_DIAGNOSTIC_CODES.CLIPBOARD_METADATA_REMAP_FAILED,
+          severity: "error",
+          commandId: command.id,
+          message: "Paste metadata remapping failed; no partial apply",
+        },
+        ...toEditDiagnostics(command.id, meta.diagnostics),
+        ...txResult.diagnostics,
+      ],
+      input.previousSelection
+    );
+  }
 
   const mergedChangeSet = mergeEditChangeSets(
     txResult.changeSet,

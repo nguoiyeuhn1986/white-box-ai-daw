@@ -104,7 +104,7 @@ export type ClipboardRelationKind =
 
 /**
  * Relation requiring all sourceNoteIds to be present in the fragment.
- * Endpoint remapping is deferred to later phases.
+ * Endpoint remapping is executed in Phase 3E.6 paste apply.
  */
 export type ClipboardRelationFragment = {
   kind: ClipboardRelationKind;
@@ -113,6 +113,8 @@ export type ClipboardRelationFragment = {
   sourceNoteIds: NoteId[];
   sourceInstrumentId?: InstrumentId;
   sourceVoiceId?: VoiceId;
+  /** Kind-specific serializable fields (tuplet ratio, beam mode, …). */
+  fields?: Readonly<Record<string, string | number | boolean | null>>;
 };
 
 export type ClipboardExpressiveMarkKind =

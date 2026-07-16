@@ -16,6 +16,7 @@ import type {
 } from "@/types/orchestralScore";
 import type { Rational } from "@/types/scorePosition";
 import type { ClipboardDiagnostic } from "./diagnostics";
+import type { ClipboardMetadataPolicy } from "./metadataPolicy";
 
 export type ClipboardPasteDestination = {
   instrumentId: InstrumentId;
@@ -56,6 +57,8 @@ export type ClipboardPasteOptions = {
    * Keys are source instrument IDs.
    */
   explicitInstrumentMap?: Readonly<Record<string, InstrumentId>>;
+  /** Phase 3E.6 — metadata dependency remapping policy. */
+  metadataPolicy?: ClipboardMetadataPolicy;
 };
 
 export type ClipboardPasteMeasureEntry = {
@@ -159,5 +162,6 @@ export function defaultClipboardPasteOptions(): ClipboardPasteOptions {
     instrumentMapping: "sameInstrument",
     voiceMapping: "preserveOrdinal",
     overflowPolicy: "reject",
+    metadataPolicy: "completeDependencies",
   };
 }

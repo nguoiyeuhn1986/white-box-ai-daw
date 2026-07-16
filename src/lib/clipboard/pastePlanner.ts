@@ -676,6 +676,14 @@ function planMetadataRemaps(
       destinationNoteIds: destIds,
     });
   }
+  for (const span of fragment.metadata.staffTimeSpans) {
+    remaps.push({
+      kind: span.kind,
+      sourceId: span.sourceMarkId,
+      sourceNoteIds: [],
+      destinationNoteIds: [],
+    });
+  }
   return remaps;
 }
 
