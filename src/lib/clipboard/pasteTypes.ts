@@ -82,9 +82,23 @@ export type ClipboardPasteContext = {
     | Readonly<Record<string, readonly StaffId[]>>;
   /**
    * Ordered destination staves for relative paired-staff mapping
+   * when pasting onto a single destination instrument
    * (e.g. piano upper then lower).
    */
   destinationStaffOrder: readonly StaffId[];
+  /**
+   * Ordered destination instruments for relativeOrder instrument mapping.
+   * Destination.instrumentId is the anchor within this list.
+   */
+  destinationInstrumentOrder?: readonly InstrumentId[];
+  /**
+   * Per-destination-instrument staff order for multi-instrument relative
+   * staff mapping. Falls back to destinationStaffOrder for the primary
+   * destination instrument.
+   */
+  staffOrderByInstrument?:
+    | ReadonlyMap<string, readonly StaffId[]>
+    | Readonly<Record<string, readonly StaffId[]>>;
   /** Destination (and optionally source) voice definitions. */
   voiceDefinitions: readonly NotationVoiceDefinition[];
   idFactory: EditingIdFactory;
@@ -93,6 +107,12 @@ export type ClipboardPasteContext = {
    * (first order past the last known measure).
    */
   timelineEndMeasureOrder?: number;
+  /** Score topology for INSERT validation/execution (Phase 3E.4). */
+  scoreDocument?: {
+    instruments: readonly unknown[];
+    staves: readonly unknown[];
+    staffTrackMappings: readonly unknown[];
+  };
 };
 
 export type PlannedPasteNoteInsert = {

@@ -24,6 +24,8 @@ export type EditPolicyDecision = {
 export type EditCommandScopeClaim = {
   projectId?: string;
   instrumentId?: string;
+  /** Multi-instrument paste / transaction scope (Phase 3E.4). */
+  instrumentIds?: readonly string[];
   noteIds?: readonly string[];
   staffIds?: readonly string[];
   voiceIds?: readonly string[];
@@ -307,16 +309,22 @@ export function validateCommandScope(
     context.activeInstrumentId &&
     String(payload.instrumentId) !== String(context.activeInstrumentId)
   ) {
-    diagnostics.push({
-      code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_INSTRUMENT_SCOPE_MISMATCH,
-      severity: "error",
-      commandId,
-      message: "Command instrument does not match active instrument",
-      entityIds: [
-        String(payload.instrumentId),
-        String(context.activeInstrumentId),
-      ],
-    });
+    const multi = context.availableScope?.instrumentIds;
+    const allowedByMulti =
+      Array.isArray(multi) &&
+      multi.map(String).includes(String(payload.instrumentId));
+    if (!allowedByMulti) {
+      diagnostics.push({
+        code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_INSTRUMENT_SCOPE_MISMATCH,
+        severity: "error",
+        commandId,
+        message: "Command instrument does not match active instrument",
+        entityIds: [
+          String(payload.instrumentId),
+          String(context.activeInstrumentId),
+        ],
+      });
+    }
   }
 
   const available = context.availableScope;
@@ -335,18 +343,30 @@ export function validateCommandScope(
       });
     }
 
-    if (
-      payload.instrumentId &&
-      available.instrumentId &&
-      String(payload.instrumentId) !== String(available.instrumentId)
-    ) {
-      diagnostics.push({
-        code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_INSTRUMENT_SCOPE_MISMATCH,
-        severity: "error",
-        commandId,
-        message: "Command instrumentId is outside available scope",
-        entityIds: [String(payload.instrumentId)],
-      });
+    if (payload.instrumentId) {
+      const inSingle =
+        available.instrumentId !== undefined &&
+        String(payload.instrumentId) === String(available.instrumentId);
+      const inMulti =
+        Array.isArray(available.instrumentIds) &&
+        available.instrumentIds
+          .map(String)
+          .includes(String(payload.instrumentId));
+      if (
+        (available.instrumentId !== undefined ||
+          (available.instrumentIds !== undefined &&
+            available.instrumentIds.length > 0)) &&
+        !inSingle &&
+        !inMulti
+      ) {
+        diagnostics.push({
+          code: EDIT_COMMAND_DIAGNOSTIC_CODES.EDIT_INSTRUMENT_SCOPE_MISMATCH,
+          severity: "error",
+          commandId,
+          message: "Command instrumentId is outside available scope",
+          entityIds: [String(payload.instrumentId)],
+        });
+      }
     }
 
     const noteIds = collectIds(payload.noteId, payload.noteIds);

@@ -161,14 +161,24 @@ function buildStaffMap(
   destination: ClipboardPasteDestination,
   options: ClipboardPasteOptions,
   context: ClipboardPasteContext,
+  instrumentMap: ReadonlyMap<string, InstrumentId>,
   diagnostics: ClipboardDiagnostic[]
 ): Map<string, StaffId> | null {
   const map = new Map<string, StaffId>();
-  const lanes =
+
+  // Group lanes by source instrument, ordered by sourceStaffIndex within group.
+  const lanesBySourceInstrument = new Map<
+    string,
+    Array<{
+      sourceInstrumentId: InstrumentId;
+      sourceStaffId: StaffId;
+      sourceStaffIndex: number;
+    }>
+  >();
+
+  const rawLanes =
     fragment.lanes.length > 0
-      ? [...fragment.lanes].sort(
-          (a, b) => a.sourceStaffIndex - b.sourceStaffIndex
-        )
+      ? [...fragment.lanes]
       : Array.from(
           new Map(
             fragment.notes.map((n) => [
@@ -182,19 +192,42 @@ function buildStaffMap(
           ).values()
         );
 
-  const destStaffs = context.destinationStaffOrder;
-  const destIndex = destStaffs.findIndex(
-    (id) => String(id) === String(destination.staffId)
-  );
+  for (const lane of rawLanes) {
+    const key = String(lane.sourceInstrumentId);
+    const list = lanesBySourceInstrument.get(key) ?? [];
+    list.push({
+      sourceInstrumentId: lane.sourceInstrumentId,
+      sourceStaffId: lane.sourceStaffId,
+      sourceStaffIndex: lane.sourceStaffIndex,
+    });
+    lanesBySourceInstrument.set(key, list);
+  }
+  for (const list of lanesBySourceInstrument.values()) {
+    list.sort((a, b) => a.sourceStaffIndex - b.sourceStaffIndex);
+  }
 
   if (options.staffMapping === "collapseToDestination") {
-    for (const lane of lanes) {
-      map.set(String(lane.sourceStaffId), destination.staffId);
-    }
     for (const note of fragment.notes) {
-      if (!map.has(String(note.sourceStaffId))) {
-        map.set(String(note.sourceStaffId), destination.staffId);
+      const destInstrument = instrumentMap.get(String(note.sourceInstrumentId));
+      if (!destInstrument) {
+        pushDiag(
+          diagnostics,
+          CLIPBOARD_DIAGNOSTIC_CODES.PASTE_MAPPING_INCOMPLETE,
+          `No instrument map for ${note.sourceInstrumentId}`,
+          [String(note.sourceInstrumentId)]
+        );
+        return null;
       }
+      const order = staffOrderForInstrument(
+        context,
+        String(destInstrument),
+        context.destinationStaffOrder
+      );
+      const collapseStaff =
+        String(destInstrument) === String(destination.instrumentId)
+          ? destination.staffId
+          : (order[0] ?? destination.staffId);
+      map.set(String(note.sourceStaffId), collapseStaff);
     }
     return map;
   }
@@ -209,8 +242,8 @@ function buildStaffMap(
       );
       return null;
     }
-    for (const lane of lanes) {
-      const key = String(lane.sourceStaffId);
+    for (const note of fragment.notes) {
+      const key = String(note.sourceStaffId);
       const dest = explicit[key];
       if (!dest) {
         pushDiag(
@@ -223,64 +256,77 @@ function buildStaffMap(
       }
       map.set(key, asStaffId(String(dest)));
     }
-    for (const note of fragment.notes) {
-      const key = String(note.sourceStaffId);
-      if (!map.has(key)) {
-        const dest = explicit[key];
-        if (!dest) {
-          pushDiag(
-            diagnostics,
-            CLIPBOARD_DIAGNOSTIC_CODES.PASTE_MAPPING_INCOMPLETE,
-            `Missing explicit staff mapping for note staff ${key}`,
-            [key]
-          );
-          return null;
-        }
-        map.set(key, asStaffId(String(dest)));
-      }
-    }
     return map;
   }
 
-  // relative
-  if (lanes.length <= 1) {
-    const staffId = destination.staffId;
-    for (const lane of lanes) {
-      map.set(String(lane.sourceStaffId), staffId);
+  // relative — per source-instrument lane group → dest instrument staff order
+  for (const [sourceInst, lanes] of lanesBySourceInstrument) {
+    const destInstrument = instrumentMap.get(sourceInst);
+    if (!destInstrument) {
+      pushDiag(
+        diagnostics,
+        CLIPBOARD_DIAGNOSTIC_CODES.PASTE_MAPPING_INCOMPLETE,
+        `No instrument map for ${sourceInst}`,
+        [sourceInst]
+      );
+      return null;
     }
-    for (const note of fragment.notes) {
-      if (!map.has(String(note.sourceStaffId))) {
-        map.set(String(note.sourceStaffId), staffId);
+    const destStaffs = staffOrderForInstrument(
+      context,
+      String(destInstrument),
+      context.destinationStaffOrder
+    );
+    if (destStaffs.length === 0) {
+      pushDiag(
+        diagnostics,
+        CLIPBOARD_DIAGNOSTIC_CODES.PASTE_STAFF_MAPPING_INVALID,
+        `No destination staff order for instrument ${destInstrument}`,
+        [String(destInstrument)]
+      );
+      return null;
+    }
+
+    let destIndex = 0;
+    if (String(destInstrument) === String(destination.instrumentId)) {
+      destIndex = destStaffs.findIndex(
+        (id) => String(id) === String(destination.staffId)
+      );
+      if (destIndex < 0) {
+        pushDiag(
+          diagnostics,
+          CLIPBOARD_DIAGNOSTIC_CODES.PASTE_STAFF_MAPPING_INVALID,
+          "Destination staff is not in destination staff order",
+          [String(destination.staffId)]
+        );
+        return null;
       }
     }
-    return map;
+
+    if (lanes.length === 1) {
+      map.set(
+        String(lanes[0]!.sourceStaffId),
+        String(destInstrument) === String(destination.instrumentId)
+          ? destination.staffId
+          : destStaffs[0]!
+      );
+      continue;
+    }
+
+    if (destIndex + lanes.length > destStaffs.length) {
+      pushDiag(
+        diagnostics,
+        CLIPBOARD_DIAGNOSTIC_CODES.PASTE_STAFF_MAPPING_INVALID,
+        "Relative paired-staff mapping exceeds destination staff order",
+        lanes.map((l) => String(l.sourceStaffId))
+      );
+      return null;
+    }
+
+    for (let i = 0; i < lanes.length; i++) {
+      map.set(String(lanes[i]!.sourceStaffId), destStaffs[destIndex + i]!);
+    }
   }
 
-  if (destIndex < 0) {
-    pushDiag(
-      diagnostics,
-      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_STAFF_MAPPING_INVALID,
-      "Destination staff is not in destinationStaffOrder",
-      [String(destination.staffId)]
-    );
-    return null;
-  }
-
-  if (destIndex + lanes.length > destStaffs.length) {
-    pushDiag(
-      diagnostics,
-      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_STAFF_MAPPING_INVALID,
-      "Relative paired-staff mapping exceeds destination staff order",
-      lanes.map((l) => String(l.sourceStaffId))
-    );
-    return null;
-  }
-
-  for (let i = 0; i < lanes.length; i++) {
-    const lane = lanes[i]!;
-    const destStaff = destStaffs[destIndex + i]!;
-    map.set(String(lane.sourceStaffId), destStaff);
-  }
   for (const note of fragment.notes) {
     if (!map.has(String(note.sourceStaffId))) {
       pushDiag(
@@ -295,19 +341,49 @@ function buildStaffMap(
   return map;
 }
 
+function staffOrderForInstrument(
+  context: ClipboardPasteContext,
+  instrumentId: string,
+  fallback: readonly StaffId[]
+): readonly StaffId[] {
+  const table = context.staffOrderByInstrument;
+  if (!table) return fallback;
+  if (table instanceof Map) {
+    return table.get(instrumentId) ?? fallback;
+  }
+  return (
+    (table as Readonly<Record<string, readonly StaffId[]>>)[instrumentId] ??
+    fallback
+  );
+}
+
+function uniqueSourceInstrumentOrder(
+  fragment: ClipboardFragment
+): string[] {
+  const seen = new Set<string>();
+  const order: string[] = [];
+  for (const note of fragment.notes) {
+    const id = String(note.sourceInstrumentId);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    order.push(id);
+  }
+  return order;
+}
+
 function buildInstrumentMap(
   fragment: ClipboardFragment,
   destination: ClipboardPasteDestination,
   options: ClipboardPasteOptions,
+  context: ClipboardPasteContext,
   diagnostics: ClipboardDiagnostic[]
 ): Map<string, InstrumentId> | null {
   const map = new Map<string, InstrumentId>();
-  const sourceInstruments = new Set(
-    fragment.notes.map((n) => String(n.sourceInstrumentId))
-  );
+  const sourceOrder = uniqueSourceInstrumentOrder(fragment);
 
   if (options.instrumentMapping === "sameInstrument") {
-    for (const id of sourceInstruments) {
+    // Collapse mode: all source instruments → destination instrument.
+    for (const id of sourceOrder) {
       map.set(id, destination.instrumentId);
     }
     return map;
@@ -323,7 +399,8 @@ function buildInstrumentMap(
       );
       return null;
     }
-    for (const id of sourceInstruments) {
+    const usedTargets = new Set<string>();
+    for (const id of sourceOrder) {
       const dest = explicit[id];
       if (!dest) {
         pushDiag(
@@ -334,22 +411,73 @@ function buildInstrumentMap(
         );
         return null;
       }
-      map.set(id, asInstrumentId(String(dest)));
+      const destKey = String(dest);
+      if (usedTargets.has(destKey)) {
+        pushDiag(
+          diagnostics,
+          CLIPBOARD_DIAGNOSTIC_CODES.PASTE_MAPPING_INCOMPLETE,
+          `Ambiguous duplicate instrument target ${destKey}`,
+          [destKey]
+        );
+        return null;
+      }
+      usedTargets.add(destKey);
+      map.set(id, asInstrumentId(destKey));
     }
     return map;
   }
 
-  // relativeOrder — model support; multi-instrument paste deferred to 3E.4
-  if (sourceInstruments.size > 1) {
+  // relativeOrder — 1:1 from destinationInstrumentOrder anchored at destination
+  if (sourceOrder.length === 1) {
+    map.set(sourceOrder[0]!, destination.instrumentId);
+    return map;
+  }
+
+  const destOrder = (context.destinationInstrumentOrder ?? []).map(String);
+  if (destOrder.length === 0) {
     pushDiag(
       diagnostics,
       CLIPBOARD_DIAGNOSTIC_CODES.PASTE_MAPPING_INCOMPLETE,
-      "Multi-instrument relativeOrder paste planning is deferred to Phase 3E.4"
+      "relativeOrder instrument mapping requires destinationInstrumentOrder"
     );
     return null;
   }
-  for (const id of sourceInstruments) {
-    map.set(id, destination.instrumentId);
+
+  const destUnique = new Set(destOrder);
+  if (destUnique.size !== destOrder.length) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_MAPPING_INCOMPLETE,
+      "destinationInstrumentOrder contains duplicate targets"
+    );
+    return null;
+  }
+
+  const anchor = destOrder.findIndex(
+    (id) => id === String(destination.instrumentId)
+  );
+  if (anchor < 0) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_MAPPING_INCOMPLETE,
+      "Destination instrument is not in destinationInstrumentOrder",
+      [String(destination.instrumentId)]
+    );
+    return null;
+  }
+
+  if (anchor + sourceOrder.length > destOrder.length) {
+    pushDiag(
+      diagnostics,
+      CLIPBOARD_DIAGNOSTIC_CODES.PASTE_MAPPING_INCOMPLETE,
+      "relativeOrder instrument mapping exceeds destinationInstrumentOrder",
+      sourceOrder
+    );
+    return null;
+  }
+
+  for (let i = 0; i < sourceOrder.length; i++) {
+    map.set(sourceOrder[i]!, asInstrumentId(destOrder[anchor + i]!));
   }
   return map;
 }
@@ -659,20 +787,50 @@ export function planClipboardPaste(
     return { ok: false, plan: null, diagnostics };
   }
 
-  const staffMap = buildStaffMap(
+  const instrumentMap = buildInstrumentMap(
     fragment,
     destination,
     options,
     context,
     diagnostics
   );
-  const instrumentMap = buildInstrumentMap(
+  if (!instrumentMap) {
+    return { ok: false, plan: null, diagnostics };
+  }
+
+  // Every mapped destination instrument must be editable / visible.
+  for (const destInst of new Set(instrumentMap.values())) {
+    const key = String(destInst);
+    if (!inIdList(context.editableInstrumentIds, key)) {
+      pushDiag(
+        diagnostics,
+        CLIPBOARD_DIAGNOSTIC_CODES.PASTE_INSTRUMENT_NOT_EDITABLE,
+        `Mapped instrument ${key} is not editable`,
+        [key]
+      );
+    }
+    if (!inIdList(context.visibleInstrumentIds, key)) {
+      pushDiag(
+        diagnostics,
+        CLIPBOARD_DIAGNOSTIC_CODES.PASTE_INSTRUMENT_NOT_EDITABLE,
+        `Mapped instrument ${key} is not visible`,
+        [key]
+      );
+    }
+  }
+  if (diagnostics.some((d) => d.severity === "error")) {
+    return { ok: false, plan: null, diagnostics };
+  }
+
+  const staffMap = buildStaffMap(
     fragment,
     destination,
     options,
+    context,
+    instrumentMap,
     diagnostics
   );
-  if (!staffMap || !instrumentMap) {
+  if (!staffMap) {
     return { ok: false, plan: null, diagnostics };
   }
 
