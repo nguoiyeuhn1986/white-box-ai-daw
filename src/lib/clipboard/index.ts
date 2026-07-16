@@ -1,7 +1,8 @@
 /**
- * Phase 3E.1–3E.4 — Canonical clipboard fragment model, copy/cut, paste plan/execute.
+ * Phase 3E.1–3E.5 — Canonical clipboard fragment model, copy/cut, paste,
+ * and range delete / duplicate / transpose.
  *
- * Range duplicate / transpose and UI wiring are out of scope (Phase 3E.5+).
+ * Relation/metadata remapping polish and UI wiring are out of scope (Phase 3E.6+).
  */
 
 export {
@@ -126,3 +127,44 @@ export {
   applyClipboardPasteMetadataRemaps,
   type ApplyPasteMetadataResult,
 } from "./pasteMetadata";
+
+export {
+  RANGE_COMMAND_VERSION,
+  RANGE_DIAGNOSTIC_CODES,
+  type DeleteRangePayloadV1,
+  type DuplicateRangePayloadV1,
+  type NormalizedMutationRange,
+  type NormalizedMutationSelection,
+  type RangeDiagnosticCode,
+  type TransposeRangeInterval,
+  type TransposeRangePayloadV1,
+} from "./rangeTypes";
+
+export {
+  normalizeMutationSelectionForRange,
+  selectionToClipboardScope,
+  validateMutationRangeBounds,
+  type NormalizeRangeSelectionResult,
+  type RangeSelectionDiagnostic,
+} from "./rangeSelection";
+
+export {
+  DELETE_RANGE_V1,
+  DUPLICATE_RANGE_V1,
+  TRANSPOSE_RANGE_V1,
+  createDeleteRangeCommand,
+  createDuplicateRangeCommand,
+  createTransposeRangeCommand,
+  executeDeleteRangeV1,
+  executeDuplicateRangeV1,
+  executeTransposeRangeV1,
+  type DeleteRangeCommandV1,
+  type DeleteRangeResult,
+  type DuplicateRangeCommandV1,
+  type DuplicateRangeResult,
+  type ExecuteDeleteRangeInput,
+  type ExecuteDuplicateRangeInput,
+  type ExecuteTransposeRangeInput,
+  type TransposeRangeCommandV1,
+  type TransposeRangeResult,
+} from "./rangeCommands";

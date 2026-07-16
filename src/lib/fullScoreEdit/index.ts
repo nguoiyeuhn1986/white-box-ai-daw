@@ -40,6 +40,10 @@ export {
 export {
   parsePitchStringToFullScoreInput,
   transposePitchStringSemitones,
+  transposeFullScorePitchSemitones,
+  transposePitchWithSpellingPolicy,
+  transposePitchDiatonicSteps,
   buildRepitchChangesFromAbsolutePitch,
   buildRepitchChangesFromSemitoneDelta,
+  buildRepitchChangesFromTransposeInterval,
 } from "./pitchEdit";

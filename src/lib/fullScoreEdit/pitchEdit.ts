@@ -118,3 +118,145 @@ export function buildRepitchChangesFromSemitoneDelta(input: {
   }
   return changes;
 }
+
+const DIATONIC_STEPS: FullScorePitchInput["step"][] = [
+  "C",
+  "D",
+  "E",
+  "F",
+  "G",
+  "A",
+  "B",
+];
+
+const FLAT_SPELLINGS = [
+  "C",
+  "Db",
+  "D",
+  "Eb",
+  "E",
+  "F",
+  "Gb",
+  "G",
+  "Ab",
+  "A",
+  "Bb",
+  "B",
+] as const;
+
+function pitchInputToString(pitch: FullScorePitchInput): string {
+  const acc =
+    pitch.accidental === "b" ||
+    pitch.accidental === "bb" ||
+    pitch.accidental === "#" ||
+    pitch.accidental === "##"
+      ? pitch.accidental
+      : "";
+  return `${pitch.step}${acc}${pitch.octave}`;
+}
+
+function midiToFlatPitch(midi: number): string {
+  const octave = Math.floor(midi / 12) - 1;
+  const name = FLAT_SPELLINGS[((midi % 12) + 12) % 12]!;
+  return `${name}${octave}`;
+}
+
+/**
+ * Chromatic transpose with spelling policy.
+ * - chromatic: sharp-biased MIDI spelling
+ * - bestEffort: prefer flats when the source used flats
+ */
+export function transposePitchWithSpellingPolicy(
+  pitch: string | FullScorePitchInput,
+  semitones: number,
+  policy: "bestEffort" | "chromatic"
+): FullScorePitchInput | null {
+  const asInput =
+    typeof pitch === "string" ? parsePitchStringToFullScoreInput(pitch) : pitch;
+  if (!asInput) return null;
+  const sourceStr = pitchInputToString(asInput);
+  const midi = parsePitch(sourceStr);
+  if (!Number.isFinite(midi)) return null;
+  const targetMidi = midi + semitones;
+  if (policy === "chromatic") {
+    return parsePitchStringToFullScoreInput(midiToPitch(targetMidi));
+  }
+  const preferFlat =
+    asInput.accidental === "b" || asInput.accidental === "bb";
+  const spelled = preferFlat
+    ? midiToFlatPitch(targetMidi)
+    : midiToPitch(targetMidi);
+  return parsePitchStringToFullScoreInput(spelled);
+}
+
+/**
+ * Diatonic letter-step transpose. Preserves accidental under bestEffort;
+ * under chromatic, re-spells the resulting pitch via sharp-biased MIDI.
+ */
+export function transposePitchDiatonicSteps(
+  pitch: string | FullScorePitchInput,
+  steps: number,
+  direction: "up" | "down",
+  policy: "bestEffort" | "chromatic"
+): FullScorePitchInput | null {
+  const asInput =
+    typeof pitch === "string" ? parsePitchStringToFullScoreInput(pitch) : pitch;
+  if (!asInput) return null;
+  const delta = (direction === "up" ? 1 : -1) * steps;
+  if (!Number.isInteger(delta) || delta === 0) {
+    return { ...asInput };
+  }
+  const start = DIATONIC_STEPS.indexOf(asInput.step);
+  if (start < 0) return null;
+  const absolute = start + delta;
+  const stepIndex = ((absolute % 7) + 7) % 7;
+  const octaveDelta = Math.floor(absolute / 7);
+  const next: FullScorePitchInput = {
+    step: DIATONIC_STEPS[stepIndex]!,
+    octave: asInput.octave + octaveDelta,
+    accidental: asInput.accidental,
+  };
+  if (policy === "bestEffort") return next;
+  const midi = parsePitch(pitchInputToString(next));
+  if (!Number.isFinite(midi)) return null;
+  return parsePitchStringToFullScoreInput(midiToPitch(midi));
+}
+
+export function buildRepitchChangesFromTransposeInterval(input: {
+  noteIds: readonly string[];
+  pitchesByNoteId: ReadonlyMap<string, string> | Readonly<Record<string, string>>;
+  interval:
+    | { type: "chromatic"; semitones: number }
+    | { type: "diatonic"; steps: number; direction: "up" | "down" };
+  preserveSpellingPolicy: "bestEffort" | "chromatic";
+}): FullScoreRepitchChangeV1[] | null {
+  const lookup =
+    input.pitchesByNoteId instanceof Map
+      ? input.pitchesByNoteId
+      : new Map(Object.entries(input.pitchesByNoteId));
+
+  const changes: FullScoreRepitchChangeV1[] = [];
+  for (const noteId of input.noteIds) {
+    const current = lookup.get(String(noteId));
+    if (!current) return null;
+    const next =
+      input.interval.type === "chromatic"
+        ? transposePitchWithSpellingPolicy(
+            current,
+            input.interval.semitones,
+            input.preserveSpellingPolicy
+          )
+        : transposePitchDiatonicSteps(
+            current,
+            input.interval.steps,
+            input.interval.direction,
+            input.preserveSpellingPolicy
+          );
+    if (!next) return null;
+    changes.push({
+      noteId: asNoteId(String(noteId)) as NoteId,
+      pitch: next,
+    });
+  }
+  return changes;
+}
