@@ -33,6 +33,7 @@ import {
 } from "@/lib/editing/commandBus";
 import {
   canCommitFullScoreInspectorNoteEdit,
+  canCommitFullScoreInspectorRelationEdit,
   canCommitCompositionInspectorEdit,
   createEmptyFullScoreSelection,
   evaluateFullScoreMutationAttempt,
@@ -461,6 +462,9 @@ describe("Phase 3D.7 — Full Score note editing UI wiring", () => {
 
   it("13. Inspector Cancel creates no command", () => {
     expect(canCommitFullScoreInspectorNoteEdit("full", "pitch")).toBe(true);
+    expect(canCommitFullScoreInspectorRelationEdit("full", "tie-placement")).toBe(
+      true
+    );
     expect(canCommitFullScoreInspectorNoteEdit("full", "tie-placement")).toBe(
       false
     );
@@ -545,7 +549,7 @@ describe("Phase 3D.7 — Full Score note editing UI wiring", () => {
     expect(post.caret).not.toBeNull();
   });
 
-  it("18. Exact allowlist permits Phase 3D + 3E.9 + 3F.9 structural commands", () => {
+  it("18. Exact allowlist permits Phase 3D + 3E.9 + 3F.9 + 3G.2 commands", () => {
     expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toEqual([
       INSERT_FULL_SCORE_NOTE_V1,
       INSERT_FULL_SCORE_CHORD_V1,
@@ -567,7 +571,71 @@ describe("Phase 3D.7 — Full Score note editing UI wiring", () => {
       "JOIN_MEASURES_V1",
       "INSERT_MEASURE_RANGE_V1",
       "DELETE_MEASURE_RANGE_V1",
+      "CREATE_TIE_V1",
+      "REMOVE_TIE_V1",
+      "SET_TIE_PLACEMENT_V1",
+      "CREATE_SLUR_V1",
+      "REMOVE_SLUR_V1",
+      "SET_SLUR_PLACEMENT_V1",
+      "CREATE_TUPLET_V1",
+      "UPDATE_TUPLET_V1",
+      "REMOVE_TUPLET_V1",
+      "CREATE_BEAM_GROUP_V1",
+      "BREAK_BEAM_V1",
+      "REMOVE_BEAM_OVERRIDE_V1",
+      "RESTORE_AUTOMATIC_BEAMING_V1",
+      "CREATE_CROSS_STAFF_BEAM_V1",
+      "REMOVE_CROSS_STAFF_BEAM_V1",
+      "ADD_ARTICULATION_V1",
+      "REMOVE_ARTICULATION_V1",
+      "SET_ARTICULATION_KIND_V1",
+      "SET_ARTICULATION_PLACEMENT_V1",
+      "ADD_DYNAMIC_V1",
+      "REPLACE_DYNAMIC_V1",
+      "REMOVE_DYNAMIC_V1",
+      "SET_DYNAMIC_KIND_V1",
+      "SET_DYNAMIC_PLACEMENT_V1",
+      "CREATE_HAIRPIN_V1",
+      "REMOVE_HAIRPIN_V1",
+      "SET_HAIRPIN_KIND_V1",
+      "SET_HAIRPIN_PLACEMENT_V1",
+      "UPDATE_HAIRPIN_RANGE_V1",
+      "ADD_EXPRESSION_TEXT_V1",
+      "UPDATE_EXPRESSION_TEXT_V1",
+      "REMOVE_EXPRESSION_TEXT_V1",
+      "SET_EXPRESSION_CATEGORY_V1",
+      "SET_EXPRESSION_PLACEMENT_V1",
+      "SET_EXPRESSION_STYLE_V1",
+      "CREATE_PEDAL_SPAN_V1",
+      "REMOVE_PEDAL_SPAN_V1",
+      "UPDATE_PEDAL_RANGE_V1",
+      "SET_PEDAL_KIND_V1",
+      "SET_PEDAL_STYLE_V1",
+      "ADD_PEDAL_CHANGE_V1",
+      "REMOVE_PEDAL_CHANGE_V1",
+      "CREATE_OTTAVA_SPAN_V1",
+      "REMOVE_OTTAVA_SPAN_V1",
+      "UPDATE_OTTAVA_RANGE_V1",
+      "SET_OTTAVA_KIND_V1",
+      "SET_OTTAVA_PLACEMENT_V1",
+      "SET_OTTAVA_TEXT_V1",
+      "ADD_SINGLE_EVENT_TREMOLO_V1",
+      "REMOVE_SINGLE_EVENT_TREMOLO_V1",
+      "SET_TREMOLO_STROKES_V1",
+      "CREATE_BETWEEN_EVENT_TREMOLO_V1",
+      "REMOVE_BETWEEN_EVENT_TREMOLO_V1",
+      "ADD_ARPEGGIO_V1",
+      "REMOVE_ARPEGGIO_V1",
+      "SET_ARPEGGIO_DIRECTION_V1",
+      "SET_ARPEGGIO_STYLE_V1",
+      "SET_ARPEGGIO_SPANS_STAVES_V1",
+      "CREATE_GLISSANDO_V1",
+      "REMOVE_GLISSANDO_V1",
+      "SET_GLISSANDO_KIND_V1",
+      "SET_GLISSANDO_LINE_STYLE_V1",
+      "SET_GLISSANDO_TEXT_V1",
     ]);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(83);
     for (const cmd of FULL_SCORE_SURFACE_MUTATION_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }
@@ -584,8 +652,11 @@ describe("Phase 3D.7 — Full Score note editing UI wiring", () => {
     expect(evaluateFullScoreMutationAttempt("cut").allowed).toBe(false);
   });
 
-  it("20. Relation editing remains blocked", () => {
-    expect(isFullScoreBlockedScoreShortcutAction("createTie")).toBe(true);
+  it("20. Tie/slur/tuplet/beam editing enabled", () => {
+    expect(isFullScoreBlockedScoreShortcutAction("createTie")).toBe(false);
+    expect(isFullScoreBlockedScoreShortcutAction("createSlur")).toBe(false);
+    expect(isFullScoreBlockedScoreShortcutAction("createTriplet")).toBe(false);
+    expect(isFullScoreBlockedScoreShortcutAction("beamJoin")).toBe(false);
     expect(evaluateFullScoreMutationAttempt("relation").allowed).toBe(false);
   });
 

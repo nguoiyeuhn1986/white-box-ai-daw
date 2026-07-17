@@ -71,7 +71,15 @@ import {
 import {
   canCommitCompositionInspectorEdit,
   canCommitFullScoreInspectorNoteEdit,
+  canCommitFullScoreInspectorRelationEdit,
+  canCommitFullScoreInspectorExpressiveEdit,
+  canCommitFullScoreInspectorHairpinExpressionEdit,
+  canCommitFullScoreInspectorPerformanceEdit,
 } from "@/lib/fullScoreInteraction/readOnlyMutationPolicy";
+import { rationalToBeatInMeasure } from "@/lib/notation/expressive/dynamicRender";
+import {
+  buildMixedMarkInspectorFields,
+} from "@/lib/fullScoreMultiScopeMarks/mixedInspectorValues";
 
 function applyFullScoreReadOnlyInspectorFields(
   fields: InspectorFieldDef[]
@@ -88,6 +96,10 @@ function applyFullScoreAllowlistedInspectorFields(
   return fields.map((f) => {
     if (!f.editable) return f;
     if (canCommitFullScoreInspectorNoteEdit("full", f.id)) return f;
+    if (canCommitFullScoreInspectorRelationEdit("full", f.id)) return f;
+    if (canCommitFullScoreInspectorExpressiveEdit("full", f.id)) return f;
+    if (canCommitFullScoreInspectorHairpinExpressionEdit("full", f.id)) return f;
+    if (canCommitFullScoreInspectorPerformanceEdit("full", f.id)) return f;
     return { ...f, editable: false, editTarget: undefined };
   });
 }
@@ -392,7 +404,6 @@ function resolveInspectorContext(
   _node: ProjectNode
 ): InspectorContextKind {
   if (
-    input.layoutMode === "part" &&
     input.selectedPerformanceMark &&
     input.selectedNoteIds.length === 0
   ) {
@@ -404,18 +415,20 @@ function resolveInspectorContext(
     return "glissandoMark";
   }
   if (
-    input.layoutMode === "part" &&
-    input.selectedExpressiveMark &&
+    (input.selectedExpressiveMark ||
+      (input.selectedExpressiveMarks &&
+        input.selectedExpressiveMarks.length > 0)) &&
     input.selectedNoteIds.length === 0
   ) {
-    const type = input.selectedExpressiveMark.markType;
+    const type =
+      input.selectedExpressiveMark?.markType ??
+      input.selectedExpressiveMarks?.[0]?.markType;
     if (type === "articulation") return "articulationMark";
     if (type === "dynamic") return "dynamicMark";
     if (type === "hairpin") return "hairpin";
     return "expressionText";
   }
   if (
-    input.layoutMode === "part" &&
     input.selectedNotationRelation &&
     input.selectedNoteIds.length === 0
   ) {
@@ -431,11 +444,105 @@ function placementLabel(placement: string): string {
   return "Auto";
 }
 
+function buildMixedExpressiveMarkFields(
+  input: CompositionInspectorInput,
+  selectedMarks: readonly NonNullable<
+    CompositionInspectorInput["selectedExpressiveMarks"]
+  >[number][]
+): InspectorFieldDef[] {
+  const markType = selectedMarks[0]?.markType;
+  if (
+    !markType ||
+    selectedMarks.some((m) => m.markType !== markType)
+  ) {
+    return [
+      field("selection", "Selection", `${selectedMarks.length} marks`),
+      field("mixed-family", "Family", "Mixed", { editable: false }),
+    ];
+  }
+
+  const marks = input.expressiveMarks ?? emptyExpressiveMarkState();
+  const resolved = selectedMarks
+    .map((sel) => {
+      if (sel.markType === "articulation") return marks.articulations[sel.markId];
+      if (sel.markType === "dynamic") return marks.dynamics[sel.markId];
+      if (sel.markType === "hairpin") return marks.hairpins[sel.markId];
+      return marks.expressionTexts[sel.markId];
+    })
+    .filter(Boolean);
+
+  if (resolved.length === 0) {
+    return [field("selection", "Selection", "Stale marks")];
+  }
+
+  const prefix =
+    markType === "articulation"
+      ? "art"
+      : markType === "dynamic"
+        ? "dyn"
+        : markType === "hairpin"
+          ? "hp"
+          : "txt";
+
+  const mixed = buildMixedMarkInspectorFields({
+    family: markType,
+    fields: [
+      {
+        id: `${prefix}-kind`,
+        label: markType === "expressionText" ? "Category" : "Kind",
+        values: resolved.map((m) =>
+          m && "kind" in m
+            ? String(m.kind)
+            : m && "category" in m
+              ? String(m.category)
+              : "—"
+        ),
+      },
+      {
+        id: `${prefix}-placement`,
+        label: "Placement",
+        values: resolved.map((m) =>
+          m && "placement" in m ? placementLabel(String(m.placement)) : "—"
+        ),
+      },
+    ],
+  });
+
+  return [
+    field("selection", "Selection", `${resolved.length} ${markType} marks`),
+    ...mixed.map((row) =>
+      field(row.id, row.label, row.value, {
+        editable: row.editable,
+        editKind: "text",
+        editTarget: row.editable
+          ? {
+              type: "expressiveMark",
+              property: row.id.includes("placement") ? "placement" : "kind",
+            }
+          : undefined,
+      })
+    ),
+  ];
+}
+
+function dynamicAnchorLabel(
+  mark: NonNullable<
+    ReturnType<typeof emptyExpressiveMarkState>["dynamics"][string]
+  >
+): string {
+  const beat = rationalToBeatInMeasure(mark.anchor.position);
+  return `${String(mark.anchor.measureId)} · beat ${beat.toFixed(2)} · ${String(mark.anchor.staffId)}`;
+}
+
 function buildExpressiveMarkFields(
   input: CompositionInspectorInput
 ): InspectorFieldDef[] {
-  const selected = input.selectedExpressiveMark;
-  if (!selected || input.layoutMode !== "part") {
+  const multi = input.selectedExpressiveMarks?.filter(Boolean) ?? [];
+  if (multi.length > 1) {
+    return buildMixedExpressiveMarkFields(input, multi);
+  }
+  const selected = input.selectedExpressiveMark ?? multi[0] ?? null;
+  if (!selected) {
     return [field("selection", "Selection", "—")];
   }
   const marks = input.expressiveMarks ?? emptyExpressiveMarkState();
@@ -448,7 +555,10 @@ function buildExpressiveMarkFields(
     const mark = marks.articulations[selected.markId];
     if (!mark) return [field("selection", "Selection", "Stale articulation")];
     return [
-      field("art-kind", "Kind", mark.kind),
+      field("art-kind", "Kind", mark.kind, {
+        ...edit,
+        editTarget: { type: "expressiveMark", property: "kind" },
+      }),
       field("art-placement", "Placement", placementLabel(mark.placement), {
         ...edit,
         editTarget: { type: "expressiveMark", property: "placement" },
@@ -470,6 +580,7 @@ function buildExpressiveMarkFields(
         ...edit,
         editTarget: { type: "expressiveMark", property: "kind" },
       }),
+      field("dyn-anchor", "Anchor", dynamicAnchorLabel(mark)),
       field("dyn-placement", "Placement", placementLabel(mark.placement), {
         ...edit,
         editTarget: { type: "expressiveMark", property: "placement" },
@@ -536,7 +647,7 @@ function buildPerformanceMarkFields(
   input: CompositionInspectorInput
 ): InspectorFieldDef[] {
   const selected = input.selectedPerformanceMark;
-  if (!selected || input.layoutMode !== "part") {
+  if (!selected) {
     return [field("selection", "Selection", "—")];
   }
   const marks = input.performanceMarks ?? emptyPerformanceMarkState();
@@ -655,7 +766,7 @@ function buildPerformanceMarkFields(
 
 function buildRelationFields(input: CompositionInspectorInput): InspectorFieldDef[] {
   const selected = input.selectedNotationRelation;
-  if (!selected || input.layoutMode !== "part") {
+  if (!selected) {
     return [field("selection", "Selection", "—")];
   }
 

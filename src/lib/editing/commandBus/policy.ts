@@ -194,7 +194,8 @@ export function validateCommandSource(
 }
 
 /**
- * Phase 3D.7 note-edit (8) + Phase 3E.9 clipboard/range (6) + Phase 3F.9 structural (6).
+ * Phase 3D.7 note-edit (8) + Phase 3E.9 clipboard/range (6) + Phase 3F.9 structural (6)
+ * + Phase 3G.2 tie/slur (6).
  * Membership is exact string match only — never inferred by prefix.
  * All other Full Score mutations remain EDIT_SURFACE_READ_ONLY.
  */
@@ -229,10 +230,103 @@ export const FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST = Object.freeze([
   "DELETE_MEASURE_RANGE_V1",
 ] as const);
 
+/** Phase 3G.2 — Tie/slur relation command types (exact names). */
+export const FULL_SCORE_RELATION_SURFACE_ALLOWLIST = Object.freeze([
+  "CREATE_TIE_V1",
+  "REMOVE_TIE_V1",
+  "SET_TIE_PLACEMENT_V1",
+  "CREATE_SLUR_V1",
+  "REMOVE_SLUR_V1",
+  "SET_SLUR_PLACEMENT_V1",
+] as const);
+
+/** Phase 3G.3 — Tuplet/beam command types (exact names). */
+export const FULL_SCORE_TUPLET_BEAM_SURFACE_ALLOWLIST = Object.freeze([
+  "CREATE_TUPLET_V1",
+  "UPDATE_TUPLET_V1",
+  "REMOVE_TUPLET_V1",
+  "CREATE_BEAM_GROUP_V1",
+  "BREAK_BEAM_V1",
+  "REMOVE_BEAM_OVERRIDE_V1",
+  "RESTORE_AUTOMATIC_BEAMING_V1",
+  "CREATE_CROSS_STAFF_BEAM_V1",
+  "REMOVE_CROSS_STAFF_BEAM_V1",
+] as const);
+
+/** Phase 3G.4 — Articulation/dynamic command types (exact names). */
+export const FULL_SCORE_ARTICULATION_DYNAMIC_SURFACE_ALLOWLIST = Object.freeze([
+  "ADD_ARTICULATION_V1",
+  "REMOVE_ARTICULATION_V1",
+  "SET_ARTICULATION_KIND_V1",
+  "SET_ARTICULATION_PLACEMENT_V1",
+  "ADD_DYNAMIC_V1",
+  "REPLACE_DYNAMIC_V1",
+  "REMOVE_DYNAMIC_V1",
+  "SET_DYNAMIC_KIND_V1",
+  "SET_DYNAMIC_PLACEMENT_V1",
+] as const);
+
+/** Phase 3G.5 — Hairpin / expression-text command types (exact names). */
+export const FULL_SCORE_HAIRPIN_EXPRESSION_SURFACE_ALLOWLIST = Object.freeze([
+  "CREATE_HAIRPIN_V1",
+  "REMOVE_HAIRPIN_V1",
+  "SET_HAIRPIN_KIND_V1",
+  "SET_HAIRPIN_PLACEMENT_V1",
+  "UPDATE_HAIRPIN_RANGE_V1",
+  "ADD_EXPRESSION_TEXT_V1",
+  "UPDATE_EXPRESSION_TEXT_V1",
+  "REMOVE_EXPRESSION_TEXT_V1",
+  "SET_EXPRESSION_CATEGORY_V1",
+  "SET_EXPRESSION_PLACEMENT_V1",
+  "SET_EXPRESSION_STYLE_V1",
+] as const);
+
+/** Phase 3G.6 — Pedal / ottava / tremolo command types (exact names). */
+export const FULL_SCORE_PEDAL_OTTAVA_TREMOLO_SURFACE_ALLOWLIST = Object.freeze([
+  "CREATE_PEDAL_SPAN_V1",
+  "REMOVE_PEDAL_SPAN_V1",
+  "UPDATE_PEDAL_RANGE_V1",
+  "SET_PEDAL_KIND_V1",
+  "SET_PEDAL_STYLE_V1",
+  "ADD_PEDAL_CHANGE_V1",
+  "REMOVE_PEDAL_CHANGE_V1",
+  "CREATE_OTTAVA_SPAN_V1",
+  "REMOVE_OTTAVA_SPAN_V1",
+  "UPDATE_OTTAVA_RANGE_V1",
+  "SET_OTTAVA_KIND_V1",
+  "SET_OTTAVA_PLACEMENT_V1",
+  "SET_OTTAVA_TEXT_V1",
+  "ADD_SINGLE_EVENT_TREMOLO_V1",
+  "REMOVE_SINGLE_EVENT_TREMOLO_V1",
+  "SET_TREMOLO_STROKES_V1",
+  "CREATE_BETWEEN_EVENT_TREMOLO_V1",
+  "REMOVE_BETWEEN_EVENT_TREMOLO_V1",
+] as const);
+
+/** Phase 3G.7 — Arpeggio / glissando / portamento command types (exact names). */
+export const FULL_SCORE_ARPEGGIO_GLISSANDO_SURFACE_ALLOWLIST = Object.freeze([
+  "ADD_ARPEGGIO_V1",
+  "REMOVE_ARPEGGIO_V1",
+  "SET_ARPEGGIO_DIRECTION_V1",
+  "SET_ARPEGGIO_STYLE_V1",
+  "SET_ARPEGGIO_SPANS_STAVES_V1",
+  "CREATE_GLISSANDO_V1",
+  "REMOVE_GLISSANDO_V1",
+  "SET_GLISSANDO_KIND_V1",
+  "SET_GLISSANDO_LINE_STYLE_V1",
+  "SET_GLISSANDO_TEXT_V1",
+] as const);
+
 export const FULL_SCORE_SURFACE_MUTATION_ALLOWLIST = Object.freeze([
   ...FULL_SCORE_NOTE_EDIT_SURFACE_ALLOWLIST,
   ...FULL_SCORE_CLIPBOARD_SURFACE_ALLOWLIST,
   ...FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST,
+  ...FULL_SCORE_RELATION_SURFACE_ALLOWLIST,
+  ...FULL_SCORE_TUPLET_BEAM_SURFACE_ALLOWLIST,
+  ...FULL_SCORE_ARTICULATION_DYNAMIC_SURFACE_ALLOWLIST,
+  ...FULL_SCORE_HAIRPIN_EXPRESSION_SURFACE_ALLOWLIST,
+  ...FULL_SCORE_PEDAL_OTTAVA_TREMOLO_SURFACE_ALLOWLIST,
+  ...FULL_SCORE_ARPEGGIO_GLISSANDO_SURFACE_ALLOWLIST,
 ] as const);
 
 export type FullScoreSurfaceAllowedCommandType =
@@ -248,7 +342,7 @@ export function isFullScoreSurfaceMutationAllowed(
 
 /**
  * Surface policy: Full Score is read-only except the Phase 3D.7 + 3E.9 + 3F.9
- * allowlist; headless requires headlessSafe.
+ * + 3G.2 allowlist; headless requires headlessSafe.
  *
  * Order: Full Score surface → allowlist check → non-allowlisted reject →
  * allowlisted continues to capability validation.

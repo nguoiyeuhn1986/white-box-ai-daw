@@ -1630,7 +1630,7 @@ describe("Phase 3F.10 structural editing integration gate", () => {
       DELETE_MEASURE_RANGE_V1,
     ]);
     expect(FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST).toHaveLength(6);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(20);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(83);
     for (const cmd of FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }
@@ -1659,14 +1659,15 @@ describe("Phase 3F.10 structural editing integration gate", () => {
     expect(part.anyEnabled).toBe(false);
   });
 
-  it("57. Full Score relation direct editing still disabled", () => {
+  it("57. Full Score tie/slur editing enabled (3G.2)", () => {
+    expect(isFullScoreSurfaceMutationAllowed("CREATE_TIE_V1")).toBe(true);
+    expect(isFullScoreSurfaceMutationAllowed("CREATE_SLUR_V1")).toBe(true);
     expect(isFullScoreSurfaceMutationAllowed("ADD_TIE_V1")).toBe(false);
-    expect(isFullScoreSurfaceMutationAllowed("CREATE_SLUR_V1")).toBe(false);
   });
 
   it("58. Full Score expressive/performance direct editing still disabled", () => {
-    expect(isFullScoreSurfaceMutationAllowed("ADD_DYNAMIC_V1")).toBe(false);
-    expect(isFullScoreSurfaceMutationAllowed("CREATE_HAIRPIN_V1")).toBe(false);
+    expect(isFullScoreSurfaceMutationAllowed("ADD_DYNAMIC_V1")).toBe(true);
+    expect(isFullScoreSurfaceMutationAllowed("CREATE_HAIRPIN_V1")).toBe(true);
   });
 
   it("59. MIDI isolation", () => {
@@ -1824,11 +1825,10 @@ describe("Phase 3F.10 structural editing integration gate", () => {
       }
     });
 
-    it("No relation/expressive command handlers added", () => {
+    it("No expressive command handlers added to structural domain", () => {
       expect(isFullScoreSurfaceMutationAllowed("ADD_TIE_V1")).toBe(false);
-      expect(isFullScoreSurfaceMutationAllowed("CREATE_SLUR_V1")).toBe(false);
-      expect(isFullScoreSurfaceMutationAllowed("ADD_DYNAMIC_V1")).toBe(false);
-      expect(isFullScoreSurfaceMutationAllowed("CREATE_HAIRPIN_V1")).toBe(false);
+      expect(isFullScoreSurfaceMutationAllowed("ADD_DYNAMIC_V1")).toBe(true);
+      expect(isFullScoreSurfaceMutationAllowed("CREATE_HAIRPIN_V1")).toBe(true);
       for (const file of readStructuralDomainSources()) {
         const src = stripComments(readFileSync(file, "utf8"));
         expect(src).not.toMatch(

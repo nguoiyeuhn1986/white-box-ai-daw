@@ -80,6 +80,73 @@ import {
   joinFullScoreMeasureWithNextViaStore,
   splitFullScoreMeasureAtCaretViaStore,
 } from "@/lib/fullScoreStructural";
+import {
+  applyFullScoreSlurCommandViaStore,
+  applyFullScoreTieCommandViaStore,
+  deleteFullScoreSelectedRelationViaStore,
+  setFullScoreSlurPlacementViaStore,
+  setFullScoreTiePlacementViaStore,
+} from "@/lib/fullScoreRelation";
+import {
+  applyFullScoreBeamOverrideCommandViaStore,
+  applyFullScoreCrossStaffBeamCommandViaStore,
+  applyFullScoreTupletCommandViaStore,
+  deleteFullScoreSelectedTupletBeamViaStore,
+  setFullScoreTupletBracketViaStore,
+  setFullScoreTupletNumberDisplayViaStore,
+} from "@/lib/fullScoreTupletBeam";
+import {
+  applyFullScoreAddArticulationViaStore,
+  applyFullScoreAddDynamicViaStore,
+  applyFullScoreRemoveArticulationViaStore,
+  applyFullScoreRemoveDynamicViaStore,
+  applyFullScoreReplaceDynamicViaStore,
+  deleteFullScoreSelectedExpressiveMarkViaStore,
+  setFullScoreArticulationKindViaStore,
+  setFullScoreArticulationPlacementViaStore,
+  setFullScoreDynamicPlacementViaStore,
+} from "@/lib/fullScoreArticulationDynamic";
+import {
+  applyFullScoreAddExpressionTextViaStore,
+  applyFullScoreCreateHairpinViaStore,
+  applyFullScoreRemoveExpressionTextViaStore,
+  deleteFullScoreSelectedHairpinExpressionViaStore,
+  setFullScoreExpressionTextCategoryViaStore,
+  setFullScoreExpressionTextPlacementViaStore,
+  setFullScoreExpressionTextStyleViaStore,
+  setFullScoreHairpinKindViaStore,
+  setFullScoreHairpinPlacementViaStore,
+  applyFullScoreUpdateExpressionTextViaStore,
+} from "@/lib/fullScoreHairpinExpressionText";
+import {
+  applyFullScoreAddPedalChangeViaStore,
+  applyFullScoreAddSingleTremoloViaStore,
+  applyFullScoreCreateBetweenTremoloViaStore,
+  applyFullScoreCreateOttavaViaStore,
+  applyFullScoreCreatePedalViaStore,
+  applyFullScoreRemoveTremoloViaStore,
+  deleteFullScoreSelectedPerformanceMarkViaStore,
+  setFullScoreOttavaKindViaStore,
+  setFullScoreOttavaPlacementViaStore,
+  setFullScoreOttavaTextViaStore,
+  setFullScorePedalKindViaStore,
+  setFullScorePedalStyleViaStore,
+  setFullScoreTremoloStrokesViaStore,
+} from "@/lib/fullScorePedalOttavaTremolo";
+import {
+  applyFullScoreAddArpeggioViaStore,
+  applyFullScoreCreateGlissandoViaStore,
+  applyFullScoreRemoveArpeggioViaStore,
+  applyFullScoreRemoveGlissandoViaStore,
+  deleteFullScoreSelectedArpeggioGlissandoViaStore,
+  setFullScoreArpeggioDirectionViaStore,
+  setFullScoreArpeggioSpansStavesViaStore,
+  setFullScoreArpeggioStyleViaStore,
+  setFullScoreGlissandoKindViaStore,
+  setFullScoreGlissandoLineStyleViaStore,
+  setFullScoreGlissandoTextViaStore,
+} from "@/lib/fullScoreArpeggioGlissando";
+import { getFullScoreInteractionSnapshot } from "@/lib/fullScoreInteraction";
 import type { TransposeRangeInterval } from "@/lib/clipboard";
 import type { FullScoreRepitchChangeV1 } from "@/lib/editing/commandBus/fullScoreRepitchCommands";
 import type { FullScoreInputDuration } from "@/lib/fullScoreInput/types";
@@ -618,6 +685,7 @@ export interface MusicStore {
   /** Remove the selected performance mark only (notes untouched). Current Part only. */
   deleteSelectedPerformanceMark: () => void;
   setSelectedHairpinKind: (kind: HairpinKind) => void;
+  setSelectedArticulationKind: (kind: ArticulationKind) => void;
   setSelectedArticulationPlacement: (placement: MarkPlacement) => void;
   setPianoRollZoom: (zoom: number) => void;
   setNotationZoom: (zoom: number) => void;
@@ -897,6 +965,7 @@ export interface MusicStore {
   ) => void;
   updateExpressionText: (text: string) => void;
   removeExpressionText: () => void;
+  setExpressionTextCategory: (category: ExpressionTextCategory) => void;
   setExpressionTextPlacement: (placement: MarkPlacement) => void;
   setExpressionTextStyle: (style: ExpressionTextStyle) => void;
   setSelectedExpressionTextId: (id: string | null) => void;
@@ -3207,8 +3276,16 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   applyCrossStaffBeamCommand: (kind) => {
     const state = get();
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreCrossStaffBeamCommandViaStore(
+        fullScoreEditHooks(get, set),
+        kind
+      );
+      return;
+    }
     const availability = resolveCrossStaffBeamCommands({
-      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      layoutMode,
       activeInstrument: state.activeInstrument,
       selectedNoteIds: state.selectedNoteIds,
       scoreEditorFocused: true,
@@ -3276,8 +3353,16 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   applyBeamOverrideCommand: (kind) => {
     const state = get();
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreBeamOverrideCommandViaStore(
+        fullScoreEditHooks(get, set),
+        kind
+      );
+      return;
+    }
     const availability = resolveBeamOverrideCommands({
-      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      layoutMode,
       activeInstrument: state.activeInstrument,
       selectedNoteIds: state.selectedNoteIds,
       scoreEditorFocused: true,
@@ -3352,8 +3437,13 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   applyTieCommand: (kind) => {
     const state = get();
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreTieCommandViaStore(fullScoreEditHooks(get, set), kind);
+      return;
+    }
     const availability = resolveTieCommands({
-      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      layoutMode,
       activeInstrument: state.activeInstrument,
       selectedNoteIds: state.selectedNoteIds,
       scoreEditorFocused: true,
@@ -3419,7 +3509,12 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreTiePlacementViaStore(fullScoreEditHooks(get, set), placement);
+      return;
+    }
+    if (layoutMode !== "part") return;
 
     const selectedRelation = state.selectedNotationRelation;
     if (selectedRelation?.relationType === "tie") {
@@ -3467,8 +3562,13 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   applySlurCommand: (kind) => {
     const state = get();
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreSlurCommandViaStore(fullScoreEditHooks(get, set), kind);
+      return;
+    }
     const availability = resolveSlurCommands({
-      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      layoutMode,
       activeInstrument: state.activeInstrument,
       selectedNoteIds: state.selectedNoteIds,
       scoreEditorFocused: true,
@@ -3533,7 +3633,12 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreSlurPlacementViaStore(fullScoreEditHooks(get, set), placement);
+      return;
+    }
+    if (layoutMode !== "part") return;
 
     const selectedRelation = state.selectedNotationRelation;
     if (selectedRelation?.relationType === "slur") {
@@ -3581,8 +3686,13 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   addArticulation: (kind) => {
     const state = get();
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreAddArticulationViaStore(fullScoreEditHooks(get, set), kind);
+      return;
+    }
     const availability = resolveArticulationCommands({
-      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      layoutMode,
       activeInstrument: state.activeInstrument,
       selectedNoteIds: state.selectedNoteIds,
       scoreEditorFocused: true,
@@ -3625,8 +3735,16 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   removeArticulation: (kind) => {
     const state = get();
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreRemoveArticulationViaStore(
+        fullScoreEditHooks(get, set),
+        kind
+      );
+      return;
+    }
     const availability = resolveArticulationCommands({
-      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      layoutMode,
       activeInstrument: state.activeInstrument,
       selectedNoteIds: state.selectedNoteIds,
       scoreEditorFocused: true,
@@ -3663,10 +3781,18 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreArticulationPlacementViaStore(
+        fullScoreEditHooks(get, set),
+        placement
+      );
+      return;
+    }
+    if (layoutMode !== "part") return;
 
     const availability = resolveArticulationCommands({
-      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      layoutMode,
       activeInstrument: state.activeInstrument,
       selectedNoteIds: state.selectedNoteIds,
       scoreEditorFocused: true,
@@ -3696,6 +3822,11 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreAddDynamicViaStore(fullScoreEditHooks(get, set), kind);
+      return;
+    }
     const caret = {
       instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
       staffId: state.inputCaret.staffId,
@@ -3734,6 +3865,11 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreReplaceDynamicViaStore(fullScoreEditHooks(get, set), kind);
+      return;
+    }
     const caret = {
       instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
       staffId: state.inputCaret.staffId,
@@ -3773,6 +3909,11 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreRemoveDynamicViaStore(fullScoreEditHooks(get, set));
+      return;
+    }
     const caret = {
       instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
       staffId: state.inputCaret.staffId,
@@ -3811,7 +3952,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreDynamicPlacementViaStore(
+        fullScoreEditHooks(get, set),
+        placement
+      );
+      return;
+    }
+    if (layoutMode !== "part") return;
 
     const caret = {
       instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
@@ -3851,6 +4000,19 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   setSelectedDynamicMarkId: (id) => set({ selectedDynamicMarkId: id }),
 
   createHairpin: (kind) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      const state = get();
+      const result = applyFullScoreCreateHairpinViaStore(
+        fullScoreEditHooks(get, set),
+        kind,
+        state.hairpinRangeStart
+      );
+      if (result.status === "applied") {
+        set({ hairpinRangeStart: null });
+      }
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
@@ -3909,6 +4071,13 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   removeHairpin: () => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      deleteFullScoreSelectedHairpinExpressionViaStore(
+        fullScoreEditHooks(get, set)
+      );
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
@@ -3948,10 +4117,18 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   setHairpinPlacement: (placement) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreHairpinPlacementViaStore(
+        fullScoreEditHooks(get, set),
+        placement
+      );
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     if (!state.selectedHairpinId) return;
 
     const availability = resolveHairpinCommands({
@@ -3983,8 +4160,22 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   setSelectedHairpinId: (id) => set({ selectedHairpinId: id }),
 
   setHairpinRangeStartFromCaret: () => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      const caret = getFullScoreInteractionSnapshot().caret;
+      if (!caret?.visible) return;
+      set({
+        hairpinRangeStart: {
+          instrumentId: caret.instrumentId,
+          staffId: caret.staffId,
+          measureId: caret.measureId,
+          position: caret.position,
+        },
+      });
+      return;
+    }
     const state = get();
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     set({
       hairpinRangeStart: {
         instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
@@ -3998,6 +4189,19 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   clearHairpinRangeStart: () => set({ hairpinRangeStart: null }),
 
   createPedal: (kind) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      const state = get();
+      const result = applyFullScoreCreatePedalViaStore(
+        fullScoreEditHooks(get, set),
+        kind,
+        state.pedalRangeStart
+      );
+      if (result.status === "applied") {
+        set({ pedalRangeStart: null });
+      }
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
@@ -4055,6 +4259,13 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   removePedal: () => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      deleteFullScoreSelectedPerformanceMarkViaStore(
+        fullScoreEditHooks(get, set)
+      );
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
@@ -4093,10 +4304,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   setPedalKind: (kind) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScorePedalKindViaStore(fullScoreEditHooks(get, set), kind);
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     if (!state.selectedPedalId) return;
 
     const availability = resolvePedalCommands({
@@ -4128,10 +4344,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   setPedalStyle: (style) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScorePedalStyleViaStore(fullScoreEditHooks(get, set), style);
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     if (!state.selectedPedalId) return;
 
     const availability = resolvePedalCommands({
@@ -4162,10 +4383,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   addPedalChange: () => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreAddPedalChangeViaStore(fullScoreEditHooks(get, set));
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     if (!state.selectedPedalId) return;
 
     const change: PedalAnchorInput = {
@@ -4230,8 +4456,22 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   setSelectedPedalId: (id) => set({ selectedPedalId: id }),
 
   setPedalRangeStartFromCaret: () => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      const caret = getFullScoreInteractionSnapshot().caret;
+      if (!caret?.visible) return;
+      set({
+        pedalRangeStart: {
+          instrumentId: caret.instrumentId,
+          staffId: caret.staffId,
+          measureId: caret.measureId,
+          position: caret.position,
+        },
+      });
+      return;
+    }
     const state = get();
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     set({
       pedalRangeStart: {
         instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
@@ -4245,6 +4485,19 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   clearPedalRangeStart: () => set({ pedalRangeStart: null }),
 
   createOttava: (kind) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      const state = get();
+      const result = applyFullScoreCreateOttavaViaStore(
+        fullScoreEditHooks(get, set),
+        kind,
+        state.ottavaRangeStart
+      );
+      if (result.status === "applied") {
+        set({ ottavaRangeStart: null });
+      }
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
@@ -4302,6 +4555,13 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   removeOttava: () => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      deleteFullScoreSelectedPerformanceMarkViaStore(
+        fullScoreEditHooks(get, set)
+      );
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
@@ -4340,10 +4600,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   setOttavaKind: (kind) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreOttavaKindViaStore(fullScoreEditHooks(get, set), kind);
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     if (!state.selectedOttavaId) return;
 
     const availability = resolveOttavaCommands({
@@ -4375,10 +4640,18 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   setOttavaPlacement: (placement) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreOttavaPlacementViaStore(
+        fullScoreEditHooks(get, set),
+        placement
+      );
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     if (!state.selectedOttavaId) return;
 
     const availability = resolveOttavaCommands({
@@ -4409,10 +4682,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   setOttavaText: (text) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreOttavaTextViaStore(fullScoreEditHooks(get, set), text);
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     if (!state.selectedOttavaId) return;
 
     const availability = resolveOttavaCommands({
@@ -4445,8 +4723,22 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   setSelectedOttavaId: (id) => set({ selectedOttavaId: id }),
 
   setOttavaRangeStartFromCaret: () => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      const caret = getFullScoreInteractionSnapshot().caret;
+      if (!caret?.visible) return;
+      set({
+        ottavaRangeStart: {
+          instrumentId: caret.instrumentId,
+          staffId: caret.staffId,
+          measureId: caret.measureId,
+          position: caret.position,
+        },
+      });
+      return;
+    }
     const state = get();
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     set({
       ottavaRangeStart: {
         instrumentId: state.inputCaret.instrumentId ?? state.activeInstrument,
@@ -4460,6 +4752,14 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   clearOttavaRangeStart: () => set({ ottavaRangeStart: null }),
 
   addSingleTremolo: (strokes) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreAddSingleTremoloViaStore(
+        fullScoreEditHooks(get, set),
+        strokes
+      );
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
@@ -4507,6 +4807,14 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   createBetweenTremolo: (strokes) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreCreateBetweenTremoloViaStore(
+        fullScoreEditHooks(get, set),
+        strokes
+      );
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
@@ -4554,6 +4862,11 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   removeTremolo: () => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreRemoveTremoloViaStore(fullScoreEditHooks(get, set));
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
@@ -4610,10 +4923,18 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   setTremoloStrokes: (strokes) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreTremoloStrokesViaStore(
+        fullScoreEditHooks(get, set),
+        strokes
+      );
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     const performanceMarks =
       document.performanceMarks ?? emptyPerformanceMarkState();
     if (state.selectedTremoloId) {
@@ -4674,6 +4995,11 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   setSelectedTremoloId: (id) => set({ selectedTremoloId: id }),
 
   addArpeggio: (style) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreAddArpeggioViaStore(fullScoreEditHooks(get, set), style);
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
@@ -4724,10 +5050,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   removeArpeggio: () => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreRemoveArpeggioViaStore(fullScoreEditHooks(get, set));
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     const performanceMarks =
       document.performanceMarks ?? emptyPerformanceMarkState();
     if (state.selectedArpeggioId) {
@@ -4765,10 +5096,18 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   setArpeggioDirection: (direction) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreArpeggioDirectionViaStore(
+        fullScoreEditHooks(get, set),
+        direction
+      );
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     const performanceMarks =
       document.performanceMarks ?? emptyPerformanceMarkState();
     const result = setArpeggioDirectionCommand({
@@ -4790,10 +5129,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   setArpeggioStyle: (style) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreArpeggioStyleViaStore(fullScoreEditHooks(get, set), style);
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     const performanceMarks =
       document.performanceMarks ?? emptyPerformanceMarkState();
     const result = setArpeggioStyleCommand({
@@ -4815,10 +5159,18 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   setArpeggioSpansStaves: (spansStaves) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreArpeggioSpansStavesViaStore(
+        fullScoreEditHooks(get, set),
+        spansStaves
+      );
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     const performanceMarks =
       document.performanceMarks ?? emptyPerformanceMarkState();
     const result = setArpeggioSpansStavesCommand({
@@ -4846,6 +5198,14 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   setSelectedArpeggioId: (id) => set({ selectedArpeggioId: id }),
 
   createGlissando: (kind) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreCreateGlissandoViaStore(
+        fullScoreEditHooks(get, set),
+        kind
+      );
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
@@ -4894,10 +5254,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   removeGlissando: () => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreRemoveGlissandoViaStore(fullScoreEditHooks(get, set));
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     const performanceMarks =
       document.performanceMarks ?? emptyPerformanceMarkState();
     if (state.selectedGlissandoId) {
@@ -4935,10 +5300,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   setGlissandoKind: (kind) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreGlissandoKindViaStore(fullScoreEditHooks(get, set), kind);
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     const performanceMarks =
       document.performanceMarks ?? emptyPerformanceMarkState();
     const result = setGlissandoKindCommand({
@@ -4960,10 +5330,18 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   setGlissandoLineStyle: (lineStyle) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreGlissandoLineStyleViaStore(
+        fullScoreEditHooks(get, set),
+        lineStyle
+      );
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     const performanceMarks =
       document.performanceMarks ?? emptyPerformanceMarkState();
     const result = setGlissandoLineStyleCommand({
@@ -4985,10 +5363,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   setGlissandoText: (text) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreGlissandoTextViaStore(fullScoreEditHooks(get, set), text);
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     const performanceMarks =
       document.performanceMarks ?? emptyPerformanceMarkState();
     const result = setGlissandoTextCommand({
@@ -5012,6 +5395,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   setSelectedGlissandoId: (id) => set({ selectedGlissandoId: id }),
 
   addExpressionText: (category, text) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreAddExpressionTextViaStore(
+        fullScoreEditHooks(get, set),
+        category,
+        text
+      );
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
@@ -5051,10 +5443,18 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   updateExpressionText: (text) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreUpdateExpressionTextViaStore(
+        fullScoreEditHooks(get, set),
+        text
+      );
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document || !state.selectedExpressionTextId) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
 
     const result = updateExpressionTextCommand({
       expressionTextId: state.selectedExpressionTextId,
@@ -5075,6 +5475,13 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   removeExpressionText: () => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreRemoveExpressionTextViaStore(
+        fullScoreEditHooks(get, set)
+      );
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
@@ -5113,6 +5520,14 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   setExpressionTextPlacement: (placement) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreExpressionTextPlacementViaStore(
+        fullScoreEditHooks(get, set),
+        placement
+      );
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
@@ -5152,6 +5567,14 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
 
   setExpressionTextStyle: (style) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreExpressionTextStyleViaStore(
+        fullScoreEditHooks(get, set),
+        style
+      );
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
@@ -5190,12 +5613,31 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     get().runValidation();
   },
 
+  setExpressionTextCategory: (category) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreExpressionTextCategoryViaStore(
+        fullScoreEditHooks(get, set),
+        category
+      );
+    }
+  },
+
   setSelectedExpressionTextId: (id) => set({ selectedExpressionTextId: id }),
 
   applyTupletCommand: (kind, ratio) => {
     const state = get();
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      applyFullScoreTupletCommandViaStore(
+        fullScoreEditHooks(get, set),
+        kind,
+        ratio
+      );
+      return;
+    }
     const availability = resolveTupletCommands({
-      layoutMode: getScoreEditorViewSnapshot().layoutMode,
+      layoutMode,
       activeInstrument: state.activeInstrument,
       selectedNoteIds: state.selectedNoteIds,
       scoreEditorFocused: true,
@@ -5275,7 +5717,12 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreTupletBracketViaStore(fullScoreEditHooks(get, set), bracket);
+      return;
+    }
+    if (layoutMode !== "part") return;
 
     const selectedRelation = state.selectedNotationRelation;
     if (selectedRelation?.relationType === "tuplet") {
@@ -5325,7 +5772,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreTupletNumberDisplayViaStore(
+        fullScoreEditHooks(get, set),
+        numberDisplay
+      );
+      return;
+    }
+    if (layoutMode !== "part") return;
 
     const selectedRelation = state.selectedNotationRelation;
     if (selectedRelation?.relationType === "tuplet") {
@@ -5845,7 +6300,37 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     const state = get();
     const selected = state.selectedExpressiveMark;
     if (!selected) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      if (
+        selected.markType === "articulation" ||
+        selected.markType === "dynamic"
+      ) {
+        deleteFullScoreSelectedExpressiveMarkViaStore(
+          fullScoreEditHooks(get, set)
+        );
+        set({
+          selectedExpressiveMark: null,
+          selectedDynamicMarkId: null,
+        });
+        return;
+      }
+      if (
+        selected.markType === "hairpin" ||
+        selected.markType === "expressionText"
+      ) {
+        deleteFullScoreSelectedHairpinExpressionViaStore(
+          fullScoreEditHooks(get, set)
+        );
+        set({
+          selectedExpressiveMark: null,
+          selectedHairpinId: null,
+          selectedExpressionTextId: null,
+        });
+      }
+      return;
+    }
+    if (layoutMode !== "part") return;
     const document = state.orchestralDocument;
     if (!document) return;
     const marks =
@@ -5888,7 +6373,38 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     const state = get();
     const selected = state.selectedPerformanceMark;
     if (!selected) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      if (
+        selected.markType === "pedal" ||
+        selected.markType === "ottava" ||
+        selected.markType === "tremolo"
+      ) {
+        deleteFullScoreSelectedPerformanceMarkViaStore(
+          fullScoreEditHooks(get, set)
+        );
+        set({
+          selectedPerformanceMark: null,
+          selectedPedalId: null,
+          selectedOttavaId: null,
+          selectedTremoloId: null,
+        });
+      } else if (
+        selected.markType === "arpeggio" ||
+        selected.markType === "glissando"
+      ) {
+        deleteFullScoreSelectedArpeggioGlissandoViaStore(
+          fullScoreEditHooks(get, set)
+        );
+        set({
+          selectedPerformanceMark: null,
+          selectedArpeggioId: null,
+          selectedGlissandoId: null,
+        });
+      }
+      return;
+    }
+    if (layoutMode !== "part") return;
     const document = state.orchestralDocument;
     if (!document) return;
     const marks =
@@ -5982,10 +6498,15 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     }
   },
   setSelectedHairpinKind: (kind) => {
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreHairpinKindViaStore(fullScoreEditHooks(get, set), kind);
+      return;
+    }
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    if (layoutMode !== "part") return;
     const hairpinId =
       state.selectedExpressiveMark?.markType === "hairpin"
         ? state.selectedExpressiveMark.markId
@@ -6014,11 +6535,28 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     });
     get().runValidation();
   },
+  setSelectedArticulationKind: (kind) => {
+    const state = get();
+    const document = state.orchestralDocument;
+    if (!document) return;
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreArticulationKindViaStore(fullScoreEditHooks(get, set), kind);
+    }
+  },
   setSelectedArticulationPlacement: (placement) => {
     const state = get();
     const document = state.orchestralDocument;
     if (!document) return;
-    if (getScoreEditorViewSnapshot().layoutMode !== "part") return;
+    const layoutMode = getScoreEditorViewSnapshot().layoutMode;
+    if (layoutMode === "full") {
+      setFullScoreArticulationPlacementViaStore(
+        fullScoreEditHooks(get, set),
+        placement
+      );
+      return;
+    }
+    if (layoutMode !== "part") return;
     const selected = state.selectedExpressiveMark;
     if (selected?.markType !== "articulation") return;
     const marks =
@@ -6035,6 +6573,23 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   },
   deleteSelectedNotationRelation: () => {
     const state = get();
+    if (getScoreEditorViewSnapshot().layoutMode === "full") {
+      const selected = state.selectedNotationRelation;
+      const notationSelection = getFullScoreInteractionSnapshot().notationSelection;
+      const rhythmicRelation =
+        selected?.relationType === "tuplet" ||
+        selected?.relationType === "beam" ||
+        (notationSelection?.type === "relation" &&
+          (notationSelection.relationType === "tuplet" ||
+            notationSelection.relationType === "beam" ||
+            notationSelection.relationType === "crossStaffBeam"));
+      if (rhythmicRelation) {
+        deleteFullScoreSelectedTupletBeamViaStore(fullScoreEditHooks(get, set));
+        return;
+      }
+      deleteFullScoreSelectedRelationViaStore(fullScoreEditHooks(get, set));
+      return;
+    }
     const selected = state.selectedNotationRelation;
     if (!selected) return;
     if (getScoreEditorViewSnapshot().layoutMode !== "part") return;

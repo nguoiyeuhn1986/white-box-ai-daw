@@ -18,6 +18,11 @@ import {
 } from "@/lib/fullScoreStructural";
 import {
   canCommitFullScoreInspectorNoteEdit,
+  canCommitFullScoreInspectorRelationEdit,
+  canCommitFullScoreInspectorRhythmicEdit,
+  canCommitFullScoreInspectorExpressiveEdit,
+  canCommitFullScoreInspectorHairpinExpressionEdit,
+  canCommitFullScoreInspectorPerformanceEdit,
   getFullScoreInteractionSnapshot,
   signalFullScoreReadOnlyMutation,
 } from "@/lib/fullScoreInteraction";
@@ -34,6 +39,7 @@ import type {
   InspectorActionCapabilities,
 } from "@/types/compositionInspector";
 import type { NotationDuration, TrackFamily } from "@/types/music";
+import { SUPPORTED_ARTICULATION_KINDS } from "@/types/expressiveMarks";
 
 const CONTEXT_HINTS: Partial<Record<InspectorContextKind, string>> = {
   none: "Select a note, measure, or project item",
@@ -456,7 +462,14 @@ export function CompositionInspector() {
       const layoutMode = getScoreEditorViewSnapshot().layoutMode;
 
       if (layoutMode === "full") {
-        if (!canCommitFullScoreInspectorNoteEdit("full", field.id)) {
+        if (
+          !canCommitFullScoreInspectorNoteEdit("full", field.id) &&
+          !canCommitFullScoreInspectorRelationEdit("full", field.id) &&
+          !canCommitFullScoreInspectorRhythmicEdit("full", field.id) &&
+          !canCommitFullScoreInspectorExpressiveEdit("full", field.id) &&
+          !canCommitFullScoreInspectorHairpinExpressionEdit("full", field.id) &&
+          !canCommitFullScoreInspectorPerformanceEdit("full", field.id)
+        ) {
           signalFullScoreReadOnlyMutation("inspectorEdit");
           return;
         }
@@ -467,6 +480,216 @@ export function CompositionInspector() {
         const target = field.editTarget;
         if (!target) return;
         const store = useMusicStore.getState();
+
+        if (target.type === "tie") {
+          if (target.property === "remove") {
+            store.deleteSelectedNotationRelation();
+            return;
+          }
+          const placement = nextValue.trim().toLowerCase();
+          if (
+            placement === "auto" ||
+            placement === "above" ||
+            placement === "below"
+          ) {
+            store.setSelectedTiePlacement(placement);
+          }
+          return;
+        }
+
+        if (target.type === "slur") {
+          if (target.property === "remove") {
+            store.deleteSelectedNotationRelation();
+            return;
+          }
+          const placement = nextValue.trim().toLowerCase();
+          if (
+            placement === "auto" ||
+            placement === "above" ||
+            placement === "below"
+          ) {
+            store.setSelectedSlurPlacement(placement);
+          }
+          return;
+        }
+
+        if (target.type === "tuplet") {
+          if (target.property === "remove") {
+            store.deleteSelectedNotationRelation();
+            return;
+          }
+          if (target.property === "bracket") {
+            const bracket = nextValue.trim().toLowerCase();
+            if (bracket === "auto" || bracket === "show" || bracket === "hide") {
+              store.setSelectedTupletBracket(bracket);
+            }
+            return;
+          }
+          if (target.property === "numberDisplay") {
+            const display = nextValue.trim().toLowerCase();
+            if (display === "number" || display === "ratio") {
+              store.setSelectedTupletNumberDisplay(display);
+            }
+            return;
+          }
+          return;
+        }
+
+        if (target.type === "beam") {
+          if (target.property === "remove") {
+            store.deleteSelectedNotationRelation();
+            return;
+          }
+          if (target.property === "restoreAuto") {
+            store.applyBeamOverrideCommand("restoreAuto");
+          }
+          return;
+        }
+
+        if (target.type === "expressiveMark") {
+          if (target.property === "remove") {
+            store.deleteSelectedExpressiveMark();
+            return;
+          }
+          const value = nextValue.trim().toLowerCase();
+          const mark = store.selectedExpressiveMark;
+          if (target.property === "placement") {
+            if (value === "auto" || value === "above" || value === "below") {
+              if (mark?.markType === "articulation") {
+                store.setSelectedArticulationPlacement(value);
+              } else if (mark?.markType === "dynamic") {
+                store.setDynamicPlacement(value);
+              } else if (mark?.markType === "hairpin") {
+                store.setHairpinPlacement(value);
+              } else if (mark?.markType === "expressionText") {
+                store.setExpressionTextPlacement(value);
+              }
+            }
+            return;
+          }
+          if (target.property === "kind") {
+            if (mark?.markType === "articulation") {
+              if (
+                (SUPPORTED_ARTICULATION_KINDS as readonly string[]).includes(
+                  value
+                )
+              ) {
+                store.setSelectedArticulationKind(value as never);
+              }
+            } else if (mark?.markType === "dynamic") {
+              store.replaceDynamicMark(nextValue.trim() as never);
+            } else if (mark?.markType === "hairpin") {
+              if (value === "crescendo" || value === "diminuendo") {
+                store.setSelectedHairpinKind(value);
+              }
+            }
+            return;
+          }
+          if (target.property === "text") {
+            store.updateExpressionText(nextValue);
+            return;
+          }
+          if (target.property === "style") {
+            if (value === "italic" || value === "roman" || value === "bold") {
+              store.setExpressionTextStyle(value);
+            }
+            return;
+          }
+          if (target.property === "category") {
+            if (value === "expression" || value === "technique") {
+              store.setExpressionTextCategory(value);
+            }
+            return;
+          }
+          return;
+        }
+
+        if (target.type === "performanceMark") {
+          if (target.property === "remove") {
+            store.deleteSelectedPerformanceMark();
+            return;
+          }
+          const mark = store.selectedPerformanceMark;
+          const value = nextValue.trim().toLowerCase();
+          if (target.property === "kind") {
+            if (mark?.markType === "pedal") {
+              if (
+                value === "sustain" ||
+                value === "sostenuto" ||
+                value === "unacorda"
+              ) {
+                store.setPedalKind(
+                  value === "unacorda" ? "unaCorda" : (value as never)
+                );
+              }
+            } else if (mark?.markType === "ottava") {
+              if (
+                value === "8va" ||
+                value === "8vb" ||
+                value === "15ma" ||
+                value === "15mb"
+              ) {
+                store.setOttavaKind(value as never);
+              }
+            } else if (mark?.markType === "glissando") {
+              if (value === "glissando" || value === "portamento") {
+                store.setGlissandoKind(value);
+              }
+            }
+            return;
+          }
+          if (target.property === "style") {
+            if (mark?.markType === "pedal") {
+              if (value === "line" || value === "text" || value === "mixed") {
+                store.setPedalStyle(value as never);
+              }
+            } else if (mark?.markType === "arpeggio") {
+              if (value === "normal" || value === "straight") {
+                store.setArpeggioStyle(value);
+              }
+            }
+            return;
+          }
+          if (target.property === "placement" && mark?.markType === "ottava") {
+            if (value === "auto" || value === "above" || value === "below") {
+              store.setOttavaPlacement(value as never);
+            }
+            return;
+          }
+          if (target.property === "strokes" && mark?.markType === "tremolo") {
+            const strokes = Number.parseInt(nextValue.trim(), 10);
+            if (strokes >= 1 && strokes <= 4) {
+              store.setTremoloStrokes(strokes as never);
+            }
+            return;
+          }
+          if (target.property === "direction" && mark?.markType === "arpeggio") {
+            if (value === "none" || value === "up" || value === "down") {
+              store.setArpeggioDirection(value);
+            }
+            return;
+          }
+          if (target.property === "spansStaves" && mark?.markType === "arpeggio") {
+            store.setArpeggioSpansStaves(
+              value === "yes" || value === "true" || value === "1"
+            );
+            return;
+          }
+          if (target.property === "lineStyle" && mark?.markType === "glissando") {
+            if (value === "straight" || value === "wavy") {
+              store.setGlissandoLineStyle(value);
+            }
+            return;
+          }
+          if (target.property === "text" && mark?.markType === "glissando") {
+            if (value === "none" || value === "gliss." || value === "port.") {
+              store.setGlissandoText(value);
+            }
+            return;
+          }
+          return;
+        }
+
         const pitchMap = new Map<string, string>();
         for (const family of [
           tracks.strings,
@@ -640,7 +863,15 @@ export function CompositionInspector() {
         }
         if (target.property === "kind") {
           const mark = store.selectedExpressiveMark;
-          if (mark?.markType === "dynamic") {
+          if (mark?.markType === "articulation") {
+            if (
+              (SUPPORTED_ARTICULATION_KINDS as readonly string[]).includes(
+                value
+              )
+            ) {
+              store.setSelectedArticulationKind(value as never);
+            }
+          } else if (mark?.markType === "dynamic") {
             store.replaceDynamicMark(nextValue.trim() as never);
           } else if (mark?.markType === "hairpin") {
             if (value === "crescendo" || value === "diminuendo") {

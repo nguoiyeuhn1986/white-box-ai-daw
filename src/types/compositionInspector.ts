@@ -150,6 +150,11 @@ export interface CompositionInspectorInput {
   selectedNotationRelation?: import("@/types/notationRelationHit").SelectedNotationRelation | null;
   /** Phase 2F.5F — selected expressive mark (Current Part). */
   selectedExpressiveMark?: import("@/types/expressiveMarkHit").SelectedExpressiveMark | null;
+  /**
+   * Phase 3G.8 — multi-selected same-family expressive marks for Mixed inspector values.
+   * When length > 1 and all share markType, inspector shows common vs Mixed fields.
+   */
+  selectedExpressiveMarks?: readonly import("@/types/expressiveMarkHit").SelectedExpressiveMark[] | null;
   /** Phase 2F.6G — selected performance mark (Current Part). */
   selectedPerformanceMark?: import("@/types/performanceMarkHit").SelectedPerformanceMark | null;
   /** Phase 2F.6G — performance marks for inspector editing. */

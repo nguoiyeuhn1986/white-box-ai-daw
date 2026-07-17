@@ -56,14 +56,6 @@ const MUTATION_SHORTCUT_ACTIONS = new Set<ScoreShortcutAction>([
   "returnSelectionToHomeStaff",
   "createCrossStaffBeam",
   "removeCrossStaffBeam",
-  "createTie",
-  "removeTie",
-  "createSlur",
-  "removeSlur",
-  "createTriplet",
-  "removeTuplet",
-  "beamJoin",
-  "beamBreak",
 ]);
 
 export function isFullScoreBlockedScoreShortcutAction(
@@ -105,10 +97,6 @@ export function classifyFullScoreShortcutMutation(
       return "voiceAssign";
     case "createCrossStaffBeam":
     case "removeCrossStaffBeam":
-    case "createTie":
-    case "removeTie":
-    case "createSlur":
-    case "removeSlur":
     case "createTriplet":
     case "removeTuplet":
     case "beamJoin":
@@ -142,6 +130,65 @@ const FULL_SCORE_INSPECTOR_NOTE_FIELD_IDS = new Set([
   "voice",
 ]);
 
+/** Inspector tie/slur fields allowlisted for Full Score commits (Phase 3G.2). */
+const FULL_SCORE_INSPECTOR_RELATION_FIELD_IDS = new Set([
+  "tie-placement",
+  "tie-remove",
+  "slur-placement",
+  "slur-remove",
+]);
+
+/** Inspector tuplet/beam fields allowlisted for Full Score commits (Phase 3G.3). */
+const FULL_SCORE_INSPECTOR_RHYTHMIC_FIELD_IDS = new Set([
+  "tuplet-bracket",
+  "tuplet-number",
+  "tuplet-remove",
+  "beam-remove",
+  "beam-restore",
+]);
+
+/** Inspector articulation/dynamic fields allowlisted for Full Score commits (Phase 3G.4). */
+const FULL_SCORE_INSPECTOR_EXPRESSIVE_FIELD_IDS = new Set([
+  "art-kind",
+  "art-placement",
+  "art-remove",
+  "dyn-kind",
+  "dyn-placement",
+  "dyn-remove",
+]);
+
+/** Inspector hairpin / expression-text fields allowlisted for Full Score (Phase 3G.5). */
+const FULL_SCORE_INSPECTOR_HAIRPIN_EXPRESSION_FIELD_IDS = new Set([
+  "hp-kind",
+  "hp-placement",
+  "hp-remove",
+  "txt-text",
+  "txt-category",
+  "txt-placement",
+  "txt-style",
+  "txt-remove",
+]);
+
+/** Inspector performance-mark fields allowlisted for Full Score (Phase 3G.6–3G.7). */
+const FULL_SCORE_INSPECTOR_PERFORMANCE_FIELD_IDS = new Set([
+  "pedal-kind",
+  "pedal-style",
+  "pedal-remove",
+  "ottava-kind",
+  "ottava-placement",
+  "ottava-remove",
+  "tremolo-strokes",
+  "tremolo-remove",
+  "arp-direction",
+  "arp-style",
+  "arp-spans",
+  "arp-remove",
+  "gliss-kind",
+  "gliss-line",
+  "gliss-text",
+  "gliss-remove",
+]);
+
 export function canCommitCompositionInspectorEdit(
   layoutMode: "part" | "full" | undefined
 ): boolean {
@@ -162,6 +209,66 @@ export function canCommitFullScoreInspectorNoteEdit(
 ): boolean {
   if (layoutMode !== "full") return false;
   return FULL_SCORE_INSPECTOR_NOTE_FIELD_IDS.has(fieldId);
+}
+
+/**
+ * Field-level gate for Full Score inspector tie/slur edits.
+ * Use with canCommitCompositionInspectorEdit("full") when wiring Inspector.
+ */
+export function canCommitFullScoreInspectorRelationEdit(
+  layoutMode: "part" | "full" | undefined,
+  fieldId: string
+): boolean {
+  if (layoutMode !== "full") return false;
+  return FULL_SCORE_INSPECTOR_RELATION_FIELD_IDS.has(fieldId);
+}
+
+/**
+ * Field-level gate for Full Score inspector tuplet/beam edits.
+ * Use with canCommitCompositionInspectorEdit("full") when wiring Inspector.
+ */
+export function canCommitFullScoreInspectorRhythmicEdit(
+  layoutMode: "part" | "full" | undefined,
+  fieldId: string
+): boolean {
+  if (layoutMode !== "full") return false;
+  return FULL_SCORE_INSPECTOR_RHYTHMIC_FIELD_IDS.has(fieldId);
+}
+
+/**
+ * Field-level gate for Full Score inspector articulation/dynamic edits.
+ * Use with canCommitCompositionInspectorEdit("full") when wiring Inspector.
+ */
+export function canCommitFullScoreInspectorExpressiveEdit(
+  layoutMode: "part" | "full" | undefined,
+  fieldId: string
+): boolean {
+  if (layoutMode !== "full") return false;
+  return FULL_SCORE_INSPECTOR_EXPRESSIVE_FIELD_IDS.has(fieldId);
+}
+
+/**
+ * Field-level gate for Full Score inspector hairpin / expression-text edits.
+ * Use with canCommitCompositionInspectorEdit("full") when wiring Inspector.
+ */
+export function canCommitFullScoreInspectorHairpinExpressionEdit(
+  layoutMode: "part" | "full" | undefined,
+  fieldId: string
+): boolean {
+  if (layoutMode !== "full") return false;
+  return FULL_SCORE_INSPECTOR_HAIRPIN_EXPRESSION_FIELD_IDS.has(fieldId);
+}
+
+/**
+ * Field-level gate for Full Score inspector pedal / ottava / tremolo edits.
+ * Use with canCommitCompositionInspectorEdit("full") when wiring Inspector.
+ */
+export function canCommitFullScoreInspectorPerformanceEdit(
+  layoutMode: "part" | "full" | undefined,
+  fieldId: string
+): boolean {
+  if (layoutMode !== "full") return false;
+  return FULL_SCORE_INSPECTOR_PERFORMANCE_FIELD_IDS.has(fieldId);
 }
 
 // --- Debounced status feedback (no toast spam) ---

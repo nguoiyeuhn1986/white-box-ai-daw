@@ -176,7 +176,7 @@ describe("Phase 3E.9 — clipboard surface activation", () => {
   it("1. Allowlist includes clipboard/range commands (6) atop note-edit (8)", () => {
     expect(FULL_SCORE_NOTE_EDIT_SURFACE_ALLOWLIST).toHaveLength(8);
     expect(FULL_SCORE_CLIPBOARD_SURFACE_ALLOWLIST).toHaveLength(6);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(20);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(83);
     expect(FULL_SCORE_CLIPBOARD_SURFACE_ALLOWLIST).toEqual([
       COPY_SELECTION_V1,
       CUT_SELECTION_V1,
@@ -441,8 +441,9 @@ describe("Phase 3E.9 — clipboard surface activation", () => {
     expect(src).toMatch(/transposeFullScoreRange/);
   });
 
-  it("12. Relation editing remains blocked", () => {
-    expect(isFullScoreBlockedScoreShortcutAction("createTie")).toBe(true);
-    expect(isFullScoreBlockedScoreShortcutAction("createSlur")).toBe(true);
+  it("12. Tie/slur shortcuts surface-activated (3G.2)", () => {
+    expect(isFullScoreBlockedScoreShortcutAction("createTie")).toBe(false);
+    expect(isFullScoreBlockedScoreShortcutAction("createSlur")).toBe(false);
+    expect(isFullScoreBlockedScoreShortcutAction("createTriplet")).toBe(false);
   });
 });

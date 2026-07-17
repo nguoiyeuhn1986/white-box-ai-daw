@@ -648,7 +648,7 @@ describe("Phase 3D.3 REPITCH_FULL_SCORE_NOTES_V1", () => {
     expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toContain(
       REPITCH_FULL_SCORE_NOTES_V1
     );
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(20);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(83);
     const a = makeNote("fs");
     const state = snapshotFrom({
       notes: [a.note],

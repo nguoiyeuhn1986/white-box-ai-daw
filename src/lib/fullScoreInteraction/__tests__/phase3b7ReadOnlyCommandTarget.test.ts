@@ -308,10 +308,12 @@ describe("Phase 3B.7 Full Score read-only command targets", () => {
     expect(isFullScoreBlockedScoreShortcutAction("paste")).toBe(false);
   });
 
-  it("9. Relation command rejected", () => {
+  it("9. Tie/slur shortcuts enabled; tuplets remain blocked", () => {
     expect(evaluateFullScoreMutationAttempt("relation").allowed).toBe(false);
-    expect(isFullScoreBlockedScoreShortcutAction("createTie")).toBe(true);
-    expect(isFullScoreBlockedScoreShortcutAction("createSlur")).toBe(true);
+    expect(isFullScoreBlockedScoreShortcutAction("createTie")).toBe(false);
+    expect(isFullScoreBlockedScoreShortcutAction("createTriplet")).toBe(false);
+    expect(isFullScoreBlockedScoreShortcutAction("createSlur")).toBe(false);
+    expect(isFullScoreBlockedScoreShortcutAction("beamJoin")).toBe(false);
   });
 
   it("10. Inspector edit allowlists Full Score note fields", () => {

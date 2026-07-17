@@ -35,6 +35,10 @@ import { setScoreEditorFocused } from "@/lib/scoreEditorFocus";
 import { matchScoreShortcut } from "@/lib/scoreEditorShortcuts";
 import { buildCompositionInspector } from "@/lib/compositionInspector";
 import {
+  resetFullScoreInteractionForTests,
+  selectFullScoreNotationMarkAction,
+} from "@/lib/fullScoreInteraction";
+import {
   buildRelationHitFromNoteBounds,
   clearRelationHitboxes,
   createEmptyRelationHitboxRegistry,
@@ -400,7 +404,7 @@ describe("Phase 2F.4F — notation relation selection and inspector", () => {
     expect(registry.instrumentId).toBe("piano");
   });
 
-  it("Full Score remains read-only for relation selection/delete", () => {
+  it("Full Score tie/slur inspector editable; delete via store (3G.2)", () => {
     const catalog = pianoCatalog();
     const notes = twoQuarters("f");
     const document = seedDocument();
@@ -416,6 +420,7 @@ describe("Phase 2F.4F — notation relation selection and inspector", () => {
     });
     const tieId = tied.changedTieIds[0]!;
 
+    resetFullScoreInteractionForTests();
     setScoreLayoutMode("full");
     useMusicStore.setState({
       tracks: { ...emptyTracks(), strings: notes },
@@ -426,12 +431,21 @@ describe("Phase 2F.4F — notation relation selection and inspector", () => {
         instrumentId: PIANO,
         voiceId: voiceIdUpper(),
       },
+      historyPast: [],
+      historyFuture: [],
+    });
+    selectFullScoreNotationMarkAction({
+      type: "relation",
+      relationType: "tie",
+      relationId: tieId,
+      instrumentId: PIANO,
+      voiceId: voiceIdUpper(),
     });
 
     useMusicStore.getState().deleteSelectedNotationRelation();
     expect(
       Object.keys(useMusicStore.getState().orchestralDocument?.ties?.ties ?? {})
-    ).toHaveLength(1);
+    ).toHaveLength(0);
 
     const snap = buildCompositionInspector(
       inspectorInput({
@@ -445,7 +459,11 @@ describe("Phase 2F.4F — notation relation selection and inspector", () => {
         ties: tied.ties,
       })
     );
-    expect(snap.contextKind).not.toBe("tie");
+    expect(snap.contextKind).toBe("tie");
+    expect(snap.fields.find((f) => f.id === "tie-placement")?.editable).toBe(
+      true
+    );
+    expect(snap.fields.find((f) => f.id === "tie-remove")?.editable).toBe(true);
   });
 
   it("inspector shows only relevant fields for selected relations", () => {

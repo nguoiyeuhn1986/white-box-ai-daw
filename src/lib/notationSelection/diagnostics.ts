@@ -1,0 +1,26 @@
+/**
+ * Phase 3G.1 — Canonical notation selection diagnostics.
+ */
+
+export const NOTATION_SELECTION_DIAGNOSTIC_CODES = {
+  NOTATION_SELECTION_TARGET_MISSING: "NOTATION_SELECTION_TARGET_MISSING",
+  NOTATION_SELECTION_TYPE_MISMATCH: "NOTATION_SELECTION_TYPE_MISMATCH",
+  NOTATION_HIT_CANONICAL_ID_MISSING: "NOTATION_HIT_CANONICAL_ID_MISSING",
+  NOTATION_HIT_FRAGMENT_STALE: "NOTATION_HIT_FRAGMENT_STALE",
+  NOTATION_SELECTION_SURFACE_STALE: "NOTATION_SELECTION_SURFACE_STALE",
+  NOTATION_HIT_PRIORITY_CONFLICT: "NOTATION_HIT_PRIORITY_CONFLICT",
+  NOTATION_SELECTION_INSTRUMENT_MISMATCH: "NOTATION_SELECTION_INSTRUMENT_MISMATCH",
+} as const;
+
+export type NotationSelectionDiagnosticCode =
+  (typeof NOTATION_SELECTION_DIAGNOSTIC_CODES)[keyof typeof NOTATION_SELECTION_DIAGNOSTIC_CODES];
+
+export type NotationSelectionDiagnostic = {
+  code: NotationSelectionDiagnosticCode;
+  severity: "error" | "warning" | "info";
+  message: string;
+  selectionType?: string;
+  canonicalId?: string;
+  systemId?: string;
+  surface?: string;
+};

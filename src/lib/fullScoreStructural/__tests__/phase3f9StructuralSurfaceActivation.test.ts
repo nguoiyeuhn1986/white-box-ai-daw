@@ -202,10 +202,10 @@ describe("Phase 3F.9 — structural surface activation", () => {
     for (const cmd of FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(20);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(83);
   });
 
-  it("2. Existing 14 note/clipboard commands remain", () => {
+  it("2. Existing note/clipboard commands remain", () => {
     expect(FULL_SCORE_NOTE_EDIT_SURFACE_ALLOWLIST).toHaveLength(8);
     expect(FULL_SCORE_CLIPBOARD_SURFACE_ALLOWLIST).toHaveLength(6);
     for (const cmd of FULL_SCORE_NOTE_EDIT_SURFACE_ALLOWLIST) {
@@ -216,11 +216,12 @@ describe("Phase 3F.9 — structural surface activation", () => {
     }
   });
 
-  it("3. No relation/expressive commands enabled", () => {
+  it("3. Relation commands enabled; expressive still blocked", () => {
+    expect(isFullScoreSurfaceMutationAllowed("CREATE_TIE_V1")).toBe(true);
+    expect(isFullScoreSurfaceMutationAllowed("CREATE_SLUR_V1")).toBe(true);
     expect(isFullScoreSurfaceMutationAllowed("ADD_TIE_V1")).toBe(false);
-    expect(isFullScoreSurfaceMutationAllowed("CREATE_SLUR_V1")).toBe(false);
-    expect(isFullScoreSurfaceMutationAllowed("ADD_DYNAMIC_V1")).toBe(false);
-    expect(isFullScoreSurfaceMutationAllowed("CREATE_HAIRPIN_V1")).toBe(false);
+    expect(isFullScoreSurfaceMutationAllowed("ADD_DYNAMIC_V1")).toBe(true);
+    expect(isFullScoreSurfaceMutationAllowed("CREATE_HAIRPIN_V1")).toBe(true);
   });
 
   it("4. Insert-before dispatch", () => {

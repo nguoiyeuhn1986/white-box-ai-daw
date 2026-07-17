@@ -339,6 +339,12 @@ export {
   FULL_SCORE_NOTE_EDIT_SURFACE_ALLOWLIST,
   FULL_SCORE_CLIPBOARD_SURFACE_ALLOWLIST,
   FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST,
+  FULL_SCORE_RELATION_SURFACE_ALLOWLIST,
+  FULL_SCORE_TUPLET_BEAM_SURFACE_ALLOWLIST,
+  FULL_SCORE_ARTICULATION_DYNAMIC_SURFACE_ALLOWLIST,
+  FULL_SCORE_HAIRPIN_EXPRESSION_SURFACE_ALLOWLIST,
+  FULL_SCORE_PEDAL_OTTAVA_TREMOLO_SURFACE_ALLOWLIST,
+  FULL_SCORE_ARPEGGIO_GLISSANDO_SURFACE_ALLOWLIST,
   isFullScoreSurfaceMutationAllowed,
   type FullScoreSurfaceAllowedCommandType,
 } from "./policy";
@@ -362,6 +368,13 @@ export {
   type FullScoreEditDocumentSlice,
   type RunFullScoreMultiScopeEditTransactionInput,
 } from "./fullScoreEditAdapter";
+
+export {
+  getFullScoreMultiScopeMarksRegistry,
+  resetFullScoreMultiScopeMarksRegistryForTests,
+  runFullScoreMultiScopeMarksTransaction,
+  type RunFullScoreMultiScopeMarksTransactionInput,
+} from "./fullScoreMultiScopeMarksAdapter";
 
 // Phase 3F.9 structural adapter is imported from
 // `@/lib/editing/commandBus/fullScoreStructuralAdapter` directly (not this

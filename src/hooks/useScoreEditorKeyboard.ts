@@ -54,6 +54,17 @@ import {
   resolveActiveStructuralMeasureId,
   shouldRouteFullScoreStructuralShortcut,
 } from "@/lib/fullScoreStructural";
+import {
+  resolveFullScoreSlurCommands,
+  resolveFullScoreTieCommands,
+  shouldRouteFullScoreRelationShortcut,
+} from "@/lib/fullScoreRelation";
+import {
+  resolveFullScoreBeamOverrideCommands,
+  resolveFullScoreCrossStaffBeamCommands,
+  resolveFullScoreTupletCommands,
+  shouldRouteFullScoreTupletBeamShortcut,
+} from "@/lib/fullScoreTupletBeam";
 import { asVoiceId } from "@/types/orchestralScore";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { useMusicStore } from "@/store/useMusicStore";
@@ -274,6 +285,140 @@ function tryExecuteFullScoreEditShortcut(
   }
 }
 
+function tryExecuteFullScoreRelationShortcut(
+  action: ReturnType<typeof matchScoreShortcut>,
+  options?: { textOrInspectorFocused?: boolean }
+): boolean {
+  if (!action) return false;
+
+  const store = useMusicStore.getState();
+  const interaction = getFullScoreInteractionSnapshot();
+  const inputUi = getFullScoreInputUiSnapshot();
+  const hasNoteOrRelationSelection =
+    selectionIsNoteOrChordEdit(interaction.selection) ||
+    interaction.notationSelection?.type === "relation";
+  const tieAvailability = resolveFullScoreTieCommands({
+    layoutMode: "full",
+    interaction,
+    orchestralDocument: store.orchestralDocument,
+    scoreEditorFocused: isScoreEditorFocused(),
+    textOrInspectorFocused: Boolean(options?.textOrInspectorFocused),
+  });
+  const slurAvailability = resolveFullScoreSlurCommands({
+    layoutMode: "full",
+    interaction,
+    orchestralDocument: store.orchestralDocument,
+    scoreEditorFocused: isScoreEditorFocused(),
+    textOrInspectorFocused: Boolean(options?.textOrInspectorFocused),
+  });
+
+  if (
+    !shouldRouteFullScoreRelationShortcut({
+      action: action.action,
+      layoutMode: "full",
+      scoreEditorFocused: isScoreEditorFocused(),
+      textOrInspectorFocused: Boolean(options?.textOrInspectorFocused),
+      hasNoteOrRelationSelection,
+      inputMode: inputUi.interactionMode,
+      tieShortcutsEnabled: tieAvailability.shortcutsEnabled,
+      slurShortcutsEnabled: slurAvailability.shortcutsEnabled,
+    })
+  ) {
+    return false;
+  }
+
+  switch (action.action) {
+    case "createTie":
+    case "removeTie":
+      store.applyTieCommand(
+        action.action === "createTie" ? "create" : "remove"
+      );
+      return true;
+    case "createSlur":
+    case "removeSlur":
+      store.applySlurCommand(
+        action.action === "createSlur" ? "create" : "remove"
+      );
+      return true;
+    default:
+      return false;
+  }
+}
+
+function tryExecuteFullScoreTupletBeamShortcut(
+  action: ReturnType<typeof matchScoreShortcut>,
+  options?: { textOrInspectorFocused?: boolean }
+): boolean {
+  if (!action) return false;
+
+  const store = useMusicStore.getState();
+  const interaction = getFullScoreInteractionSnapshot();
+  const inputUi = getFullScoreInputUiSnapshot();
+  const hasNoteOrRelationSelection =
+    selectionIsNoteOrChordEdit(interaction.selection) ||
+    interaction.notationSelection?.type === "relation";
+  const tupletAvailability = resolveFullScoreTupletCommands({
+    layoutMode: "full",
+    interaction,
+    orchestralDocument: store.orchestralDocument,
+    scoreEditorFocused: isScoreEditorFocused(),
+    textOrInspectorFocused: Boolean(options?.textOrInspectorFocused),
+  });
+  const beamAvailability = resolveFullScoreBeamOverrideCommands({
+    layoutMode: "full",
+    interaction,
+    orchestralDocument: store.orchestralDocument,
+    scoreEditorFocused: isScoreEditorFocused(),
+    textOrInspectorFocused: Boolean(options?.textOrInspectorFocused),
+  });
+  const crossStaffAvailability = resolveFullScoreCrossStaffBeamCommands({
+    layoutMode: "full",
+    interaction,
+    orchestralDocument: store.orchestralDocument,
+    scoreEditorFocused: isScoreEditorFocused(),
+    textOrInspectorFocused: Boolean(options?.textOrInspectorFocused),
+  });
+
+  if (
+    !shouldRouteFullScoreTupletBeamShortcut({
+      action: action.action,
+      layoutMode: "full",
+      scoreEditorFocused: isScoreEditorFocused(),
+      textOrInspectorFocused: Boolean(options?.textOrInspectorFocused),
+      hasNoteOrRelationSelection,
+      inputMode: inputUi.interactionMode,
+      tupletShortcutsEnabled: tupletAvailability.shortcutsEnabled,
+      beamShortcutsEnabled: beamAvailability.shortcutsEnabled,
+      crossStaffBeamShortcutsEnabled: crossStaffAvailability.shortcutsEnabled,
+    })
+  ) {
+    return false;
+  }
+
+  switch (action.action) {
+    case "createTriplet":
+    case "removeTuplet":
+      store.applyTupletCommand(
+        action.action === "createTriplet" ? "createTriplet" : "remove"
+      );
+      return true;
+    case "beamJoin":
+    case "beamBreak":
+      store.applyBeamOverrideCommand(
+        action.action === "beamJoin" ? "join" : "break"
+      );
+      return true;
+    case "createCrossStaffBeam":
+    case "removeCrossStaffBeam":
+      store.applyCrossStaffBeamCommand(
+        action.action === "createCrossStaffBeam" ? "create" : "remove"
+      );
+      return true;
+    default:
+      return false;
+  }
+}
+
 function executeScoreShortcut(
   action: ReturnType<typeof matchScoreShortcut>,
   options?: { textOrInspectorFocused?: boolean }
@@ -296,6 +441,14 @@ function executeScoreShortcut(
     }
 
     if (!textFocused && tryExecuteFullScoreEditShortcut(action)) {
+      return true;
+    }
+
+    if (!textFocused && tryExecuteFullScoreRelationShortcut(action, { textOrInspectorFocused: textFocused })) {
+      return true;
+    }
+
+    if (!textFocused && tryExecuteFullScoreTupletBeamShortcut(action, { textOrInspectorFocused: textFocused })) {
       return true;
     }
 

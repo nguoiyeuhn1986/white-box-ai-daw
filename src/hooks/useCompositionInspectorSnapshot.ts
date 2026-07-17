@@ -11,6 +11,7 @@ import {
   getFullScoreInteractionSnapshot,
   subscribeFullScoreInteraction,
 } from "@/lib/fullScoreInteraction";
+import { canonicalToPartNotationSelections } from "@/lib/notationSelection/converters";
 
 function useFullScoreSelectionNoteIds(layoutMode: "part" | "full"): string[] {
   const revision = useSyncExternalStore(
@@ -25,6 +26,32 @@ function useFullScoreSelectionNoteIds(layoutMode: "part" | "full"): string[] {
       getFullScoreInteractionSnapshot().selection
     ).noteIds.map(String);
   }, [layoutMode, revision]);
+}
+
+function useFullScoreNotationMarkSelection(layoutMode: "part" | "full") {
+  const notationRevision = useSyncExternalStore(
+    subscribeFullScoreInteraction,
+    () => {
+      const snap = getFullScoreInteractionSnapshot();
+      return snap.notationSelection
+        ? `${snap.selection.revision}:${JSON.stringify(snap.notationSelection)}`
+        : String(snap.selection.revision);
+    },
+    () => "0"
+  );
+  return useMemo(() => {
+    if (layoutMode !== "full") {
+      return {
+        selectedNotationRelation: null,
+        selectedExpressiveMark: null,
+        selectedPerformanceMark: null,
+      };
+    }
+    void notationRevision;
+    return canonicalToPartNotationSelections(
+      getFullScoreInteractionSnapshot().notationSelection
+    );
+  }, [layoutMode, notationRevision]);
 }
 
 function useInspectorInput(): CompositionInspectorInput {
@@ -64,6 +91,7 @@ function useInspectorInput(): CompositionInspectorInput {
   );
   const { layoutMode } = useScoreEditorView();
   const fullScoreNoteIds = useFullScoreSelectionNoteIds(layoutMode);
+  const fullScoreMarkSelection = useFullScoreNotationMarkSelection(layoutMode);
 
   const selectedNoteIds =
     layoutMode === "full" ? fullScoreNoteIds : partSelectedNoteIds;
@@ -74,11 +102,17 @@ function useInspectorInput(): CompositionInspectorInput {
       selectedProjectNodeId,
       selectedNoteIds,
       selectedNotationRelation:
-        layoutMode === "full" ? null : selectedNotationRelation,
+        layoutMode === "full"
+          ? fullScoreMarkSelection.selectedNotationRelation
+          : selectedNotationRelation,
       selectedExpressiveMark:
-        layoutMode === "full" ? null : selectedExpressiveMark,
+        layoutMode === "full"
+          ? fullScoreMarkSelection.selectedExpressiveMark
+          : selectedExpressiveMark,
       selectedPerformanceMark:
-        layoutMode === "full" ? null : selectedPerformanceMark,
+        layoutMode === "full"
+          ? fullScoreMarkSelection.selectedPerformanceMark
+          : selectedPerformanceMark,
       activeTrack,
       activeMeasure,
       tracks,
@@ -108,6 +142,7 @@ function useInspectorInput(): CompositionInspectorInput {
       selectedNotationRelation,
       selectedExpressiveMark,
       selectedPerformanceMark,
+      fullScoreMarkSelection,
       activeTrack,
       activeMeasure,
       tracks,

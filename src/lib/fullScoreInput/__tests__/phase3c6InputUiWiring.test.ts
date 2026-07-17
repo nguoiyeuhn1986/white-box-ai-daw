@@ -204,7 +204,7 @@ describe("Phase 3C.6 Full Score note/chord input UI wiring", () => {
     expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toContain(
       INSERT_FULL_SCORE_CHORD_V1
     );
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(20);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(83);
   });
 
   it("3. Non-allowlisted delete remains rejected", () => {
@@ -224,7 +224,7 @@ describe("Phase 3C.6 Full Score note/chord input UI wiring", () => {
     expect(isFullScoreSurfaceMutationAllowed(MOVE_NOTES_TO_STAFF_V1)).toBe(
       false
     );
-    expect(isFullScoreSurfaceMutationAllowed("CREATE_SLUR_V1")).toBe(false);
+    expect(isFullScoreSurfaceMutationAllowed("CREATE_SLUR_V1")).toBe(true);
   });
 
   it("7. Note input from valid caret", () => {

@@ -27,7 +27,6 @@ import { applyFullScorePointerHit } from "./pointerPolicy";
 import {
   clearFullScoreSelection,
   reconcileFullScoreSelection,
-  resetFullScoreSelectionForNewDocument,
   selectFullScoreChord,
   selectFullScoreEntity,
   toggleFullScoreEntity,
@@ -71,12 +70,39 @@ import {
   resetFullScoreInputUiForTests,
 } from "@/lib/fullScoreInput/inputSessionStore";
 import { resolveFullScoreEscapeAction } from "@/lib/fullScoreInput/inputMode";
+import type { CanonicalNotationSelection } from "@/lib/notationSelection/types";
+import type { MountedNotationMarkHitIndexes } from "@/lib/notationSelection/markHitIndex";
+import {
+  buildNotationMarkSystemHitIndex,
+  createEmptyMountedMarkHitIndexes,
+  mergeMountedMarkSystemHitIndex,
+  removeUnmountedMarkSystemHitIndex,
+  type NotationMarkPaintRecord,
+} from "@/lib/notationSelection/markHitIndex";
+import {
+  clearCanonicalNotationSelection,
+  resetFullScoreNotationSelectionForNewDocument,
+  selectCanonicalNotationMark,
+  selectFullScoreEntityWithCanonicalClear,
+} from "@/lib/notationSelection/selectionActions";
+import {
+  isMarkOrRelationSelection,
+} from "@/lib/notationSelection/converters";
+import {
+  isStaffBackgroundCanonicalHit,
+  resolveFullScoreCanonicalPointerHit,
+} from "@/lib/notationSelection/pointerResolve";
+import { revalidateCanonicalNotationSelection } from "@/lib/notationSelection/lifecycle";
+import type { CanonicalNotationSelectionUniverse } from "@/lib/notationSelection/types";
 
 export type FullScoreInteractionSnapshot = {
   selection: FullScoreSelectionState;
+  /** Phase 3G.1 — canonical relation/mark selection (shared model with Current Part). */
+  notationSelection: CanonicalNotationSelection | null;
   /** Active score document identity; change clears selection. */
   scoreDocumentKey: string | null;
   mountedHits: FullScoreMountedHitIndexes;
+  mountedMarkHits: MountedNotationMarkHitIndexes;
   metrics: FullScoreHitIndexMetrics;
   /** Topology + notes for range resolution (may include unmounted systems). */
   rangeUniverse: FullScoreRangeUniverse | null;
@@ -89,8 +115,13 @@ const listeners = new Set<() => void>();
 
 let snapshot: FullScoreInteractionSnapshot = {
   selection: createEmptyFullScoreSelection(),
+  notationSelection: null,
   scoreDocumentKey: null,
   mountedHits: createEmptyMountedHitIndexes({ viewMode: "continuous", zoom: 1 }),
+  mountedMarkHits: createEmptyMountedMarkHitIndexes({
+    viewMode: "continuous",
+    zoom: 1,
+  }),
   metrics: createFullScoreHitIndexMetrics(),
   rangeUniverse: null,
   dragSelect: null,
@@ -114,8 +145,13 @@ export function getFullScoreInteractionSnapshot(): FullScoreInteractionSnapshot 
 export function getFullScoreInteractionServerSnapshot(): FullScoreInteractionSnapshot {
   return {
     selection: createEmptyFullScoreSelection(),
+    notationSelection: null,
     scoreDocumentKey: null,
     mountedHits: createEmptyMountedHitIndexes({ viewMode: "continuous", zoom: 1 }),
+    mountedMarkHits: createEmptyMountedMarkHitIndexes({
+      viewMode: "continuous",
+      zoom: 1,
+    }),
     metrics: createFullScoreHitIndexMetrics(),
     rangeUniverse: null,
     dragSelect: null,
@@ -132,8 +168,13 @@ export function subscribeFullScoreInteraction(listener: () => void): () => void 
 export function resetFullScoreInteractionForTests(): void {
   snapshot = {
     selection: createEmptyFullScoreSelection(),
+    notationSelection: null,
     scoreDocumentKey: null,
     mountedHits: createEmptyMountedHitIndexes({ viewMode: "continuous", zoom: 1 }),
+    mountedMarkHits: createEmptyMountedMarkHitIndexes({
+      viewMode: "continuous",
+      zoom: 1,
+    }),
     metrics: createFullScoreHitIndexMetrics(),
     rangeUniverse: null,
     dragSelect: null,
@@ -173,6 +214,54 @@ export function clearFullScoreSelectionAction(): void {
   replaceSnapshot({
     ...snapshot,
     selection: clearFullScoreSelection(snapshot.selection),
+    notationSelection: null,
+  });
+}
+
+export function selectFullScoreNotationMarkAction(
+  selection: CanonicalNotationSelection
+): void {
+  if (!isMarkOrRelationSelection(selection)) return;
+  const next = selectCanonicalNotationMark(
+    {
+      notationSelection: snapshot.notationSelection,
+      entitySelection: snapshot.selection,
+    },
+    selection
+  );
+  replaceSnapshot({
+    ...snapshot,
+    selection: next.entitySelection,
+    notationSelection: next.notationSelection,
+    caret: null,
+  });
+}
+
+export function clearFullScoreNotationSelectionAction(): void {
+  const next = clearCanonicalNotationSelection({
+    notationSelection: snapshot.notationSelection,
+    entitySelection: snapshot.selection,
+  });
+  if (next.notationSelection === snapshot.notationSelection) return;
+  replaceSnapshot({
+    ...snapshot,
+    notationSelection: next.notationSelection,
+  });
+}
+
+export function reconcileFullScoreNotationSelectionAction(
+  universe: CanonicalNotationSelectionUniverse
+): void {
+  const result = revalidateCanonicalNotationSelection({
+    selection: snapshot.notationSelection,
+    surface: "fullScore",
+    expectedSurface: "fullScore",
+    universe,
+  });
+  if (result.selection === snapshot.notationSelection) return;
+  replaceSnapshot({
+    ...snapshot,
+    notationSelection: result.selection,
   });
 }
 
@@ -229,10 +318,12 @@ export function selectFullScoreRangeAction(
  */
 export function setFullScoreScoreDocumentKey(key: string | null): void {
   if (snapshot.scoreDocumentKey === key) return;
+  const reset = resetFullScoreNotationSelectionForNewDocument();
   replaceSnapshot({
     ...snapshot,
     scoreDocumentKey: key,
-    selection: resetFullScoreSelectionForNewDocument(),
+    selection: reset.entitySelection,
+    notationSelection: reset.notationSelection,
     caret: null,
     scrollRequest: null,
     dragSelect: null,
@@ -251,6 +342,7 @@ export function setFullScoreHitViewContext(input: {
   replaceSnapshot({
     ...snapshot,
     mountedHits: createEmptyMountedHitIndexes(input),
+    mountedMarkHits: createEmptyMountedMarkHitIndexes(input),
   });
 }
 
@@ -287,7 +379,37 @@ export function removeFullScoreSystemHitIndex(systemId: SystemId | string): void
       systemId,
       metrics
     ),
+    mountedMarkHits: removeUnmountedMarkSystemHitIndex(
+      snapshot.mountedMarkHits,
+      systemId
+    ),
     metrics,
+  });
+}
+
+export function publishFullScoreSystemMarkHitIndex(input: {
+  systemId: SystemId | string;
+  layoutRevision: string;
+  records: readonly NotationMarkPaintRecord[];
+  viewMode?: FullScoreViewMode;
+  zoom?: number;
+}): void {
+  const index = buildNotationMarkSystemHitIndex({
+    systemId: input.systemId,
+    layoutRevision: input.layoutRevision,
+    records: input.records,
+    surface: "fullScore",
+  });
+  replaceSnapshot({
+    ...snapshot,
+    mountedMarkHits: mergeMountedMarkSystemHitIndex(
+      snapshot.mountedMarkHits,
+      index,
+      {
+        viewMode: input.viewMode,
+        zoom: input.zoom,
+      }
+    ),
   });
 }
 
@@ -310,10 +432,39 @@ export function applyFullScorePointerSelect(input: {
   detail: number;
   shiftKey?: boolean;
 }): FullScoreSelectionState {
-  const hit = hitTestFullScoreInteractionPoint(input.x, input.y);
+  const entityHit = hitTestFullScoreInteractionPoint(input.x, input.y);
+  const canonical = resolveFullScoreCanonicalPointerHit({
+    entityHit,
+    mountedMarkHits: snapshot.mountedMarkHits,
+    x: input.x,
+    y: input.y,
+  });
+
+  if (
+    canonical.hit &&
+    isMarkOrRelationSelection(canonical.hit.selection) &&
+    !modifiersWouldSkipMark(input)
+  ) {
+    const next = selectCanonicalNotationMark(
+      {
+        notationSelection: snapshot.notationSelection,
+        entitySelection: snapshot.selection,
+      },
+      canonical.hit.selection
+    );
+    replaceSnapshot({
+      ...snapshot,
+      selection: next.entitySelection,
+      notationSelection: next.notationSelection,
+      caret: null,
+      dragSelect: null,
+    });
+    return next.entitySelection;
+  }
+
   const selection = applyFullScorePointerHit(
     snapshot.selection,
-    hit,
+    entityHit,
     {
       additive: input.additive,
       detail: input.detail,
@@ -322,22 +473,30 @@ export function applyFullScorePointerSelect(input: {
     { universe: snapshot.rangeUniverse ?? undefined }
   );
 
+  const merged = selectFullScoreEntityWithCanonicalClear(
+    {
+      notationSelection: snapshot.notationSelection,
+      entitySelection: selection,
+    },
+    selection
+  );
+
   let caret = snapshot.caret;
-  if (hit) {
-    if (hit.box.entityType === "note" || hit.box.entityType === "chord") {
+  if (entityHit) {
+    if (entityHit.box.entityType === "note" || entityHit.box.entityType === "chord") {
       const entity =
-        selection.selectedEntities[0] ??
-        (hit.box.entityType === "note" &&
-        hit.box.instrumentId &&
-        hit.box.staffId &&
-        hit.box.measureId
+        merged.entitySelection.selectedEntities[0] ??
+        (entityHit.box.entityType === "note" &&
+        entityHit.box.instrumentId &&
+        entityHit.box.staffId &&
+        entityHit.box.measureId
           ? {
               type: "note" as const,
-              noteId: hit.box.entityId as never,
-              instrumentId: hit.box.instrumentId,
-              staffId: hit.box.staffId,
-              measureId: hit.box.measureId,
-              systemId: hit.box.systemId,
+              noteId: entityHit.box.entityId as never,
+              instrumentId: entityHit.box.instrumentId,
+              staffId: entityHit.box.staffId,
+              measureId: entityHit.box.measureId,
+              systemId: entityHit.box.systemId,
             }
           : null);
       if (entity) {
@@ -348,11 +507,12 @@ export function applyFullScorePointerSelect(input: {
         );
       }
     } else if (
-      hit.box.entityType === "staff" &&
-      hit.box.instrumentId &&
-      hit.box.staffId
+      entityHit.box.entityType === "staff" &&
+      entityHit.box.instrumentId &&
+      entityHit.box.staffId &&
+      (canonical.allowsStaffCaret || isStaffBackgroundCanonicalHit(canonical.hit))
     ) {
-      const locus = musicalPositionFromFullScoreHit(hit);
+      const locus = musicalPositionFromFullScoreHit(entityHit);
       if (locus) {
         caret = createVisibleFullScoreCaret({
           ...locus,
@@ -360,33 +520,46 @@ export function applyFullScorePointerSelect(input: {
         });
       } else {
         const measureId =
-          hit.box.measureId ??
-          hit.candidates.find((c) => c.measureId)?.measureId;
+          entityHit.box.measureId ??
+          entityHit.candidates.find((c) => c.measureId)?.measureId;
         if (measureId) {
           caret = createVisibleFullScoreCaret({
-            instrumentId: hit.box.instrumentId,
-            staffId: hit.box.staffId,
+            instrumentId: entityHit.box.instrumentId,
+            staffId: entityHit.box.staffId,
             measureId,
-            systemId: hit.box.systemId,
+            systemId: entityHit.box.systemId,
             position: { numerator: 0, denominator: 1 },
             affinity: "nearest",
           });
         }
       }
     } else if (
-      hit.box.entityType === "measure" &&
-      selection.mode === "range" &&
-      selection.range
+      entityHit.box.entityType === "measure" &&
+      merged.entitySelection.mode === "range" &&
+      merged.entitySelection.range
     ) {
       caret = createVisibleFullScoreCaret({
-        ...selection.range.start,
+        ...merged.entitySelection.range.start,
         affinity: "before",
       });
     }
   }
 
-  replaceSnapshot({ ...snapshot, selection, caret, dragSelect: null });
-  return selection;
+  replaceSnapshot({
+    ...snapshot,
+    selection: merged.entitySelection,
+    notationSelection: merged.notationSelection,
+    caret,
+    dragSelect: null,
+  });
+  return merged.entitySelection;
+}
+
+function modifiersWouldSkipMark(input: {
+  additive: boolean;
+  shiftKey?: boolean;
+}): boolean {
+  return Boolean(input.additive || input.shiftKey);
 }
 
 export function beginFullScoreDragSelectAction(input: {
@@ -514,6 +687,7 @@ export function applyFullScoreEscapeAction(): void {
   replaceSnapshot({
     ...snapshot,
     selection: result.selection,
+    notationSelection: null,
     caret: result.caret,
   });
 }
