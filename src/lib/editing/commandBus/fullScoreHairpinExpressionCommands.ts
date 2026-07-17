@@ -36,9 +36,7 @@ import {
   type StaffPositionAnchor,
 } from "@/types/expressiveMarks";
 import {
-  asInstrumentId,
   asMeasureId,
-  asStaffId,
   type InstrumentId,
   type MeasureId,
   type OrchestralScoreDocument,

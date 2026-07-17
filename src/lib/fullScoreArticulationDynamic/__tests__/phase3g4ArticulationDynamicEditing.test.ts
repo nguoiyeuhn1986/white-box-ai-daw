@@ -16,14 +16,12 @@ import {
 import {
   emptyExpressiveMarkState,
   SUPPORTED_ARTICULATION_KINDS,
-  SUPPORTED_DYNAMIC_KINDS,
   articulationTargetNoteIds,
 } from "@/types/expressiveMarks";
 import {
   emptyVoiceRoutingState,
 } from "@/lib/notation/voices";
 import { buildStableVoiceId } from "@/lib/notation/voices/voiceIds";
-import { buildDefaultVoicesForPartLayout } from "@/lib/notation/voices/buildDefaultVoices";
 import { migrateLegacyToPersistedProject } from "@/lib/orchestralScore/migration/migrateLegacyToDocument";
 import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
 import { EMPTY_SCORE_EVENTS } from "@/types/scoreEvents";

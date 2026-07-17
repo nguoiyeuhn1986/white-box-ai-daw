@@ -28,7 +28,6 @@ import type { RelationPlacement } from "@/types/notationTie";
 import { emptySlurRelationState } from "@/types/notationSlur";
 import { emptyTieRelationState } from "@/types/notationTie";
 import {
-  asInstrumentId,
   asNoteId,
   type InstrumentId,
   type NoteId,

@@ -14,7 +14,6 @@ import {
   type HairpinKind,
   type MarkPlacement,
 } from "@/types/expressiveMarks";
-import { resolveHairpinRangeValidity } from "@/lib/notation/expressive/hairpinCommandPolicy";
 import { resolveFullScoreHairpinExpressionTarget } from "./resolveFullScoreHairpinExpressionTarget";
 import type { Tracks } from "@/types/music";
 import type { HairpinAnchorInput } from "@/lib/notation/expressive/hairpinCommands";

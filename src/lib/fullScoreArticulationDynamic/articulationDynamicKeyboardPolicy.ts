@@ -18,7 +18,8 @@ export type ShouldRouteFullScoreArticulationDynamicShortcutInput = {
 
 /** Reserved for future expressive shortcuts — always false in 3G.4. */
 export function shouldRouteFullScoreArticulationDynamicShortcut(
-  _input: ShouldRouteFullScoreArticulationDynamicShortcutInput
+  input: ShouldRouteFullScoreArticulationDynamicShortcutInput
 ): boolean {
+  void input;
   return false;
 }

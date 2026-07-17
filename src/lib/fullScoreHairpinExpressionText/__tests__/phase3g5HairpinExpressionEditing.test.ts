@@ -34,10 +34,8 @@ import {
 } from "@/lib/editing/commandBus";
 import {
   CREATE_HAIRPIN_V1,
-  ADD_EXPRESSION_TEXT_V1,
   SET_HAIRPIN_KIND_V1,
   SET_HAIRPIN_PLACEMENT_V1,
-  UPDATE_HAIRPIN_RANGE_V1,
 } from "@/lib/editing/commandBus/fullScoreHairpinExpressionCommands";
 import {
   createHairpinExpressionCommandTransaction,
@@ -62,11 +60,6 @@ import {
   shouldRouteFullScoreHairpinExpressionShortcut,
   applyFullScoreCreateHairpinViaStore,
   applyFullScoreAddExpressionTextViaStore,
-  applyFullScoreUpdateExpressionTextViaStore,
-  setFullScoreHairpinKindViaStore,
-  setFullScoreHairpinPlacementViaStore,
-  setFullScoreExpressionTextPlacementViaStore,
-  setFullScoreExpressionTextStyleViaStore,
 } from "@/lib/fullScoreHairpinExpressionText";
 import {
   canCommitFullScoreInspectorHairpinExpressionEdit,
@@ -79,7 +72,6 @@ import { sanitizeExpressionPlainText } from "@/lib/notation/expressive/expressio
 import { rationalToBeatInMeasure } from "@/lib/notation/expressive/dynamicRender";
 import type { FullScoreEditStoreHooks } from "@/lib/fullScoreEdit/applyFullScoreEditToStore";
 import { getCurrentPartPilotEditRevision } from "@/lib/editing/commandBus/currentPartPilotDiagnostics";
-import type { FullScoreEntityRef } from "@/lib/fullScoreInteraction/types";
 
 const PIANO = asInstrumentId("piano");
 const SYS_A = asSystemId("sys-a");

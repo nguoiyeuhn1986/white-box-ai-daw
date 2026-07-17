@@ -315,7 +315,7 @@ export function setFullScoreHairpinKindViaStore(
   hooks: FullScoreEditStoreHooks,
   kind: HairpinKind
 ): CommitFullScoreHairpinExpressionResult {
-  const { interaction, target, document } = hairpinExpressionContext(hooks);
+  const { target } = hairpinExpressionContext(hooks);
   const hairpinId =
     target.selectedExpressiveMark?.markType === "hairpin"
       ? target.selectedExpressiveMark.markId
