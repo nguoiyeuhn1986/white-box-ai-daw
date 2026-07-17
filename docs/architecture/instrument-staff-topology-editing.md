@@ -1,6 +1,6 @@
 # Instrument and Staff Topology Editing
 
-**Status:** Phase 3H.1 (command model / validation only).  
+**Status:** Phase 3H.1 (command model / validation only).
 **Module:** `src/lib/instrumentTopology/`
 
 ---
