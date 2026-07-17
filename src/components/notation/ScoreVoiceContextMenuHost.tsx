@@ -88,6 +88,10 @@ import {
   resolveFullScoreStructuralCommands,
 } from "@/lib/fullScoreStructural";
 import { FullScoreStructuralMenuSection } from "@/components/notation/FullScoreStructuralMenuSection";
+import {
+  FullScoreMarkMenuSection,
+  resolveFullScoreMarkMenuAvailability,
+} from "@/components/notation/FullScoreMarkMenuSection";
 import { getFullScoreInteractionSnapshot } from "@/lib/fullScoreInteraction";
 
 type MenuState = { x: number; y: number } | null;
@@ -515,9 +519,11 @@ export function ScoreVoiceContextMenuHost({
       {menu && layoutMode === "full" ? (
         <div
           role="menu"
-          aria-label="Full Score structural commands"
+          aria-label="Full Score notation commands"
           data-full-score-structural-context-menu="true"
+          data-full-score-mark-context-menu="true"
           data-score-structural-command-palette="true"
+          data-score-mark-command-palette="true"
           className="fixed z-[60] min-w-[220px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-xl"
           style={{ left: menu.x, top: menu.y }}
           onMouseDown={(event) => event.stopPropagation()}
@@ -551,6 +557,14 @@ export function ScoreVoiceContextMenuHost({
                 destructiveDeleteConfirmed: true,
               });
             })()}
+            onAfterAction={() => setMenu(null)}
+          />
+          <FullScoreMarkMenuSection
+            availability={resolveFullScoreMarkMenuAvailability({
+              tracks,
+              orchestralDocument,
+              scoreEditorFocused: true,
+            })}
             onAfterAction={() => setMenu(null)}
           />
         </div>

@@ -1665,7 +1665,7 @@ describe("Phase 3F.10 structural editing integration gate", () => {
     expect(isFullScoreSurfaceMutationAllowed("ADD_TIE_V1")).toBe(false);
   });
 
-  it("58. Full Score expressive/performance direct editing still disabled", () => {
+  it("58. Full Score expressive/performance editing activated (3G.9)", () => {
     expect(isFullScoreSurfaceMutationAllowed("ADD_DYNAMIC_V1")).toBe(true);
     expect(isFullScoreSurfaceMutationAllowed("CREATE_HAIRPIN_V1")).toBe(true);
   });

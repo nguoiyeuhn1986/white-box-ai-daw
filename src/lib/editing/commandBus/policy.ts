@@ -342,7 +342,7 @@ export function isFullScoreSurfaceMutationAllowed(
 
 /**
  * Surface policy: Full Score is read-only except the Phase 3D.7 + 3E.9 + 3F.9
- * + 3G.2 allowlist; headless requires headlessSafe.
+ * + 3G.2–3G.9 exact command allowlist; headless requires headlessSafe.
  *
  * Order: Full Score surface → allowlist check → non-allowlisted reject →
  * allowlisted continues to capability validation.

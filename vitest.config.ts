@@ -21,6 +21,7 @@ export default defineConfig({
       "src/lib/fullScorePedalOttavaTremolo/**/*.test.ts",
       "src/lib/fullScoreArpeggioGlissando/**/*.test.ts",
       "src/lib/fullScoreMultiScopeMarks/**/*.test.ts",
+      "src/lib/fullScoreMarkEditing/**/*.test.ts",
       "src/lib/clipboard/**/*.test.ts",
       "src/lib/structuralEditing/**/*.test.ts",
       "src/lib/notationSelection/**/*.test.ts",

@@ -1249,7 +1249,7 @@ describe("Phase 3E.8 clipboard and range editing integration gate", () => {
     expect(joined.includes("navigator.clipboard")).toBe(false);
   });
 
-  it("47–48. Full Score relation/expressive still disabled; clipboard + measure structure surface-activated (3F.9)", () => {
+  it("47–48. Full Score clipboard + measure structure + mark editing surface-activated (3F.9/3G.9)", () => {
     expect(isFullScoreSurfaceMutationAllowed("PASTE_CLIPBOARD_V1")).toBe(true);
     expect(isFullScoreSurfaceMutationAllowed("COPY_SELECTION_V1")).toBe(true);
     expect(isFullScoreSurfaceMutationAllowed("CUT_SELECTION_V1")).toBe(true);
