@@ -25,6 +25,7 @@ export default defineConfig({
       "src/lib/clipboard/**/*.test.ts",
       "src/lib/structuralEditing/**/*.test.ts",
       "src/lib/notationSelection/**/*.test.ts",
+      "src/lib/instrumentTopology/**/*.test.ts",
     ],
     coverage: {
       provider: "v8",

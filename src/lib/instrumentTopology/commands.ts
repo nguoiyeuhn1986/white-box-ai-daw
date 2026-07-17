@@ -1,0 +1,175 @@
+/**
+ * Phase 3H.1 — Versioned topology command contracts (payloads only).
+ *
+ * No handlers in this segment. Future phases register exact `_V1` types.
+ */
+
+import type {
+  ClefType,
+  InstrumentId,
+  StaffId,
+  Transposition,
+} from "@/types/orchestralScore";
+import type {
+  CanonicalInstrumentId,
+  InstrumentTopologyRole,
+  ScoreFamily,
+  StaffTopologyRole,
+  StaffType,
+} from "./types";
+
+export const TOPOLOGY_COMMAND_VERSION = 1 as const;
+
+export const ADD_INSTRUMENT_V1 = "ADD_INSTRUMENT_V1" as const;
+export const REMOVE_INSTRUMENT_V1 = "REMOVE_INSTRUMENT_V1" as const;
+export const REORDER_INSTRUMENT_V1 = "REORDER_INSTRUMENT_V1" as const;
+export const REORDER_FAMILY_V1 = "REORDER_FAMILY_V1" as const;
+export const ADD_AUXILIARY_STAFF_V1 = "ADD_AUXILIARY_STAFF_V1" as const;
+export const REMOVE_AUXILIARY_STAFF_V1 = "REMOVE_AUXILIARY_STAFF_V1" as const;
+export const CREATE_DIVISI_STRUCTURE_V1 = "CREATE_DIVISI_STRUCTURE_V1" as const;
+export const RETURN_TO_UNISON_V1 = "RETURN_TO_UNISON_V1" as const;
+export const SET_INSTRUMENT_DOUBLING_V1 = "SET_INSTRUMENT_DOUBLING_V1" as const;
+export const ADD_INSTRUMENT_CHANGE_V1 = "ADD_INSTRUMENT_CHANGE_V1" as const;
+export const REMOVE_INSTRUMENT_CHANGE_V1 =
+  "REMOVE_INSTRUMENT_CHANGE_V1" as const;
+export const SET_STAFF_CLEF_POLICY_V1 = "SET_STAFF_CLEF_POLICY_V1" as const;
+export const SET_STAFF_TYPE_V1 = "SET_STAFF_TYPE_V1" as const;
+export const SET_INSTRUMENT_TRANSPOSITION_POLICY_V1 =
+  "SET_INSTRUMENT_TRANSPOSITION_POLICY_V1" as const;
+export const SET_INSTRUMENT_VISIBILITY_V1 =
+  "SET_INSTRUMENT_VISIBILITY_V1" as const;
+
+export const TOPOLOGY_COMMAND_TYPES = Object.freeze([
+  ADD_INSTRUMENT_V1,
+  REMOVE_INSTRUMENT_V1,
+  REORDER_INSTRUMENT_V1,
+  REORDER_FAMILY_V1,
+  ADD_AUXILIARY_STAFF_V1,
+  REMOVE_AUXILIARY_STAFF_V1,
+  CREATE_DIVISI_STRUCTURE_V1,
+  RETURN_TO_UNISON_V1,
+  SET_INSTRUMENT_DOUBLING_V1,
+  ADD_INSTRUMENT_CHANGE_V1,
+  REMOVE_INSTRUMENT_CHANGE_V1,
+  SET_STAFF_CLEF_POLICY_V1,
+  SET_STAFF_TYPE_V1,
+  SET_INSTRUMENT_TRANSPOSITION_POLICY_V1,
+  SET_INSTRUMENT_VISIBILITY_V1,
+] as const);
+
+export type TopologyCommandType = (typeof TOPOLOGY_COMMAND_TYPES)[number];
+
+export type AddInstrumentPayloadV1 = {
+  registryInstrumentId: CanonicalInstrumentId;
+  displayName?: string;
+  shortName?: string;
+  scoreFamily?: ScoreFamily;
+  topologyRole?: InstrumentTopologyRole;
+  /** Insertion index in instrumentOrder; omit = append. */
+  insertAt?: number;
+};
+
+export type RemoveInstrumentPayloadV1 = {
+  instrumentId: InstrumentId;
+};
+
+export type ReorderInstrumentPayloadV1 = {
+  instrumentId: InstrumentId;
+  /** Target index in instrumentOrder after removal from current position. */
+  toIndex: number;
+};
+
+export type ReorderFamilyPayloadV1 = {
+  scoreFamily: ScoreFamily;
+  /** Ordered project instrument IDs within this scoreFamily. */
+  instrumentIds: readonly InstrumentId[];
+};
+
+export type AddAuxiliaryStaffPayloadV1 = {
+  instrumentId: InstrumentId;
+  role: Exclude<StaffTopologyRole, "primary">;
+  staffType: StaffType;
+  defaultClef: ClefType;
+  /** Insertion ordinal within the instrument; omit = append. */
+  ordinal?: number;
+};
+
+export type RemoveAuxiliaryStaffPayloadV1 = {
+  staffId: StaffId;
+};
+
+export type CreateDivisiStructurePayloadV1 = {
+  instrumentId: InstrumentId;
+  /** Number of divisi staves to introduce (≥ 1). */
+  divisiCount: number;
+};
+
+export type ReturnToUnisonPayloadV1 = {
+  instrumentId: InstrumentId;
+};
+
+export type SetInstrumentDoublingPayloadV1 = {
+  instrumentId: InstrumentId;
+  /** Doubling registry keys (empty = clear). */
+  doublingRegistryIds: readonly CanonicalInstrumentId[];
+};
+
+export type AddInstrumentChangePayloadV1 = {
+  instrumentId: InstrumentId;
+  toRegistryInstrumentId: CanonicalInstrumentId;
+  /** Opaque measure id string — remapping is future work. */
+  measureId: string;
+  /** Rational whole-note offset from measure downbeat. */
+  position: { numerator: number; denominator: number };
+};
+
+export type RemoveInstrumentChangePayloadV1 = {
+  instrumentChangeId: string;
+};
+
+export type SetStaffClefPolicyPayloadV1 = {
+  staffId: StaffId;
+  defaultClef: ClefType;
+};
+
+export type SetStaffTypePayloadV1 = {
+  staffId: StaffId;
+  staffType: StaffType;
+};
+
+export type SetInstrumentTranspositionPolicyPayloadV1 = {
+  instrumentId: InstrumentId;
+  transposition: Transposition | null;
+};
+
+export type SetInstrumentVisibilityPayloadV1 = {
+  instrumentId: InstrumentId;
+  visible: boolean;
+};
+
+export type TopologyCommandPayloadV1 =
+  | AddInstrumentPayloadV1
+  | RemoveInstrumentPayloadV1
+  | ReorderInstrumentPayloadV1
+  | ReorderFamilyPayloadV1
+  | AddAuxiliaryStaffPayloadV1
+  | RemoveAuxiliaryStaffPayloadV1
+  | CreateDivisiStructurePayloadV1
+  | ReturnToUnisonPayloadV1
+  | SetInstrumentDoublingPayloadV1
+  | AddInstrumentChangePayloadV1
+  | RemoveInstrumentChangePayloadV1
+  | SetStaffClefPolicyPayloadV1
+  | SetStaffTypePayloadV1
+  | SetInstrumentTranspositionPolicyPayloadV1
+  | SetInstrumentVisibilityPayloadV1;
+
+/** Serializable command envelope shape (contracts only). */
+export type TopologyCommandContractV1<
+  TType extends TopologyCommandType = TopologyCommandType,
+  TPayload extends TopologyCommandPayloadV1 = TopologyCommandPayloadV1,
+> = {
+  type: TType;
+  version: typeof TOPOLOGY_COMMAND_VERSION;
+  payload: TPayload;
+};
