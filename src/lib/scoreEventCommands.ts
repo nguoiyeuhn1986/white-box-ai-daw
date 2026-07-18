@@ -33,6 +33,10 @@ export interface NotationHistorySnapshot {
     instrumentDoublings?: import("@/lib/instrumentTopology/doublingChangeTypes").InstrumentDoublingDefinition[];
     /** Phase 3H.6 — timed instrument-change events. */
     instrumentChanges?: import("@/lib/instrumentTopology/doublingChangeTypes").InstrumentChangeEvent[];
+    /** Phase 3H.7 — transposition / clef / staff-type policies. */
+    instrumentTranspositionPolicies?: import("@/lib/instrumentTopology/staffPolicyTypes").InstrumentTranspositionPolicyRecord[];
+    staffClefPolicies?: import("@/lib/instrumentTopology/staffPolicyTypes").StaffClefPolicyRecord[];
+    staffTypePolicies?: import("@/lib/instrumentTopology/staffPolicyTypes").StaffTypePolicyRecord[];
   };
   /** Restored with tracks so Piano/Harp staff routing survives undo/redo. */
   noteRouting: import("@/types/noteRouting").NoteRoutingState;

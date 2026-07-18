@@ -1,5 +1,5 @@
 /**
- * Phase 3H.2–3H.6 — Apply instrument topology commands to music store.
+ * Phase 3H.2–3H.7 — Apply instrument topology commands to music store.
  *
  * Domain handlers stay pure. This layer bridges:
  * snapshot → EditTransaction → history → setScoreState + Current Part fallback.
@@ -28,6 +28,9 @@ import {
   REORDER_INSTRUMENT_V1,
   RETURN_TO_UNISON_V1,
   SET_INSTRUMENT_DOUBLING_V1,
+  SET_INSTRUMENT_TRANSPOSITION_POLICY_V1,
+  SET_STAFF_CLEF_POLICY_V1,
+  SET_STAFF_TYPE_V1,
   TOPOLOGY_COMMAND_VERSION,
   UPDATE_DIVISI_STRUCTURE_V1,
   UPDATE_INSTRUMENT_CHANGE_V1,
@@ -43,6 +46,9 @@ import {
   type ReorderInstrumentPayloadV1,
   type ReturnToUnisonPayloadV1,
   type SetInstrumentDoublingPayloadV1,
+  type SetInstrumentTranspositionPolicyPayloadV1,
+  type SetStaffClefPolicyPayloadV1,
+  type SetStaffTypePayloadV1,
   type UpdateDivisiStructurePayloadV1,
   type UpdateInstrumentChangePayloadV1,
 } from "@/lib/instrumentTopology";
@@ -82,7 +88,10 @@ type TopologyCommandType =
   | typeof SET_INSTRUMENT_DOUBLING_V1
   | typeof ADD_INSTRUMENT_CHANGE_V1
   | typeof UPDATE_INSTRUMENT_CHANGE_V1
-  | typeof REMOVE_INSTRUMENT_CHANGE_V1;
+  | typeof REMOVE_INSTRUMENT_CHANGE_V1
+  | typeof SET_STAFF_CLEF_POLICY_V1
+  | typeof SET_STAFF_TYPE_V1
+  | typeof SET_INSTRUMENT_TRANSPOSITION_POLICY_V1;
 
 type TopologyCommandPayload =
   | AddInstrumentPayloadV1
@@ -98,7 +107,10 @@ type TopologyCommandPayload =
   | SetInstrumentDoublingPayloadV1
   | AddInstrumentChangePayloadV1
   | UpdateInstrumentChangePayloadV1
-  | RemoveInstrumentChangePayloadV1;
+  | RemoveInstrumentChangePayloadV1
+  | SetStaffClefPolicyPayloadV1
+  | SetStaffTypePayloadV1
+  | SetInstrumentTranspositionPolicyPayloadV1;
 
 function snapshotFrom(
   hooks: TopologyStoreHooks,
@@ -116,6 +128,10 @@ function snapshotFrom(
       divisiStructures: document.divisiStructures ?? [],
       instrumentDoublings: document.instrumentDoublings ?? [],
       instrumentChanges: document.instrumentChanges ?? [],
+      instrumentTranspositionPolicies:
+        document.instrumentTranspositionPolicies ?? [],
+      staffClefPolicies: document.staffClefPolicies ?? [],
+      staffTypePolicies: document.staffTypePolicies ?? [],
     },
     noteRouting: document.noteRouting,
     voiceRouting: document.voiceRouting,
@@ -148,6 +164,14 @@ function documentFromState(
       topology?.instrumentDoublings ?? document.instrumentDoublings ?? [],
     instrumentChanges:
       topology?.instrumentChanges ?? document.instrumentChanges ?? [],
+    instrumentTranspositionPolicies:
+      topology?.instrumentTranspositionPolicies ??
+      document.instrumentTranspositionPolicies ??
+      [],
+    staffClefPolicies:
+      topology?.staffClefPolicies ?? document.staffClefPolicies ?? [],
+    staffTypePolicies:
+      topology?.staffTypePolicies ?? document.staffTypePolicies ?? [],
     noteRouting: state.noteRouting,
     voiceRouting: state.voiceRouting ?? document.voiceRouting,
     crossStaffPlacements:
@@ -275,6 +299,10 @@ function runTopologyCommand(input: {
       divisiStructures: document.divisiStructures ?? [],
       instrumentDoublings: document.instrumentDoublings ?? [],
       instrumentChanges: document.instrumentChanges ?? [],
+      instrumentTranspositionPolicies:
+        document.instrumentTranspositionPolicies ?? [],
+      staffClefPolicies: document.staffClefPolicies ?? [],
+      staffTypePolicies: document.staffTypePolicies ?? [],
     },
     transaction: createTopologyCommandTransaction({
       type: input.type,
@@ -479,6 +507,39 @@ export function commitRemoveInstrumentChangeToStore(input: {
   return runTopologyCommand({
     hooks: input.hooks,
     type: REMOVE_INSTRUMENT_CHANGE_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitSetStaffClefPolicyToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: SetStaffClefPolicyPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: SET_STAFF_CLEF_POLICY_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitSetStaffTypeToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: SetStaffTypePayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: SET_STAFF_TYPE_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitSetInstrumentTranspositionPolicyToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: SetInstrumentTranspositionPolicyPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: SET_INSTRUMENT_TRANSPOSITION_POLICY_V1,
     payload: input.payload,
   });
 }

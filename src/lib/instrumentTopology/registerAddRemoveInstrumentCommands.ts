@@ -15,6 +15,7 @@ import { registerAddAuxiliaryStaffHandlers } from "./addAuxiliaryStaffCommand";
 import { registerRemoveAuxiliaryStaffHandlers } from "./removeAuxiliaryStaffCommand";
 import { registerDivisiStructureHandlers } from "./divisiStructureCommands";
 import { registerDoublingChangeHandlers } from "./doublingChangeCommands";
+import { registerStaffPolicyHandlers } from "./staffPolicyCommands";
 
 export function registerAddRemoveInstrumentHandlers(
   registry: EditCommandRegistry<CommandBusHistoryState>
@@ -27,6 +28,7 @@ export function registerAddRemoveInstrumentHandlers(
   registerRemoveAuxiliaryStaffHandlers(registry);
   registerDivisiStructureHandlers(registry);
   registerDoublingChangeHandlers(registry);
+  registerStaffPolicyHandlers(registry);
 }
 
 export function createAddRemoveInstrumentRegistry(): EditCommandRegistry<CommandBusHistoryState> {

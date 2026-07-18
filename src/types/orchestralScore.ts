@@ -79,6 +79,11 @@ export type StaffDefinition = {
   defaultClef: ClefType;
   visible: boolean;
   showEmptyStaff: boolean;
+  /**
+   * Phase 3H.7 — engraving staff-type policy.
+   * Absent on legacy documents; resolve via staff-type policy helpers.
+   */
+  staffType?: import("@/lib/instrumentTopology/types").StaffType;
 };
 
 export type ScoreGroupConnector = "bracket" | "brace" | "none";
@@ -147,6 +152,20 @@ export type OrchestralScoreDocument = {
    * Absent on legacy documents — treat as empty.
    */
   instrumentChanges?: import("@/lib/instrumentTopology/doublingChangeTypes").InstrumentChangeEvent[];
+  /**
+   * Phase 3H.7 — per-instrument transposition display policies.
+   * Absent on legacy documents — treat as empty / registry defaults.
+   */
+  instrumentTranspositionPolicies?: import("@/lib/instrumentTopology/staffPolicyTypes").InstrumentTranspositionPolicyRecord[];
+  /**
+   * Phase 3H.7 — per-staff default clef policies.
+   * Existing clef timeline events remain canonical when present.
+   */
+  staffClefPolicies?: import("@/lib/instrumentTopology/staffPolicyTypes").StaffClefPolicyRecord[];
+  /**
+   * Phase 3H.7 — per-staff engraving type policies.
+   */
+  staffTypePolicies?: import("@/lib/instrumentTopology/staffPolicyTypes").StaffTypePolicyRecord[];
   layoutSettings: ScoreLayoutSettings;
   scoreEvents: import("@/types/scoreEventsScoped").ScoreEvent[];
   scoreEventsRevision: string;

@@ -807,7 +807,7 @@ describe("Phase 3G.2 — Full Score tie and slur editing", () => {
       REMOVE_SLUR_V1,
       SET_SLUR_PLACEMENT_V1,
     ]);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(97);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(100);
     expect(isFullScoreSurfaceMutationAllowed(CREATE_TIE_V1)).toBe(true);
     expect(isFullScoreSurfaceMutationAllowed(CREATE_SLUR_V1)).toBe(true);
     expect(isFullScoreBlockedScoreShortcutAction("createTie")).toBe(false);

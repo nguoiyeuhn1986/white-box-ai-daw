@@ -1259,7 +1259,7 @@ describe("Phase 3G.7 — Full Score arpeggio, glissando, and portamento editing"
       })
     ).toBe(false);
     expect(FULL_SCORE_ARPEGGIO_GLISSANDO_SURFACE_ALLOWLIST).toHaveLength(10);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(97);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(100);
     for (const cmd of FULL_SCORE_ARPEGGIO_GLISSANDO_SURFACE_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }

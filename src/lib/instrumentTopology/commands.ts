@@ -9,7 +9,6 @@ import type {
   InstrumentId,
   MeasureId,
   StaffId,
-  Transposition,
 } from "@/types/orchestralScore";
 import type {
   CanonicalInstrumentId,
@@ -26,6 +25,10 @@ import type {
   ScorePositionAnchor,
 } from "./divisiTypes";
 import type { InstrumentChangeEventId } from "./doublingChangeTypes";
+import type {
+  InstrumentTranspositionPolicy,
+  StaffClefPolicy,
+} from "./staffPolicyTypes";
 
 export const TOPOLOGY_COMMAND_VERSION = 1 as const;
 
@@ -233,7 +236,7 @@ export type RemoveInstrumentChangePayloadV1 = {
 
 export type SetStaffClefPolicyPayloadV1 = {
   staffId: StaffId;
-  defaultClef: ClefType;
+  policy: StaffClefPolicy;
 };
 
 export type SetStaffTypePayloadV1 = {
@@ -243,7 +246,8 @@ export type SetStaffTypePayloadV1 = {
 
 export type SetInstrumentTranspositionPolicyPayloadV1 = {
   instrumentId: InstrumentId;
-  transposition: Transposition | null;
+  /** Null clears the policy (registry / concert default). */
+  policy: InstrumentTranspositionPolicy | null;
 };
 
 export type SetInstrumentVisibilityPayloadV1 = {

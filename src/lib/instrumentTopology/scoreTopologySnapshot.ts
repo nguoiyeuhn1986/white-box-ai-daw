@@ -1,5 +1,6 @@
 /**
- * Phase 3H.2 — Document-shaped topology snapshot carried on history state.
+ * Phase 3H.7 — Document-shaped topology snapshot carried on history state.
+ * (Extends 3H.2–3H.6 snapshot with transposition / clef / staff-type policies.)
  */
 
 import type {
@@ -18,6 +19,14 @@ import {
   type InstrumentChangeEvent,
   type InstrumentDoublingDefinition,
 } from "./doublingChangeTypes";
+import {
+  cloneInstrumentTranspositionPolicyRecord,
+  cloneStaffClefPolicyRecord,
+  cloneStaffTypePolicyRecord,
+  type InstrumentTranspositionPolicyRecord,
+  type StaffClefPolicyRecord,
+  type StaffTypePolicyRecord,
+} from "./staffPolicyTypes";
 
 export type ScoreTopologySnapshot = {
   instruments: InstrumentDefinition[];
@@ -30,6 +39,12 @@ export type ScoreTopologySnapshot = {
   instrumentDoublings?: InstrumentDoublingDefinition[];
   /** Phase 3H.6 — timed instrument-change events (optional on older snapshots). */
   instrumentChanges?: InstrumentChangeEvent[];
+  /** Phase 3H.7 — transposition display policies. */
+  instrumentTranspositionPolicies?: InstrumentTranspositionPolicyRecord[];
+  /** Phase 3H.7 — staff default clef policies. */
+  staffClefPolicies?: StaffClefPolicyRecord[];
+  /** Phase 3H.7 — staff engraving type policies. */
+  staffTypePolicies?: StaffTypePolicyRecord[];
 };
 
 export function cloneScoreTopologySnapshot(
@@ -49,6 +64,22 @@ export function cloneScoreTopologySnapshot(
       cloneInstrumentChangeEvent
     );
   }
+  if (topology.instrumentTranspositionPolicies) {
+    cloned.instrumentTranspositionPolicies =
+      topology.instrumentTranspositionPolicies.map(
+        cloneInstrumentTranspositionPolicyRecord
+      );
+  }
+  if (topology.staffClefPolicies) {
+    cloned.staffClefPolicies = topology.staffClefPolicies.map(
+      cloneStaffClefPolicyRecord
+    );
+  }
+  if (topology.staffTypePolicies) {
+    cloned.staffTypePolicies = topology.staffTypePolicies.map(
+      cloneStaffTypePolicyRecord
+    );
+  }
   return cloned;
 }
 
@@ -61,6 +92,9 @@ export function emptyScoreTopologySnapshot(): ScoreTopologySnapshot {
     divisiStructures: [],
     instrumentDoublings: [],
     instrumentChanges: [],
+    instrumentTranspositionPolicies: [],
+    staffClefPolicies: [],
+    staffTypePolicies: [],
   };
 }
 
@@ -98,4 +132,22 @@ export function listInstrumentChanges(
   topology: Readonly<ScoreTopologySnapshot>
 ): InstrumentChangeEvent[] {
   return [...(topology.instrumentChanges ?? [])];
+}
+
+export function listInstrumentTranspositionPolicies(
+  topology: Readonly<ScoreTopologySnapshot>
+): InstrumentTranspositionPolicyRecord[] {
+  return [...(topology.instrumentTranspositionPolicies ?? [])];
+}
+
+export function listStaffClefPolicies(
+  topology: Readonly<ScoreTopologySnapshot>
+): StaffClefPolicyRecord[] {
+  return [...(topology.staffClefPolicies ?? [])];
+}
+
+export function listStaffTypePolicies(
+  topology: Readonly<ScoreTopologySnapshot>
+): StaffTypePolicyRecord[] {
+  return [...(topology.staffTypePolicies ?? [])];
 }

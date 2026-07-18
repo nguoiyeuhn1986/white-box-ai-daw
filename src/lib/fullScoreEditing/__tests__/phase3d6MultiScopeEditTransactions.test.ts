@@ -862,6 +862,9 @@ describe("Phase 3D.6 multi-instrument edit transactions", () => {
       "ADD_INSTRUMENT_CHANGE_V1",
       "UPDATE_INSTRUMENT_CHANGE_V1",
       "REMOVE_INSTRUMENT_CHANGE_V1",
+      "SET_STAFF_CLEF_POLICY_V1",
+      "SET_STAFF_TYPE_V1",
+      "SET_INSTRUMENT_TRANSPOSITION_POLICY_V1",
     ]);
     for (const file of readdirSync(MODULE_ROOT)) {
       if (!file.endsWith(".ts") || file.startsWith("__")) continue;

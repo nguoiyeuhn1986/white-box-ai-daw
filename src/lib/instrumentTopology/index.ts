@@ -1,10 +1,11 @@
 /**
- * Phase 3H.1–3H.6 — Canonical instrument and staff topology command model.
+ * Phase 3H.1–3H.7 — Canonical instrument and staff topology command model.
  *
  * Contracts, validation, ADD/REMOVE instruments (3H.2), REORDER (3H.3),
  * auxiliary staff (3H.4), explicit divisi / unison (3H.5),
- * doubling / instrument changes (3H.6).
- * Staff clef/type policy deferred to 3H.7+.
+ * doubling / instrument changes (3H.6),
+ * transposition / clef / staff-type policies (3H.7).
+ * Visibility deferred to 3H.8+.
  * No React UI.
  */
 
@@ -118,6 +119,9 @@ export {
   listDivisiStructures,
   listInstrumentDoublings,
   listInstrumentChanges,
+  listInstrumentTranspositionPolicies,
+  listStaffClefPolicies,
+  listStaffTypePolicies,
 } from "./scoreTopologySnapshot";
 
 export {
@@ -403,6 +407,86 @@ export {
   type UpdateInstrumentChangeCommandV1,
   type RemoveInstrumentChangeCommandV1,
 } from "./doublingChangeCommands";
+
+export {
+  cloneInstrumentTranspositionPolicy,
+  cloneInstrumentTranspositionPolicyRecord,
+  cloneStaffClefPolicyRecord,
+  cloneStaffTypePolicyRecord,
+  isPitchedStaffType,
+  isUnpitchedStaffType,
+  isUnsafeStaffTypeConversion,
+  type TranspositionInterval,
+  type InstrumentTranspositionSpellingPolicy,
+  type InstrumentTranspositionPolicy,
+  type InstrumentTranspositionPolicyRecord,
+  type StaffClefPolicySource,
+  type StaffClefPolicy,
+  type StaffClefPolicyRecord,
+  type StaffTypePolicyRecord,
+} from "./staffPolicyTypes";
+
+export {
+  isValidExplicitTranspositionPolicy,
+  transpositionFromExplicitPolicy,
+  transpositionFromRegistryKey,
+  findInstrumentTranspositionPolicy,
+  resolveActiveTranspositionAt,
+  deriveWrittenMidiFromConcert,
+  materializeInstrumentTransposition,
+} from "./resolveTranspositionPolicy";
+
+export {
+  findStaffClefPolicy,
+  registryDefaultClefForStaff,
+  resolveStaffDefaultClef,
+  resolveGrandStaffDefaultClefs,
+} from "./resolveClefPolicy";
+
+export {
+  STAFF_TYPE_TAB_SUPPORTED,
+  findStaffTypePolicy,
+  inferStaffType,
+  resolveStaffType,
+  isStaffTypeSupported,
+} from "./resolveStaffTypePolicy";
+
+export {
+  planSetInstrumentTranspositionPolicy,
+  type SetInstrumentTranspositionPolicyPlanDetails,
+  type PlanSetInstrumentTranspositionPolicyResult,
+} from "./planSetInstrumentTranspositionPolicy";
+
+export {
+  planSetStaffClefPolicy,
+  type SetStaffClefPolicyPlanDetails,
+  type PlanSetStaffClefPolicyResult,
+} from "./planSetStaffClefPolicy";
+
+export {
+  planSetStaffType,
+  type SetStaffTypePlanDetails,
+  type PlanSetStaffTypeResult,
+} from "./planSetStaffType";
+
+export {
+  applySetInstrumentTranspositionPolicyPlan,
+  applySetStaffClefPolicyPlan,
+  applySetStaffTypePlan,
+} from "./applyStaffPolicyPlans";
+
+export {
+  setInstrumentTranspositionPolicyV1Handler,
+  setStaffClefPolicyV1Handler,
+  setStaffTypeV1Handler,
+  registerStaffPolicyHandlers,
+  SET_INSTRUMENT_TRANSPOSITION_POLICY_HANDLER_CAPABILITIES,
+  SET_STAFF_CLEF_POLICY_HANDLER_CAPABILITIES,
+  SET_STAFF_TYPE_HANDLER_CAPABILITIES,
+  type SetInstrumentTranspositionPolicyCommandV1,
+  type SetStaffClefPolicyCommandV1,
+  type SetStaffTypeCommandV1,
+} from "./staffPolicyCommands";
 
 export {
   registerAddRemoveInstrumentHandlers,

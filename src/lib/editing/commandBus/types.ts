@@ -31,6 +31,10 @@ export type EditCommandScoreDocumentSlice = Pick<
   /** Optional doubling / change events for Phase 3H.6 topology commands. */
   instrumentDoublings?: OrchestralScoreDocument["instrumentDoublings"];
   instrumentChanges?: OrchestralScoreDocument["instrumentChanges"];
+  /** Optional transposition / clef / staff-type policies for Phase 3H.7. */
+  instrumentTranspositionPolicies?: OrchestralScoreDocument["instrumentTranspositionPolicies"];
+  staffClefPolicies?: OrchestralScoreDocument["staffClefPolicies"];
+  staffTypePolicies?: OrchestralScoreDocument["staffTypePolicies"];
 };
 
 export const EDIT_COMMAND_SOURCES = [
