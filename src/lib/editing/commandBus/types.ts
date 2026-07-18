@@ -23,7 +23,10 @@ import type {
 export type EditCommandScoreDocumentSlice = Pick<
   OrchestralScoreDocument,
   "instruments" | "staves" | "staffTrackMappings"
->;
+> & {
+  /** Optional groups for Phase 3H.2+ topology commands. */
+  groups?: OrchestralScoreDocument["groups"];
+};
 
 export const EDIT_COMMAND_SOURCES = [
   "currentPart",

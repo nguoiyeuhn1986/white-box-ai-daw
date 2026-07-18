@@ -26,6 +26,7 @@ export default defineConfig({
       "src/lib/structuralEditing/**/*.test.ts",
       "src/lib/notationSelection/**/*.test.ts",
       "src/lib/instrumentTopology/**/*.test.ts",
+      "src/lib/fullScoreTopology/**/*.test.ts",
     ],
     coverage: {
       provider: "v8",

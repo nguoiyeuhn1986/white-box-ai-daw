@@ -1,6 +1,6 @@
 # Instrument and Staff Topology Editing
 
-**Status:** Phase 3H.1 (command model / validation only).
+**Status:** Phase 3H.2 (ADD / REMOVE project instruments).
 **Module:** `src/lib/instrumentTopology/`
 
 ---
@@ -10,18 +10,18 @@
 | Layer | Identity | Mutable? | Role |
 | --- | --- | --- | --- |
 | Registry template | `CanonicalInstrumentId` (e.g. `"piano"`) | No | Immutable catalog: `scoreFamily`, `storageFamily`, samples, compose flags |
-| Project instance | branded `InstrumentId` | Yes (future commands) | Live score membership: display names, order, visibility, staff ownership |
+| Project instance | branded `InstrumentId` | Yes | Live score membership: display names, order, visibility, staff ownership |
 
-Registry templates must never be rewritten by topology commands. Project instances carry a `registryInstrumentId` pointer back to the template. Identity is never inferred from `displayName`.
+Registry templates must never be rewritten by topology commands. Project instances carry a `registryInstrumentId` / `templateKey` pointer back to the template. Identity is never inferred from `displayName`.
 
 ---
 
 ## Stable instrument / staff identity
 
 - Project instrument IDs and staff IDs are opaque branded strings.
-- Reorder changes order lists / ordinals only — IDs stay put.
-- New IDs (future handlers) come from `EditingIdFactory`.
-- `instrumentOrder` and per-instrument `staffIds` are explicit; normalization never sorts by display name.
+- Reorder (future) changes order lists / ordinals only — IDs stay put.
+- New IDs come from `EditingIdFactory` via `createTopologyIdFactory`.
+- Undo/Redo restores exact IDs through `NotationHistorySnapshot.scoreTopology` (never remints on redo).
 
 ---
 
@@ -34,31 +34,27 @@ Topology contracts and validators use `scoreFamily` exclusively. Module sources 
 
 ---
 
-## Topology command boundaries
+## Phase 3H.2 commands
 
-Versioned contracts only in 3H.1 (no handlers yet):
+Registered handlers:
 
-- Instrument: add / remove / reorder / family reorder / visibility / transposition policy
-- Staff: add/remove auxiliary, clef policy, staff type
-- Structure: create divisi / return to unison / doubling / instrument changes
+- `ADD_INSTRUMENT_V1` — validate registry, mint IDs, insert by semantic `insertionPoint`, paired staves for Piano/Harp, percussion staff type, explicit `visible`
+- `REMOVE_INSTRUMENT_V1` — `analyzeInstrumentRemoval()`, `requireEmpty` | `deleteContents`, routing policy, dependency cleanup, Current Part fallback
 
-`TopologyChangeSet` records created/removed/reordered instrument and staff IDs plus `topologyChanged: true`. Projection onto the shared `EditChangeSet` is deferred to later segments.
+Execution guarantees:
 
-Pure helpers:
-
-- `validateInstrumentTopology`
-- `validateInstrumentStaffOwnership`
-- `validateTopologyCommandScope`
-- `normalizeInstrumentOrder` / `normalizeStaffOrder`
-- `createEmptyTopologyChangeSet`
+- one EditTransaction / one history entry / one revision
+- `TopologyChangeSet` → `EditChangeSet` with `structuralChange: true` (Full Score topology invalidation)
+- no notes or rests created on ADD
+- no silent content deletion on REMOVE
 
 ---
 
-## Explicit exclusions (3H.1)
+## Explicit exclusions (still deferred)
 
-- No add/remove/reorder execution
-- No React / Zustand / VexFlow / cache access
-- No note, voice, or routing mutation
-- No Part picker UI wiring
-- No Full Score surface allowlist changes
-- Phase 3H.2 not started
+- Reorder instrument / family
+- Divisi / return to unison
+- Auxiliary staff add/remove
+- Doubling / instrument changes
+- Part picker UI polish beyond store fallback
+- Phase 3H.3 not started

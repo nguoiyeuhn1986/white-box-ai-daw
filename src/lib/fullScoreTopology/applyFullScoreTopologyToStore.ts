@@ -1,0 +1,231 @@
+/**
+ * Phase 3H.2 — Apply ADD/REMOVE instrument commands to music store.
+ *
+ * Domain handlers stay pure. This layer bridges:
+ * snapshot → EditTransaction → history → setScoreState + Current Part fallback.
+ */
+
+import { pickFallbackVisibleInstrument } from "@/lib/instrumentRegistry/projectPartInstruments";
+import {
+  asEditRevision,
+  createStorePushHistoryAdapter,
+  type CommandBusHistoryState,
+} from "@/lib/editing/commandBus";
+import {
+  createTopologyCommandTransaction,
+  runFullScoreTopologyTransaction,
+} from "@/lib/editing/commandBus/fullScoreTopologyAdapter";
+import {
+  ADD_INSTRUMENT_V1,
+  REMOVE_INSTRUMENT_V1,
+  TOPOLOGY_COMMAND_VERSION,
+  type AddInstrumentPayloadV1,
+  type RemoveInstrumentPayloadV1,
+} from "@/lib/instrumentTopology";
+import { getCurrentPartPilotEditRevision } from "@/lib/editing/commandBus/currentPartPilotDiagnostics";
+import type { FullScoreEditStoreHooks } from "@/lib/fullScoreEdit/applyFullScoreEditToStore";
+import type { OrchestralScoreDocument } from "@/types/orchestralScore";
+import type { NotationHistorySnapshot } from "@/lib/scoreEventCommands";
+import type { TrackFamily } from "@/types/music";
+
+export type CommitFullScoreTopologyResult = {
+  status: "applied" | "rejected";
+  diagnostics: { code: string; message: string }[];
+  singleTransaction: true;
+  fallbackActiveInstrumentKey?: string | null;
+};
+
+export type TopologyStoreHooks = FullScoreEditStoreHooks & {
+  getActiveInstrument?: () => string | null;
+  getActiveTrack?: () => string | null;
+  setActivePart?: (input: {
+    activeInstrument: string;
+    activeTrack: TrackFamily;
+  }) => void;
+};
+
+function snapshotFrom(
+  hooks: TopologyStoreHooks,
+  document: OrchestralScoreDocument
+): NotationHistorySnapshot {
+  return {
+    tracks: hooks.getTracks(),
+    scoreEvents: hooks.getScoreEvents(),
+    timeline: document.timeline,
+    scoreTopology: {
+      instruments: document.instruments,
+      staves: document.staves,
+      groups: document.groups,
+      staffTrackMappings: document.staffTrackMappings,
+    },
+    noteRouting: document.noteRouting,
+    voiceRouting: document.voiceRouting,
+    crossStaffPlacements: document.crossStaffPlacements,
+    crossStaffBeams: document.crossStaffBeams,
+    ties: document.ties,
+    slurs: document.slurs,
+    tuplets: document.tuplets,
+    beamOverrides: document.beamOverrides,
+    expressiveMarks: document.expressiveMarks,
+    performanceMarks: document.performanceMarks,
+  };
+}
+
+function documentFromState(
+  document: OrchestralScoreDocument,
+  state: CommandBusHistoryState
+): OrchestralScoreDocument {
+  const topology = state.scoreTopology;
+  return {
+    ...document,
+    instruments: topology?.instruments ?? document.instruments,
+    staves: topology?.staves ?? document.staves,
+    groups: topology?.groups ?? document.groups,
+    staffTrackMappings:
+      topology?.staffTrackMappings ?? document.staffTrackMappings,
+    noteRouting: state.noteRouting,
+    voiceRouting: state.voiceRouting ?? document.voiceRouting,
+    crossStaffPlacements:
+      state.crossStaffPlacements ?? document.crossStaffPlacements,
+    crossStaffBeams: state.crossStaffBeams ?? document.crossStaffBeams,
+    ties: state.ties ?? document.ties,
+    slurs: state.slurs ?? document.slurs,
+    tuplets: state.tuplets ?? document.tuplets,
+    beamOverrides: state.beamOverrides ?? document.beamOverrides,
+    expressiveMarks: state.expressiveMarks ?? document.expressiveMarks,
+    performanceMarks: state.performanceMarks ?? document.performanceMarks,
+  };
+}
+
+function storageFamilyFromKey(key: string): TrackFamily {
+  if (key.includes("woodwind") || ["flute", "oboe", "clarinet", "bassoon", "piccolo", "english_horn", "bass_clarinet", "contrabassoon"].includes(key)) {
+    return "woodwinds";
+  }
+  if (["horn", "trumpet", "trombone", "tuba", "bass_trombone"].some((k) => key.startsWith(k))) {
+    return "brass";
+  }
+  if (["timpani", "cymbal", "snare", "bass_drum", "triangle", "tubular_bells", "percussion"].includes(key)) {
+    return "percussion";
+  }
+  return "strings";
+}
+
+function applyActivePartFallback(
+  hooks: TopologyStoreHooks,
+  document: OrchestralScoreDocument,
+  previousActive: string | null | undefined
+): string | null {
+  if (!previousActive || !hooks.setActivePart) return null;
+  const stillPresent = document.instruments.some(
+    (i) =>
+      String(i.id) === previousActive ||
+      i.templateKey === previousActive ||
+      i.legacyTrackId === previousActive
+  );
+  if (stillPresent) return null;
+  const fallback = pickFallbackVisibleInstrument(document, {});
+  hooks.setActivePart({
+    activeInstrument: fallback,
+    activeTrack: storageFamilyFromKey(fallback),
+  });
+  return fallback;
+}
+
+function runTopologyCommand(input: {
+  hooks: TopologyStoreHooks;
+  type: typeof ADD_INSTRUMENT_V1 | typeof REMOVE_INSTRUMENT_V1;
+  payload: AddInstrumentPayloadV1 | RemoveInstrumentPayloadV1;
+}): CommitFullScoreTopologyResult {
+  const document = input.hooks.getDocument();
+  if (!document) {
+    return {
+      status: "rejected",
+      diagnostics: [{ code: "TOPOLOGY_NO_DOCUMENT", message: "No document" }],
+      singleTransaction: true,
+    };
+  }
+
+  const revision = asEditRevision(getCurrentPartPilotEditRevision());
+  const previousActive =
+    input.hooks.getActiveInstrument?.() ??
+    input.hooks.getActiveTrack?.() ??
+    null;
+
+  const execution = runFullScoreTopologyTransaction({
+    snapshot: snapshotFrom(input.hooks, document),
+    scoreDocument: {
+      instruments: document.instruments,
+      staves: document.staves,
+      groups: document.groups,
+      staffTrackMappings: document.staffTrackMappings,
+    },
+    transaction: createTopologyCommandTransaction({
+      type: input.type,
+      version: TOPOLOGY_COMMAND_VERSION,
+      payload: input.payload,
+      revision,
+    }),
+    historyAdapter: createStorePushHistoryAdapter({
+      captureBeforeMutation: () => input.hooks.pushHistory(),
+    }),
+    activeInstrumentId: previousActive
+      ? (previousActive as never)
+      : undefined,
+    availableInstrumentIds: document.instruments.map((i) => i.id),
+    currentRevision: revision,
+  });
+
+  if (execution.status !== "applied") {
+    return {
+      status: "rejected",
+      diagnostics: execution.diagnostics.map((d) => ({
+        code: String(d.code),
+        message: d.message ?? "",
+      })),
+      singleTransaction: true,
+    };
+  }
+
+  const nextDocument = documentFromState(document, execution.state);
+  input.hooks.setScoreState({
+    tracks: execution.state.tracks,
+    orchestralDocument: nextDocument,
+    scoreEvents: execution.state.scoreEvents,
+  });
+  input.hooks.runValidation();
+
+  const fallback = applyActivePartFallback(
+    input.hooks,
+    nextDocument,
+    previousActive
+  );
+
+  return {
+    status: "applied",
+    diagnostics: [],
+    singleTransaction: true,
+    fallbackActiveInstrumentKey: fallback,
+  };
+}
+
+export function commitAddInstrumentToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: AddInstrumentPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: ADD_INSTRUMENT_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitRemoveInstrumentToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: RemoveInstrumentPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: REMOVE_INSTRUMENT_V1,
+    payload: input.payload,
+  });
+}

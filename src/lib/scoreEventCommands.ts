@@ -18,6 +18,16 @@ export interface NotationHistorySnapshot {
    * When present, structural undo/redo restores opaque MeasureIds and order.
    */
   timeline?: import("@/types/scoreTimeline").ScoreTimeline;
+  /**
+   * Optional project instrument/staff topology (Phase 3H.2+).
+   * When present, ADD/REMOVE undo/redo restores exact InstrumentId/StaffId values.
+   */
+  scoreTopology?: {
+    instruments: import("@/types/orchestralScore").InstrumentDefinition[];
+    staves: import("@/types/orchestralScore").StaffDefinition[];
+    groups: import("@/types/orchestralScore").ScoreGroup[];
+    staffTrackMappings: import("@/types/orchestralScore").StaffTrackMapping[];
+  };
   /** Restored with tracks so Piano/Harp staff routing survives undo/redo. */
   noteRouting: import("@/types/noteRouting").NoteRoutingState;
   /** Phase 2F.3B — voice membership restored with tracks (optional on older snapshots). */

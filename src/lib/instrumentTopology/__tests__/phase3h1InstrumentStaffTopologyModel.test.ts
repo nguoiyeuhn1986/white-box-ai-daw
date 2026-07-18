@@ -346,7 +346,8 @@ describe("Phase 3H.1 instrument/staff topology command model", () => {
       version: TOPOLOGY_COMMAND_VERSION,
       payload: {
         registryInstrumentId: asCanonicalInstrumentId("violin1"),
-        insertAt: 0,
+        insertionPoint: { scoreEnd: true },
+        visible: true,
       },
     };
     const json = JSON.stringify(command);

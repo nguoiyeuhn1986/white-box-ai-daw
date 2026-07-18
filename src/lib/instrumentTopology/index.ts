@@ -1,8 +1,9 @@
 /**
- * Phase 3H.1 — Canonical instrument and staff topology command model.
+ * Phase 3H.1–3H.2 — Canonical instrument and staff topology command model.
  *
- * Contracts, validation, and pure planning only.
- * No add/remove/reorder execution. No React UI. No Phase 3H.2.
+ * Contracts, validation, ADD/REMOVE execution (3H.2).
+ * Reorder / divisi / auxiliary staff handlers deferred.
+ * No React UI. No Phase 3H.3.
  */
 
 export type {
@@ -52,7 +53,10 @@ export {
   type TopologyCommandType,
   type TopologyCommandContractV1,
   type TopologyCommandPayloadV1,
+  type InstrumentInsertionPoint,
   type AddInstrumentPayloadV1,
+  type InstrumentRemovalContentPolicy,
+  type InstrumentRemovalRoutingPolicy,
   type RemoveInstrumentPayloadV1,
   type ReorderInstrumentPayloadV1,
   type ReorderFamilyPayloadV1,
@@ -87,3 +91,71 @@ export {
   normalizeStaffOrder,
   normalizeInstrumentTopologyState,
 } from "./normalize";
+
+export {
+  createTopologyIdFactory,
+  type TopologyIdFactory,
+} from "./topologyIdentity";
+
+export {
+  type ScoreTopologySnapshot,
+  cloneScoreTopologySnapshot,
+  emptyScoreTopologySnapshot,
+  orderedInstruments,
+  reindexInstrumentScoreOrders,
+} from "./scoreTopologySnapshot";
+
+export {
+  resolveStaffTopologyTemplate,
+  staffTemplateSeedFieldsForRegistryId,
+} from "./resolveStaffTopologyTemplate";
+
+export { planDuplicateDisplayNames } from "./duplicateDisplayNames";
+
+export { resolveInstrumentInsertionIndex } from "./resolveInstrumentInsertionIndex";
+
+export {
+  planAddInstrument,
+  validateAddInstrumentPlan,
+  type AddInstrumentPlanDetails,
+  type PlanAddInstrumentResult,
+} from "./planAddInstrument";
+
+export {
+  applyAddInstrumentPlan,
+  countCanonicalRestNotes,
+} from "./applyAddInstrument";
+
+export {
+  analyzeInstrumentRemoval,
+  type InstrumentRemovalAnalysis,
+} from "./analyzeInstrumentRemoval";
+
+export {
+  planRemoveInstrument,
+  type RemoveInstrumentPlanDetails,
+  type PlanRemoveInstrumentResult,
+} from "./planRemoveInstrument";
+
+export { applyRemoveInstrumentPlan } from "./applyRemoveInstrument";
+
+export { topologyChangeSetToEditChangeSet } from "./topologyChangeSetBridge";
+
+export {
+  addInstrumentV1Handler,
+  registerAddInstrumentHandlers,
+  ADD_INSTRUMENT_HANDLER_CAPABILITIES,
+  type AddInstrumentCommandV1,
+} from "./addInstrumentCommand";
+
+export {
+  removeInstrumentV1Handler,
+  registerRemoveInstrumentHandlers,
+  REMOVE_INSTRUMENT_HANDLER_CAPABILITIES,
+  type RemoveInstrumentCommandV1,
+} from "./removeInstrumentCommand";
+
+export {
+  registerAddRemoveInstrumentHandlers,
+  createAddRemoveInstrumentRegistry,
+} from "./registerAddRemoveInstrumentCommands";

@@ -59,18 +59,40 @@ export const TOPOLOGY_COMMAND_TYPES = Object.freeze([
 
 export type TopologyCommandType = (typeof TOPOLOGY_COMMAND_TYPES)[number];
 
+/**
+ * Semantic insertion point for ADD_INSTRUMENT_V1 (Phase 3H.2).
+ * Prefer family/order semantics over raw numeric indexes.
+ */
+export type InstrumentInsertionPoint =
+  | { beforeInstrumentId: InstrumentId }
+  | { afterInstrumentId: InstrumentId }
+  | { familyEnd: ScoreFamily }
+  | { scoreEnd: true };
+
 export type AddInstrumentPayloadV1 = {
   registryInstrumentId: CanonicalInstrumentId;
+  insertionPoint: InstrumentInsertionPoint;
+  /** Optional display-name override; duplicates otherwise get deterministic names. */
   displayName?: string;
   shortName?: string;
   scoreFamily?: ScoreFamily;
   topologyRole?: InstrumentTopologyRole;
-  /** Insertion index in instrumentOrder; omit = append. */
-  insertAt?: number;
+  /**
+   * Explicit project visibility. Organ/Celesta follow this request rather than
+   * registry defaultVisible alone.
+   */
+  visible: boolean;
 };
+
+export type InstrumentRemovalContentPolicy = "requireEmpty" | "deleteContents";
+export type InstrumentRemovalRoutingPolicy =
+  | "rejectUnsafe"
+  | "deleteOwnedRouting";
 
 export type RemoveInstrumentPayloadV1 = {
   instrumentId: InstrumentId;
+  contentPolicy: InstrumentRemovalContentPolicy;
+  routingPolicy: InstrumentRemovalRoutingPolicy;
 };
 
 export type ReorderInstrumentPayloadV1 = {

@@ -634,8 +634,10 @@ describe("Phase 3D.7 — Full Score note editing UI wiring", () => {
       "SET_GLISSANDO_KIND_V1",
       "SET_GLISSANDO_LINE_STYLE_V1",
       "SET_GLISSANDO_TEXT_V1",
+      "ADD_INSTRUMENT_V1",
+      "REMOVE_INSTRUMENT_V1",
     ]);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(83);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(85);
     for (const cmd of FULL_SCORE_SURFACE_MUTATION_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }

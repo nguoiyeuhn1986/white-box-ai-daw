@@ -65,6 +65,9 @@ export function toNotationHistorySnapshot(
   if (state.timeline !== undefined) {
     snapshot.timeline = state.timeline;
   }
+  if (state.scoreTopology !== undefined) {
+    snapshot.scoreTopology = state.scoreTopology;
+  }
   return snapshot;
 }
 
