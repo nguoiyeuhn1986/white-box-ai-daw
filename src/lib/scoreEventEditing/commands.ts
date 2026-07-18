@@ -298,8 +298,12 @@ export type SetBarNumberPolicyPayloadV1 = {
 
 export type AddScoreAnnotationPayloadV1 = ScoreEventAnchorPayload & {
   text: string;
-  kind: "instruction" | "system" | "staffText";
+  category: import("@/types/scoreEvents").ScoreAnnotationCategory;
   scope: ScoreEventScope;
+  placement?: import("@/types/scoreEvents").ScoreAnnotationPlacement;
+  styleToken?: import("@/types/scoreEvents").ScoreAnnotationStyleToken;
+  enclosure?: import("@/types/scoreEvents").MarkEnclosure;
+  visibility?: import("@/types/scoreEvents").ScoreAnnotationVisibility;
 };
 
 export type UpdateScoreAnnotationPayloadV1 = {
@@ -307,8 +311,12 @@ export type UpdateScoreAnnotationPayloadV1 = {
   measureId?: MeasureId;
   position?: Rational;
   text?: string;
-  kind?: "instruction" | "system" | "staffText";
+  category?: import("@/types/scoreEvents").ScoreAnnotationCategory;
   scope?: ScoreEventScope;
+  placement?: import("@/types/scoreEvents").ScoreAnnotationPlacement | null;
+  styleToken?: import("@/types/scoreEvents").ScoreAnnotationStyleToken | null;
+  enclosure?: import("@/types/scoreEvents").MarkEnclosure | null;
+  visibility?: import("@/types/scoreEvents").ScoreAnnotationVisibility | null;
 };
 
 export type RemoveScoreAnnotationPayloadV1 = {

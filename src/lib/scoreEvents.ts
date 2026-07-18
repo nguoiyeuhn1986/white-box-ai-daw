@@ -490,6 +490,10 @@ export function cloneScoreEvents(state: ScoreEventsState): ScoreEventsState {
       ...e,
       position: { ...e.position },
     })),
+    annotationEvents: state.annotationEvents?.map((e) => ({
+      ...e,
+      position: { ...e.position },
+    })),
   };
 }
 

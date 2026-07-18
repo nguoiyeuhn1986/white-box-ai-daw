@@ -1,13 +1,9 @@
 /**
- * Phase 3I.1–3I.6 — Canonical musical context / score-event command model.
+ * Phase 3I.1–3I.7 — Canonical musical context / score-event command model.
  *
- * 3I.1: contracts, validation, pure resolution.
- * 3I.2: SET/REMOVE time-signature handlers.
- * 3I.3: SET/REMOVE key-signature and tonality handlers.
- * 3I.4: SET/UPDATE/REMOVE tempo marks + CREATE/UPDATE/REMOVE tempo transitions.
- * 3I.5: ADD/UPDATE/REMOVE staff-local clef changes.
- * 3I.6: rehearsal marks, bar-number policy, navigation marks.
- * No React UI. No Phase 3I.7.
+ * 3I.1–3I.6: meter, key, tempo, clef, rehearsal/bar-number/navigation.
+ * 3I.7: score/system/instrument/staff annotations (not Phase 3G expression text).
+ * No React UI. No Phase 3I.8.
  *
  * Canonical owner: OrchestralScoreDocument.scoreEvents (no parallel timeline).
  */
@@ -445,3 +441,42 @@ export {
   type RemoveNavigationMarkCommandV1,
   type SetBarNumberPolicyCommandV1,
 } from "./conductorMarkCommands";
+
+export {
+  SCORE_ANNOTATION_MAX_LENGTH,
+  SCORE_ANNOTATION_CATEGORIES,
+  SCORE_ANNOTATION_STYLE_TOKENS,
+  SCORE_ANNOTATION_PLACEMENTS,
+  SCORE_ANNOTATION_VISIBILITIES,
+  normalizeAnnotationText,
+  validateAnnotationCategory,
+  validateAnnotationCategoryScope,
+  annotationVisibleInCurrentPart,
+} from "./annotationValidation";
+
+export {
+  planAddScoreAnnotation,
+  planUpdateScoreAnnotation,
+  planRemoveScoreAnnotation,
+  type PlannedAnnotationMutation,
+  type ScoreAnnotationPlanDetails,
+  type RemoveScoreAnnotationPlanDetails,
+  type PlanScoreAnnotationResult,
+  type PlanRemoveScoreAnnotationResult,
+} from "./planScoreAnnotation";
+
+export {
+  applyScoreAnnotationPlan,
+  applyRemoveScoreAnnotationPlan,
+} from "./applyScoreAnnotationPlans";
+
+export {
+  addScoreAnnotationV1Handler,
+  updateScoreAnnotationV1Handler,
+  removeScoreAnnotationV1Handler,
+  registerScoreAnnotationHandlers,
+  createScoreAnnotationRegistry,
+  type AddScoreAnnotationCommandV1,
+  type UpdateScoreAnnotationCommandV1,
+  type RemoveScoreAnnotationCommandV1,
+} from "./scoreAnnotationCommands";

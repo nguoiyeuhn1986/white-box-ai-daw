@@ -1,6 +1,6 @@
 # Global Score Event Editing
 
-**Status:** Phase 3I.6 complete (rehearsal marks, bar-number policy, navigation marks).
+**Status:** Phase 3I.7 complete (score/system/instrument/staff annotations).
 **Module:** `src/lib/scoreEventEditing/`
 **Gates:**
 - `phase3i1CanonicalScoreEventCommandModel.test.ts`
@@ -9,6 +9,7 @@
 - `phase3i4CanonicalTempoMarkEditing.test.ts`
 - `phase3i5CanonicalClefChangeEditing.test.ts`
 - `phase3i6RehearsalBarNumberNavigationEditing.test.ts`
+- `phase3i7ScoreAnnotationEditing.test.ts`
 
 ---
 
@@ -75,6 +76,25 @@ Kinds: `segno` | `coda` | `toCoda` | `fine` | `daCapo` | `dalSegno` | `daCapoAlF
 
 ---
 
+## Score / staff annotations (3I.7)
+
+Commands: `ADD_SCORE_ANNOTATION_V1` / `UPDATE_SCORE_ANNOTATION_V1` / `REMOVE_SCORE_ANNOTATION_V1`
+
+**Distinct from Phase 3G** expression/technique text (`expressiveMarks.expressionTexts`). Score annotations are score-context / editorial / system instructions — never merged into note-attached expression marks, and never interpreted as playback.
+
+Categories: `systemText` | `conductorInstruction` | `sectionHeading` | `instrumentInstruction` | `staffInstruction` | `boxedText` | `editorialText` | `footnoteReference` | `customScoreText`
+
+- Stable `ScoreEventId`; update preserves ID
+- Explicit scope: global / instrument / staff (instrument + staff ownership validated)
+- Anchor: `measureId` + Rational position (no pixel coordinates)
+- Plain Unicode text only (normalize line endings; reject empty / over-length / HTML-like markup)
+- Placement, style token, optional enclosure, optional visibility policy
+- ChangeSet invalidates spacing / system-start layout context — final layout coordinates are not stored
+- Current Part visibility: global per policy; own instrument/staff; unrelated instrument-only annotations hidden
+- Instrument instructions stay attached to project instrument identity across instrument changes
+
+---
+
 ## Stable event identity
 
 Opaque `ScoreEventId`; in-place update keeps the same ID; `EditingIdFactory` for creates.
@@ -87,4 +107,4 @@ Opaque `ScoreEventId`; in-place update keeps the same ID; `EditingIdFactory` for
 - Automatic note respelling
 - Playback / MIDI / jump-graph / repeat expansion
 - Harmonic analysis engine changes
-- Phase 3I.7+
+- Phase 3I.8+

@@ -68,7 +68,11 @@ export type NavigationMarkPayload = {
 };
 export type ScoreAnnotationPayload = {
   text: string;
-  kind: "instruction" | "system" | "staffText";
+  category: import("@/types/scoreEvents").ScoreAnnotationCategory;
+  placement?: import("@/types/scoreEvents").ScoreAnnotationPlacement;
+  styleToken?: import("@/types/scoreEvents").ScoreAnnotationStyleToken;
+  enclosure?: import("@/types/scoreEvents").MarkEnclosure;
+  visibility?: import("@/types/scoreEvents").ScoreAnnotationVisibility;
 };
 export type StaffMeterContextPayload = {
   numerator: number;

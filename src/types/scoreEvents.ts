@@ -156,13 +156,64 @@ export type BarNumberPolicy = {
   enclosure: MarkEnclosure;
 };
 
+export type ScoreAnnotationCategory =
+  | "systemText"
+  | "conductorInstruction"
+  | "sectionHeading"
+  | "instrumentInstruction"
+  | "staffInstruction"
+  | "boxedText"
+  | "editorialText"
+  | "footnoteReference"
+  | "customScoreText";
+
+export type ScoreAnnotationStyleToken =
+  | "default"
+  | "italic"
+  | "roman"
+  | "bold"
+  | "smallCaps";
+
+export type ScoreAnnotationPlacement =
+  | "above"
+  | "below"
+  | "system"
+  | "left"
+  | "pageMargin";
+
+export type ScoreAnnotationVisibility =
+  | "always"
+  | "fullScoreOnly"
+  | "partsOnly"
+  | "hidden";
+
+/**
+ * Score/system/instrument/staff annotation (Phase 3I.7).
+ * Distinct from Phase 3G expression/technique text.
+ * Plain Unicode only — no HTML, no pixel layout coordinates.
+ */
+export type ScoreAnnotationEvent = {
+  id: string;
+  position: ScorePosition;
+  text: string;
+  category: ScoreAnnotationCategory;
+  scopeType: "global" | "instrument" | "staff";
+  instrumentId?: string;
+  staffId?: string;
+  placement?: ScoreAnnotationPlacement;
+  styleToken?: ScoreAnnotationStyleToken;
+  enclosure?: MarkEnclosure;
+  visibility?: ScoreAnnotationVisibility;
+};
+
 export type ScoreEventKind =
   | "tempo"
   | "keySignature"
   | "timeSignature"
   | "clef"
   | "rehearsalMark"
-  | "navigationMark";
+  | "navigationMark"
+  | "scoreAnnotation";
 
 export interface ScoreEventsState {
   tempoEvents: TempoEvent[];
@@ -174,6 +225,8 @@ export interface ScoreEventsState {
   tempoTransitionEvents?: TempoTransitionEvent[];
   /** Phase 3I.6 — optional for back-compat. */
   navigationMarkEvents?: NavigationMarkEvent[];
+  /** Phase 3I.7 — optional for back-compat. */
+  annotationEvents?: ScoreAnnotationEvent[];
 }
 
 export interface EffectiveScoreValues {
