@@ -14,6 +14,7 @@ import { registerReorderFamilyHandlers } from "./reorderFamilyCommand";
 import { registerAddAuxiliaryStaffHandlers } from "./addAuxiliaryStaffCommand";
 import { registerRemoveAuxiliaryStaffHandlers } from "./removeAuxiliaryStaffCommand";
 import { registerDivisiStructureHandlers } from "./divisiStructureCommands";
+import { registerDoublingChangeHandlers } from "./doublingChangeCommands";
 
 export function registerAddRemoveInstrumentHandlers(
   registry: EditCommandRegistry<CommandBusHistoryState>
@@ -25,6 +26,7 @@ export function registerAddRemoveInstrumentHandlers(
   registerAddAuxiliaryStaffHandlers(registry);
   registerRemoveAuxiliaryStaffHandlers(registry);
   registerDivisiStructureHandlers(registry);
+  registerDoublingChangeHandlers(registry);
 }
 
 export function createAddRemoveInstrumentRegistry(): EditCommandRegistry<CommandBusHistoryState> {

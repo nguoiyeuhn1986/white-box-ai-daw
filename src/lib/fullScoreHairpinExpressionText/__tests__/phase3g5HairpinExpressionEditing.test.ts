@@ -846,7 +846,7 @@ describe("Phase 3G.5 — Full Score hairpin and expression-text editing", () => 
       })
     ).toBe(false);
     expect(FULL_SCORE_HAIRPIN_EXPRESSION_SURFACE_ALLOWLIST).toHaveLength(11);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(93);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(97);
     for (const cmd of FULL_SCORE_HAIRPIN_EXPRESSION_SURFACE_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }

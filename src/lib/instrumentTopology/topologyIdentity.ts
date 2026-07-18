@@ -11,11 +11,19 @@ import {
   type StaffId,
 } from "@/types/orchestralScore";
 import { asDivisiStructureId, type DivisiStructureId } from "./divisiTypes";
+import {
+  asInstrumentChangeEventId,
+  asInstrumentDoublingId,
+  type InstrumentChangeEventId,
+  type InstrumentDoublingId,
+} from "./doublingChangeTypes";
 
 export type TopologyIdFactory = {
   nextInstrumentId(): InstrumentId;
   nextStaffId(): StaffId;
   nextDivisiStructureId(): DivisiStructureId;
+  nextInstrumentDoublingId(): InstrumentDoublingId;
+  nextInstrumentChangeEventId(): InstrumentChangeEventId;
 };
 
 /**
@@ -27,11 +35,15 @@ export function createTopologyIdFactory(
     instrumentPrefix?: string;
     staffPrefix?: string;
     divisiPrefix?: string;
+    doublingPrefix?: string;
+    changePrefix?: string;
   }
 ): TopologyIdFactory {
   const instrumentPrefix = options?.instrumentPrefix ?? "inst-topo";
   const staffPrefix = options?.staffPrefix ?? "staff-topo";
   const divisiPrefix = options?.divisiPrefix ?? "divisi-topo";
+  const doublingPrefix = options?.doublingPrefix ?? "doubling-topo";
+  const changePrefix = options?.changePrefix ?? "change-topo";
   return {
     nextInstrumentId() {
       const cmd = String(idFactory.nextCommandId());
@@ -44,6 +56,14 @@ export function createTopologyIdFactory(
     nextDivisiStructureId() {
       const cmd = String(idFactory.nextCommandId());
       return asDivisiStructureId(`${divisiPrefix}-${cmd}`);
+    },
+    nextInstrumentDoublingId() {
+      const cmd = String(idFactory.nextCommandId());
+      return asInstrumentDoublingId(`${doublingPrefix}-${cmd}`);
+    },
+    nextInstrumentChangeEventId() {
+      const cmd = String(idFactory.nextCommandId());
+      return asInstrumentChangeEventId(`${changePrefix}-${cmd}`);
     },
   };
 }

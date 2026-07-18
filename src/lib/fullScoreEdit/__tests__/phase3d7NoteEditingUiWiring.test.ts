@@ -644,8 +644,12 @@ describe("Phase 3D.7 — Full Score note editing UI wiring", () => {
       "UPDATE_DIVISI_STRUCTURE_V1",
       "RETURN_TO_UNISON_V1",
       "REMOVE_DIVISI_STRUCTURE_V1",
+      "SET_INSTRUMENT_DOUBLING_V1",
+      "ADD_INSTRUMENT_CHANGE_V1",
+      "UPDATE_INSTRUMENT_CHANGE_V1",
+      "REMOVE_INSTRUMENT_CHANGE_V1",
     ]);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(93);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(97);
     for (const cmd of FULL_SCORE_SURFACE_MUTATION_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }

@@ -7,6 +7,7 @@
 import type {
   ClefType,
   InstrumentId,
+  MeasureId,
   StaffId,
   Transposition,
 } from "@/types/orchestralScore";
@@ -24,6 +25,7 @@ import type {
   ReturnToUnisonContentPolicy,
   ScorePositionAnchor,
 } from "./divisiTypes";
+import type { InstrumentChangeEventId } from "./doublingChangeTypes";
 
 export const TOPOLOGY_COMMAND_VERSION = 1 as const;
 
@@ -39,6 +41,7 @@ export const RETURN_TO_UNISON_V1 = "RETURN_TO_UNISON_V1" as const;
 export const REMOVE_DIVISI_STRUCTURE_V1 = "REMOVE_DIVISI_STRUCTURE_V1" as const;
 export const SET_INSTRUMENT_DOUBLING_V1 = "SET_INSTRUMENT_DOUBLING_V1" as const;
 export const ADD_INSTRUMENT_CHANGE_V1 = "ADD_INSTRUMENT_CHANGE_V1" as const;
+export const UPDATE_INSTRUMENT_CHANGE_V1 = "UPDATE_INSTRUMENT_CHANGE_V1" as const;
 export const REMOVE_INSTRUMENT_CHANGE_V1 =
   "REMOVE_INSTRUMENT_CHANGE_V1" as const;
 export const SET_STAFF_CLEF_POLICY_V1 = "SET_STAFF_CLEF_POLICY_V1" as const;
@@ -61,6 +64,7 @@ export const TOPOLOGY_COMMAND_TYPES = Object.freeze([
   REMOVE_DIVISI_STRUCTURE_V1,
   SET_INSTRUMENT_DOUBLING_V1,
   ADD_INSTRUMENT_CHANGE_V1,
+  UPDATE_INSTRUMENT_CHANGE_V1,
   REMOVE_INSTRUMENT_CHANGE_V1,
   SET_STAFF_CLEF_POLICY_V1,
   SET_STAFF_TYPE_V1,
@@ -194,21 +198,37 @@ export type RemoveDivisiStructurePayloadV1 = {
 
 export type SetInstrumentDoublingPayloadV1 = {
   instrumentId: InstrumentId;
-  /** Doubling registry keys (empty = clear). */
-  doublingRegistryIds: readonly CanonicalInstrumentId[];
+  /**
+   * Full available set including primary. Empty clears the doubling definition.
+   */
+  availableRegistryInstrumentIds: readonly CanonicalInstrumentId[];
+  /** Defaults to the project instrument templateKey when omitted. */
+  primaryRegistryInstrumentId?: CanonicalInstrumentId;
 };
 
 export type AddInstrumentChangePayloadV1 = {
   instrumentId: InstrumentId;
-  toRegistryInstrumentId: CanonicalInstrumentId;
-  /** Opaque measure id string — remapping is future work. */
-  measureId: string;
-  /** Rational whole-note offset from measure downbeat. */
+  measureId: MeasureId;
   position: { numerator: number; denominator: number };
+  toRegistryInstrumentId: CanonicalInstrumentId;
+  /**
+   * Optional explicit from; when omitted, inferred from prior continuous sequence.
+   */
+  fromRegistryInstrumentId?: CanonicalInstrumentId;
+  displayText?: string;
+};
+
+export type UpdateInstrumentChangePayloadV1 = {
+  instrumentChangeId: InstrumentChangeEventId;
+  measureId?: MeasureId;
+  position?: { numerator: number; denominator: number };
+  toRegistryInstrumentId?: CanonicalInstrumentId;
+  /** Pass null to clear displayText. */
+  displayText?: string | null;
 };
 
 export type RemoveInstrumentChangePayloadV1 = {
-  instrumentChangeId: string;
+  instrumentChangeId: InstrumentChangeEventId;
 };
 
 export type SetStaffClefPolicyPayloadV1 = {
@@ -244,6 +264,7 @@ export type TopologyCommandPayloadV1 =
   | RemoveDivisiStructurePayloadV1
   | SetInstrumentDoublingPayloadV1
   | AddInstrumentChangePayloadV1
+  | UpdateInstrumentChangePayloadV1
   | RemoveInstrumentChangePayloadV1
   | SetStaffClefPolicyPayloadV1
   | SetStaffTypePayloadV1

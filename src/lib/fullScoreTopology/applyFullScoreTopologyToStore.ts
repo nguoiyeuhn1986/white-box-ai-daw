@@ -1,5 +1,5 @@
 /**
- * Phase 3H.2–3H.5 — Apply instrument topology commands to music store.
+ * Phase 3H.2–3H.6 — Apply instrument topology commands to music store.
  *
  * Domain handlers stay pure. This layer bridges:
  * snapshot → EditTransaction → history → setScoreState + Current Part fallback.
@@ -17,26 +17,34 @@ import {
 } from "@/lib/editing/commandBus/fullScoreTopologyAdapter";
 import {
   ADD_AUXILIARY_STAFF_V1,
+  ADD_INSTRUMENT_CHANGE_V1,
   ADD_INSTRUMENT_V1,
   CREATE_DIVISI_STRUCTURE_V1,
   REMOVE_AUXILIARY_STAFF_V1,
   REMOVE_DIVISI_STRUCTURE_V1,
+  REMOVE_INSTRUMENT_CHANGE_V1,
   REMOVE_INSTRUMENT_V1,
   REORDER_FAMILY_V1,
   REORDER_INSTRUMENT_V1,
   RETURN_TO_UNISON_V1,
+  SET_INSTRUMENT_DOUBLING_V1,
   TOPOLOGY_COMMAND_VERSION,
   UPDATE_DIVISI_STRUCTURE_V1,
+  UPDATE_INSTRUMENT_CHANGE_V1,
   type AddAuxiliaryStaffPayloadV1,
+  type AddInstrumentChangePayloadV1,
   type AddInstrumentPayloadV1,
   type CreateDivisiStructurePayloadV1,
   type RemoveAuxiliaryStaffPayloadV1,
   type RemoveDivisiStructurePayloadV1,
+  type RemoveInstrumentChangePayloadV1,
   type RemoveInstrumentPayloadV1,
   type ReorderFamilyPayloadV1,
   type ReorderInstrumentPayloadV1,
   type ReturnToUnisonPayloadV1,
+  type SetInstrumentDoublingPayloadV1,
   type UpdateDivisiStructurePayloadV1,
+  type UpdateInstrumentChangePayloadV1,
 } from "@/lib/instrumentTopology";
 import { getCurrentPartPilotEditRevision } from "@/lib/editing/commandBus/currentPartPilotDiagnostics";
 import type { FullScoreEditStoreHooks } from "@/lib/fullScoreEdit/applyFullScoreEditToStore";
@@ -70,7 +78,11 @@ type TopologyCommandType =
   | typeof CREATE_DIVISI_STRUCTURE_V1
   | typeof UPDATE_DIVISI_STRUCTURE_V1
   | typeof RETURN_TO_UNISON_V1
-  | typeof REMOVE_DIVISI_STRUCTURE_V1;
+  | typeof REMOVE_DIVISI_STRUCTURE_V1
+  | typeof SET_INSTRUMENT_DOUBLING_V1
+  | typeof ADD_INSTRUMENT_CHANGE_V1
+  | typeof UPDATE_INSTRUMENT_CHANGE_V1
+  | typeof REMOVE_INSTRUMENT_CHANGE_V1;
 
 type TopologyCommandPayload =
   | AddInstrumentPayloadV1
@@ -82,7 +94,11 @@ type TopologyCommandPayload =
   | CreateDivisiStructurePayloadV1
   | UpdateDivisiStructurePayloadV1
   | ReturnToUnisonPayloadV1
-  | RemoveDivisiStructurePayloadV1;
+  | RemoveDivisiStructurePayloadV1
+  | SetInstrumentDoublingPayloadV1
+  | AddInstrumentChangePayloadV1
+  | UpdateInstrumentChangePayloadV1
+  | RemoveInstrumentChangePayloadV1;
 
 function snapshotFrom(
   hooks: TopologyStoreHooks,
@@ -98,6 +114,8 @@ function snapshotFrom(
       groups: document.groups,
       staffTrackMappings: document.staffTrackMappings,
       divisiStructures: document.divisiStructures ?? [],
+      instrumentDoublings: document.instrumentDoublings ?? [],
+      instrumentChanges: document.instrumentChanges ?? [],
     },
     noteRouting: document.noteRouting,
     voiceRouting: document.voiceRouting,
@@ -126,6 +144,10 @@ function documentFromState(
       topology?.staffTrackMappings ?? document.staffTrackMappings,
     divisiStructures:
       topology?.divisiStructures ?? document.divisiStructures ?? [],
+    instrumentDoublings:
+      topology?.instrumentDoublings ?? document.instrumentDoublings ?? [],
+    instrumentChanges:
+      topology?.instrumentChanges ?? document.instrumentChanges ?? [],
     noteRouting: state.noteRouting,
     voiceRouting: state.voiceRouting ?? document.voiceRouting,
     crossStaffPlacements:
@@ -200,6 +222,29 @@ function applyActivePartFallback(
   return fallback;
 }
 
+
+function collectTopologyScopeMeasureIds(
+  document: OrchestralScoreDocument,
+  payload: TopologyCommandPayload
+): string[] {
+  const ids = new Set<string>();
+  for (const measure of document.timeline?.measures ?? []) {
+    ids.add(String(measure.id));
+  }
+  for (const change of document.instrumentChanges ?? []) {
+    ids.add(String(change.measureId));
+  }
+  for (const structure of document.divisiStructures ?? []) {
+    const start = structure.start.measureId;
+    const end = structure.end?.measureId;
+    if (start) ids.add(String(start));
+    if (end) ids.add(String(end));
+  }
+  const record = payload as Record<string, unknown>;
+  if (record.measureId) ids.add(String(record.measureId));
+  return [...ids];
+}
+
 function runTopologyCommand(input: {
   hooks: TopologyStoreHooks;
   type: TopologyCommandType;
@@ -228,6 +273,8 @@ function runTopologyCommand(input: {
       groups: document.groups,
       staffTrackMappings: document.staffTrackMappings,
       divisiStructures: document.divisiStructures ?? [],
+      instrumentDoublings: document.instrumentDoublings ?? [],
+      instrumentChanges: document.instrumentChanges ?? [],
     },
     transaction: createTopologyCommandTransaction({
       type: input.type,
@@ -242,6 +289,10 @@ function runTopologyCommand(input: {
       ? (previousActive as never)
       : undefined,
     availableInstrumentIds: document.instruments.map((i) => i.id),
+    availableMeasureIds: collectTopologyScopeMeasureIds(
+      document,
+      input.payload
+    ),
     currentRevision: revision,
   });
 
@@ -384,6 +435,50 @@ export function commitRemoveDivisiStructureToStore(input: {
   return runTopologyCommand({
     hooks: input.hooks,
     type: REMOVE_DIVISI_STRUCTURE_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitSetInstrumentDoublingToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: SetInstrumentDoublingPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: SET_INSTRUMENT_DOUBLING_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitAddInstrumentChangeToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: AddInstrumentChangePayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: ADD_INSTRUMENT_CHANGE_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitUpdateInstrumentChangeToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: UpdateInstrumentChangePayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: UPDATE_INSTRUMENT_CHANGE_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitRemoveInstrumentChangeToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: RemoveInstrumentChangePayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: REMOVE_INSTRUMENT_CHANGE_V1,
     payload: input.payload,
   });
 }

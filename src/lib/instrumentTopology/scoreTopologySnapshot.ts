@@ -12,6 +12,12 @@ import {
   cloneDivisiStructure,
   type DivisiStructure,
 } from "./divisiTypes";
+import {
+  cloneInstrumentChangeEvent,
+  cloneInstrumentDoublingDefinition,
+  type InstrumentChangeEvent,
+  type InstrumentDoublingDefinition,
+} from "./doublingChangeTypes";
 
 export type ScoreTopologySnapshot = {
   instruments: InstrumentDefinition[];
@@ -20,6 +26,10 @@ export type ScoreTopologySnapshot = {
   staffTrackMappings: StaffTrackMapping[];
   /** Phase 3H.5 — explicit divisi structures (optional on older snapshots). */
   divisiStructures?: DivisiStructure[];
+  /** Phase 3H.6 — doubling definitions (optional on older snapshots). */
+  instrumentDoublings?: InstrumentDoublingDefinition[];
+  /** Phase 3H.6 — timed instrument-change events (optional on older snapshots). */
+  instrumentChanges?: InstrumentChangeEvent[];
 };
 
 export function cloneScoreTopologySnapshot(
@@ -28,6 +38,16 @@ export function cloneScoreTopologySnapshot(
   const cloned = JSON.parse(JSON.stringify(topology)) as ScoreTopologySnapshot;
   if (topology.divisiStructures) {
     cloned.divisiStructures = topology.divisiStructures.map(cloneDivisiStructure);
+  }
+  if (topology.instrumentDoublings) {
+    cloned.instrumentDoublings = topology.instrumentDoublings.map(
+      cloneInstrumentDoublingDefinition
+    );
+  }
+  if (topology.instrumentChanges) {
+    cloned.instrumentChanges = topology.instrumentChanges.map(
+      cloneInstrumentChangeEvent
+    );
   }
   return cloned;
 }
@@ -39,6 +59,8 @@ export function emptyScoreTopologySnapshot(): ScoreTopologySnapshot {
     groups: [],
     staffTrackMappings: [],
     divisiStructures: [],
+    instrumentDoublings: [],
+    instrumentChanges: [],
   };
 }
 
@@ -64,4 +86,16 @@ export function listDivisiStructures(
   topology: Readonly<ScoreTopologySnapshot>
 ): DivisiStructure[] {
   return [...(topology.divisiStructures ?? [])];
+}
+
+export function listInstrumentDoublings(
+  topology: Readonly<ScoreTopologySnapshot>
+): InstrumentDoublingDefinition[] {
+  return [...(topology.instrumentDoublings ?? [])];
+}
+
+export function listInstrumentChanges(
+  topology: Readonly<ScoreTopologySnapshot>
+): InstrumentChangeEvent[] {
+  return [...(topology.instrumentChanges ?? [])];
 }

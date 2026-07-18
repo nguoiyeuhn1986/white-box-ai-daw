@@ -56,6 +56,8 @@ export type FullScoreTopologyDocumentSlice = Pick<
   "instruments" | "staves" | "staffTrackMappings" | "groups"
 > & {
   divisiStructures?: OrchestralScoreDocument["divisiStructures"];
+  instrumentDoublings?: OrchestralScoreDocument["instrumentDoublings"];
+  instrumentChanges?: OrchestralScoreDocument["instrumentChanges"];
 };
 
 export type RunFullScoreTopologyTransactionInput = {
@@ -68,6 +70,8 @@ export type RunFullScoreTopologyTransactionInput = {
   activeInstrumentId?: InstrumentId;
   /** All project instruments — allows REMOVE of non-active parts. */
   availableInstrumentIds?: readonly InstrumentId[];
+  /** Measure ids allowed for anchored topology commands (Phase 3H.6). */
+  availableMeasureIds?: readonly string[];
   source?: EditCommandSource;
   currentRevision?: ReturnType<typeof asEditRevision>;
   registry?: EditCommandRegistry<CommandBusHistoryState>;
@@ -97,7 +101,10 @@ export function runFullScoreTopologyTransaction(
     idFactory,
     activeInstrumentId: input.activeInstrumentId,
     availableScope: input.availableInstrumentIds
-      ? { instrumentIds: [...input.availableInstrumentIds] }
+      ? {
+          instrumentIds: [...input.availableInstrumentIds],
+          measureIds: [...(input.availableMeasureIds ?? [])],
+        }
       : undefined,
     scoreDocument: input.scoreDocument,
   });

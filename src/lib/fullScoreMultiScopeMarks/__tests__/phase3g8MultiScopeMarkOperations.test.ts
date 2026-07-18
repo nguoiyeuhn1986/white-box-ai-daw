@@ -886,6 +886,6 @@ describe("Phase 3G.8 — Atomic multi-instrument mark operations", () => {
     expect(planSrc).not.toMatch(/useMusicStore|setState\(/);
     expect(execSrc).toMatch(/executeEditTransactionWithHistory/);
     expect(listSupportedMultiScopeMarkCommandTypes().length).toBeGreaterThan(0);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(93);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(97);
   });
 });

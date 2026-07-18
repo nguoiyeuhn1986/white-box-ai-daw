@@ -1,6 +1,6 @@
 # Instrument and Staff Topology Editing
 
-**Status:** Phase 3H.5 (explicit divisi / unison structures).
+**Status:** Phase 3H.6 (instrument doubling and timed instrument changes).
 **Module:** `src/lib/instrumentTopology/`
 
 ---
@@ -19,22 +19,12 @@ Registry templates must never be rewritten by topology commands. Project instanc
 ## Stable instrument / staff identity
 
 - Project instrument IDs and staff IDs are opaque branded strings.
-- Reorder changes order lists / `scoreOrder` only — IDs stay put.
-- New IDs come from `EditingIdFactory` via `createTopologyIdFactory` (ADD / divisi staff minting).
-- Undo/Redo restores exact IDs and order through `NotationHistorySnapshot.scoreTopology`.
+- Doubling / instrument changes keep the same project `InstrumentId`.
+- Undo/Redo restores exact IDs through `NotationHistorySnapshot.scoreTopology`.
 
 ---
 
-## scoreFamily vs storageFamily
-
-- **scoreFamily** — semantic UI / Full Score ordering / family brackets.
-- **storageFamily** — legacy track-bucket compatibility only.
-
-Topology contracts and validators use `scoreFamily` exclusively. Module sources must not reference `storageFamily` for ordering or ownership.
-
----
-
-## Phase 3H.2–3H.5 commands
+## Phase 3H.2–3H.6 commands
 
 Registered handlers:
 
@@ -42,26 +32,20 @@ Registered handlers:
 - `REORDER_INSTRUMENT_V1` / `REORDER_FAMILY_V1` (3H.3)
 - `ADD_AUXILIARY_STAFF_V1` / `REMOVE_AUXILIARY_STAFF_V1` (3H.4)
 - `CREATE_DIVISI_STRUCTURE_V1` / `UPDATE_DIVISI_STRUCTURE_V1` / `RETURN_TO_UNISON_V1` / `REMOVE_DIVISI_STRUCTURE_V1` (3H.5)
+- `SET_INSTRUMENT_DOUBLING_V1` / `ADD_INSTRUMENT_CHANGE_V1` / `UPDATE_INSTRUMENT_CHANGE_V1` / `REMOVE_INSTRUMENT_CHANGE_V1` (3H.6)
 
-Divisi rules:
+Doubling / change rules:
 
-- Explicit `DivisiStructure` records on `scoreTopology.divisiStructures`
-- Eligible section instruments only (registry capabilities — never voice/stem inference)
-- Stable division `StaffId`s; no duplicate instrument instances
-- Note redistribution only via explicit mapping policy
-- Overlapping incompatible ranges reject
-
-Also provided (planner only, never auto-run):
-
-- `planRestoreCanonicalInstrumentOrder()` using `CANONICAL_SCORE_FAMILY_ORDER`
-
-Execution guarantees:
-
-- one EditTransaction / one history entry / one revision
-- `TopologyChangeSet` → `EditChangeSet` with `structuralChange: true` (Full Score topology invalidation)
+- Eligibility from canonical registry compatibility groups
+- Timed `InstrumentChangeEvent` records; continuous deterministic sequences
+- Same-anchor conflicts reject
+- Note IDs and stored concert pitch are never rewritten
+- No playback / MIDI / sample switching in this phase
+- Percussion pitched↔unpitched with content rejects (staff-type policy is 3H.7)
 
 ---
 
 ## Explicit exclusions (still deferred)
 
-- Doubling / instrument changes (Phase 3H.6+)
+- Staff clef / staff type policy (Phase 3H.7+)
+- Playback sample switching / MIDI program changes

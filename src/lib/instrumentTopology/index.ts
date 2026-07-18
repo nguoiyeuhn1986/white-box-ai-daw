@@ -1,9 +1,10 @@
 /**
- * Phase 3H.1–3H.5 — Canonical instrument and staff topology command model.
+ * Phase 3H.1–3H.6 — Canonical instrument and staff topology command model.
  *
  * Contracts, validation, ADD/REMOVE instruments (3H.2), REORDER (3H.3),
- * auxiliary staff (3H.4), explicit divisi / unison (3H.5).
- * Doubling / instrument changes deferred to 3H.6+.
+ * auxiliary staff (3H.4), explicit divisi / unison (3H.5),
+ * doubling / instrument changes (3H.6).
+ * Staff clef/type policy deferred to 3H.7+.
  * No React UI.
  */
 
@@ -48,6 +49,7 @@ export {
   REMOVE_DIVISI_STRUCTURE_V1,
   SET_INSTRUMENT_DOUBLING_V1,
   ADD_INSTRUMENT_CHANGE_V1,
+  UPDATE_INSTRUMENT_CHANGE_V1,
   REMOVE_INSTRUMENT_CHANGE_V1,
   SET_STAFF_CLEF_POLICY_V1,
   SET_STAFF_TYPE_V1,
@@ -75,6 +77,7 @@ export {
   type RemoveDivisiStructurePayloadV1,
   type SetInstrumentDoublingPayloadV1,
   type AddInstrumentChangePayloadV1,
+  type UpdateInstrumentChangePayloadV1,
   type RemoveInstrumentChangePayloadV1,
   type SetStaffClefPolicyPayloadV1,
   type SetStaffTypePayloadV1,
@@ -113,6 +116,8 @@ export {
   orderedInstruments,
   reindexInstrumentScoreOrders,
   listDivisiStructures,
+  listInstrumentDoublings,
+  listInstrumentChanges,
 } from "./scoreTopologySnapshot";
 
 export {
@@ -322,6 +327,82 @@ export {
   type ReturnToUnisonCommandV1,
   type RemoveDivisiStructureCommandV1,
 } from "./divisiStructureCommands";
+
+export {
+  asInstrumentDoublingId,
+  asInstrumentChangeEventId,
+  cloneInstrumentDoublingDefinition,
+  cloneInstrumentChangeEvent,
+  compareInstrumentChangeAnchors,
+  sameInstrumentChangeAnchor,
+  sortInstrumentChangeEvents,
+  type InstrumentDoublingId,
+  type InstrumentChangeEventId,
+  type InstrumentDoublingDefinition,
+  type InstrumentChangeEvent,
+} from "./doublingChangeTypes";
+
+export {
+  areRegistryInstrumentsDoublingCompatible,
+  isDoublingSetEligible,
+  isUnsafePercussionInstrumentConversion,
+  isPercussionRegistryInstrument,
+  normalizeDoublingRegistryIds,
+  resolveCanonicalLabel,
+} from "./registryDoublingCapabilities";
+
+export {
+  resolveDisplayInstrumentAt,
+  resolveRegistryInstrumentBeforeAnchor,
+  type DisplayInstrumentResolution,
+} from "./resolveDisplayInstrument";
+
+export {
+  planSetInstrumentDoubling,
+  type SetInstrumentDoublingPlanDetails,
+  type PlanSetInstrumentDoublingResult,
+} from "./planSetInstrumentDoubling";
+
+export {
+  planAddInstrumentChange,
+  type AddInstrumentChangePlanDetails,
+  type PlanAddInstrumentChangeResult,
+} from "./planAddInstrumentChange";
+
+export {
+  planUpdateInstrumentChange,
+  type UpdateInstrumentChangePlanDetails,
+  type PlanUpdateInstrumentChangeResult,
+} from "./planUpdateInstrumentChange";
+
+export {
+  planRemoveInstrumentChange,
+  type RemoveInstrumentChangePlanDetails,
+  type PlanRemoveInstrumentChangeResult,
+} from "./planRemoveInstrumentChange";
+
+export {
+  applySetInstrumentDoublingPlan,
+  applyAddInstrumentChangePlan,
+  applyUpdateInstrumentChangePlan,
+  applyRemoveInstrumentChangePlan,
+} from "./applyDoublingChangePlans";
+
+export {
+  setInstrumentDoublingV1Handler,
+  addInstrumentChangeV1Handler,
+  updateInstrumentChangeV1Handler,
+  removeInstrumentChangeV1Handler,
+  registerDoublingChangeHandlers,
+  SET_INSTRUMENT_DOUBLING_HANDLER_CAPABILITIES,
+  ADD_INSTRUMENT_CHANGE_HANDLER_CAPABILITIES,
+  UPDATE_INSTRUMENT_CHANGE_HANDLER_CAPABILITIES,
+  REMOVE_INSTRUMENT_CHANGE_HANDLER_CAPABILITIES,
+  type SetInstrumentDoublingCommandV1,
+  type AddInstrumentChangeCommandV1,
+  type UpdateInstrumentChangeCommandV1,
+  type RemoveInstrumentChangeCommandV1,
+} from "./doublingChangeCommands";
 
 export {
   registerAddRemoveInstrumentHandlers,

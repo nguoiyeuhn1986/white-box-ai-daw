@@ -29,6 +29,10 @@ export interface NotationHistorySnapshot {
     staffTrackMappings: import("@/types/orchestralScore").StaffTrackMapping[];
     /** Phase 3H.5 — explicit divisi structures. */
     divisiStructures?: import("@/lib/instrumentTopology/divisiTypes").DivisiStructure[];
+    /** Phase 3H.6 — doubling definitions. */
+    instrumentDoublings?: import("@/lib/instrumentTopology/doublingChangeTypes").InstrumentDoublingDefinition[];
+    /** Phase 3H.6 — timed instrument-change events. */
+    instrumentChanges?: import("@/lib/instrumentTopology/doublingChangeTypes").InstrumentChangeEvent[];
   };
   /** Restored with tracks so Piano/Harp staff routing survives undo/redo. */
   noteRouting: import("@/types/noteRouting").NoteRoutingState;

@@ -1048,7 +1048,7 @@ describe("Phase 3G.6 — Full Score pedal, ottava, and tremolo editing", () => {
       })
     ).toBe(false);
     expect(FULL_SCORE_PEDAL_OTTAVA_TREMOLO_SURFACE_ALLOWLIST).toHaveLength(18);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(93);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(97);
     for (const cmd of FULL_SCORE_PEDAL_OTTAVA_TREMOLO_SURFACE_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }

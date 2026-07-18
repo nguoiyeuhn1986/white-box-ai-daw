@@ -137,6 +137,16 @@ export type OrchestralScoreDocument = {
    * Absent on legacy documents — treat as empty.
    */
   divisiStructures?: import("@/lib/instrumentTopology/divisiTypes").DivisiStructure[];
+  /**
+   * Phase 3H.6 — instrument doubling definitions.
+   * Absent on legacy documents — treat as empty.
+   */
+  instrumentDoublings?: import("@/lib/instrumentTopology/doublingChangeTypes").InstrumentDoublingDefinition[];
+  /**
+   * Phase 3H.6 — timed instrument-change events.
+   * Absent on legacy documents — treat as empty.
+   */
+  instrumentChanges?: import("@/lib/instrumentTopology/doublingChangeTypes").InstrumentChangeEvent[];
   layoutSettings: ScoreLayoutSettings;
   scoreEvents: import("@/types/scoreEventsScoped").ScoreEvent[];
   scoreEventsRevision: string;
