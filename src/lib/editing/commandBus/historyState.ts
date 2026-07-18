@@ -71,6 +71,12 @@ export function toNotationHistorySnapshot(
   if (state.barNumberPolicy !== undefined) {
     snapshot.barNumberPolicy = state.barNumberPolicy;
   }
+  if (state.layoutProfiles !== undefined) {
+    snapshot.layoutProfiles = state.layoutProfiles;
+  }
+  if (state.engravingDirectives !== undefined) {
+    snapshot.engravingDirectives = state.engravingDirectives;
+  }
   return snapshot;
 }
 

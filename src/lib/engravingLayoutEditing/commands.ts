@@ -15,8 +15,10 @@ import type {
 import type {
   EngravingDirectiveScope,
   EngravingUnit,
+  KeepMeasuresTogetherStrength,
   LayoutProfileKind,
   LayoutProfileTarget,
+  MeasureBoundaryAnchor,
 } from "./types";
 
 export const ENGRAVING_COMMAND_VERSION = 1 as const;
@@ -27,6 +29,8 @@ export const ADD_PAGE_BREAK_V1 = "ADD_PAGE_BREAK_V1" as const;
 export const REMOVE_PAGE_BREAK_V1 = "REMOVE_PAGE_BREAK_V1" as const;
 export const SET_KEEP_MEASURES_TOGETHER_V1 =
   "SET_KEEP_MEASURES_TOGETHER_V1" as const;
+export const REMOVE_KEEP_MEASURES_TOGETHER_V1 =
+  "REMOVE_KEEP_MEASURES_TOGETHER_V1" as const;
 export const SET_STAFF_VISIBILITY_OVERRIDE_V1 =
   "SET_STAFF_VISIBILITY_OVERRIDE_V1" as const;
 export const SET_HIDE_EMPTY_STAVES_POLICY_V1 =
@@ -63,6 +67,7 @@ export const ENGRAVING_COMMAND_TYPES = Object.freeze([
   ADD_PAGE_BREAK_V1,
   REMOVE_PAGE_BREAK_V1,
   SET_KEEP_MEASURES_TOGETHER_V1,
+  REMOVE_KEEP_MEASURES_TOGETHER_V1,
   SET_STAFF_VISIBILITY_OVERRIDE_V1,
   SET_HIDE_EMPTY_STAVES_POLICY_V1,
   SET_VERTICAL_SPACING_OVERRIDE_V1,
@@ -90,6 +95,7 @@ export type EngravingDirectiveRefPayloadV1 = {
 
 export type AddSystemBreakPayloadV1 = EngravingDirectiveRefPayloadV1 & {
   measureId: MeasureId;
+  edge?: MeasureBoundaryAnchor["edge"];
   enabled?: boolean;
 };
 
@@ -100,6 +106,7 @@ export type RemoveSystemBreakPayloadV1 = {
 
 export type AddPageBreakPayloadV1 = EngravingDirectiveRefPayloadV1 & {
   measureId: MeasureId;
+  edge?: MeasureBoundaryAnchor["edge"];
   enabled?: boolean;
 };
 
@@ -111,7 +118,13 @@ export type RemovePageBreakPayloadV1 = {
 export type SetKeepMeasuresTogetherPayloadV1 = EngravingDirectiveRefPayloadV1 & {
   startMeasureId: MeasureId;
   endMeasureId: MeasureId;
+  strength?: KeepMeasuresTogetherStrength;
   enabled?: boolean;
+};
+
+export type RemoveKeepMeasuresTogetherPayloadV1 = {
+  layoutProfileId: LayoutProfileId;
+  directiveId: EngravingDirectiveId;
 };
 
 export type SetStaffVisibilityOverridePayloadV1 =
@@ -217,6 +230,7 @@ export type EngravingCommandPayloadV1 =
   | AddPageBreakPayloadV1
   | RemovePageBreakPayloadV1
   | SetKeepMeasuresTogetherPayloadV1
+  | RemoveKeepMeasuresTogetherPayloadV1
   | SetStaffVisibilityOverridePayloadV1
   | SetHideEmptyStavesPolicyPayloadV1
   | SetVerticalSpacingOverridePayloadV1

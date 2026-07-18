@@ -43,6 +43,12 @@ export interface NotationHistorySnapshot {
    * Derived numbering only — never one canonical event per displayed number.
    */
   barNumberPolicy?: import("@/types/scoreEvents").BarNumberPolicy;
+  /**
+   * Phase 3J.2 — Layout profiles + engraving directives (semantic layout only).
+   * Never stores page/system indices, SVG bounds, or copied musical content.
+   */
+  layoutProfiles?: readonly import("@/lib/engravingLayoutEditing").LayoutProfile[];
+  engravingDirectives?: readonly import("@/lib/engravingLayoutEditing").EngravingDirective[];
   /** Restored with tracks so Piano/Harp staff routing survives undo/redo. */
   noteRouting: import("@/types/noteRouting").NoteRoutingState;
   /** Phase 2F.3B — voice membership restored with tracks (optional on older snapshots). */

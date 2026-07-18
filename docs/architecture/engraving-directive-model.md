@@ -1,8 +1,10 @@
 # Engraving Directive Model
 
-**Status:** Phase 3J.1 complete (canonical model / contracts only).
+**Status:** Phase 3J.2 complete (system/page breaks + keep-together).
 **Module:** `src/lib/engravingLayoutEditing/`
-**Gate:** `phase3j1CanonicalEngravingDirectiveModel.test.ts`
+**Gates:**
+- `phase3j1CanonicalEngravingDirectiveModel.test.ts`
+- `phase3j2SystemPageBreakDirectives.test.ts`
 
 ---
 
@@ -11,7 +13,7 @@
 | Layer | Owner | Examples |
 |-------|--------|----------|
 | Musical data | `OrchestralScoreDocument` notes, measures, `scoreEvents`, topology | Pitches, meter, key, relations |
-| Engraving directives | Layout profiles + directive collection | Breaks, spacing overrides, visibility, page margins |
+| Engraving directives | Layout profiles + directive collection | Breaks, keep-together, (later) spacing/visibility |
 | Derived geometry | Renderer / planners (ephemeral) | Page index, system index, SVG bounds, pixel coordinates |
 
 Directives never store copied notes, measures, or score events. Renderer converts canonical units to pixels locally and must not persist those pixels.
@@ -24,56 +26,61 @@ Directives never store copied notes, measures, or score events. Renderer convert
 - Kinds: `fullScore` | `part` | `custom`.
 - Part profiles reference a **project instrument id**, not a copied part document.
 - Full Score and Current Part may resolve different enabled profiles over the same musical content.
-- No layout profile IDs existed before 3J.1; legacy `layoutSettings` remain document-global until later migration segments.
+- Breaks are **profile-scoped** — a Full Score break does not apply to a part profile.
 
 ---
 
-## Directive scopes
+## System / page breaks (3J.2)
 
-Shared envelope: `{ id, layoutProfileId, enabled, family, scope }`.
+Commands: `ADD_SYSTEM_BREAK_V1` / `REMOVE_SYSTEM_BREAK_V1` / `ADD_PAGE_BREAK_V1` / `REMOVE_PAGE_BREAK_V1`
 
-Scopes: `document` · `measure` · `measureRange` · `instrument` · `staff` · `family`.
+Anchor: `{ measureId, edge: "before" | "after" }` — never page/system index.
 
-Families (contracts only in 3J.1): system/page break, keep-together, staff visibility, hide-empty policy, vertical/horizontal spacing, measure width, staff-group/barline overrides, multimeasure rest policy, page template, header/footer.
+- System break forces a new engraved system at the boundary (Page + Continuous).
+- Page break implies a system boundary; Continuous preserves a semantic gap without inventing a canonical page object.
+- Duplicate same-kind breaks at the same boundary reject (`ENGRAVING_BREAK_DUPLICATE`).
+- Break after the last measure rejects (`ENGRAVING_BREAK_END_OF_SCORE_UNSUPPORTED`).
+- Materialization: `resolveBreakFlagsForProfile` / `materializeMeasureBreakFlags` → measure `systemBreakBefore` / `pageBreakBefore` for existing planners.
 
----
+### Precedence
 
-## Canonical units
-
-- `staffSpace` — staff-relative score spacing.
-- `millimeter` — physical page margins / paper geometry.
-- **Pixels forbidden** in canonical directives (`ENGRAVING_PIXEL_UNIT_FORBIDDEN`).
-- Values must be finite and range-validated.
-
----
-
-## Stable identity
-
-- `LayoutProfileId` / `EngravingDirectiveId` minted via `EditingIdFactory`.
-- Identity is never array index.
-- ChangeSet lists created/updated/removed directive IDs and affected profile / measure / instrument / staff / family IDs, plus packing/spacing/header/part-layout flags — never page/system indices or SVG/cache refs.
+1. page break
+2. system break
+3. required keep-together
+4. preferred keep-together
+5. automatic packing
 
 ---
 
-## Forbidden persisted geometry
+## Keep measures together (3J.2)
 
-Do not persist: page index, system index, SVG/DOM bounds, pixel coordinates, render-cache object references, VexFlow objects.
+Commands: `SET_KEEP_MEASURES_TOGETHER_V1` / `REMOVE_KEEP_MEASURES_TOGETHER_V1`
 
----
-
-## Audit notes (baseline)
-
-- Spacing/packing currently use hard-coded `ORCHESTRAL_*` / `CONTINUOUS_*` constants; `layoutSettings.staffSpacing` / `systemSpacing` are stored but largely unused in engraving math.
-- Hide-empty staves is document-global (`layoutSettings.hideEmptyStaves`).
-- No prior Full Score / Current Part layout profile IDs.
-- System render cache keys should later incorporate a directive revision (not wired in 3J.1).
+- `strength: "required" | "preferred"`
+- Required groups cannot be split; oversized required groups reject safely.
+- Preferred groups may break when capacity requires it.
+- Reversed / non-contiguous ranges reject; overlapping required groups reject.
+- Structural insert/delete/split/join remaps via `remapEngravingDirectivesAfterStructuralEdit` (deleted anchors cleaned up).
 
 ---
 
-## Phase 3J exclusions (3J.1)
+## History / ChangeSet
 
-- System/page break behavior and packing integration
-- React UI / Inspector wiring
-- Persistence migration of legacy `layoutSettings` into profiles
-- Cache-key directive revision wiring
-- Phase 3J.2+
+- Directives stored on `NotationHistorySnapshot.engravingDirectives` (+ `layoutProfiles`).
+- ChangeSet marks packing / continuous / viewport-revalidation flags; never note mutations or page/system indices.
+- Undo/Redo restores exact directive IDs and anchors.
+
+---
+
+## Canonical units (3J.1)
+
+- `staffSpace` / `millimeter`; pixels forbidden.
+
+---
+
+## Phase 3J exclusions
+
+- Staff visibility / hide-empty / vertical–horizontal spacing (3J.3+)
+- React UI / Inspector / Full Score surface allowlist activation for layout commands
+- Persistence migration of legacy measure break flags into profiles
+- Phase 3J.3+

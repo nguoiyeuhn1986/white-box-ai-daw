@@ -1,8 +1,9 @@
 /**
- * Phase 3J.1 — Canonical engraving directive / layout-profile model.
+ * Phase 3J.1–3J.2 — Canonical engraving directive / layout-profile model.
  *
- * Contracts, validation, and pure helpers only.
- * No system/page break behavior. No React UI. No Phase 3J.2.
+ * 3J.1: contracts, validation, pure helpers.
+ * 3J.2: system/page breaks and keep-together directives (no visibility/spacing).
+ * No React UI. No Phase 3J.3.
  */
 
 export type {
@@ -19,6 +20,11 @@ export type {
   EngravingDirectiveChangeSet,
   LayoutSurfaceKind,
   ResolveLayoutProfileInput,
+  MeasureBoundaryAnchor,
+  KeepMeasuresTogetherStrength,
+  SystemBreakDirectivePayload,
+  PageBreakDirectivePayload,
+  KeepMeasuresTogetherDirectivePayload,
 } from "./types";
 
 export {
@@ -37,6 +43,7 @@ export {
   ADD_PAGE_BREAK_V1,
   REMOVE_PAGE_BREAK_V1,
   SET_KEEP_MEASURES_TOGETHER_V1,
+  REMOVE_KEEP_MEASURES_TOGETHER_V1,
   SET_STAFF_VISIBILITY_OVERRIDE_V1,
   SET_HIDE_EMPTY_STAVES_POLICY_V1,
   SET_VERTICAL_SPACING_OVERRIDE_V1,
@@ -61,6 +68,7 @@ export {
   type AddPageBreakPayloadV1,
   type RemovePageBreakPayloadV1,
   type SetKeepMeasuresTogetherPayloadV1,
+  type RemoveKeepMeasuresTogetherPayloadV1,
   type SetStaffVisibilityOverridePayloadV1,
   type SetHideEmptyStavesPolicyPayloadV1,
   type SetVerticalSpacingOverridePayloadV1,
@@ -111,3 +119,46 @@ export {
   normalizeEngravingDirectiveCollection,
   type NormalizeDirectiveCollectionResult,
 } from "./normalize";
+
+export {
+  resolveBreakFlagsForProfile,
+  materializeMeasureBreakFlags,
+  collectKeepTogetherGroups,
+  resolveBreakBeforeMeasureId,
+  BREAK_PRECEDENCE,
+  isSystemBreakDirective,
+  isPageBreakDirective,
+  isKeepTogetherDirective,
+  type ResolvedMeasureBreakFlags,
+  type KeepTogetherGroup,
+} from "./resolveBreakFlags";
+
+export {
+  measuresPerSystemWithKeepTogether,
+  rangesOverlapInclusive,
+} from "./keepTogetherPacking";
+
+export {
+  remapEngravingDirectivesAfterStructuralEdit,
+  type MeasureIdMap,
+} from "./structuralDirectiveRemap";
+
+export {
+  planAddSystemBreak,
+  planRemoveSystemBreak,
+  planAddPageBreak,
+  planRemovePageBreak,
+  planSetKeepMeasuresTogether,
+  planRemoveKeepMeasuresTogether,
+  type BreakPlanDetails,
+  type PlanBreakResult,
+} from "./planBreakDirectives";
+
+export { applyEngravingDirectiveMutation } from "./applyBreakPlans";
+
+export { engravingChangeSetToEditChangeSet } from "./engravingChangeSetBridge";
+
+export {
+  createBreakDirectiveRegistry,
+  registerBreakDirectiveHandlers,
+} from "./breakCommands";

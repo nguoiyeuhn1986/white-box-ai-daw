@@ -1,5 +1,5 @@
 /**
- * Phase 3J.1 — Engraving directive ChangeSet helpers (pure).
+ * Phase 3J.1–3J.2 — Engraving directive ChangeSet helpers (pure).
  */
 
 import { dedupeSortIds } from "@/lib/editing/commandBus";
@@ -21,10 +21,13 @@ export type EngravingDirectiveChangeSetInput = {
   affectedInstrumentIds?: readonly InstrumentId[];
   affectedStaffIds?: readonly StaffId[];
   affectedFamilyIds?: readonly string[];
+  earliestSystemPackingMeasureId?: MeasureId | null;
   horizontalLayoutChanged?: boolean;
   verticalLayoutChanged?: boolean;
   systemPackingChanged?: boolean;
   pagePackingChanged?: boolean;
+  continuousSystemPlanChanged?: boolean;
+  viewportAnchorRevalidationRequired?: boolean;
   headerFooterContextChanged?: boolean;
   partLayoutContextChanged?: boolean;
 };
@@ -39,10 +42,13 @@ export function createEmptyEngravingChangeSet(): EngravingDirectiveChangeSet {
     affectedInstrumentIds: Object.freeze([]) as readonly InstrumentId[],
     affectedStaffIds: Object.freeze([]) as readonly StaffId[],
     affectedFamilyIds: Object.freeze([]) as readonly string[],
+    earliestSystemPackingMeasureId: null,
     horizontalLayoutChanged: false,
     verticalLayoutChanged: false,
     systemPackingChanged: false,
     pagePackingChanged: false,
+    continuousSystemPlanChanged: false,
+    viewportAnchorRevalidationRequired: false,
     headerFooterContextChanged: false,
     partLayoutContextChanged: false,
   });
@@ -76,10 +82,15 @@ export function normalizeEngravingChangeSet(
     affectedFamilyIds: Object.freeze(
       dedupeSortIds(input.affectedFamilyIds ?? [])
     ),
+    earliestSystemPackingMeasureId:
+      input.earliestSystemPackingMeasureId ?? null,
     horizontalLayoutChanged: input.horizontalLayoutChanged === true,
     verticalLayoutChanged: input.verticalLayoutChanged === true,
     systemPackingChanged: input.systemPackingChanged === true,
     pagePackingChanged: input.pagePackingChanged === true,
+    continuousSystemPlanChanged: input.continuousSystemPlanChanged === true,
+    viewportAnchorRevalidationRequired:
+      input.viewportAnchorRevalidationRequired === true,
     headerFooterContextChanged: input.headerFooterContextChanged === true,
     partLayoutContextChanged: input.partLayoutContextChanged === true,
   });

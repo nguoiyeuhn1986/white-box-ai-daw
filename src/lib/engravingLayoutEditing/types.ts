@@ -61,6 +61,30 @@ export type EngravingDirectiveFamily =
   | "pageTemplateAssignment"
   | "headerFooterOverride";
 
+/** Stable measure-boundary anchor — never page/system index. */
+export type MeasureBoundaryAnchor = {
+  measureId: MeasureId;
+  edge: "before" | "after";
+};
+
+export type KeepMeasuresTogetherStrength = "required" | "preferred";
+
+export type SystemBreakDirectivePayload = {
+  anchor: MeasureBoundaryAnchor;
+};
+
+export type PageBreakDirectivePayload = {
+  anchor: MeasureBoundaryAnchor;
+  /** Page break always implies a system boundary. */
+  impliesSystemBreak: true;
+};
+
+export type KeepMeasuresTogetherDirectivePayload = {
+  startMeasureId: MeasureId;
+  endMeasureId: MeasureId;
+  strength: KeepMeasuresTogetherStrength;
+};
+
 export type EngravingDirectiveBase = {
   id: EngravingDirectiveId;
   layoutProfileId: LayoutProfileId;
@@ -70,12 +94,15 @@ export type EngravingDirectiveBase = {
 };
 
 /**
- * Canonical directive envelope. Payload bodies land in later 3J segments.
- * This phase defines identity, profile ownership, and scope only.
+ * Canonical directive envelope.
+ * Break / keep-together payloads are typed; other families remain opaque until later phases.
  */
 export type EngravingDirective = EngravingDirectiveBase & {
-  /** Opaque serializable payload reserved for later phases. */
-  payload?: Readonly<Record<string, unknown>>;
+  payload?:
+    | SystemBreakDirectivePayload
+    | PageBreakDirectivePayload
+    | KeepMeasuresTogetherDirectivePayload
+    | Readonly<Record<string, unknown>>;
 };
 
 /** Staff-relative spacing unit — renderer converts to pixels locally. */
@@ -105,10 +132,14 @@ export type EngravingDirectiveChangeSet = {
   affectedInstrumentIds: readonly InstrumentId[];
   affectedStaffIds: readonly StaffId[];
   affectedFamilyIds: readonly string[];
+  /** Earliest measure whose system packing may change (stable MeasureId). */
+  earliestSystemPackingMeasureId: MeasureId | null;
   horizontalLayoutChanged: boolean;
   verticalLayoutChanged: boolean;
   systemPackingChanged: boolean;
   pagePackingChanged: boolean;
+  continuousSystemPlanChanged: boolean;
+  viewportAnchorRevalidationRequired: boolean;
   headerFooterContextChanged: boolean;
   partLayoutContextChanged: boolean;
 };
