@@ -1,7 +1,8 @@
 # Global Score Event Editing
 
-**Status:** Phase 3I.9 complete (history, cache, persistence, Full Score surface activation).
+**Status:** Phase 3I complete (integration gate 3I.10).
 **Module:** `src/lib/scoreEventEditing/` + `src/lib/fullScoreScoreEvent/`
+**Overview:** [global-musical-context-editing.md](./global-musical-context-editing.md)
 **Gates:**
 - `phase3i1CanonicalScoreEventCommandModel.test.ts`
 - `phase3i2CanonicalTimeSignatureEditing.test.ts`
@@ -12,6 +13,7 @@
 - `phase3i7ScoreAnnotationEditing.test.ts`
 - `phase3i8MixedMeterConflictValidation.test.ts`
 - `phase3i9ScoreEventSurfaceActivation.test.ts`
+- `phase3i10GlobalMusicalContextIntegrationGate.test.ts`
 
 ---
 
@@ -138,10 +140,12 @@ Opaque `ScoreEventId`; in-place update keeps the same ID; `EditingIdFactory` for
 
 ---
 
-## Phase 3I exclusions
+## Phase 3I exclusions (closed)
 
-- React Full Score allowlist surface activation beyond 3I.9 polish
 - Automatic note respelling
 - Playback / MIDI / jump-graph / repeat expansion / true asynchronous polymeter
 - Harmonic analysis engine changes
-- Phase 3I.10+
+- Collaboration / export / AI coupling to score events
+- Further React surface polish beyond 3I.9 activation
+
+Phase 3I is closed at 3I.10. Do not begin Phase 3J from this document.
