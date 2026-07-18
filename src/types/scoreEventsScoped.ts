@@ -75,8 +75,9 @@ export type ScoreAnnotationPayload = {
   visibility?: import("@/types/scoreEvents").ScoreAnnotationVisibility;
 };
 export type StaffMeterContextPayload = {
-  numerator: number;
-  denominator: number;
+  displayedMeter: import("@/types/scoreEvents").MeterDefinition;
+  beatGrouping?: readonly number[];
+  durationCompatibility: import("@/types/scoreEvents").StaffMeterDurationCompatibility;
 };
 
 type ScoreEventBase = {

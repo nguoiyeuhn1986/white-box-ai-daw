@@ -494,6 +494,12 @@ export function cloneScoreEvents(state: ScoreEventsState): ScoreEventsState {
       ...e,
       position: { ...e.position },
     })),
+    staffMeterContextEvents: state.staffMeterContextEvents?.map((e) => ({
+      ...e,
+      position: { ...e.position },
+      displayedMeter: { ...e.displayedMeter },
+      beatGrouping: e.beatGrouping ? [...e.beatGrouping] : undefined,
+    })),
   };
 }
 

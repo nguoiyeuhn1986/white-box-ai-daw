@@ -512,7 +512,7 @@ describe("Phase 3I.1 canonical score-event command model", () => {
     expect(SCORE_EVENT_COMMAND_TYPES).toContain(ADD_NAVIGATION_MARK_V1);
     expect(SCORE_EVENT_COMMAND_TYPES).toContain(ADD_SCORE_ANNOTATION_V1);
     expect(SCORE_EVENT_COMMAND_TYPES).toContain(CREATE_TEMPO_TRANSITION_V1);
-    expect(SCORE_EVENT_COMMAND_TYPES).toHaveLength(25);
+    expect(SCORE_EVENT_COMMAND_TYPES).toHaveLength(27);
 
     const command: ScoreEventCommandContractV1 = {
       type: SET_TIME_SIGNATURE_V1,

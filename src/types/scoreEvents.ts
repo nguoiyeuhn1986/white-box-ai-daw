@@ -206,6 +206,32 @@ export type ScoreAnnotationEvent = {
   visibility?: ScoreAnnotationVisibility;
 };
 
+/** Canonical meter definition (global or displayed staff overlay). */
+export type MeterDefinition = {
+  numerator: number;
+  denominator: number;
+  additiveGrouping?: readonly number[];
+  beatGrouping?: readonly number[];
+};
+
+export type StaffMeterDurationCompatibility =
+  | "mustEqualGlobalMeasure"
+  | "displayGroupingOnly";
+
+/**
+ * Constrained staff-local meter context (Phase 3I.8).
+ * Same canonical MeasureId / global Rational timeline — never an independent grid.
+ */
+export type StaffMeterContextEvent = {
+  id: string;
+  position: ScorePosition;
+  instrumentId: string;
+  staffId: string;
+  displayedMeter: MeterDefinition;
+  beatGrouping?: readonly number[];
+  durationCompatibility: StaffMeterDurationCompatibility;
+};
+
 export type ScoreEventKind =
   | "tempo"
   | "keySignature"
@@ -213,7 +239,8 @@ export type ScoreEventKind =
   | "clef"
   | "rehearsalMark"
   | "navigationMark"
-  | "scoreAnnotation";
+  | "scoreAnnotation"
+  | "staffMeterContext";
 
 export interface ScoreEventsState {
   tempoEvents: TempoEvent[];
@@ -227,6 +254,8 @@ export interface ScoreEventsState {
   navigationMarkEvents?: NavigationMarkEvent[];
   /** Phase 3I.7 — optional for back-compat. */
   annotationEvents?: ScoreAnnotationEvent[];
+  /** Phase 3I.8 — optional for back-compat. */
+  staffMeterContextEvents?: StaffMeterContextEvent[];
 }
 
 export interface EffectiveScoreValues {

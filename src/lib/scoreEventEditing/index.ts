@@ -1,9 +1,9 @@
 /**
- * Phase 3I.1–3I.7 — Canonical musical context / score-event command model.
+ * Phase 3I.1–3I.8 — Canonical musical context / score-event command model.
  *
- * 3I.1–3I.6: meter, key, tempo, clef, rehearsal/bar-number/navigation.
- * 3I.7: score/system/instrument/staff annotations (not Phase 3G expression text).
- * No React UI. No Phase 3I.8.
+ * 3I.1–3I.7: meter, key, tempo, clef, rehearsal/bar-number/navigation, annotations.
+ * 3I.8: mixed meter, constrained staff meter context, coincident conflict validation.
+ * No React UI. No Phase 3I.9.
  *
  * Canonical owner: OrchestralScoreDocument.scoreEvents (no parallel timeline).
  */
@@ -62,6 +62,8 @@ export {
   ADD_SCORE_ANNOTATION_V1,
   UPDATE_SCORE_ANNOTATION_V1,
   REMOVE_SCORE_ANNOTATION_V1,
+  SET_STAFF_METER_CONTEXTS_V1,
+  REMOVE_STAFF_METER_CONTEXT_V1,
   type ScoreEventCommandType,
   type ScoreEventCommandPayloadV1,
   type ScoreEventCommandContractV1,
@@ -95,6 +97,9 @@ export {
   type AddScoreAnnotationPayloadV1,
   type UpdateScoreAnnotationPayloadV1,
   type RemoveScoreAnnotationPayloadV1,
+  type SetStaffMeterContextEntryV1,
+  type SetStaffMeterContextsPayloadV1,
+  type RemoveStaffMeterContextPayloadV1,
 } from "./commands";
 
 export {
@@ -480,3 +485,55 @@ export {
   type UpdateScoreAnnotationCommandV1,
   type RemoveScoreAnnotationCommandV1,
 } from "./scoreAnnotationCommands";
+
+export {
+  validateMixedMeterSequence,
+  type MixedMeterStep,
+  type MixedMeterSequenceValidation,
+} from "./mixedMeterValidation";
+
+export {
+  validateStaffMeterCompatibility,
+  type StaffMeterCompatibilityInput,
+  type StaffMeterCompatibilityResult,
+} from "./staffMeterContextValidation";
+
+export {
+  analyzeScoreEventConflicts,
+  validateEventDependencyGraph,
+  resolveCoincidentEventPrecedence,
+  normalizeScoreEventConflicts,
+  staffMarkFitsMeasureDuration,
+  explicitBeamPrecedencePolicy,
+  validateTupletAcrossMixedMeter,
+  type CoincidentPrecedenceRole,
+  type CoincidentPrecedenceResult,
+  type AnalyzeScoreEventConflictsInput,
+  type ScoreEventConflictReport,
+  type ExplicitBeamPrecedence,
+  type TupletMixedMeterValidity,
+} from "./scoreEventConflictAnalysis";
+
+export {
+  planSetStaffMeterContexts,
+  planRemoveStaffMeterContext,
+  type PlannedStaffMeterMutation,
+  type StaffMeterContextPlanDetails,
+  type RemoveStaffMeterContextPlanDetails,
+  type PlanStaffMeterContextsResult,
+  type PlanRemoveStaffMeterContextResult,
+} from "./planStaffMeterContext";
+
+export {
+  applyStaffMeterContextPlan,
+  applyRemoveStaffMeterContextPlan,
+} from "./applyStaffMeterContextPlans";
+
+export {
+  setStaffMeterContextsV1Handler,
+  removeStaffMeterContextV1Handler,
+  registerStaffMeterContextHandlers,
+  createStaffMeterContextRegistry,
+  type SetStaffMeterContextsCommandV1,
+  type RemoveStaffMeterContextCommandV1,
+} from "./staffMeterContextCommands";

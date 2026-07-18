@@ -39,6 +39,7 @@ import { registerTempoHandlers } from "./tempoCommands";
 import { registerClefHandlers } from "./clefCommands";
 import { registerConductorMarkHandlers } from "./conductorMarkCommands";
 import { registerScoreAnnotationHandlers } from "./scoreAnnotationCommands";
+import { registerStaffMeterContextHandlers } from "./staffMeterContextCommands";
 
 export type SetKeySignatureCommandV1 = EditCommandEnvelope<
   typeof SET_KEY_SIGNATURE_V1,
@@ -268,5 +269,6 @@ export function createScoreEventEditingRegistry(): EditCommandRegistry<CommandBu
   registerClefHandlers(registry);
   registerConductorMarkHandlers(registry);
   registerScoreAnnotationHandlers(registry);
+  registerStaffMeterContextHandlers(registry);
   return registry;
 }

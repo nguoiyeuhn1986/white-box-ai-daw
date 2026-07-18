@@ -48,6 +48,9 @@ export const SET_BAR_NUMBER_POLICY_V1 = "SET_BAR_NUMBER_POLICY_V1" as const;
 export const ADD_SCORE_ANNOTATION_V1 = "ADD_SCORE_ANNOTATION_V1" as const;
 export const UPDATE_SCORE_ANNOTATION_V1 = "UPDATE_SCORE_ANNOTATION_V1" as const;
 export const REMOVE_SCORE_ANNOTATION_V1 = "REMOVE_SCORE_ANNOTATION_V1" as const;
+export const SET_STAFF_METER_CONTEXTS_V1 = "SET_STAFF_METER_CONTEXTS_V1" as const;
+export const REMOVE_STAFF_METER_CONTEXT_V1 =
+  "REMOVE_STAFF_METER_CONTEXT_V1" as const;
 
 export const SCORE_EVENT_COMMAND_TYPES = Object.freeze([
   SET_TIME_SIGNATURE_V1,
@@ -75,6 +78,8 @@ export const SCORE_EVENT_COMMAND_TYPES = Object.freeze([
   ADD_SCORE_ANNOTATION_V1,
   UPDATE_SCORE_ANNOTATION_V1,
   REMOVE_SCORE_ANNOTATION_V1,
+  SET_STAFF_METER_CONTEXTS_V1,
+  REMOVE_STAFF_METER_CONTEXT_V1,
 ] as const);
 
 export type ScoreEventCommandType =
@@ -323,6 +328,27 @@ export type RemoveScoreAnnotationPayloadV1 = {
   eventId: ScoreEventId;
 };
 
+export type SetStaffMeterContextEntryV1 = ScoreEventAnchorPayload & {
+  instrumentId: InstrumentId;
+  staffId: StaffId;
+  displayedMeter: import("@/types/scoreEvents").MeterDefinition;
+  beatGrouping?: readonly number[];
+  durationCompatibility?: import("@/types/scoreEvents").StaffMeterDurationCompatibility;
+  /** Always rejected when true — Phase 3I constrained polymeter only. */
+  requestIndependentMeasureGrid?: boolean;
+  /** Always rejected when non-empty. */
+  staffLocalMeasureIds?: readonly MeasureId[];
+};
+
+export type SetStaffMeterContextsPayloadV1 = {
+  /** All-or-nothing batch; one invalid entry rejects the whole command. */
+  entries: readonly SetStaffMeterContextEntryV1[];
+};
+
+export type RemoveStaffMeterContextPayloadV1 = {
+  eventId: ScoreEventId;
+};
+
 export type ScoreEventCommandPayloadV1 =
   | SetTimeSignaturePayloadV1
   | RemoveTimeSignaturePayloadV1
@@ -348,7 +374,9 @@ export type ScoreEventCommandPayloadV1 =
   | SetBarNumberPolicyPayloadV1
   | AddScoreAnnotationPayloadV1
   | UpdateScoreAnnotationPayloadV1
-  | RemoveScoreAnnotationPayloadV1;
+  | RemoveScoreAnnotationPayloadV1
+  | SetStaffMeterContextsPayloadV1
+  | RemoveStaffMeterContextPayloadV1;
 
 /** Serializable command envelope shape (contracts only). */
 export type ScoreEventCommandContractV1<

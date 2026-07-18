@@ -1,6 +1,6 @@
 # Global Score Event Editing
 
-**Status:** Phase 3I.7 complete (score/system/instrument/staff annotations).
+**Status:** Phase 3I.8 complete (mixed meter, constrained polymeter, conflict validation).
 **Module:** `src/lib/scoreEventEditing/`
 **Gates:**
 - `phase3i1CanonicalScoreEventCommandModel.test.ts`
@@ -10,6 +10,7 @@
 - `phase3i5CanonicalClefChangeEditing.test.ts`
 - `phase3i6RehearsalBarNumberNavigationEditing.test.ts`
 - `phase3i7ScoreAnnotationEditing.test.ts`
+- `phase3i8MixedMeterConflictValidation.test.ts`
 
 ---
 
@@ -95,6 +96,25 @@ Categories: `systemText` | `conductorInstruction` | `sectionHeading` | `instrume
 
 ---
 
+## Mixed meter, constrained polymeter, and conflicts (3I.8)
+
+Helpers: `validateMixedMeterSequence` · `validateStaffMeterCompatibility` · `analyzeScoreEventConflicts` · `resolveCoincidentEventPrecedence` · `validateEventDependencyGraph` · `normalizeScoreEventConflicts`
+
+Commands: `SET_STAFF_METER_CONTEXTS_V1` (all-or-nothing batch) / `REMOVE_STAFF_METER_CONTEXT_V1`
+
+**Constrained polymeter only** — staff-local displayed meter / beat grouping overlays that share the global `MeasureId` topology and absolute Rational timeline. Independent staff-local measure grids, LCM generation, and divergent playback timelines are rejected (`STAFF_METER_TOPOLOGY_DIVERGENCE_UNSUPPORTED`).
+
+Staff meter context:
+
+- `displayedMeter` duration must equal global measure duration (e.g. 3/4 over 6/8 OK; 2/4 over 3/4 rejected)
+- `durationCompatibility`: `mustEqualGlobalMeasure` | `displayGroupingOnly`
+- No note remapping from display-only context
+- One invalid staff in a batch rejects the whole command (no partial insertion)
+
+Coincident precedence is role-ranked (not array insertion order): explicit staff clef over instrument-change default; concert key over derived written key; numeric BPM over text-only tempo; global meter over compatible staff overlay; etc.
+
+---
+
 ## Stable event identity
 
 Opaque `ScoreEventId`; in-place update keeps the same ID; `EditingIdFactory` for creates.
@@ -105,6 +125,6 @@ Opaque `ScoreEventId`; in-place update keeps the same ID; `EditingIdFactory` for
 
 - React / Full Score allowlist surface activation
 - Automatic note respelling
-- Playback / MIDI / jump-graph / repeat expansion
+- Playback / MIDI / jump-graph / repeat expansion / true asynchronous polymeter
 - Harmonic analysis engine changes
-- Phase 3I.8+
+- Phase 3I.9+
