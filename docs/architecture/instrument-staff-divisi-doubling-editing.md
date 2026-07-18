@@ -81,4 +81,4 @@ See also: [instrument-staff-topology-editing.md](./instrument-staff-topology-edi
 
 - Print / PDF / MusicXML part generation
 - MIDI / sample switching on instrument change
-- Phase 3I (not started)
+- Phase 3I.2+ score-event mutation handlers (see [global-score-event-editing.md](./global-score-event-editing.md) for 3I.1 command model)

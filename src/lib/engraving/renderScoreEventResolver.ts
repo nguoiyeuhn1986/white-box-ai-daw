@@ -9,7 +9,10 @@ const EVENT_TYPE_PRIORITY: Record<ScoreEvent["type"], number> = {
   keySignature: 1,
   timeSignature: 2,
   clef: 3,
-  rehearsalMark: 4,
+  staffMeterContext: 4,
+  rehearsalMark: 5,
+  navigationMark: 6,
+  scoreAnnotation: 7,
 };
 
 function measureOrder(
@@ -56,7 +59,10 @@ export function resolveScoreEventsForRender(
   return sorted.map((event) => ({
     event,
     effectiveAtMeasureId: event.position.measureId,
-    targetStaffId: event.type === "clef" ? event.staffId : undefined,
+    targetStaffId:
+      event.type === "clef" || event.type === "staffMeterContext"
+        ? event.staffId
+        : undefined,
   }));
 }
 

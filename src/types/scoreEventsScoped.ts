@@ -1,5 +1,6 @@
 import type {
   ClefType,
+  InstrumentId,
   ScoreEventId,
   StaffId,
 } from "@/types/orchestralScore";
@@ -14,6 +15,18 @@ export type KeySignaturePayload = {
 export type TimeSignaturePayload = { numerator: number; denominator: number };
 export type ClefPayload = { clef: ClefType };
 export type RehearsalMarkPayload = { label: string };
+export type NavigationMarkPayload = {
+  kind: "coda" | "segno" | "fine" | "dalsegno" | "dacapo" | "tocoda";
+  label?: string;
+};
+export type ScoreAnnotationPayload = {
+  text: string;
+  kind: "instruction" | "system" | "staffText";
+};
+export type StaffMeterContextPayload = {
+  numerator: number;
+  denominator: number;
+};
 
 type ScoreEventBase = {
   id: ScoreEventId;
@@ -28,6 +41,10 @@ export type TempoScoreEvent = ScoreEventBase & {
   payload: TempoPayload;
 };
 
+/**
+ * Concert-key signature + mode. Tonality context is represented here —
+ * there is no separate TonalityContextEvent.
+ */
 export type KeySignatureScoreEvent = ScoreEventBase & {
   type: "keySignature";
   scope: "global" | "system";
@@ -53,12 +70,41 @@ export type RehearsalMarkScoreEvent = ScoreEventBase & {
   payload: RehearsalMarkPayload;
 };
 
+export type NavigationMarkScoreEvent = ScoreEventBase & {
+  type: "navigationMark";
+  scope: "global" | "system";
+  payload: NavigationMarkPayload;
+};
+
+export type ScoreAnnotationScoreEvent = ScoreEventBase & {
+  type: "scoreAnnotation";
+  scope: "global" | "system" | "instrument" | "staff";
+  instrumentId?: InstrumentId;
+  staffId?: StaffId;
+  payload: ScoreAnnotationPayload;
+};
+
+/**
+ * Constrained staff-local meter context for polymeter display.
+ * Does not replace the global time-signature timeline or measure duration.
+ */
+export type StaffMeterContextScoreEvent = ScoreEventBase & {
+  type: "staffMeterContext";
+  scope: "staff";
+  instrumentId: InstrumentId;
+  staffId: StaffId;
+  payload: StaffMeterContextPayload;
+};
+
 export type ScoreEvent =
   | TempoScoreEvent
   | KeySignatureScoreEvent
   | TimeSignatureScoreEvent
   | ClefScoreEvent
-  | RehearsalMarkScoreEvent;
+  | RehearsalMarkScoreEvent
+  | NavigationMarkScoreEvent
+  | ScoreAnnotationScoreEvent
+  | StaffMeterContextScoreEvent;
 
 export type ValidationResult =
   | { valid: true }
@@ -66,16 +112,30 @@ export type ValidationResult =
 
 export function validateScoreEvent(event: ScoreEvent): ValidationResult {
   const errors: string[] = [];
-  if (event.type === "clef") {
-    if (event.scope !== "staff") {
-      errors.push("Clef events require staff scope");
-    }
+  if (event.type === "clef" || event.type === "staffMeterContext") {
+    const kind = event.type;
     if (!event.staffId) {
-      errors.push("Clef events require staffId");
+      errors.push(`${kind} events require staffId`);
     }
-  } else if (event.type === "tempo" || event.type === "keySignature" || event.type === "timeSignature" || event.type === "rehearsalMark") {
+    if (event.type === "staffMeterContext" && !event.instrumentId) {
+      errors.push("staffMeterContext events require instrumentId");
+    }
+  } else if (
+    event.type === "tempo" ||
+    event.type === "keySignature" ||
+    event.type === "timeSignature" ||
+    event.type === "rehearsalMark" ||
+    event.type === "navigationMark"
+  ) {
     if (event.scope !== "global" && event.scope !== "system") {
       errors.push(`${event.type} events must be global or system scoped`);
+    }
+  } else if (event.type === "scoreAnnotation") {
+    if (event.scope === "staff" && !event.staffId) {
+      errors.push("staff-scoped scoreAnnotation requires staffId");
+    }
+    if (event.scope === "instrument" && !event.instrumentId) {
+      errors.push("instrument-scoped scoreAnnotation requires instrumentId");
     }
   }
   return errors.length === 0 ? { valid: true } : { valid: false, errors };

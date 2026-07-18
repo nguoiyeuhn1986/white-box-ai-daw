@@ -1,0 +1,272 @@
+/**
+ * Phase 3I.1 — Versioned score-event command contracts (payloads only).
+ *
+ * No handlers in this segment. Future phases register exact `_V1` types.
+ * Tonality commands operate on key-signature semantics (no TonalityContextEvent).
+ * Tempo-transition commands are reserved; the canonical model has no
+ * TempoTransitionEvent yet (SCORE_EVENT_UNSUPPORTED until a later segment).
+ */
+
+import type {
+  ClefType,
+  InstrumentId,
+  MeasureId,
+  ScoreEventId,
+  StaffId,
+} from "@/types/orchestralScore";
+import type { Rational } from "@/types/scorePosition";
+import type {
+  KeySignatureMode,
+} from "@/types/scoreEvents";
+import type { BarNumberPolicy, ScoreEventScope } from "./types";
+
+export const SCORE_EVENT_COMMAND_VERSION = 1 as const;
+
+export const SET_TIME_SIGNATURE_V1 = "SET_TIME_SIGNATURE_V1" as const;
+export const REMOVE_TIME_SIGNATURE_V1 = "REMOVE_TIME_SIGNATURE_V1" as const;
+export const SET_KEY_SIGNATURE_V1 = "SET_KEY_SIGNATURE_V1" as const;
+export const REMOVE_KEY_SIGNATURE_V1 = "REMOVE_KEY_SIGNATURE_V1" as const;
+export const SET_TONALITY_CONTEXT_V1 = "SET_TONALITY_CONTEXT_V1" as const;
+export const REMOVE_TONALITY_CONTEXT_V1 = "REMOVE_TONALITY_CONTEXT_V1" as const;
+export const SET_TEMPO_MARK_V1 = "SET_TEMPO_MARK_V1" as const;
+export const REMOVE_TEMPO_MARK_V1 = "REMOVE_TEMPO_MARK_V1" as const;
+export const CREATE_TEMPO_TRANSITION_V1 = "CREATE_TEMPO_TRANSITION_V1" as const;
+export const UPDATE_TEMPO_TRANSITION_V1 = "UPDATE_TEMPO_TRANSITION_V1" as const;
+export const REMOVE_TEMPO_TRANSITION_V1 = "REMOVE_TEMPO_TRANSITION_V1" as const;
+export const ADD_CLEF_CHANGE_V1 = "ADD_CLEF_CHANGE_V1" as const;
+export const UPDATE_CLEF_CHANGE_V1 = "UPDATE_CLEF_CHANGE_V1" as const;
+export const REMOVE_CLEF_CHANGE_V1 = "REMOVE_CLEF_CHANGE_V1" as const;
+export const ADD_REHEARSAL_MARK_V1 = "ADD_REHEARSAL_MARK_V1" as const;
+export const UPDATE_REHEARSAL_MARK_V1 = "UPDATE_REHEARSAL_MARK_V1" as const;
+export const REMOVE_REHEARSAL_MARK_V1 = "REMOVE_REHEARSAL_MARK_V1" as const;
+export const ADD_NAVIGATION_MARK_V1 = "ADD_NAVIGATION_MARK_V1" as const;
+export const UPDATE_NAVIGATION_MARK_V1 = "UPDATE_NAVIGATION_MARK_V1" as const;
+export const REMOVE_NAVIGATION_MARK_V1 = "REMOVE_NAVIGATION_MARK_V1" as const;
+export const SET_BAR_NUMBER_POLICY_V1 = "SET_BAR_NUMBER_POLICY_V1" as const;
+export const ADD_SCORE_ANNOTATION_V1 = "ADD_SCORE_ANNOTATION_V1" as const;
+export const UPDATE_SCORE_ANNOTATION_V1 = "UPDATE_SCORE_ANNOTATION_V1" as const;
+export const REMOVE_SCORE_ANNOTATION_V1 = "REMOVE_SCORE_ANNOTATION_V1" as const;
+
+export const SCORE_EVENT_COMMAND_TYPES = Object.freeze([
+  SET_TIME_SIGNATURE_V1,
+  REMOVE_TIME_SIGNATURE_V1,
+  SET_KEY_SIGNATURE_V1,
+  REMOVE_KEY_SIGNATURE_V1,
+  SET_TONALITY_CONTEXT_V1,
+  REMOVE_TONALITY_CONTEXT_V1,
+  SET_TEMPO_MARK_V1,
+  REMOVE_TEMPO_MARK_V1,
+  CREATE_TEMPO_TRANSITION_V1,
+  UPDATE_TEMPO_TRANSITION_V1,
+  REMOVE_TEMPO_TRANSITION_V1,
+  ADD_CLEF_CHANGE_V1,
+  UPDATE_CLEF_CHANGE_V1,
+  REMOVE_CLEF_CHANGE_V1,
+  ADD_REHEARSAL_MARK_V1,
+  UPDATE_REHEARSAL_MARK_V1,
+  REMOVE_REHEARSAL_MARK_V1,
+  ADD_NAVIGATION_MARK_V1,
+  UPDATE_NAVIGATION_MARK_V1,
+  REMOVE_NAVIGATION_MARK_V1,
+  SET_BAR_NUMBER_POLICY_V1,
+  ADD_SCORE_ANNOTATION_V1,
+  UPDATE_SCORE_ANNOTATION_V1,
+  REMOVE_SCORE_ANNOTATION_V1,
+] as const);
+
+export type ScoreEventCommandType =
+  (typeof SCORE_EVENT_COMMAND_TYPES)[number];
+
+export type ScoreEventAnchorPayload = {
+  measureId: MeasureId;
+  position: Rational;
+};
+
+export type SetTimeSignaturePayloadV1 = ScoreEventAnchorPayload & {
+  numerator: number;
+  denominator: number;
+  /** Defaults to global. */
+  scope?: ScoreEventScope;
+  /** When set, updates an existing event instead of creating. */
+  eventId?: ScoreEventId;
+};
+
+export type RemoveTimeSignaturePayloadV1 = {
+  eventId: ScoreEventId;
+};
+
+export type SetKeySignaturePayloadV1 = ScoreEventAnchorPayload & {
+  key: string;
+  mode: KeySignatureMode;
+  fifths?: number;
+  scope?: ScoreEventScope;
+  eventId?: ScoreEventId;
+};
+
+export type RemoveKeySignaturePayloadV1 = {
+  eventId: ScoreEventId;
+};
+
+/** Operates on key-signature tonality fields (key + mode). */
+export type SetTonalityContextPayloadV1 = ScoreEventAnchorPayload & {
+  key: string;
+  mode: KeySignatureMode;
+  fifths?: number;
+  scope?: ScoreEventScope;
+  eventId?: ScoreEventId;
+};
+
+export type RemoveTonalityContextPayloadV1 = {
+  eventId: ScoreEventId;
+};
+
+export type SetTempoMarkPayloadV1 = ScoreEventAnchorPayload & {
+  bpm: number;
+  text?: string;
+  scope?: ScoreEventScope;
+  eventId?: ScoreEventId;
+};
+
+export type RemoveTempoMarkPayloadV1 = {
+  eventId: ScoreEventId;
+};
+
+/** Reserved — no TempoTransitionEvent in the canonical model yet. */
+export type CreateTempoTransitionPayloadV1 = ScoreEventAnchorPayload & {
+  startBpm: number;
+  endBpm: number;
+  end: ScoreEventAnchorPayload;
+  text?: string;
+  scope?: ScoreEventScope;
+};
+
+export type UpdateTempoTransitionPayloadV1 = {
+  eventId: ScoreEventId;
+  startBpm?: number;
+  endBpm?: number;
+  start?: ScoreEventAnchorPayload;
+  end?: ScoreEventAnchorPayload;
+  text?: string | null;
+};
+
+export type RemoveTempoTransitionPayloadV1 = {
+  eventId: ScoreEventId;
+};
+
+export type AddClefChangePayloadV1 = ScoreEventAnchorPayload & {
+  instrumentId: InstrumentId;
+  staffId: StaffId;
+  clef: ClefType;
+};
+
+export type UpdateClefChangePayloadV1 = {
+  eventId: ScoreEventId;
+  measureId?: MeasureId;
+  position?: Rational;
+  clef?: ClefType;
+};
+
+export type RemoveClefChangePayloadV1 = {
+  eventId: ScoreEventId;
+};
+
+export type AddRehearsalMarkPayloadV1 = ScoreEventAnchorPayload & {
+  label: string;
+  scope?: ScoreEventScope;
+};
+
+export type UpdateRehearsalMarkPayloadV1 = {
+  eventId: ScoreEventId;
+  measureId?: MeasureId;
+  position?: Rational;
+  label?: string;
+};
+
+export type RemoveRehearsalMarkPayloadV1 = {
+  eventId: ScoreEventId;
+};
+
+export type NavigationMarkKind =
+  | "coda"
+  | "segno"
+  | "fine"
+  | "dalsegno"
+  | "dacapo"
+  | "tocoda";
+
+export type AddNavigationMarkPayloadV1 = ScoreEventAnchorPayload & {
+  kind: NavigationMarkKind;
+  label?: string;
+  scope?: ScoreEventScope;
+};
+
+export type UpdateNavigationMarkPayloadV1 = {
+  eventId: ScoreEventId;
+  measureId?: MeasureId;
+  position?: Rational;
+  kind?: NavigationMarkKind;
+  label?: string | null;
+};
+
+export type RemoveNavigationMarkPayloadV1 = {
+  eventId: ScoreEventId;
+};
+
+export type SetBarNumberPolicyPayloadV1 = {
+  policy: BarNumberPolicy;
+};
+
+export type AddScoreAnnotationPayloadV1 = ScoreEventAnchorPayload & {
+  text: string;
+  kind: "instruction" | "system" | "staffText";
+  scope: ScoreEventScope;
+};
+
+export type UpdateScoreAnnotationPayloadV1 = {
+  eventId: ScoreEventId;
+  measureId?: MeasureId;
+  position?: Rational;
+  text?: string;
+  kind?: "instruction" | "system" | "staffText";
+  scope?: ScoreEventScope;
+};
+
+export type RemoveScoreAnnotationPayloadV1 = {
+  eventId: ScoreEventId;
+};
+
+export type ScoreEventCommandPayloadV1 =
+  | SetTimeSignaturePayloadV1
+  | RemoveTimeSignaturePayloadV1
+  | SetKeySignaturePayloadV1
+  | RemoveKeySignaturePayloadV1
+  | SetTonalityContextPayloadV1
+  | RemoveTonalityContextPayloadV1
+  | SetTempoMarkPayloadV1
+  | RemoveTempoMarkPayloadV1
+  | CreateTempoTransitionPayloadV1
+  | UpdateTempoTransitionPayloadV1
+  | RemoveTempoTransitionPayloadV1
+  | AddClefChangePayloadV1
+  | UpdateClefChangePayloadV1
+  | RemoveClefChangePayloadV1
+  | AddRehearsalMarkPayloadV1
+  | UpdateRehearsalMarkPayloadV1
+  | RemoveRehearsalMarkPayloadV1
+  | AddNavigationMarkPayloadV1
+  | UpdateNavigationMarkPayloadV1
+  | RemoveNavigationMarkPayloadV1
+  | SetBarNumberPolicyPayloadV1
+  | AddScoreAnnotationPayloadV1
+  | UpdateScoreAnnotationPayloadV1
+  | RemoveScoreAnnotationPayloadV1;
+
+/** Serializable command envelope shape (contracts only). */
+export type ScoreEventCommandContractV1<
+  TType extends ScoreEventCommandType = ScoreEventCommandType,
+  TPayload extends ScoreEventCommandPayloadV1 = ScoreEventCommandPayloadV1,
+> = {
+  type: TType;
+  version: typeof SCORE_EVENT_COMMAND_VERSION;
+  payload: TPayload;
+};

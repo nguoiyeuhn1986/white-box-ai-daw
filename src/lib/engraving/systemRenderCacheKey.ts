@@ -295,7 +295,10 @@ export function buildScoreEventStateHash(
         positionOffset: event.position.offset,
         effectiveAtMeasureId: entry.effectiveAtMeasureId,
         targetStaffId: entry.targetStaffId ?? null,
-        staffId: event.type === "clef" ? event.staffId : null,
+        staffId:
+          event.type === "clef" || event.type === "staffMeterContext"
+            ? event.staffId
+            : null,
         payload: event.payload,
       };
     })
