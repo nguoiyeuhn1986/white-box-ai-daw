@@ -15,10 +15,13 @@ import type {
 import type {
   EngravingDirectiveScope,
   EngravingUnit,
+  HideEmptyStavesPolicy,
   KeepMeasuresTogetherStrength,
   LayoutProfileKind,
   LayoutProfileTarget,
   MeasureBoundaryAnchor,
+  StaffVisibilityMode,
+  StaffVisibilityRange,
 } from "./types";
 
 export const ENGRAVING_COMMAND_VERSION = 1 as const;
@@ -33,8 +36,14 @@ export const REMOVE_KEEP_MEASURES_TOGETHER_V1 =
   "REMOVE_KEEP_MEASURES_TOGETHER_V1" as const;
 export const SET_STAFF_VISIBILITY_OVERRIDE_V1 =
   "SET_STAFF_VISIBILITY_OVERRIDE_V1" as const;
+export const REMOVE_STAFF_VISIBILITY_OVERRIDE_V1 =
+  "REMOVE_STAFF_VISIBILITY_OVERRIDE_V1" as const;
 export const SET_HIDE_EMPTY_STAVES_POLICY_V1 =
   "SET_HIDE_EMPTY_STAVES_POLICY_V1" as const;
+export const SET_INSTRUMENT_VISIBILITY_LAYOUT_OVERRIDE_V1 =
+  "SET_INSTRUMENT_VISIBILITY_LAYOUT_OVERRIDE_V1" as const;
+export const REMOVE_INSTRUMENT_VISIBILITY_LAYOUT_OVERRIDE_V1 =
+  "REMOVE_INSTRUMENT_VISIBILITY_LAYOUT_OVERRIDE_V1" as const;
 export const SET_VERTICAL_SPACING_OVERRIDE_V1 =
   "SET_VERTICAL_SPACING_OVERRIDE_V1" as const;
 export const REMOVE_VERTICAL_SPACING_OVERRIDE_V1 =
@@ -69,7 +78,10 @@ export const ENGRAVING_COMMAND_TYPES = Object.freeze([
   SET_KEEP_MEASURES_TOGETHER_V1,
   REMOVE_KEEP_MEASURES_TOGETHER_V1,
   SET_STAFF_VISIBILITY_OVERRIDE_V1,
+  REMOVE_STAFF_VISIBILITY_OVERRIDE_V1,
   SET_HIDE_EMPTY_STAVES_POLICY_V1,
+  SET_INSTRUMENT_VISIBILITY_LAYOUT_OVERRIDE_V1,
+  REMOVE_INSTRUMENT_VISIBILITY_LAYOUT_OVERRIDE_V1,
   SET_VERTICAL_SPACING_OVERRIDE_V1,
   REMOVE_VERTICAL_SPACING_OVERRIDE_V1,
   SET_MEASURE_WIDTH_OVERRIDE_V1,
@@ -129,16 +141,39 @@ export type RemoveKeepMeasuresTogetherPayloadV1 = {
 
 export type SetStaffVisibilityOverridePayloadV1 =
   EngravingDirectiveRefPayloadV1 & {
-    instrumentId: InstrumentId;
     staffId: StaffId;
-    visible: boolean;
+    instrumentId: InstrumentId;
+    range: StaffVisibilityRange;
+    visibility: StaffVisibilityMode;
+    /** When forceHide on populated staff: require "allowHidePopulated" or reject. */
+    populatedHidePolicy?: "reject" | "allowHidePopulated";
+    enabled?: boolean;
   };
+
+export type RemoveStaffVisibilityOverridePayloadV1 = {
+  layoutProfileId: LayoutProfileId;
+  directiveId: EngravingDirectiveId;
+};
 
 export type SetHideEmptyStavesPolicyPayloadV1 =
   EngravingDirectiveRefPayloadV1 & {
-    hideEmptyStaves: boolean;
-    scope?: EngravingDirectiveScope;
+    policy: HideEmptyStavesPolicy;
+    enabled?: boolean;
   };
+
+export type SetInstrumentVisibilityLayoutOverridePayloadV1 =
+  EngravingDirectiveRefPayloadV1 & {
+    instrumentId: InstrumentId;
+    visibility: StaffVisibilityMode;
+    range?: StaffVisibilityRange;
+    populatedHidePolicy?: "reject" | "allowHidePopulated";
+    enabled?: boolean;
+  };
+
+export type RemoveInstrumentVisibilityLayoutOverridePayloadV1 = {
+  layoutProfileId: LayoutProfileId;
+  directiveId: EngravingDirectiveId;
+};
 
 export type SetVerticalSpacingOverridePayloadV1 =
   EngravingDirectiveRefPayloadV1 & {
@@ -232,7 +267,10 @@ export type EngravingCommandPayloadV1 =
   | SetKeepMeasuresTogetherPayloadV1
   | RemoveKeepMeasuresTogetherPayloadV1
   | SetStaffVisibilityOverridePayloadV1
+  | RemoveStaffVisibilityOverridePayloadV1
   | SetHideEmptyStavesPolicyPayloadV1
+  | SetInstrumentVisibilityLayoutOverridePayloadV1
+  | RemoveInstrumentVisibilityLayoutOverridePayloadV1
   | SetVerticalSpacingOverridePayloadV1
   | RemoveVerticalSpacingOverridePayloadV1
   | SetMeasureWidthOverridePayloadV1

@@ -85,6 +85,45 @@ export type KeepMeasuresTogetherDirectivePayload = {
   strength: KeepMeasuresTogetherStrength;
 };
 
+/** Phase 3J.3 — layout profile staff visibility (not Phase 3H topology). */
+export type StaffVisibilityMode = "forceShow" | "forceHide" | "automatic";
+
+export type StaffVisibilityRange =
+  | { type: "entireScore" }
+  | {
+      type: "measureRange";
+      startMeasureId: MeasureId;
+      endMeasureId: MeasureId;
+    };
+
+export type StaffVisibilityOverridePayload = {
+  staffId: StaffId;
+  instrumentId: InstrumentId;
+  range: StaffVisibilityRange;
+  visibility: StaffVisibilityMode;
+  populatedHidePolicy?: "reject" | "allowHidePopulated";
+};
+
+export type HideEmptyStavesPolicy = {
+  mode: "off" | "system" | "page";
+  preserveFirstSystem: "allStaves" | "namedStaves" | "automatic";
+  /** ScoreFamily / InstrumentFamily string ids. */
+  preserveFamilies?: string[];
+  minimumVisibleStavesPerFamily?: number;
+  showWhenContextEventPresent: boolean;
+};
+
+export type HideEmptyStavesPolicyPayload = {
+  policy: HideEmptyStavesPolicy;
+};
+
+export type InstrumentVisibilityLayoutOverridePayload = {
+  instrumentId: InstrumentId;
+  visibility: StaffVisibilityMode;
+  range?: StaffVisibilityRange;
+  populatedHidePolicy?: "reject" | "allowHidePopulated";
+};
+
 export type EngravingDirectiveBase = {
   id: EngravingDirectiveId;
   layoutProfileId: LayoutProfileId;
@@ -95,13 +134,16 @@ export type EngravingDirectiveBase = {
 
 /**
  * Canonical directive envelope.
- * Break / keep-together payloads are typed; other families remain opaque until later phases.
+ * Break / keep-together / visibility payloads are typed; spacing remains opaque.
  */
 export type EngravingDirective = EngravingDirectiveBase & {
   payload?:
     | SystemBreakDirectivePayload
     | PageBreakDirectivePayload
     | KeepMeasuresTogetherDirectivePayload
+    | StaffVisibilityOverridePayload
+    | HideEmptyStavesPolicyPayload
+    | InstrumentVisibilityLayoutOverridePayload
     | Readonly<Record<string, unknown>>;
 };
 

@@ -1,9 +1,10 @@
 /**
- * Phase 3J.1–3J.2 — Canonical engraving directive / layout-profile model.
+ * Phase 3J.1–3J.3 — Canonical engraving directive / layout-profile model.
  *
  * 3J.1: contracts, validation, pure helpers.
- * 3J.2: system/page breaks and keep-together directives (no visibility/spacing).
- * No React UI. No Phase 3J.3.
+ * 3J.2: system/page breaks and keep-together directives.
+ * 3J.3: staff visibility + hide-empty policies (no spacing).
+ * No React UI. No Phase 3J.4.
  */
 
 export type {
@@ -25,6 +26,12 @@ export type {
   SystemBreakDirectivePayload,
   PageBreakDirectivePayload,
   KeepMeasuresTogetherDirectivePayload,
+  StaffVisibilityMode,
+  StaffVisibilityRange,
+  StaffVisibilityOverridePayload,
+  HideEmptyStavesPolicy,
+  HideEmptyStavesPolicyPayload,
+  InstrumentVisibilityLayoutOverridePayload,
 } from "./types";
 
 export {
@@ -45,7 +52,10 @@ export {
   SET_KEEP_MEASURES_TOGETHER_V1,
   REMOVE_KEEP_MEASURES_TOGETHER_V1,
   SET_STAFF_VISIBILITY_OVERRIDE_V1,
+  REMOVE_STAFF_VISIBILITY_OVERRIDE_V1,
   SET_HIDE_EMPTY_STAVES_POLICY_V1,
+  SET_INSTRUMENT_VISIBILITY_LAYOUT_OVERRIDE_V1,
+  REMOVE_INSTRUMENT_VISIBILITY_LAYOUT_OVERRIDE_V1,
   SET_VERTICAL_SPACING_OVERRIDE_V1,
   REMOVE_VERTICAL_SPACING_OVERRIDE_V1,
   SET_MEASURE_WIDTH_OVERRIDE_V1,
@@ -70,7 +80,10 @@ export {
   type SetKeepMeasuresTogetherPayloadV1,
   type RemoveKeepMeasuresTogetherPayloadV1,
   type SetStaffVisibilityOverridePayloadV1,
+  type RemoveStaffVisibilityOverridePayloadV1,
   type SetHideEmptyStavesPolicyPayloadV1,
+  type SetInstrumentVisibilityLayoutOverridePayloadV1,
+  type RemoveInstrumentVisibilityLayoutOverridePayloadV1,
   type SetVerticalSpacingOverridePayloadV1,
   type RemoveVerticalSpacingOverridePayloadV1,
   type SetMeasureWidthOverridePayloadV1,
@@ -162,3 +175,39 @@ export {
   createBreakDirectiveRegistry,
   registerBreakDirectiveHandlers,
 } from "./breakCommands";
+
+export {
+  resolveStaffSemanticEmptiness,
+  type StaffEmptinessStateSlices,
+  type StaffSemanticEmptinessResult,
+} from "./staffEmptiness";
+
+export {
+  resolveStaffVisibility,
+  resolveHideEmptyPolicyForProfile,
+  effectiveHideEmptyMode,
+  visibleStaffIdsForGroup,
+  resolveConnectorMembership,
+  resolveStaffLabelMembership,
+  isStaffVisibilityDirective,
+  isInstrumentVisibilityLayoutDirective,
+  isHideEmptyStavesPolicyDirective,
+  type StaffVisibilityCandidate,
+  type ScoreGroupMembership,
+  type ResolveStaffVisibilityResult,
+} from "./resolveStaffVisibility";
+
+export {
+  planSetStaffVisibilityOverride,
+  planRemoveStaffVisibilityOverride,
+  planSetHideEmptyStavesPolicy,
+  planSetInstrumentVisibilityLayoutOverride,
+  planRemoveInstrumentVisibilityLayoutOverride,
+  type VisibilityPlanDetails,
+  type PlanVisibilityResult,
+} from "./planVisibilityDirectives";
+
+export {
+  createVisibilityDirectiveRegistry,
+  registerVisibilityDirectiveHandlers,
+} from "./visibilityCommands";

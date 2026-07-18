@@ -1,10 +1,11 @@
 # Engraving Directive Model
 
-**Status:** Phase 3J.2 complete (system/page breaks + keep-together).
+**Status:** Phase 3J.3 complete (staff visibility + hide-empty policies).
 **Module:** `src/lib/engravingLayoutEditing/`
 **Gates:**
 - `phase3j1CanonicalEngravingDirectiveModel.test.ts`
 - `phase3j2SystemPageBreakDirectives.test.ts`
+- `phase3j3StaffVisibilityHideEmptyPolicies.test.ts`
 
 ---
 
@@ -13,7 +14,7 @@
 | Layer | Owner | Examples |
 |-------|--------|----------|
 | Musical data | `OrchestralScoreDocument` notes, measures, `scoreEvents`, topology | Pitches, meter, key, relations |
-| Engraving directives | Layout profiles + directive collection | Breaks, keep-together, (later) spacing/visibility |
+| Engraving directives | Layout profiles + directive collection | Breaks, keep-together, visibility, hide-empty |
 | Derived geometry | Renderer / planners (ephemeral) | Page index, system index, SVG bounds, pixel coordinates |
 
 Directives never store copied notes, measures, or score events. Renderer converts canonical units to pixels locally and must not persist those pixels.
@@ -26,7 +27,7 @@ Directives never store copied notes, measures, or score events. Renderer convert
 - Kinds: `fullScore` | `part` | `custom`.
 - Part profiles reference a **project instrument id**, not a copied part document.
 - Full Score and Current Part may resolve different enabled profiles over the same musical content.
-- Breaks are **profile-scoped** — a Full Score break does not apply to a part profile.
+- Breaks and visibility are **profile-scoped** — a Full Score directive does not apply to a part profile.
 
 ---
 
@@ -64,10 +65,52 @@ Commands: `SET_KEEP_MEASURES_TOGETHER_V1` / `REMOVE_KEEP_MEASURES_TOGETHER_V1`
 
 ---
 
+## Staff visibility / hide-empty (3J.3)
+
+Commands:
+- `SET_STAFF_VISIBILITY_OVERRIDE_V1` / `REMOVE_STAFF_VISIBILITY_OVERRIDE_V1`
+- `SET_HIDE_EMPTY_STAVES_POLICY_V1`
+- `SET_INSTRUMENT_VISIBILITY_LAYOUT_OVERRIDE_V1` / `REMOVE_INSTRUMENT_VISIBILITY_LAYOUT_OVERRIDE_V1`
+
+**Not** Phase 3H project-instrument visibility (`SET_INSTRUMENT_VISIBILITY_V1`). Topology visibility controls project participation; 3J.3 controls whether a valid staff is engraved for a profile/range.
+
+### Overrides
+
+- `visibility: forceShow | forceHide | automatic`
+- Range: `entireScore` or measure range
+- Hiding never deletes staff or content
+- `forceHide` on populated staff requires `populatedHidePolicy: "allowHidePopulated"` or rejects (`ENGRAVING_VISIBILITY_POPULATED_HIDE_REJECTED`)
+- Piano/Harp upper/lower remain independently addressable for explicit forceShow/forceHide
+- Current Part primary staff cannot be force-hidden (`ENGRAVING_PRIMARY_PART_STAFF_HIDE_REJECTED`)
+
+### Semantic emptiness
+
+`resolveStaffSemanticEmptiness` — pure; notes/rests, dynamics/expression/performance marks, clefs, staff-local meter context, annotations, divisi, instrument-change labels, optional rehearsal/system context. Never glyph counts / VexFlow / DOM.
+
+### Hide-empty policy
+
+```
+mode: off | system | page
+preserveFirstSystem: allStaves | namedStaves | automatic
+preserveFamilies?: string[]
+minimumVisibleStavesPerFamily?: number
+showWhenContextEventPresent: boolean
+```
+
+- System mode resolves per engraved system unit
+- Page mode resolves across page unit measures
+- **Continuous fallback:** when `scrollMode === "continuous"` and policy mode is `page`, treat as `system` deterministically (no canonical page object)
+- Multi-staff instruments: automatic hide-empty keeps paired siblings when any sibling is populated; explicit forceHide/forceShow still address one staff id
+- Connectors / staff labels recompute from visible membership via `resolveConnectorMembership` / `resolveStaffLabelMembership`
+
+Document-global `layoutSettings.hideEmptyStaves` in `visibleStaffResolver.ts` remains unchanged.
+
+---
+
 ## History / ChangeSet
 
 - Directives stored on `NotationHistorySnapshot.engravingDirectives` (+ `layoutProfiles`).
-- ChangeSet marks packing / continuous / viewport-revalidation flags; never note mutations or page/system indices.
+- Visibility ChangeSets mark `verticalLayoutChanged` + `systemPackingChanged` (connectors/labels); never note mutations or page/system indices.
 - Undo/Redo restores exact directive IDs and anchors.
 
 ---
@@ -80,7 +123,6 @@ Commands: `SET_KEEP_MEASURES_TOGETHER_V1` / `REMOVE_KEEP_MEASURES_TOGETHER_V1`
 
 ## Phase 3J exclusions
 
-- Staff visibility / hide-empty / vertical–horizontal spacing (3J.3+)
+- Vertical / horizontal spacing overrides (deferred — 3J.4+)
 - React UI / Inspector / Full Score surface allowlist activation for layout commands
 - Persistence migration of legacy measure break flags into profiles
-- Phase 3J.3+
