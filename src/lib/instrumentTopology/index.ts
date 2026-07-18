@@ -1,9 +1,9 @@
 /**
- * Phase 3H.1–3H.2 — Canonical instrument and staff topology command model.
+ * Phase 3H.1–3H.3 — Canonical instrument and staff topology command model.
  *
- * Contracts, validation, ADD/REMOVE execution (3H.2).
- * Reorder / divisi / auxiliary staff handlers deferred.
- * No React UI. No Phase 3H.3.
+ * Contracts, validation, ADD/REMOVE (3H.2), REORDER instrument/family (3H.3).
+ * Divisi / auxiliary staff handlers deferred.
+ * No React UI. No Phase 3H.4.
  */
 
 export type {
@@ -58,6 +58,8 @@ export {
   type InstrumentRemovalContentPolicy,
   type InstrumentRemovalRoutingPolicy,
   type RemoveInstrumentPayloadV1,
+  type ReorderInstrumentDestination,
+  type InstrumentReorderFamilyPolicy,
   type ReorderInstrumentPayloadV1,
   type ReorderFamilyPayloadV1,
   type AddAuxiliaryStaffPayloadV1,
@@ -141,6 +143,35 @@ export { applyRemoveInstrumentPlan } from "./applyRemoveInstrument";
 
 export { topologyChangeSetToEditChangeSet } from "./topologyChangeSetBridge";
 
+export { rebuildTopologyGroups } from "./rebuildTopologyGroups";
+
+export {
+  CANONICAL_SCORE_FAMILY_ORDER,
+  canonicalFamilyRank,
+  partitionInstrumentsByScoreFamily,
+  planRestoreCanonicalInstrumentOrder,
+  applyRestoreCanonicalInstrumentOrderPlan,
+  type RestoreCanonicalOrderPlanDetails,
+  type PlanRestoreCanonicalOrderResult,
+} from "./canonicalFamilyOrder";
+
+export {
+  planReorderInstrument,
+  type ReorderInstrumentPlanDetails,
+  type PlanReorderInstrumentResult,
+} from "./planReorderInstrument";
+
+export {
+  planReorderFamily,
+  type ReorderFamilyPlanDetails,
+  type PlanReorderFamilyResult,
+} from "./planReorderFamily";
+
+export {
+  applyReorderInstrumentPlan,
+  applyReorderFamilyPlan,
+} from "./applyReorderTopology";
+
 export {
   addInstrumentV1Handler,
   registerAddInstrumentHandlers,
@@ -156,6 +187,21 @@ export {
 } from "./removeInstrumentCommand";
 
 export {
+  reorderInstrumentV1Handler,
+  registerReorderInstrumentHandlers,
+  REORDER_INSTRUMENT_HANDLER_CAPABILITIES,
+  type ReorderInstrumentCommandV1,
+} from "./reorderInstrumentCommand";
+
+export {
+  reorderFamilyV1Handler,
+  registerReorderFamilyHandlers,
+  REORDER_FAMILY_HANDLER_CAPABILITIES,
+  type ReorderFamilyCommandV1,
+} from "./reorderFamilyCommand";
+
+export {
   registerAddRemoveInstrumentHandlers,
   createAddRemoveInstrumentRegistry,
+  createTopologyInstrumentRegistry,
 } from "./registerAddRemoveInstrumentCommands";

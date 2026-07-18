@@ -184,6 +184,28 @@ export function resolveProjectPartInstruments(input: {
     if (active) list = [...list, active];
   }
 
+  // When a project document is present, Current Part list follows project
+  // scoreOrder (semantic topology), not catalog declaration order.
+  if (document) {
+    const orderByLegacy = new Map<string, number>();
+    for (const instrument of [...document.instruments].sort(
+      (a, b) => a.scoreOrder - b.scoreOrder
+    )) {
+      const key = resolveCanonicalInstrumentId(
+        instrument.legacyTrackId ?? instrument.templateKey
+      );
+      if (!orderByLegacy.has(key)) {
+        orderByLegacy.set(key, instrument.scoreOrder);
+      }
+    }
+    list = [...list].sort((a, b) => {
+      const ao = orderByLegacy.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+      const bo = orderByLegacy.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+      if (ao !== bo) return ao - bo;
+      return a.id.localeCompare(b.id);
+    });
+  }
+
   if (input.partMode) {
     const activeOnly = list.filter((instrument) => instrument.id === activeId);
     if (activeOnly.length > 0) return activeOnly;

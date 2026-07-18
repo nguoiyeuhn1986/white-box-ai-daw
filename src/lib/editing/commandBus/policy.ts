@@ -317,10 +317,12 @@ export const FULL_SCORE_ARPEGGIO_GLISSANDO_SURFACE_ALLOWLIST = Object.freeze([
   "SET_GLISSANDO_TEXT_V1",
 ] as const);
 
-/** Phase 3H.2 — Project instrument add/remove command types (exact names). */
+/** Phase 3H.2–3H.3 — Project instrument topology command types (exact names). */
 export const FULL_SCORE_TOPOLOGY_SURFACE_ALLOWLIST = Object.freeze([
   "ADD_INSTRUMENT_V1",
   "REMOVE_INSTRUMENT_V1",
+  "REORDER_INSTRUMENT_V1",
+  "REORDER_FAMILY_V1",
 ] as const);
 
 export const FULL_SCORE_SURFACE_MUTATION_ALLOWLIST = Object.freeze([

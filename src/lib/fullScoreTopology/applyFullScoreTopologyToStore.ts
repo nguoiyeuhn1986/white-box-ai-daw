@@ -1,5 +1,5 @@
 /**
- * Phase 3H.2 — Apply ADD/REMOVE instrument commands to music store.
+ * Phase 3H.2–3H.3 — Apply instrument topology commands to music store.
  *
  * Domain handlers stay pure. This layer bridges:
  * snapshot → EditTransaction → history → setScoreState + Current Part fallback.
@@ -18,9 +18,13 @@ import {
 import {
   ADD_INSTRUMENT_V1,
   REMOVE_INSTRUMENT_V1,
+  REORDER_FAMILY_V1,
+  REORDER_INSTRUMENT_V1,
   TOPOLOGY_COMMAND_VERSION,
   type AddInstrumentPayloadV1,
   type RemoveInstrumentPayloadV1,
+  type ReorderFamilyPayloadV1,
+  type ReorderInstrumentPayloadV1,
 } from "@/lib/instrumentTopology";
 import { getCurrentPartPilotEditRevision } from "@/lib/editing/commandBus/currentPartPilotDiagnostics";
 import type { FullScoreEditStoreHooks } from "@/lib/fullScoreEdit/applyFullScoreEditToStore";
@@ -133,8 +137,16 @@ function applyActivePartFallback(
 
 function runTopologyCommand(input: {
   hooks: TopologyStoreHooks;
-  type: typeof ADD_INSTRUMENT_V1 | typeof REMOVE_INSTRUMENT_V1;
-  payload: AddInstrumentPayloadV1 | RemoveInstrumentPayloadV1;
+  type:
+    | typeof ADD_INSTRUMENT_V1
+    | typeof REMOVE_INSTRUMENT_V1
+    | typeof REORDER_INSTRUMENT_V1
+    | typeof REORDER_FAMILY_V1;
+  payload:
+    | AddInstrumentPayloadV1
+    | RemoveInstrumentPayloadV1
+    | ReorderInstrumentPayloadV1
+    | ReorderFamilyPayloadV1;
 }): CommitFullScoreTopologyResult {
   const document = input.hooks.getDocument();
   if (!document) {
@@ -226,6 +238,28 @@ export function commitRemoveInstrumentToStore(input: {
   return runTopologyCommand({
     hooks: input.hooks,
     type: REMOVE_INSTRUMENT_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitReorderInstrumentToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: ReorderInstrumentPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: REORDER_INSTRUMENT_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitReorderFamilyToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: ReorderFamilyPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: REORDER_FAMILY_V1,
     payload: input.payload,
   });
 }

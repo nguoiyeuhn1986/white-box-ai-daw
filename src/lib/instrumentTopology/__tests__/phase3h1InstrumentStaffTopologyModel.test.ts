@@ -359,7 +359,11 @@ describe("Phase 3H.1 instrument/staff topology command model", () => {
     const reorder: TopologyCommandContractV1 = {
       type: REORDER_INSTRUMENT_V1,
       version: TOPOLOGY_COMMAND_VERSION,
-      payload: { instrumentId: asInstrumentId("inst-vln"), toIndex: 2 },
+      payload: {
+        instrumentId: asInstrumentId("inst-vln"),
+        destination: { beforeInstrumentId: asInstrumentId("inst-fl") },
+        familyPolicy: "preserveFamily",
+      },
     };
     expect(JSON.parse(JSON.stringify(reorder)).type).toBe(REORDER_INSTRUMENT_V1);
 

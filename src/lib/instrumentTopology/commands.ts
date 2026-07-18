@@ -95,17 +95,32 @@ export type RemoveInstrumentPayloadV1 = {
   routingPolicy: InstrumentRemovalRoutingPolicy;
 };
 
+export type ReorderInstrumentDestination =
+  | { beforeInstrumentId: InstrumentId }
+  | { afterInstrumentId: InstrumentId }
+  | { familyStart: ScoreFamily }
+  | { familyEnd: ScoreFamily };
+
+export type InstrumentReorderFamilyPolicy =
+  | "preserveFamily"
+  | "allowFamilyMove";
+
 export type ReorderInstrumentPayloadV1 = {
   instrumentId: InstrumentId;
-  /** Target index in instrumentOrder after removal from current position. */
-  toIndex: number;
+  destination: ReorderInstrumentDestination;
+  familyPolicy: InstrumentReorderFamilyPolicy;
 };
 
+/**
+ * Family block reorder destination (Phase 3H.3).
+ * Exactly one of beforeFamilyId / afterFamilyId is required.
+ */
 export type ReorderFamilyPayloadV1 = {
-  scoreFamily: ScoreFamily;
-  /** Ordered project instrument IDs within this scoreFamily. */
-  instrumentIds: readonly InstrumentId[];
-};
+  familyId: ScoreFamily;
+} & (
+  | { beforeFamilyId: ScoreFamily; afterFamilyId?: never }
+  | { afterFamilyId: ScoreFamily; beforeFamilyId?: never }
+);
 
 export type AddAuxiliaryStaffPayloadV1 = {
   instrumentId: InstrumentId;

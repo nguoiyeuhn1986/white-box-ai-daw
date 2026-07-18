@@ -202,7 +202,7 @@ describe("Phase 3F.9 — structural surface activation", () => {
     for (const cmd of FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(85);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(87);
   });
 
   it("2. Existing note/clipboard commands remain", () => {

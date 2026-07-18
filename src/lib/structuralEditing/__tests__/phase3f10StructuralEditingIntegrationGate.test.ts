@@ -1630,7 +1630,7 @@ describe("Phase 3F.10 structural editing integration gate", () => {
       DELETE_MEASURE_RANGE_V1,
     ]);
     expect(FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST).toHaveLength(6);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(85);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(87);
     for (const cmd of FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }

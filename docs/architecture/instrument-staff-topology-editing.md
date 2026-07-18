@@ -1,6 +1,6 @@
 # Instrument and Staff Topology Editing
 
-**Status:** Phase 3H.2 (ADD / REMOVE project instruments).
+**Status:** Phase 3H.3 (instrument / family reordering).
 **Module:** `src/lib/instrumentTopology/`
 
 ---
@@ -19,9 +19,9 @@ Registry templates must never be rewritten by topology commands. Project instanc
 ## Stable instrument / staff identity
 
 - Project instrument IDs and staff IDs are opaque branded strings.
-- Reorder (future) changes order lists / ordinals only — IDs stay put.
-- New IDs come from `EditingIdFactory` via `createTopologyIdFactory`.
-- Undo/Redo restores exact IDs through `NotationHistorySnapshot.scoreTopology` (never remints on redo).
+- Reorder changes order lists / `scoreOrder` only — IDs stay put.
+- New IDs come from `EditingIdFactory` via `createTopologyIdFactory` (ADD only).
+- Undo/Redo restores exact IDs and order through `NotationHistorySnapshot.scoreTopology`.
 
 ---
 
@@ -34,27 +34,30 @@ Topology contracts and validators use `scoreFamily` exclusively. Module sources 
 
 ---
 
-## Phase 3H.2 commands
+## Phase 3H.2–3H.3 commands
 
 Registered handlers:
 
-- `ADD_INSTRUMENT_V1` — validate registry, mint IDs, insert by semantic `insertionPoint`, paired staves for Piano/Harp, percussion staff type, explicit `visible`
-- `REMOVE_INSTRUMENT_V1` — `analyzeInstrumentRemoval()`, `requireEmpty` | `deleteContents`, routing policy, dependency cleanup, Current Part fallback
+- `ADD_INSTRUMENT_V1` / `REMOVE_INSTRUMENT_V1` (3H.2)
+- `REORDER_INSTRUMENT_V1` — semantic destination + `preserveFamily` | `allowFamilyMove`
+- `REORDER_FAMILY_V1` — atomic family-block move; relative order inside family preserved
+
+Also provided (planner only, never auto-run):
+
+- `planRestoreCanonicalInstrumentOrder()` using `CANONICAL_SCORE_FAMILY_ORDER`
 
 Execution guarantees:
 
 - one EditTransaction / one history entry / one revision
 - `TopologyChangeSet` → `EditChangeSet` with `structuralChange: true` (Full Score topology invalidation)
-- no notes or rests created on ADD
-- no silent content deletion on REMOVE
+- reorder does not mutate notes, routing, relation IDs, or staff IDs
+- paired-staff brace order within an instrument is preserved
 
 ---
 
 ## Explicit exclusions (still deferred)
 
-- Reorder instrument / family
 - Divisi / return to unison
 - Auxiliary staff add/remove
 - Doubling / instrument changes
-- Part picker UI polish beyond store fallback
-- Phase 3H.3 not started
+- Phase 3H.4 not started
