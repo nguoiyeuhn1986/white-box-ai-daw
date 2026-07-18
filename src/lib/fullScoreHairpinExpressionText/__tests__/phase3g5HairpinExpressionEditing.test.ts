@@ -1,3 +1,4 @@
+import { countFullScoreSurfaceAllowlistFromSlices } from "@/lib/fullScoreMarkEditing/allowlist";
 /**
  * Phase 3G.5 — Full Score hairpin and expression-text editing.
  */
@@ -846,7 +847,7 @@ describe("Phase 3G.5 — Full Score hairpin and expression-text editing", () => 
       })
     ).toBe(false);
     expect(FULL_SCORE_HAIRPIN_EXPRESSION_SURFACE_ALLOWLIST).toHaveLength(11);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(101);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST.length).toBe(countFullScoreSurfaceAllowlistFromSlices());
     for (const cmd of FULL_SCORE_HAIRPIN_EXPRESSION_SURFACE_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }

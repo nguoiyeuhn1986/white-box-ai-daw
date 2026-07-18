@@ -1,3 +1,4 @@
+import { countFullScoreSurfaceAllowlistFromSlices } from "@/lib/fullScoreMarkEditing/allowlist";
 /**
  * Phase 3E.8 — Clipboard and range editing integration gate.
  *
@@ -1259,7 +1260,7 @@ describe("Phase 3E.8 clipboard and range editing integration gate", () => {
     expect(isFullScoreSurfaceMutationAllowed("DELETE_MEASURE_V1")).toBe(true);
     expect(isFullScoreSurfaceMutationAllowed("ADD_TIE_V1")).toBe(false);
     expect(isFullScoreSurfaceMutationAllowed("ADD_DYNAMIC_V1")).toBe(true);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(101);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST.length).toBe(countFullScoreSurfaceAllowlistFromSlices());
   });
 
   describe("architectural assertions", () => {

@@ -1,7 +1,7 @@
 # Global Score Event Editing
 
-**Status:** Phase 3I.8 complete (mixed meter, constrained polymeter, conflict validation).
-**Module:** `src/lib/scoreEventEditing/`
+**Status:** Phase 3I.9 complete (history, cache, persistence, Full Score surface activation).
+**Module:** `src/lib/scoreEventEditing/` + `src/lib/fullScoreScoreEvent/`
 **Gates:**
 - `phase3i1CanonicalScoreEventCommandModel.test.ts`
 - `phase3i2CanonicalTimeSignatureEditing.test.ts`
@@ -11,6 +11,7 @@
 - `phase3i6RehearsalBarNumberNavigationEditing.test.ts`
 - `phase3i7ScoreAnnotationEditing.test.ts`
 - `phase3i8MixedMeterConflictValidation.test.ts`
+- `phase3i9ScoreEventSurfaceActivation.test.ts`
 
 ---
 
@@ -115,6 +116,22 @@ Coincident precedence is role-ranked (not array insertion order): explicit staff
 
 ---
 
+## Full Score surface activation (3I.9)
+
+Allowlist: `FULL_SCORE_SCORE_EVENT_SURFACE_ALLOWLIST` — derived from `SCORE_EVENT_COMMAND_TYPES` (exact names; no prefix matching; count from repository slices via `countFullScoreSurfaceAllowlistFromSlices`).
+
+Activation path:
+
+`UI → surface policy → canonical command → EditTransaction → history → ChangeSet → invalidation`
+
+- Handlers allow surfaces: `headless` | `fullScore` (Current Part score-event mutation remains disabled)
+- Undo/Redo restores exact event IDs / anchors / scopes; Redo does not remint IDs or replan
+- Invalidation from earliest context-affecting measure until optional reset boundary
+- Persistence preserves optional families (annotations, navigation, staff meter, tempo transitions, bar-number policy); never persists courtesy/derived/pixel/playback artifacts
+- Current Part resolves shared global meter/tempo, derives written key, shows permitted annotations — no copied event timeline
+
+---
+
 ## Stable event identity
 
 Opaque `ScoreEventId`; in-place update keeps the same ID; `EditingIdFactory` for creates.
@@ -123,8 +140,8 @@ Opaque `ScoreEventId`; in-place update keeps the same ID; `EditingIdFactory` for
 
 ## Phase 3I exclusions
 
-- React / Full Score allowlist surface activation
+- React Full Score allowlist surface activation beyond 3I.9 polish
 - Automatic note respelling
 - Playback / MIDI / jump-graph / repeat expansion / true asynchronous polymeter
 - Harmonic analysis engine changes
-- Phase 3I.9+
+- Phase 3I.10+

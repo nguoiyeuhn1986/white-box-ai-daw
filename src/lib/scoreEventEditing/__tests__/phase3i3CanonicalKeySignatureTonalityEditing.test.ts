@@ -629,7 +629,8 @@ describe("Phase 3I.3 canonical key signature and tonality editing", () => {
     );
     expect(result.status).toBe("applied");
     expect(result.state.scoreEvents.keySignatureEvents[0]?.key).toBe("B");
-    expect(isFullScoreSurfaceMutationAllowed(SET_KEY_SIGNATURE_V1)).toBe(false);
+    // Phase 3I.9 Full Score surface activation allowlists key-signature commands.
+    expect(isFullScoreSurfaceMutationAllowed(SET_KEY_SIGNATURE_V1)).toBe(true);
   });
 
   it("27. No playback/MIDI changes", () => {

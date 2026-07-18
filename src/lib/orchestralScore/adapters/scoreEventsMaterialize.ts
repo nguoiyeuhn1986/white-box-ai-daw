@@ -2,13 +2,17 @@ import type { ScoreEventsState } from "@/types/scoreEvents";
 import type {
   ClefScoreEvent,
   KeySignaturePayload,
+  NavigationMarkScoreEvent,
+  ScoreAnnotationScoreEvent,
   ScoreEvent,
+  StaffMeterContextScoreEvent,
   TempoScoreEvent,
+  TempoTransitionScoreEvent,
   TimeSignatureScoreEvent,
   RehearsalMarkScoreEvent,
 } from "@/types/scoreEventsScoped";
 import type { OrchestralScoreDocument, StaffId } from "@/types/orchestralScore";
-import { asScoreEventId, asStaffId } from "@/types/orchestralScore";
+import { asInstrumentId, asScoreEventId, asStaffId } from "@/types/orchestralScore";
 import type { ScoreTimeline } from "@/types/scoreTimeline";
 import { contentHash } from "@/lib/orchestralScore/id/hashIds";
 import { keyModeFromStoreKey } from "@/lib/scoreEvents";
@@ -162,6 +166,118 @@ export function materializeScopedScoreEvents(
       createdAt: ts,
       updatedAt: ts,
     } satisfies RehearsalMarkScoreEvent);
+  }
+
+  for (const event of scoreEvents.tempoTransitionEvents ?? []) {
+    const start = migrateLegacyEventPosition(
+      event.start.measureId,
+      event.start.beat,
+      timeline
+    );
+    const end = migrateLegacyEventPosition(
+      event.end.measureId,
+      event.end.beat,
+      timeline
+    );
+    materialized.push({
+      id: asScoreEventId(event.id),
+      type: "tempoTransition",
+      scope: "global",
+      position: start,
+      payload: {
+        kind: event.kind,
+        endMeasureId: end.measureId,
+        endOffset: end.offset,
+        startBpm: event.startBpm,
+        endBpm: event.endBpm,
+        text: event.text,
+        visible: event.visible,
+      },
+      createdAt: ts,
+      updatedAt: ts,
+    } satisfies TempoTransitionScoreEvent);
+  }
+
+  for (const event of scoreEvents.navigationMarkEvents ?? []) {
+    const pos = migrateLegacyEventPosition(
+      event.position.measureId,
+      event.position.beat,
+      timeline
+    );
+    materialized.push({
+      id: asScoreEventId(event.id),
+      type: "navigationMark",
+      scope: "global",
+      position: pos,
+      payload: {
+        kind: event.kind,
+        label: event.label,
+        targetEventId: event.targetEventId
+          ? asScoreEventId(event.targetEventId)
+          : undefined,
+      },
+      createdAt: ts,
+      updatedAt: ts,
+    } satisfies NavigationMarkScoreEvent);
+  }
+
+  for (const event of scoreEvents.annotationEvents ?? []) {
+    const pos = migrateLegacyEventPosition(
+      event.position.measureId,
+      event.position.beat,
+      timeline
+    );
+    const scope =
+      event.scopeType === "staff"
+        ? "staff"
+        : event.scopeType === "instrument"
+          ? "instrument"
+          : "global";
+    materialized.push({
+      id: asScoreEventId(event.id),
+      type: "scoreAnnotation",
+      scope,
+      ...(event.instrumentId
+        ? { instrumentId: asInstrumentId(event.instrumentId) }
+        : {}),
+      ...(event.staffId ? { staffId: asStaffId(event.staffId) } : {}),
+      position: pos,
+      payload: {
+        text: event.text,
+        category: event.category,
+        placement: event.placement,
+        styleToken: event.styleToken,
+        enclosure: event.enclosure,
+        visibility: event.visibility,
+      },
+      createdAt: ts,
+      updatedAt: ts,
+    } satisfies ScoreAnnotationScoreEvent);
+  }
+
+  for (const event of scoreEvents.staffMeterContextEvents ?? []) {
+    const pos = migrateLegacyEventPosition(
+      event.position.measureId,
+      event.position.beat,
+      timeline
+    );
+    materialized.push({
+      id: asScoreEventId(event.id),
+      type: "staffMeterContext",
+      scope: "staff",
+      instrumentId: asInstrumentId(event.instrumentId),
+      staffId: asStaffId(event.staffId),
+      position: pos,
+      payload: {
+        displayedMeter: { ...event.displayedMeter },
+        beatGrouping: event.beatGrouping
+          ? [...event.beatGrouping]
+          : undefined,
+        durationCompatibility: event.durationCompatibility,
+      },
+      createdAt: ts,
+      updatedAt: ts,
+    } satisfies StaffMeterContextScoreEvent);
   }
 
   return materialized;

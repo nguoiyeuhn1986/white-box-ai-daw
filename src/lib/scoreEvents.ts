@@ -140,6 +140,15 @@ export function ensureScoreEventsMigrated(
             return compareScorePositions(a.end, b.end);
           })
         : events.tempoTransitionEvents,
+      navigationMarkEvents: events.navigationMarkEvents
+        ? sortByPosition(events.navigationMarkEvents)
+        : events.navigationMarkEvents,
+      annotationEvents: events.annotationEvents
+        ? sortByPosition(events.annotationEvents)
+        : events.annotationEvents,
+      staffMeterContextEvents: events.staffMeterContextEvents
+        ? sortByPosition(events.staffMeterContextEvents)
+        : events.staffMeterContextEvents,
     };
   }
   return migrateDefaultsToScoreEvents(defaults);

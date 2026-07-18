@@ -15,6 +15,7 @@ import type {
   EditCommandSource,
 } from "./types";
 import { EDIT_COMMAND_SOURCES } from "./types";
+import { SCORE_EVENT_COMMAND_TYPES } from "@/lib/scoreEventEditing/commands";
 
 export type EditPolicyDecision = {
   allowed: boolean;
@@ -339,6 +340,14 @@ export const FULL_SCORE_TOPOLOGY_SURFACE_ALLOWLIST = Object.freeze([
   "SET_INSTRUMENT_VISIBILITY_V1",
 ] as const);
 
+/**
+ * Phase 3I.9 — Canonical score-event command types (exact names).
+ * Derived from SCORE_EVENT_COMMAND_TYPES — never prefix-matched / never hardcoded count.
+ */
+export const FULL_SCORE_SCORE_EVENT_SURFACE_ALLOWLIST = Object.freeze([
+  ...SCORE_EVENT_COMMAND_TYPES,
+] as const);
+
 export const FULL_SCORE_SURFACE_MUTATION_ALLOWLIST = Object.freeze([
   ...FULL_SCORE_NOTE_EDIT_SURFACE_ALLOWLIST,
   ...FULL_SCORE_CLIPBOARD_SURFACE_ALLOWLIST,
@@ -350,6 +359,7 @@ export const FULL_SCORE_SURFACE_MUTATION_ALLOWLIST = Object.freeze([
   ...FULL_SCORE_PEDAL_OTTAVA_TREMOLO_SURFACE_ALLOWLIST,
   ...FULL_SCORE_ARPEGGIO_GLISSANDO_SURFACE_ALLOWLIST,
   ...FULL_SCORE_TOPOLOGY_SURFACE_ALLOWLIST,
+  ...FULL_SCORE_SCORE_EVENT_SURFACE_ALLOWLIST,
 ] as const);
 
 export type FullScoreSurfaceAllowedCommandType =

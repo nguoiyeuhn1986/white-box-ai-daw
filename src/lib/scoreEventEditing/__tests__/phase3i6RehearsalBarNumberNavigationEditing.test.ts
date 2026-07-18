@@ -789,11 +789,12 @@ describe("Phase 3I.6 — Rehearsal, bar-number, and navigation editing", () => {
     );
     expect(result.status).toBe("applied");
     expect(result.state.scoreEvents.rehearsalMarkEvents).toHaveLength(1);
+    // Phase 3I.9 Full Score surface activation allowlists rehearsal/bar commands.
     expect(isFullScoreSurfaceMutationAllowed(ADD_REHEARSAL_MARK_V1)).toBe(
-      false
+      true
     );
     expect(isFullScoreSurfaceMutationAllowed(SET_BAR_NUMBER_POLICY_V1)).toBe(
-      false
+      true
     );
   });
 

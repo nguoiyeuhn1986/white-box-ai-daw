@@ -1,3 +1,4 @@
+import { countFullScoreSurfaceAllowlistFromSlices } from "@/lib/fullScoreMarkEditing/allowlist";
 /**
  * Phase 3G.4 — Full Score articulation and dynamic editing.
  */
@@ -798,7 +799,7 @@ describe("Phase 3G.4 — Full Score articulation and dynamic editing", () => {
       })
     ).toBe(false);
     expect(FULL_SCORE_ARTICULATION_DYNAMIC_SURFACE_ALLOWLIST).toHaveLength(9);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(101);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST.length).toBe(countFullScoreSurfaceAllowlistFromSlices());
     for (const cmd of FULL_SCORE_ARTICULATION_DYNAMIC_SURFACE_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }

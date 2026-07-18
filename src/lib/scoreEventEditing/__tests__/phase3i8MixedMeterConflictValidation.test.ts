@@ -764,8 +764,9 @@ describe("Phase 3I.8 — Mixed meter and event conflict validation", () => {
     );
     expect(result.status).toBe("applied");
     expect(result.state.scoreEvents.staffMeterContextEvents).toHaveLength(1);
+    // Phase 3I.9 Full Score surface activation allowlists staff-meter commands.
     expect(isFullScoreSurfaceMutationAllowed(SET_STAFF_METER_CONTEXTS_V1)).toBe(
-      false
+      true
     );
   });
 

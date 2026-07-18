@@ -841,10 +841,10 @@ describe("Phase 3I.2 canonical time-signature editing", () => {
     );
     expect(result.status).toBe("applied");
     expect(result.state.scoreEvents.timeSignatureEvents[0]?.numerator).toBe(5);
-    // Full Score surface still does not allowlist meter commands (headless only).
+    // Phase 3I.9 Full Score surface activation allowlists meter commands.
     expect(
       isFullScoreSurfaceMutationAllowed(SET_TIME_SIGNATURE_V1)
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it("26. System-start invalidation", () => {

@@ -1,3 +1,4 @@
+import { countFullScoreSurfaceAllowlistFromSlices } from "@/lib/fullScoreMarkEditing/allowlist";
 /**
  * Phase 3D.5 — Full Score staff + voice reassignment command tests.
  */
@@ -719,7 +720,7 @@ describe("Phase 3D.5 Full Score staff and voice reassignment", () => {
     expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toContain(
       REASSIGN_FULL_SCORE_NOTES_TO_STAFF_V1
     );
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(101);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST.length).toBe(countFullScoreSurfaceAllowlistFromSlices());
     const a = makeNote("fs");
     const lower = staffFor("piano", 1);
     const state = snapshotFrom({

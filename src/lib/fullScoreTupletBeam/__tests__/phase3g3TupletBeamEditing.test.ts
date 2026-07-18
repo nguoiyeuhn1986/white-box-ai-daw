@@ -1,3 +1,4 @@
+import { countFullScoreSurfaceAllowlistFromSlices } from "@/lib/fullScoreMarkEditing/allowlist";
 /**
  * Phase 3G.3 — Full Score tuplet and beam editing.
  */
@@ -894,7 +895,7 @@ describe("Phase 3G.3 — Full Score tuplet and beam editing", () => {
       CREATE_CROSS_STAFF_BEAM_V1,
       "REMOVE_CROSS_STAFF_BEAM_V1",
     ]);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(101);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST.length).toBe(countFullScoreSurfaceAllowlistFromSlices());
     for (const cmd of FULL_SCORE_TUPLET_BEAM_SURFACE_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }

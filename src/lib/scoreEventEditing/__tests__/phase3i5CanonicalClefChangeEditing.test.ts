@@ -759,7 +759,8 @@ describe("Phase 3I.5 — Canonical clef change event editing", () => {
     expect(result.status).toBe("applied");
     // Single canonical clefEvents array — not a Full Score-only collection.
     expect(result.state.scoreEvents.clefEvents).toHaveLength(1);
-    expect(isFullScoreSurfaceMutationAllowed(ADD_CLEF_CHANGE_V1)).toBe(false);
+    // Phase 3I.9 Full Score surface activation allowlists clef-change commands.
+    expect(isFullScoreSurfaceMutationAllowed(ADD_CLEF_CHANGE_V1)).toBe(true);
   });
 
   it("23. Precise context invalidation", () => {

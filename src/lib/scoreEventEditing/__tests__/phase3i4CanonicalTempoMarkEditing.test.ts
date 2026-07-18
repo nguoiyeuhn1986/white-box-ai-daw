@@ -587,9 +587,10 @@ describe("Phase 3I.4 — Canonical tempo mark and tempo change editing", () => {
     expect(result.status).toBe("applied");
     expect(result.state.scoreEvents.tempoEvents).toHaveLength(1);
     expect(result.state.scoreEvents.tempoEvents[0]!.bpm).toBe(126);
-    expect(isFullScoreSurfaceMutationAllowed(SET_TEMPO_MARK_V1)).toBe(false);
+    // Phase 3I.9 Full Score surface activation allowlists tempo commands.
+    expect(isFullScoreSurfaceMutationAllowed(SET_TEMPO_MARK_V1)).toBe(true);
     expect(isFullScoreSurfaceMutationAllowed(CREATE_TEMPO_TRANSITION_V1)).toBe(
-      false
+      true
     );
   });
 

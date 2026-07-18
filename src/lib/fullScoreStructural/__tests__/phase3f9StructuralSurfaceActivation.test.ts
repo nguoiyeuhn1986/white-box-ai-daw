@@ -1,3 +1,4 @@
+import { countFullScoreSurfaceAllowlistFromSlices } from "@/lib/fullScoreMarkEditing/allowlist";
 /**
  * Phase 3F.9 — Full Score structural surface activation tests.
  *
@@ -202,7 +203,7 @@ describe("Phase 3F.9 — structural surface activation", () => {
     for (const cmd of FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(101);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST.length).toBe(countFullScoreSurfaceAllowlistFromSlices());
   });
 
   it("2. Existing note/clipboard commands remain", () => {

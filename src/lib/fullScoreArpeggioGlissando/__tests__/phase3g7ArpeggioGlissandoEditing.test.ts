@@ -1,3 +1,4 @@
+import { countFullScoreSurfaceAllowlistFromSlices } from "@/lib/fullScoreMarkEditing/allowlist";
 /**
  * Phase 3G.7 — Full Score arpeggio, glissando, and portamento editing.
  */
@@ -1259,7 +1260,7 @@ describe("Phase 3G.7 — Full Score arpeggio, glissando, and portamento editing"
       })
     ).toBe(false);
     expect(FULL_SCORE_ARPEGGIO_GLISSANDO_SURFACE_ALLOWLIST).toHaveLength(10);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(101);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST.length).toBe(countFullScoreSurfaceAllowlistFromSlices());
     for (const cmd of FULL_SCORE_ARPEGGIO_GLISSANDO_SURFACE_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }

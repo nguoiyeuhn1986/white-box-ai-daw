@@ -52,7 +52,7 @@ export type RemoveScoreAnnotationCommandV1 = EditCommandEnvelope<
 
 const CAPABILITIES: EditCommandHandlerCapabilities = {
   allowedSources: ["currentPart", "fullScore", "system", "import"],
-  allowedSurfaces: ["headless", "currentPart"],
+  allowedSurfaces: ["headless", "fullScore"],
   requiresActiveInstrument: false,
   headlessSafe: true,
 };

@@ -101,6 +101,28 @@ import {
   updateFullScoreInstrumentChangeViaStore,
   type TopologyStoreHooks,
 } from "@/lib/fullScoreTopology";
+import {
+  addFullScoreClefChangeViaStore,
+  addFullScoreNavigationMarkViaStore,
+  addFullScoreRehearsalMarkViaStore,
+  addFullScoreScoreAnnotationViaStore,
+  setFullScoreBarNumberPolicyViaStore,
+  setFullScoreKeySignatureViaStore,
+  setFullScoreStaffMeterContextsViaStore,
+  setFullScoreTempoMarkViaStore,
+  setFullScoreTimeSignatureViaStore,
+} from "@/lib/fullScoreScoreEvent";
+import type {
+  AddClefChangePayloadV1,
+  AddNavigationMarkPayloadV1,
+  AddRehearsalMarkPayloadV1,
+  AddScoreAnnotationPayloadV1,
+  SetBarNumberPolicyPayloadV1,
+  SetKeySignaturePayloadV1,
+  SetStaffMeterContextsPayloadV1,
+  SetTempoMarkPayloadV1,
+  SetTimeSignaturePayloadV1,
+} from "@/lib/scoreEventEditing";
 import type {
   AddAuxiliaryStaffPayloadV1,
   AddInstrumentChangePayloadV1,
@@ -971,6 +993,18 @@ export interface MusicStore {
   ) => void;
   setFullScoreInstrumentVisibility: (
     payload: SetInstrumentVisibilityPayloadV1
+  ) => void;
+  /** Phase 3I.9 — Full Score canonical score-event edits via command bus. */
+  setFullScoreTimeSignature: (payload: SetTimeSignaturePayloadV1) => void;
+  setFullScoreKeySignature: (payload: SetKeySignaturePayloadV1) => void;
+  setFullScoreTempoMark: (payload: SetTempoMarkPayloadV1) => void;
+  addFullScoreClefChange: (payload: AddClefChangePayloadV1) => void;
+  addFullScoreRehearsalMark: (payload: AddRehearsalMarkPayloadV1) => void;
+  setFullScoreBarNumberPolicy: (payload: SetBarNumberPolicyPayloadV1) => void;
+  addFullScoreNavigationMark: (payload: AddNavigationMarkPayloadV1) => void;
+  addFullScoreScoreAnnotation: (payload: AddScoreAnnotationPayloadV1) => void;
+  setFullScoreStaffMeterContexts: (
+    payload: SetStaffMeterContextsPayloadV1
   ) => void;
   /** Set active input voice without changing staff (Current Part). */
   setInputVoice: (ordinal: VoiceOrdinal) => void;
@@ -3355,6 +3389,45 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
   setFullScoreInstrumentVisibility: (payload) => {
     setFullScoreInstrumentVisibilityViaStore(
       topologyStoreHooks(get, set),
+      payload
+    );
+  },
+
+  setFullScoreTimeSignature: (payload) => {
+    setFullScoreTimeSignatureViaStore(fullScoreEditHooks(get, set), payload);
+  },
+
+  setFullScoreKeySignature: (payload) => {
+    setFullScoreKeySignatureViaStore(fullScoreEditHooks(get, set), payload);
+  },
+
+  setFullScoreTempoMark: (payload) => {
+    setFullScoreTempoMarkViaStore(fullScoreEditHooks(get, set), payload);
+  },
+
+  addFullScoreClefChange: (payload) => {
+    addFullScoreClefChangeViaStore(fullScoreEditHooks(get, set), payload);
+  },
+
+  addFullScoreRehearsalMark: (payload) => {
+    addFullScoreRehearsalMarkViaStore(fullScoreEditHooks(get, set), payload);
+  },
+
+  setFullScoreBarNumberPolicy: (payload) => {
+    setFullScoreBarNumberPolicyViaStore(fullScoreEditHooks(get, set), payload);
+  },
+
+  addFullScoreNavigationMark: (payload) => {
+    addFullScoreNavigationMarkViaStore(fullScoreEditHooks(get, set), payload);
+  },
+
+  addFullScoreScoreAnnotation: (payload) => {
+    addFullScoreScoreAnnotationViaStore(fullScoreEditHooks(get, set), payload);
+  },
+
+  setFullScoreStaffMeterContexts: (payload) => {
+    setFullScoreStaffMeterContextsViaStore(
+      fullScoreEditHooks(get, set),
       payload
     );
   },

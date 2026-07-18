@@ -49,7 +49,7 @@ export type RemoveTimeSignatureCommandV1 = EditCommandEnvelope<
 export const SET_TIME_SIGNATURE_HANDLER_CAPABILITIES: EditCommandHandlerCapabilities =
   {
     allowedSources: ["currentPart", "fullScore", "system", "import"],
-    allowedSurfaces: ["headless", "currentPart"],
+    allowedSurfaces: ["headless", "fullScore"],
     requiresActiveInstrument: false,
     headlessSafe: true,
   };
@@ -57,7 +57,7 @@ export const SET_TIME_SIGNATURE_HANDLER_CAPABILITIES: EditCommandHandlerCapabili
 export const REMOVE_TIME_SIGNATURE_HANDLER_CAPABILITIES: EditCommandHandlerCapabilities =
   {
     allowedSources: ["currentPart", "fullScore", "system", "import"],
-    allowedSurfaces: ["headless", "currentPart"],
+    allowedSurfaces: ["headless", "fullScore"],
     requiresActiveInstrument: false,
     headlessSafe: true,
   };

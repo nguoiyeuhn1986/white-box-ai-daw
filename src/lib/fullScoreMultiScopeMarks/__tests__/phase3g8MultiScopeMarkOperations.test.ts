@@ -1,3 +1,4 @@
+import { countFullScoreSurfaceAllowlistFromSlices } from "@/lib/fullScoreMarkEditing/allowlist";
 /**
  * Phase 3G.8 — Atomic multi-staff / multi-instrument mark operations.
  */
@@ -886,6 +887,6 @@ describe("Phase 3G.8 — Atomic multi-instrument mark operations", () => {
     expect(planSrc).not.toMatch(/useMusicStore|setState\(/);
     expect(execSrc).toMatch(/executeEditTransactionWithHistory/);
     expect(listSupportedMultiScopeMarkCommandTypes().length).toBeGreaterThan(0);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(101);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST.length).toBe(countFullScoreSurfaceAllowlistFromSlices());
   });
 });
