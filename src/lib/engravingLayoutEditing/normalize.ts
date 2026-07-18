@@ -24,6 +24,8 @@ const FAMILY_ORDER: readonly EngravingDirectiveFamily[] = Object.freeze([
   "staffGroupOverride",
   "barlineOverride",
   "multimeasureRestPolicy",
+  "multimeasureRestRangeOverride",
+  "partLayoutDirective",
   "pageTemplateAssignment",
   "headerFooterOverride",
 ]);

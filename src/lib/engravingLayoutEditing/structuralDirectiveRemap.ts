@@ -9,6 +9,7 @@ import {
   isPageBreakDirective,
   isSystemBreakDirective,
 } from "./resolveBreakFlags";
+import { isMultimeasureRestRangeOverrideDirective } from "./resolveMultimeasureRests";
 
 export type MeasureIdMap = Readonly<
   Record<string, MeasureId | string | null | undefined>
@@ -58,6 +59,29 @@ export function remapEngravingDirectivesAfterStructuralEdit(input: {
     }
 
     if (isKeepTogetherDirective(d)) {
+      const start = mapMeasureId(d.payload.startMeasureId, input.measureIdMap);
+      const end = mapMeasureId(d.payload.endMeasureId, input.measureIdMap);
+      if (!start || !end) {
+        removedDirectiveIds.push(String(d.id));
+        continue;
+      }
+      out.push({
+        ...d,
+        payload: {
+          ...d.payload,
+          startMeasureId: start,
+          endMeasureId: end,
+        },
+        scope: {
+          type: "measureRange",
+          startMeasureId: start,
+          endMeasureId: end,
+        },
+      });
+      continue;
+    }
+
+    if (isMultimeasureRestRangeOverrideDirective(d)) {
       const start = mapMeasureId(d.payload.startMeasureId, input.measureIdMap);
       const end = mapMeasureId(d.payload.endMeasureId, input.measureIdMap);
       if (!start || !end) {

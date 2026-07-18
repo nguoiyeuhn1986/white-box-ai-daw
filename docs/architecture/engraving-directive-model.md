@@ -1,6 +1,6 @@
 # Engraving Directive Model
 
-**Status:** Phase 3J.6 complete (staff-group / barline overrides).
+**Status:** Phase 3J.7 complete (multimeasure rests / part layout directives).
 **Module:** `src/lib/engravingLayoutEditing/`
 **Gates:**
 - `phase3j1CanonicalEngravingDirectiveModel.test.ts`
@@ -9,6 +9,7 @@
 - `phase3j4VerticalSpacingOverrides.test.ts`
 - `phase3j5MeasureWidthHorizontalSpacing.test.ts`
 - `phase3j6StaffGroupBarlineOverrides.test.ts`
+- `phase3j7MultimeasureRestPartLayout.test.ts`
 
 ---
 
@@ -167,6 +168,54 @@ Commands:
 
 ---
 
+## Multimeasure rests / part layout (3J.7)
+
+Commands:
+- `SET_MULTIMEASURE_REST_POLICY_V1`
+- `SET_MULTIMEASURE_REST_RANGE_OVERRIDE_V1` / `REMOVE_MULTIMEASURE_REST_RANGE_OVERRIDE_V1`
+- `SET_PART_LAYOUT_DIRECTIVE_V1` / `REMOVE_PART_LAYOUT_DIRECTIVE_V1`
+
+A multimeasure rest is a **derived engraving representation** for consecutive
+semantically empty measures on a layout profile/part. It is never a sequence of
+new canonical rest notes and never changes measure topology.
+
+### Policy
+
+```
+enabled, minimumMeasureCount,
+splitAt: { rehearsalMarks, tempoChanges, keyChanges, meterChanges,
+           navigationMarks, instrumentChanges, systemBreaks, pageBreaks },
+showCount, countStyle: number | range
+```
+
+`splitAt` is a set of independent booleans (not a single exclusive enum).
+
+- Full Score: MMR **disabled by default** unless the profile policy enables it.
+- Part profiles may enable independently via policy and/or
+  `partLayoutDirective.enableMultimeasureRests`.
+
+### Emptiness / barriers
+
+`resolveMultimeasureRestsForProfile` uses semantic content (notes/rests, clefs,
+dynamics/expression/performance marks, annotations, local meter context, divisi,
+instrument changes) — never glyph counts. Policy `splitAt` barriers split groups
+without inventing rests.
+
+### Range overrides
+
+- `forceSplit` / `preventCombine`
+- `forceCombine` only when semantically safe; otherwise
+  `ENGRAVING_MMR_UNSAFE_COMBINE_REJECTED`
+- `customDisplayedCount` only when equal to the truthful measure count
+
+### Part-specific directives
+
+Presentation flags only (part-only breaks/visibility/spacing/measure-width/MMR,
+cue-space reservation when cues already exist). Never copy notes/events/topology
+into the layout profile.
+
+---
+
 ## History / ChangeSet
 
 - Directives stored on `NotationHistorySnapshot.engravingDirectives` (+ `layoutProfiles`).
@@ -183,6 +232,7 @@ Commands:
 
 ## Phase 3J exclusions
 
-- Multimeasure-rest / page-template / header-footer directives (deferred — 3J.7+)
+- Page-template / header-footer directives (deferred — 3J.8+)
 - React UI / Inspector / Full Score surface allowlist activation for layout commands
 - Persistence migration of legacy measure break flags into profiles
+- PDF generation / extracted part files

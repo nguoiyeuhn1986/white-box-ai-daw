@@ -1,5 +1,5 @@
 /**
- * Phase 3J.1–3J.6 — Canonical engraving directive / layout-profile model.
+ * Phase 3J.1–3J.7 — Canonical engraving directive / layout-profile model.
  *
  * 3J.1: contracts, validation, pure helpers.
  * 3J.2: system/page breaks and keep-together directives.
@@ -7,7 +7,8 @@
  * 3J.4: vertical / family / system spacing overrides.
  * 3J.5: measure-width / horizontal spacing overrides.
  * 3J.6: staff-group / barline overrides (no ownership mutation).
- * No React UI. No Phase 3J.7.
+ * 3J.7: multimeasure rests + part-specific layout directives.
+ * No React UI. No Phase 3J.8.
  */
 
 export type {
@@ -52,6 +53,12 @@ export type {
   StaffGroupOverridePayload,
   BarlineConnectionMode,
   BarlineOverridePayload,
+  MultimeasureRestSplitAt,
+  MultimeasureRestPolicy,
+  MultimeasureRestPolicyPayload,
+  MultimeasureRestRangeOverrideKind,
+  MultimeasureRestRangeOverridePayload,
+  PartLayoutDirectivePayload,
 } from "./types";
 
 export {
@@ -90,7 +97,10 @@ export {
   SET_BARLINE_OVERRIDE_V1,
   REMOVE_BARLINE_OVERRIDE_V1,
   SET_MULTIMEASURE_REST_POLICY_V1,
+  SET_MULTIMEASURE_REST_RANGE_OVERRIDE_V1,
+  REMOVE_MULTIMEASURE_REST_RANGE_OVERRIDE_V1,
   SET_PART_LAYOUT_DIRECTIVE_V1,
+  REMOVE_PART_LAYOUT_DIRECTIVE_V1,
   SET_PAGE_TEMPLATE_V1,
   SET_PAGE_MARGINS_V1,
   SET_HEADER_FOOTER_TEMPLATE_V1,
@@ -122,7 +132,10 @@ export {
   type SetBarlineOverridePayloadV1,
   type RemoveBarlineOverridePayloadV1,
   type SetMultimeasureRestPolicyPayloadV1,
+  type SetMultimeasureRestRangeOverridePayloadV1,
+  type RemoveMultimeasureRestRangeOverridePayloadV1,
   type SetPartLayoutDirectivePayloadV1,
+  type RemovePartLayoutDirectivePayloadV1,
   type SetPageTemplatePayloadV1,
   type SetPageMarginsPayloadV1,
   type SetHeaderFooterTemplatePayloadV1,
@@ -340,3 +353,35 @@ export {
   createStaffGroupDirectiveRegistry,
   registerStaffGroupDirectiveHandlers,
 } from "./staffGroupCommands";
+
+export {
+  DEFAULT_MULTIMEASURE_REST_POLICY,
+  DEFAULT_MULTIMEASURE_REST_SPLIT_AT,
+  resolveMultimeasureRestPolicyForProfile,
+  resolveMultimeasureRestsForProfile,
+  resolvePartInstrumentIdForProfile,
+  analyzeMeasureForMultimeasureRest,
+  isForceCombineRangeSafe,
+  isMultimeasureRestPolicyDirective,
+  isMultimeasureRestRangeOverrideDirective,
+  isPartLayoutDirective,
+  type MultimeasureRestStateSlices,
+  type DerivedMultimeasureRestGroup,
+  type ResolveMultimeasureRestsResult,
+  type MeasureMmRestAnalysis,
+} from "./resolveMultimeasureRests";
+
+export {
+  planSetMultimeasureRestPolicy,
+  planSetMultimeasureRestRangeOverride,
+  planRemoveMultimeasureRestRangeOverride,
+  planSetPartLayoutDirective,
+  planRemovePartLayoutDirective,
+  type MultimeasureRestPlanDetails,
+  type PlanMultimeasureRestResult,
+} from "./planMultimeasureRestDirectives";
+
+export {
+  createMultimeasureRestDirectiveRegistry,
+  registerMultimeasureRestDirectiveHandlers,
+} from "./multimeasureRestCommands";

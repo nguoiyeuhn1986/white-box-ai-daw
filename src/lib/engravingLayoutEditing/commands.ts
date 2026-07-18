@@ -13,7 +13,6 @@ import type {
   StaffId,
 } from "@/types/orchestralScore";
 import type {
-  EngravingDirectiveScope,
   EngravingUnit,
   HideEmptyStavesPolicy,
   HorizontalSpacingPolicy,
@@ -22,6 +21,8 @@ import type {
   LayoutProfileTarget,
   MeasureBoundaryAnchor,
   MeasureWidthPolicy,
+  MultimeasureRestPolicy,
+  MultimeasureRestRangeOverrideKind,
   SpacingCollisionPolicy,
   SpacingOverrideMode,
   StaffGroupBarlinePolicy,
@@ -80,8 +81,14 @@ export const REMOVE_BARLINE_OVERRIDE_V1 =
   "REMOVE_BARLINE_OVERRIDE_V1" as const;
 export const SET_MULTIMEASURE_REST_POLICY_V1 =
   "SET_MULTIMEASURE_REST_POLICY_V1" as const;
+export const SET_MULTIMEASURE_REST_RANGE_OVERRIDE_V1 =
+  "SET_MULTIMEASURE_REST_RANGE_OVERRIDE_V1" as const;
+export const REMOVE_MULTIMEASURE_REST_RANGE_OVERRIDE_V1 =
+  "REMOVE_MULTIMEASURE_REST_RANGE_OVERRIDE_V1" as const;
 export const SET_PART_LAYOUT_DIRECTIVE_V1 =
   "SET_PART_LAYOUT_DIRECTIVE_V1" as const;
+export const REMOVE_PART_LAYOUT_DIRECTIVE_V1 =
+  "REMOVE_PART_LAYOUT_DIRECTIVE_V1" as const;
 export const SET_PAGE_TEMPLATE_V1 = "SET_PAGE_TEMPLATE_V1" as const;
 export const SET_PAGE_MARGINS_V1 = "SET_PAGE_MARGINS_V1" as const;
 export const SET_HEADER_FOOTER_TEMPLATE_V1 =
@@ -113,7 +120,10 @@ export const ENGRAVING_COMMAND_TYPES = Object.freeze([
   SET_BARLINE_OVERRIDE_V1,
   REMOVE_BARLINE_OVERRIDE_V1,
   SET_MULTIMEASURE_REST_POLICY_V1,
+  SET_MULTIMEASURE_REST_RANGE_OVERRIDE_V1,
+  REMOVE_MULTIMEASURE_REST_RANGE_OVERRIDE_V1,
   SET_PART_LAYOUT_DIRECTIVE_V1,
+  REMOVE_PART_LAYOUT_DIRECTIVE_V1,
   SET_PAGE_TEMPLATE_V1,
   SET_PAGE_MARGINS_V1,
   SET_HEADER_FOOTER_TEMPLATE_V1,
@@ -298,13 +308,39 @@ export type RemoveBarlineOverridePayloadV1 = {
 
 export type SetMultimeasureRestPolicyPayloadV1 =
   EngravingDirectiveRefPayloadV1 & {
-    scope?: EngravingDirectiveScope;
-    policy: Readonly<Record<string, unknown>>;
+    policy: MultimeasureRestPolicy;
+    enabled?: boolean;
   };
 
-export type SetPartLayoutDirectivePayloadV1 = EngravingDirectiveRefPayloadV1 & {
-  projectInstrumentId: InstrumentId;
-  directive: Readonly<Record<string, unknown>>;
+export type SetMultimeasureRestRangeOverridePayloadV1 =
+  EngravingDirectiveRefPayloadV1 & {
+    startMeasureId: MeasureId;
+    endMeasureId: MeasureId;
+    kind: MultimeasureRestRangeOverrideKind;
+    displayedCount?: number;
+    enabled?: boolean;
+  };
+
+export type RemoveMultimeasureRestRangeOverridePayloadV1 = {
+  layoutProfileId: LayoutProfileId;
+  directiveId: EngravingDirectiveId;
+};
+
+export type SetPartLayoutDirectivePayloadV1 =
+  EngravingDirectiveRefPayloadV1 & {
+    projectInstrumentId: InstrumentId;
+    enableMultimeasureRests?: boolean;
+    allowPartOnlySystemBreaks?: boolean;
+    allowPartOnlyStaffVisibility?: boolean;
+    allowPartOnlySpacing?: boolean;
+    allowPartOnlyMeasureWidth?: boolean;
+    reserveCueSpace?: boolean;
+    enabled?: boolean;
+  };
+
+export type RemovePartLayoutDirectivePayloadV1 = {
+  layoutProfileId: LayoutProfileId;
+  directiveId: EngravingDirectiveId;
 };
 
 export type SetPageTemplatePayloadV1 = EngravingDirectiveRefPayloadV1 & {
@@ -358,7 +394,10 @@ export type EngravingCommandPayloadV1 =
   | SetBarlineOverridePayloadV1
   | RemoveBarlineOverridePayloadV1
   | SetMultimeasureRestPolicyPayloadV1
+  | SetMultimeasureRestRangeOverridePayloadV1
+  | RemoveMultimeasureRestRangeOverridePayloadV1
   | SetPartLayoutDirectivePayloadV1
+  | RemovePartLayoutDirectivePayloadV1
   | SetPageTemplatePayloadV1
   | SetPageMarginsPayloadV1
   | SetHeaderFooterTemplatePayloadV1

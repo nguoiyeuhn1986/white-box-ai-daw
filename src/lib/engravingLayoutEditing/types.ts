@@ -61,6 +61,8 @@ export type EngravingDirectiveFamily =
   | "staffGroupOverride"
   | "barlineOverride"
   | "multimeasureRestPolicy"
+  | "multimeasureRestRangeOverride"
+  | "partLayoutDirective"
   | "pageTemplateAssignment"
   | "headerFooterOverride";
 
@@ -268,6 +270,59 @@ export type BarlineOverridePayload = {
       };
 };
 
+/** Phase 3J.7 — derived multimeasure rests (never canonical rest notes). */
+export type MultimeasureRestSplitAt = {
+  rehearsalMarks: boolean;
+  tempoChanges: boolean;
+  keyChanges: boolean;
+  meterChanges: boolean;
+  navigationMarks: boolean;
+  instrumentChanges: boolean;
+  systemBreaks: boolean;
+  pageBreaks: boolean;
+};
+
+export type MultimeasureRestPolicy = {
+  enabled: boolean;
+  minimumMeasureCount: number;
+  splitAt: MultimeasureRestSplitAt;
+  showCount: boolean;
+  countStyle: "number" | "range";
+};
+
+export type MultimeasureRestPolicyPayload = {
+  policy: MultimeasureRestPolicy;
+};
+
+export type MultimeasureRestRangeOverrideKind =
+  | "forceSplit"
+  | "forceCombine"
+  | "preventCombine"
+  | "customDisplayedCount";
+
+export type MultimeasureRestRangeOverridePayload = {
+  startMeasureId: MeasureId;
+  endMeasureId: MeasureId;
+  kind: MultimeasureRestRangeOverrideKind;
+  /** Only when kind is customDisplayedCount and remains truthful. */
+  displayedCount?: number;
+};
+
+/**
+ * Part-specific presentation flags — never copies notes/events/topology.
+ * Scoped to a project instrument on a part layout profile.
+ */
+export type PartLayoutDirectivePayload = {
+  projectInstrumentId: InstrumentId;
+  enableMultimeasureRests?: boolean;
+  allowPartOnlySystemBreaks?: boolean;
+  allowPartOnlyStaffVisibility?: boolean;
+  allowPartOnlySpacing?: boolean;
+  allowPartOnlyMeasureWidth?: boolean;
+  /** Only meaningful when cue notes already exist in canonical content. */
+  reserveCueSpace?: boolean;
+};
+
 export type EngravingDirectiveBase = {
   id: EngravingDirectiveId;
   layoutProfileId: LayoutProfileId;
@@ -278,7 +333,7 @@ export type EngravingDirectiveBase = {
 
 /**
  * Canonical directive envelope.
- * Break / keep-together / visibility / spacing / grouping payloads are typed.
+ * Break / keep-together / visibility / spacing / grouping / MMR payloads are typed.
  */
 export type EngravingDirective = EngravingDirectiveBase & {
   payload?:
@@ -296,6 +351,9 @@ export type EngravingDirective = EngravingDirectiveBase & {
     | MeasureRangeSpacingOverridePayload
     | StaffGroupOverridePayload
     | BarlineOverridePayload
+    | MultimeasureRestPolicyPayload
+    | MultimeasureRestRangeOverridePayload
+    | PartLayoutDirectivePayload
     | Readonly<Record<string, unknown>>;
 };
 
