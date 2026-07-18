@@ -6,6 +6,18 @@ export type ScorePosition = {
 
 export type KeySignatureMode = "major" | "minor" | "modal";
 
+/** Analytical church/modal context (distinct from engraved accidental signature). */
+export type ChurchModeId =
+  | "ionian"
+  | "dorian"
+  | "phrygian"
+  | "lydian"
+  | "mixolydian"
+  | "aeolian"
+  | "locrian";
+
+export type KeySpellingPolicy = "preferSharps" | "preferFlats" | "preserve";
+
 export type TempoEvent = {
   id: string;
   position: ScorePosition;
@@ -18,6 +30,12 @@ export type KeySignatureEvent = {
   position: ScorePosition;
   key: string;
   mode: KeySignatureMode;
+  /** Explicit keyless/atonal — never silently represented as C major. */
+  keyless?: boolean;
+  churchMode?: ChurchModeId;
+  spellingPolicy?: KeySpellingPolicy;
+  customScaleId?: string;
+  fifths?: number;
 };
 
 export type TimeSignatureEvent = {

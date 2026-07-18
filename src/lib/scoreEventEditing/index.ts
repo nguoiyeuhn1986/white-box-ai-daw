@@ -1,9 +1,10 @@
 /**
- * Phase 3I.1–3I.2 — Canonical musical context / score-event command model.
+ * Phase 3I.1–3I.3 — Canonical musical context / score-event command model.
  *
  * 3I.1: contracts, validation, pure resolution.
- * 3I.2: SET/REMOVE time-signature handlers (no key/tempo yet).
- * No React UI. No Phase 3I.3.
+ * 3I.2: SET/REMOVE time-signature handlers.
+ * 3I.3: SET/REMOVE key-signature and tonality handlers.
+ * No React UI. No Phase 3I.4 (tempo).
  *
  * Canonical owner: OrchestralScoreDocument.scoreEvents (no parallel timeline).
  */
@@ -188,3 +189,59 @@ export {
   noteTimeToGlobalPosition,
   globalPositionToNoteTime,
 } from "./noteTimeBridge";
+
+export {
+  CHURCH_MODE_IDS,
+  deriveFifthsFromKey,
+  validateCanonicalKey,
+  type CanonicalKeyInput,
+  type CanonicalKeyResolution,
+  type KeyValidationResult,
+} from "./keyValidation";
+
+export {
+  planKeySignatureChange,
+  type KeyCommandFamily,
+  type KeySignatureChangePlanDetails,
+  type PlannedKeyEventMutation,
+  type PlanKeySignatureChangeResult,
+  type KeySignatureSetPayload,
+} from "./planKeySignatureChange";
+
+export {
+  planRemoveKeySignature,
+  type RemoveKeySignaturePlanDetails,
+  type PlanRemoveKeySignatureResult,
+} from "./planRemoveKeySignature";
+
+export {
+  applyKeySignatureChangePlan,
+  applyRemoveKeySignaturePlan,
+} from "./applyKeySignaturePlans";
+
+export {
+  setKeySignatureV1Handler,
+  removeKeySignatureV1Handler,
+  setTonalityContextV1Handler,
+  removeTonalityContextV1Handler,
+  registerKeySignatureHandlers,
+  createKeySignatureRegistry,
+  createScoreEventEditingRegistry,
+  SET_KEY_SIGNATURE_HANDLER_CAPABILITIES,
+  REMOVE_KEY_SIGNATURE_HANDLER_CAPABILITIES,
+  SET_TONALITY_CONTEXT_HANDLER_CAPABILITIES,
+  REMOVE_TONALITY_CONTEXT_HANDLER_CAPABILITIES,
+  type SetKeySignatureCommandV1,
+  type RemoveKeySignatureCommandV1,
+  type SetTonalityContextCommandV1,
+  type RemoveTonalityContextCommandV1,
+} from "./keySignatureCommands";
+
+export {
+  resolveWrittenKeyFromConcert,
+  resolveWrittenKeyForTemplate,
+  BB_CLARINET_TRANSPOSITION,
+  ENGLISH_HORN_TRANSPOSITION,
+  HORN_IN_F_TRANSPOSITION,
+  PICCOLO_TRANSPOSITION,
+} from "./writtenKeyDerivation";

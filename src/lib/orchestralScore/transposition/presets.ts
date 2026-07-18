@@ -59,6 +59,14 @@ export const BASS_CLARINET_TRANSPOSITION: Transposition = {
   displayOctaveShift: -1,
 };
 
+export const ENGLISH_HORN_TRANSPOSITION: Transposition = {
+  direction: "writtenToConcert",
+  chromaticSemitones: -7,
+  diatonicSteps: -4,
+  displayName: "English Horn",
+  keySignatureFifthsOffset: 1,
+};
+
 export const TRANSPOSITION_BY_TEMPLATE: Record<string, Transposition> = {
   clarinet: BB_CLARINET_TRANSPOSITION,
   clarinet2: BB_CLARINET_TRANSPOSITION,
@@ -66,6 +74,7 @@ export const TRANSPOSITION_BY_TEMPLATE: Record<string, Transposition> = {
   trumpet: BB_TRUMPET_TRANSPOSITION,
   trumpet2: BB_TRUMPET_TRANSPOSITION,
   horn: HORN_IN_F_TRANSPOSITION,
+  english_horn: ENGLISH_HORN_TRANSPOSITION,
   piccolo: PICCOLO_TRANSPOSITION,
   contrabass: CONTRABASS_TRANSPOSITION,
 };

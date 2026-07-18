@@ -7,10 +7,27 @@ import type {
 import type { ScorePosition } from "@/types/scorePosition";
 
 export type TempoPayload = { bpm: number; text?: string };
+export type ChurchModeId =
+  | "ionian"
+  | "dorian"
+  | "phrygian"
+  | "lydian"
+  | "mixolydian"
+  | "aeolian"
+  | "locrian";
+export type KeySpellingPolicy = "preferSharps" | "preferFlats" | "preserve";
+/**
+ * Concert key signature + optional analytical tonality fields.
+ * Keyless/atonal is explicit (`keyless: true`) — never stored as C major.
+ */
 export type KeySignaturePayload = {
   key: string;
   fifths: number;
   mode: "major" | "minor" | "modal";
+  keyless?: boolean;
+  churchMode?: ChurchModeId;
+  spellingPolicy?: KeySpellingPolicy;
+  customScaleId?: string;
 };
 export type TimeSignaturePayload = {
   numerator: number;

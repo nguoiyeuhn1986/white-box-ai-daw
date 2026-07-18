@@ -121,6 +121,14 @@ export type SetKeySignaturePayloadV1 = ScoreEventAnchorPayload & {
   key: string;
   mode: KeySignatureMode;
   fifths?: number;
+  /** Explicit keyless/atonal engraved state. */
+  keyless?: boolean;
+  spellingPolicy?: import("@/types/scoreEvents").KeySpellingPolicy;
+  /**
+   * When "reject", refuse if another key event already occupies the anchor.
+   * Default "update" updates the existing event in place.
+   */
+  duplicateAnchorPolicy?: "update" | "reject";
   scope?: ScoreEventScope;
   eventId?: ScoreEventId;
 };
@@ -129,11 +137,19 @@ export type RemoveKeySignaturePayloadV1 = {
   eventId: ScoreEventId;
 };
 
-/** Operates on key-signature tonality fields (key + mode). */
+/**
+ * Analytical tonality context on the canonical key timeline
+ * (no separate TonalityContextEvent).
+ */
 export type SetTonalityContextPayloadV1 = ScoreEventAnchorPayload & {
   key: string;
   mode: KeySignatureMode;
   fifths?: number;
+  keyless?: boolean;
+  churchMode?: import("@/types/scoreEvents").ChurchModeId;
+  spellingPolicy?: import("@/types/scoreEvents").KeySpellingPolicy;
+  customScaleId?: string | null;
+  duplicateAnchorPolicy?: "update" | "reject";
   scope?: ScoreEventScope;
   eventId?: ScoreEventId;
 };
