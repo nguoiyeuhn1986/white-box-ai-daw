@@ -1,5 +1,5 @@
 /**
- * Phase 3H.2–3H.7 — Apply instrument topology commands to music store.
+ * Phase 3H.2–3H.8 — Apply instrument topology commands to music store.
  *
  * Domain handlers stay pure. This layer bridges:
  * snapshot → EditTransaction → history → setScoreState + Current Part fallback.
@@ -29,11 +29,15 @@ import {
   RETURN_TO_UNISON_V1,
   SET_INSTRUMENT_DOUBLING_V1,
   SET_INSTRUMENT_TRANSPOSITION_POLICY_V1,
+  SET_INSTRUMENT_VISIBILITY_V1,
   SET_STAFF_CLEF_POLICY_V1,
   SET_STAFF_TYPE_V1,
   TOPOLOGY_COMMAND_VERSION,
   UPDATE_DIVISI_STRUCTURE_V1,
   UPDATE_INSTRUMENT_CHANGE_V1,
+  isActivePartRetained,
+  pickFallbackVisiblePart,
+  legacyKeyForDescriptor,
   type AddAuxiliaryStaffPayloadV1,
   type AddInstrumentChangePayloadV1,
   type AddInstrumentPayloadV1,
@@ -47,6 +51,7 @@ import {
   type ReturnToUnisonPayloadV1,
   type SetInstrumentDoublingPayloadV1,
   type SetInstrumentTranspositionPolicyPayloadV1,
+  type SetInstrumentVisibilityPayloadV1,
   type SetStaffClefPolicyPayloadV1,
   type SetStaffTypePayloadV1,
   type UpdateDivisiStructurePayloadV1,
@@ -57,6 +62,7 @@ import type { FullScoreEditStoreHooks } from "@/lib/fullScoreEdit/applyFullScore
 import type { OrchestralScoreDocument } from "@/types/orchestralScore";
 import type { NotationHistorySnapshot } from "@/lib/scoreEventCommands";
 import type { TrackFamily } from "@/types/music";
+import { resolveCanonicalInstrumentId } from "@/lib/instrumentRegistry/canonicalInstruments";
 
 export type CommitFullScoreTopologyResult = {
   status: "applied" | "rejected";
@@ -72,6 +78,8 @@ export type TopologyStoreHooks = FullScoreEditStoreHooks & {
     activeInstrument: string;
     activeTrack: TrackFamily;
   }) => void;
+  /** Phase 3H.8 — clear caret/selection scoped to a removed or hidden part. */
+  clearPartScopedUiState?: () => void;
 };
 
 type TopologyCommandType =
@@ -91,7 +99,8 @@ type TopologyCommandType =
   | typeof REMOVE_INSTRUMENT_CHANGE_V1
   | typeof SET_STAFF_CLEF_POLICY_V1
   | typeof SET_STAFF_TYPE_V1
-  | typeof SET_INSTRUMENT_TRANSPOSITION_POLICY_V1;
+  | typeof SET_INSTRUMENT_TRANSPOSITION_POLICY_V1
+  | typeof SET_INSTRUMENT_VISIBILITY_V1;
 
 type TopologyCommandPayload =
   | AddInstrumentPayloadV1
@@ -110,7 +119,8 @@ type TopologyCommandPayload =
   | RemoveInstrumentChangePayloadV1
   | SetStaffClefPolicyPayloadV1
   | SetStaffTypePayloadV1
-  | SetInstrumentTranspositionPolicyPayloadV1;
+  | SetInstrumentTranspositionPolicyPayloadV1
+  | SetInstrumentVisibilityPayloadV1;
 
 function snapshotFrom(
   hooks: TopologyStoreHooks,
@@ -231,19 +241,57 @@ function applyActivePartFallback(
   previousActive: string | null | undefined
 ): string | null {
   if (!previousActive || !hooks.setActivePart) return null;
-  const stillPresent = document.instruments.some(
+
+  if (
+    isActivePartRetained({
+      document,
+      activeInstrumentKey: previousActive,
+    })
+  ) {
+    return null;
+  }
+
+  const previousInstrument = document.instruments.find(
     (i) =>
       String(i.id) === previousActive ||
       i.templateKey === previousActive ||
-      i.legacyTrackId === previousActive
+      i.legacyTrackId === previousActive ||
+      resolveCanonicalInstrumentId(i.templateKey) ===
+        resolveCanonicalInstrumentId(previousActive)
   );
-  if (stillPresent) return null;
-  const fallback = pickFallbackVisibleInstrument(document, {});
-  hooks.setActivePart({
-    activeInstrument: fallback,
-    activeTrack: storageFamilyFromKey(fallback),
+
+  const fallbackPart = pickFallbackVisiblePart({
+    document,
+    preferredStorageFamily: storageFamilyFromKey(
+      resolveCanonicalInstrumentId(previousActive)
+    ),
+    previousScoreOrder: previousInstrument?.scoreOrder,
+    excludeInstrumentKeys: [previousActive],
   });
-  return fallback;
+
+  const fallbackKey = fallbackPart
+    ? legacyKeyForDescriptor(document, fallbackPart)
+    : pickFallbackVisibleInstrument(document, {
+        preferredStorageFamily: storageFamilyFromKey(
+          resolveCanonicalInstrumentId(previousActive)
+        ),
+        previousScoreOrder: previousInstrument?.scoreOrder,
+      });
+
+  // Never reinsert the hidden/removed active instrument.
+  if (
+    resolveCanonicalInstrumentId(fallbackKey) ===
+    resolveCanonicalInstrumentId(previousActive)
+  ) {
+    return null;
+  }
+
+  hooks.clearPartScopedUiState?.();
+  hooks.setActivePart({
+    activeInstrument: fallbackKey,
+    activeTrack: storageFamilyFromKey(fallbackKey),
+  });
+  return fallbackKey;
 }
 
 
@@ -540,6 +588,17 @@ export function commitSetInstrumentTranspositionPolicyToStore(input: {
   return runTopologyCommand({
     hooks: input.hooks,
     type: SET_INSTRUMENT_TRANSPOSITION_POLICY_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitSetInstrumentVisibilityToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: SetInstrumentVisibilityPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: SET_INSTRUMENT_VISIBILITY_V1,
     payload: input.payload,
   });
 }

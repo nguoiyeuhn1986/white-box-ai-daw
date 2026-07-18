@@ -651,8 +651,9 @@ describe("Phase 3D.7 — Full Score note editing UI wiring", () => {
       "SET_STAFF_CLEF_POLICY_V1",
       "SET_STAFF_TYPE_V1",
       "SET_INSTRUMENT_TRANSPOSITION_POLICY_V1",
+    "SET_INSTRUMENT_VISIBILITY_V1",
     ]);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(100);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(101);
     for (const cmd of FULL_SCORE_SURFACE_MUTATION_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }

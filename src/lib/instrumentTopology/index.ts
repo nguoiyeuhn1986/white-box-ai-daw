@@ -1,12 +1,12 @@
 /**
- * Phase 3H.1–3H.7 — Canonical instrument and staff topology command model.
+ * Phase 3H.1–3H.8 — Canonical instrument and staff topology command model.
  *
  * Contracts, validation, ADD/REMOVE instruments (3H.2), REORDER (3H.3),
  * auxiliary staff (3H.4), explicit divisi / unison (3H.5),
  * doubling / instrument changes (3H.6),
- * transposition / clef / staff-type policies (3H.7).
- * Visibility deferred to 3H.8+.
- * No React UI.
+ * transposition / clef / staff-type policies (3H.7),
+ * part availability / visibility sync (3H.8).
+ * No React UI. No print/export generation.
  */
 
 export type {
@@ -487,6 +487,45 @@ export {
   type SetStaffClefPolicyCommandV1,
   type SetStaffTypeCommandV1,
 } from "./staffPolicyCommands";
+
+export {
+  asPartDescriptorId,
+  partDescriptorIdForInstrument,
+  cloneCanonicalPartDescriptor,
+  type PartDescriptorId,
+  type PartExtractionPolicy,
+  type CanonicalPartDescriptor,
+} from "./partDescriptorTypes";
+
+export {
+  resolveCanonicalPartDescriptors,
+  resolvePartStaffTopology,
+  resolvePartInstrumentChanges,
+  validatePartDescriptor,
+  pickFallbackVisiblePart,
+  isActivePartRetained,
+  resolveVisiblePartDescriptors,
+  legacyKeyForDescriptor,
+  type PartAvailabilityDocument,
+  type PartStaffTopology,
+  type PartInstrumentChangeLabel,
+  type PartDescriptorValidationResult,
+} from "./resolvePartAvailability";
+
+export {
+  planSetInstrumentVisibility,
+  type SetInstrumentVisibilityPlanDetails,
+  type PlanSetInstrumentVisibilityResult,
+} from "./planSetInstrumentVisibility";
+
+export { applySetInstrumentVisibilityPlan } from "./applyInstrumentVisibilityPlan";
+
+export {
+  setInstrumentVisibilityV1Handler,
+  registerInstrumentVisibilityHandlers,
+  SET_INSTRUMENT_VISIBILITY_HANDLER_CAPABILITIES,
+  type SetInstrumentVisibilityCommandV1,
+} from "./instrumentVisibilityCommand";
 
 export {
   registerAddRemoveInstrumentHandlers,

@@ -1,5 +1,5 @@
 /**
- * Phase 3H.2–3H.7 — Full Score / store topology apply surface.
+ * Phase 3H.2–3H.8 — Full Score / store topology apply surface.
  */
 
 export {
@@ -20,6 +20,7 @@ export {
   commitSetStaffClefPolicyToStore,
   commitSetStaffTypeToStore,
   commitSetInstrumentTranspositionPolicyToStore,
+  commitSetInstrumentVisibilityToStore,
   type CommitFullScoreTopologyResult,
   type TopologyStoreHooks,
 } from "./applyFullScoreTopologyToStore";

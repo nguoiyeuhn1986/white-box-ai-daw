@@ -204,7 +204,7 @@ describe("Phase 3C.6 Full Score note/chord input UI wiring", () => {
     expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toContain(
       INSERT_FULL_SCORE_CHORD_V1
     );
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(100);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(101);
   });
 
   it("3. Non-allowlisted delete remains rejected", () => {

@@ -463,6 +463,7 @@ describe("Phase 3D.1 Full Score mutation selection contracts", () => {
       "SET_STAFF_CLEF_POLICY_V1",
       "SET_STAFF_TYPE_V1",
       "SET_INSTRUMENT_TRANSPOSITION_POLICY_V1",
+    "SET_INSTRUMENT_VISIBILITY_V1",
     ]);
   });
 });

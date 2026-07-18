@@ -14,6 +14,10 @@ import {
   getOrchestraInstrument,
   type OrchestraInstrument,
 } from "@/lib/orchestraInstruments";
+import {
+  legacyKeyForDescriptor,
+  pickFallbackVisiblePart,
+} from "@/lib/instrumentTopology/resolvePartAvailability";
 
 function projectVisibleLegacyIds(
   document: OrchestralScoreDocument
@@ -59,17 +63,10 @@ function lookupInstrument(id: string): OrchestraInstrument | undefined {
   );
 }
 
-function storageFamilyOf(id: string): TrackFamily | undefined {
-  return (
-    getCanonicalInstrument(id)?.storageFamily ??
-    getOrchestraInstrument(id)?.storageFamily ??
-    getOrchestraInstrument(id)?.family
-  );
-}
-
 /**
  * Prefer a visible instrument in the same storage family / nearest scoreOrder.
  * Used when the active part is hidden so Current Part never blanks.
+ * Delegates to Phase 3H.8 part-descriptor fallback.
  */
 export function pickFallbackVisibleInstrument(
   document: OrchestralScoreDocument,
@@ -78,46 +75,16 @@ export function pickFallbackVisibleInstrument(
     previousScoreOrder?: number;
   }
 ): string {
-  const visible = [...document.instruments]
-    .filter((instrument) => instrument.visible)
-    .sort((a, b) => a.scoreOrder - b.scoreOrder);
-
-  if (visible.length === 0) return "violin1";
-
-  const preferred = options?.preferredStorageFamily;
-  if (preferred) {
-    const sameFamily = visible.find((instrument) => {
-      const id = resolveCanonicalInstrumentId(
-        instrument.legacyTrackId ?? instrument.templateKey
-      );
-      return storageFamilyOf(id) === preferred;
-    });
-    if (sameFamily) {
-      return resolveCanonicalInstrumentId(
-        sameFamily.legacyTrackId ?? sameFamily.templateKey
-      );
-    }
+  const fallbackPart = pickFallbackVisiblePart({
+    document,
+    preferredStorageFamily: options?.preferredStorageFamily,
+    previousScoreOrder: options?.previousScoreOrder,
+  });
+  if (fallbackPart) {
+    return legacyKeyForDescriptor(document, fallbackPart);
   }
 
-  const previous = options?.previousScoreOrder;
-  if (previous !== undefined) {
-    let best = visible[0]!;
-    let bestDistance = Math.abs(best.scoreOrder - previous);
-    for (const instrument of visible) {
-      const distance = Math.abs(instrument.scoreOrder - previous);
-      if (distance < bestDistance) {
-        best = instrument;
-        bestDistance = distance;
-      }
-    }
-    return resolveCanonicalInstrumentId(
-      best.legacyTrackId ?? best.templateKey
-    );
-  }
-
-  return resolveCanonicalInstrumentId(
-    visible[0]!.legacyTrackId ?? visible[0]!.templateKey
-  );
+  return "violin1";
 }
 
 /**

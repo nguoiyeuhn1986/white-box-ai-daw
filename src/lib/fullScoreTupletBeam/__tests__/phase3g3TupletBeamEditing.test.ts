@@ -894,7 +894,7 @@ describe("Phase 3G.3 — Full Score tuplet and beam editing", () => {
       CREATE_CROSS_STAFF_BEAM_V1,
       "REMOVE_CROSS_STAFF_BEAM_V1",
     ]);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(100);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(101);
     for (const cmd of FULL_SCORE_TUPLET_BEAM_SURFACE_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }
