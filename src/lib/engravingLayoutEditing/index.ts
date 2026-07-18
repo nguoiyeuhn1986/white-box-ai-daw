@@ -1,9 +1,10 @@
 /**
- * Phase 3J.1–3J.9 — Canonical engraving directive / layout-profile model.
+ * Phase 3J.1–3J.10 — Canonical engraving directive / layout-profile model.
  *
  * 3J.1–3J.8: domain contracts and planners.
  * 3J.9: history / cache / persistence / surface activation (see fullScoreLayout).
- * No React UI in this module. No Phase 3J.10. No PDF export.
+ * 3J.10: integration gate (see fullScoreLayout/__tests__).
+ * No React UI in this module. No PDF export.
  */
 
 export type {

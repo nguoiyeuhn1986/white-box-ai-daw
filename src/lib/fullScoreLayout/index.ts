@@ -1,7 +1,7 @@
 /**
- * Phase 3J.9 — Engraving history, cache, persistence, and surface activation.
+ * Phase 3J.9–3J.10 — Engraving history, cache, persistence, and surface activation.
  *
- * No new directive families. No Phase 3J.10. No PDF export.
+ * No new directive families. No PDF export. No Phase 3K.
  */
 
 export {

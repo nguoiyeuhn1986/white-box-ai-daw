@@ -1,7 +1,9 @@
 # Engraving Directive Model
 
-**Status:** Phase 3J.9 complete (history / cache / persistence / surface activation).
+**Status:** Phase 3J complete (3J.10 integration gate).
 **Module:** `src/lib/engravingLayoutEditing/`
+**Surface:** `src/lib/fullScoreLayout/`
+**Companion:** `docs/architecture/score-layout-formatting-overrides.md`
 **Gates:**
 - `phase3j1CanonicalEngravingDirectiveModel.test.ts`
 - `phase3j2SystemPageBreakDirectives.test.ts`
@@ -12,6 +14,7 @@
 - `phase3j7MultimeasureRestPartLayout.test.ts`
 - `phase3j8PageTemplatesMarginsHeaders.test.ts`
 - `phase3j9LayoutSurfaceActivation.test.ts`
+- `phase3j10ScoreLayoutFormattingIntegrationGate.test.ts`
 
 ---
 
@@ -287,5 +290,5 @@ copying canonical score metadata.
 
 ## Phase 3J exclusions
 
-- PDF generation / extracted part files (deferred — 3J.10+)
+- PDF generation / extracted part files (deferred — Phase 3K+)
 - Raw geometry editing / direct Zustand layout mutation
