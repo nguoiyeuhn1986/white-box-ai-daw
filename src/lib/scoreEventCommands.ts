@@ -38,6 +38,11 @@ export interface NotationHistorySnapshot {
     staffClefPolicies?: import("@/lib/instrumentTopology/staffPolicyTypes").StaffClefPolicyRecord[];
     staffTypePolicies?: import("@/lib/instrumentTopology/staffPolicyTypes").StaffTypePolicyRecord[];
   };
+  /**
+   * Phase 3I.6 — Document-level bar-number display policy.
+   * Derived numbering only — never one canonical event per displayed number.
+   */
+  barNumberPolicy?: import("@/types/scoreEvents").BarNumberPolicy;
   /** Restored with tracks so Piano/Harp staff routing survives undo/redo. */
   noteRouting: import("@/types/noteRouting").NoteRoutingState;
   /** Phase 2F.3B — voice membership restored with tracks (optional on older snapshots). */

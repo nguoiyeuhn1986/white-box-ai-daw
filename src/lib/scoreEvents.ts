@@ -486,6 +486,10 @@ export function cloneScoreEvents(state: ScoreEventsState): ScoreEventsState {
       start: { ...e.start },
       end: { ...e.end },
     })),
+    navigationMarkEvents: state.navigationMarkEvents?.map((e) => ({
+      ...e,
+      position: { ...e.position },
+    })),
   };
 }
 

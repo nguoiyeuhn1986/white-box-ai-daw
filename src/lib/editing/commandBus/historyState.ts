@@ -68,6 +68,9 @@ export function toNotationHistorySnapshot(
   if (state.scoreTopology !== undefined) {
     snapshot.scoreTopology = state.scoreTopology;
   }
+  if (state.barNumberPolicy !== undefined) {
+    snapshot.barNumberPolicy = state.barNumberPolicy;
+  }
   return snapshot;
 }
 

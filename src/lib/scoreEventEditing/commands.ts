@@ -237,7 +237,16 @@ export type RemoveClefChangePayloadV1 = {
 };
 
 export type AddRehearsalMarkPayloadV1 = ScoreEventAnchorPayload & {
-  label: string;
+  labelPolicy: import("@/types/scoreEvents").RehearsalLabelPolicy;
+  /** Required when labelPolicy is "explicit". */
+  text?: string;
+  enclosure?: import("@/types/scoreEvents").MarkEnclosure;
+  placement?: import("@/types/scoreEvents").RehearsalPlacement;
+  /**
+   * When "reject", refuse if another rehearsal mark already occupies the anchor.
+   * Default "update" updates the existing event in place.
+   */
+  duplicateAnchorPolicy?: "update" | "reject";
   scope?: ScoreEventScope;
 };
 
@@ -245,24 +254,27 @@ export type UpdateRehearsalMarkPayloadV1 = {
   eventId: ScoreEventId;
   measureId?: MeasureId;
   position?: Rational;
-  label?: string;
+  labelPolicy?: import("@/types/scoreEvents").RehearsalLabelPolicy;
+  text?: string | null;
+  enclosure?: import("@/types/scoreEvents").MarkEnclosure | null;
+  placement?: import("@/types/scoreEvents").RehearsalPlacement | null;
 };
 
 export type RemoveRehearsalMarkPayloadV1 = {
   eventId: ScoreEventId;
 };
 
-export type NavigationMarkKind =
-  | "coda"
-  | "segno"
-  | "fine"
-  | "dalsegno"
-  | "dacapo"
-  | "tocoda";
+export type NavigationMarkKind = import("@/types/scoreEvents").NavigationMarkKind;
 
 export type AddNavigationMarkPayloadV1 = ScoreEventAnchorPayload & {
   kind: NavigationMarkKind;
   label?: string;
+  targetEventId?: ScoreEventId;
+  /**
+   * Default "requireResolved" when the kind needs a destination.
+   * "allowUnresolved" keeps the mark with an explicitly unresolved target.
+   */
+  targetResolutionPolicy?: "requireResolved" | "allowUnresolved";
   scope?: ScoreEventScope;
 };
 
@@ -272,6 +284,8 @@ export type UpdateNavigationMarkPayloadV1 = {
   position?: Rational;
   kind?: NavigationMarkKind;
   label?: string | null;
+  targetEventId?: ScoreEventId | null;
+  targetResolutionPolicy?: "requireResolved" | "allowUnresolved";
 };
 
 export type RemoveNavigationMarkPayloadV1 = {

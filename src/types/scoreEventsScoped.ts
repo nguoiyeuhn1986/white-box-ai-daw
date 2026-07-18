@@ -54,10 +54,17 @@ export type TimeSignaturePayload = {
   beatGrouping?: readonly number[];
 };
 export type ClefPayload = { clef: ClefType };
-export type RehearsalMarkPayload = { label: string };
+export type RehearsalMarkPayload = {
+  label: string;
+  labelPolicy?: import("@/types/scoreEvents").RehearsalLabelPolicy;
+  enclosure?: import("@/types/scoreEvents").MarkEnclosure;
+  placement?: import("@/types/scoreEvents").RehearsalPlacement;
+};
 export type NavigationMarkPayload = {
-  kind: "coda" | "segno" | "fine" | "dalsegno" | "dacapo" | "tocoda";
+  kind: import("@/types/scoreEvents").NavigationMarkKind;
   label?: string;
+  targetEventId?: ScoreEventId;
+  allowUnresolvedTarget?: boolean;
 };
 export type ScoreAnnotationPayload = {
   text: string;

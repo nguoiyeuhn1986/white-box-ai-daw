@@ -1,12 +1,13 @@
 /**
- * Phase 3I.1–3I.5 — Canonical musical context / score-event command model.
+ * Phase 3I.1–3I.6 — Canonical musical context / score-event command model.
  *
  * 3I.1: contracts, validation, pure resolution.
  * 3I.2: SET/REMOVE time-signature handlers.
  * 3I.3: SET/REMOVE key-signature and tonality handlers.
  * 3I.4: SET/UPDATE/REMOVE tempo marks + CREATE/UPDATE/REMOVE tempo transitions.
  * 3I.5: ADD/UPDATE/REMOVE staff-local clef changes.
- * No React UI. No Phase 3I.6.
+ * 3I.6: rehearsal marks, bar-number policy, navigation marks.
+ * No React UI. No Phase 3I.7.
  *
  * Canonical owner: OrchestralScoreDocument.scoreEvents (no parallel timeline).
  */
@@ -374,3 +375,73 @@ export {
   type UpdateClefChangeCommandV1,
   type RemoveClefChangeCommandV1,
 } from "./clefCommands";
+
+export {
+  alphabeticLabelAt,
+  deriveRehearsalDisplayLabels,
+  deriveBarNumbers,
+  validateBarNumberPolicy,
+  validateNavigationKind,
+  findDuplicateUniqueNavigation,
+  kindRequiresTarget,
+  CANONICAL_NAVIGATION_KINDS,
+  UNIQUE_NAVIGATION_KINDS,
+  REHEARSAL_LABEL_POLICIES,
+  MARK_ENCLOSURES,
+  type TimelineMeasureLike,
+} from "./conductorMarkValidation";
+
+export {
+  planAddRehearsalMark,
+  planUpdateRehearsalMark,
+  planRemoveRehearsalMark,
+  type PlannedRehearsalMutation,
+  type RehearsalMarkPlanDetails,
+  type RemoveRehearsalMarkPlanDetails,
+  type PlanRehearsalResult,
+  type PlanRemoveRehearsalResult,
+} from "./planRehearsalMark";
+
+export {
+  planAddNavigationMark,
+  planUpdateNavigationMark,
+  planRemoveNavigationMark,
+  type PlannedNavigationMutation,
+  type NavigationMarkPlanDetails,
+  type RemoveNavigationMarkPlanDetails,
+  type PlanNavigationResult,
+  type PlanRemoveNavigationResult,
+} from "./planNavigationMark";
+
+export {
+  planSetBarNumberPolicy,
+  type BarNumberPolicyPlanDetails,
+  type PlanBarNumberPolicyResult,
+} from "./planBarNumberPolicy";
+
+export {
+  applyRehearsalMarkPlan,
+  applyRemoveRehearsalMarkPlan,
+  applyNavigationMarkPlan,
+  applyRemoveNavigationMarkPlan,
+  applyBarNumberPolicyPlan,
+} from "./applyConductorMarkPlans";
+
+export {
+  addRehearsalMarkV1Handler,
+  updateRehearsalMarkV1Handler,
+  removeRehearsalMarkV1Handler,
+  addNavigationMarkV1Handler,
+  updateNavigationMarkV1Handler,
+  removeNavigationMarkV1Handler,
+  setBarNumberPolicyV1Handler,
+  registerConductorMarkHandlers,
+  createConductorMarkRegistry,
+  type AddRehearsalMarkCommandV1,
+  type UpdateRehearsalMarkCommandV1,
+  type RemoveRehearsalMarkCommandV1,
+  type AddNavigationMarkCommandV1,
+  type UpdateNavigationMarkCommandV1,
+  type RemoveNavigationMarkCommandV1,
+  type SetBarNumberPolicyCommandV1,
+} from "./conductorMarkCommands";

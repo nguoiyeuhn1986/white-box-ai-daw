@@ -98,10 +98,62 @@ export type ClefEvent = {
   instrumentId?: string;
 };
 
+export type MarkEnclosure = "none" | "box" | "circle";
+
+export type RehearsalLabelPolicy = "explicit" | "alphabetic" | "numeric";
+
+export type RehearsalPlacement = "above" | "system";
+
 export type RehearsalMarkEvent = {
   id: string;
   position: ScorePosition;
+  /**
+   * Explicit text, or last derived display cache for automatic policies.
+   * Display for alphabetic/numeric is always re-derived from sequence order.
+   */
   label: string;
+  labelPolicy?: RehearsalLabelPolicy;
+  enclosure?: MarkEnclosure;
+  placement?: RehearsalPlacement;
+};
+
+/**
+ * Conductor navigation metadata (Phase 3I.6).
+ * No playback jump graph; no repeat expansion.
+ */
+export type NavigationMarkKind =
+  | "segno"
+  | "coda"
+  | "toCoda"
+  | "fine"
+  | "daCapo"
+  | "dalSegno"
+  | "daCapoAlFine"
+  | "dalSegnoAlFine"
+  | "daCapoAlCoda"
+  | "dalSegnoAlCoda"
+  | "repeatText"
+  | "customNavigationText";
+
+export type NavigationMarkEvent = {
+  id: string;
+  position: ScorePosition;
+  kind: NavigationMarkKind;
+  label?: string;
+  /** Destination navigation event ID when the kind requires a target. */
+  targetEventId?: string;
+  /** When true, missing target is allowed and remains explicitly unresolved. */
+  allowUnresolvedTarget?: boolean;
+};
+
+/** Document-level bar-number display policy (not a per-measure event). */
+export type BarNumberPolicy = {
+  mode: "none" | "everySystem" | "everyNMeasures" | "selectedMeasures";
+  interval?: number;
+  selectedMeasureIds?: readonly string[];
+  startNumber: number;
+  pickupNumbering: "zero" | "one" | "exclude";
+  enclosure: MarkEnclosure;
 };
 
 export type ScoreEventKind =
@@ -109,7 +161,8 @@ export type ScoreEventKind =
   | "keySignature"
   | "timeSignature"
   | "clef"
-  | "rehearsalMark";
+  | "rehearsalMark"
+  | "navigationMark";
 
 export interface ScoreEventsState {
   tempoEvents: TempoEvent[];
@@ -119,6 +172,8 @@ export interface ScoreEventsState {
   rehearsalMarkEvents: RehearsalMarkEvent[];
   /** Phase 3I.4 — optional for back-compat with existing snapshots. */
   tempoTransitionEvents?: TempoTransitionEvent[];
+  /** Phase 3I.6 — optional for back-compat. */
+  navigationMarkEvents?: NavigationMarkEvent[];
 }
 
 export interface EffectiveScoreValues {

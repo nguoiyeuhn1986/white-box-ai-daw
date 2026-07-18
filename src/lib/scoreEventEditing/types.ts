@@ -89,14 +89,8 @@ export type ScoreEventChangeSet = {
   navigationMetadataChanged: boolean;
 };
 
-/** Document-level bar-number policy (not a timeline event). */
-export type BarNumberPolicy = {
-  startNumber: number;
-  /** When true, implicit/pickup measures are omitted from the visible sequence. */
-  skipImplicitMeasures: boolean;
-  /** Optional absolute overrides keyed by MeasureId string. */
-  measureOverrides?: Readonly<Record<string, number>>;
-};
+/** Document-level bar-number display policy (not a timeline event). */
+export type { BarNumberPolicy } from "@/types/scoreEvents";
 
 export type ScoreEventCommandScope = {
   measureIds?: readonly MeasureId[];

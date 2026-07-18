@@ -37,6 +37,7 @@ import type { ScoreEventDiagnostic } from "./diagnostics";
 import { registerTimeSignatureHandlers } from "./timeSignatureCommands";
 import { registerTempoHandlers } from "./tempoCommands";
 import { registerClefHandlers } from "./clefCommands";
+import { registerConductorMarkHandlers } from "./conductorMarkCommands";
 
 export type SetKeySignatureCommandV1 = EditCommandEnvelope<
   typeof SET_KEY_SIGNATURE_V1,
@@ -257,12 +258,13 @@ export function createKeySignatureRegistry(): EditCommandRegistry<CommandBusHist
   return registry;
 }
 
-/** Combined meter + key + tempo + clef registry for shared score-event history tests. */
+/** Combined meter + key + tempo + clef + conductor-mark registry. */
 export function createScoreEventEditingRegistry(): EditCommandRegistry<CommandBusHistoryState> {
   const registry = createEditCommandRegistry<CommandBusHistoryState>();
   registerTimeSignatureHandlers(registry);
   registerKeySignatureHandlers(registry);
   registerTempoHandlers(registry);
   registerClefHandlers(registry);
+  registerConductorMarkHandlers(registry);
   return registry;
 }

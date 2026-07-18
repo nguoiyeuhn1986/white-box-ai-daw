@@ -1,6 +1,6 @@
 # Global Score Event Editing
 
-**Status:** Phase 3I.5 complete (staff-local clef change mutation).
+**Status:** Phase 3I.6 complete (rehearsal marks, bar-number policy, navigation marks).
 **Module:** `src/lib/scoreEventEditing/`
 **Gates:**
 - `phase3i1CanonicalScoreEventCommandModel.test.ts`
@@ -8,6 +8,7 @@
 - `phase3i3CanonicalKeySignatureTonalityEditing.test.ts`
 - `phase3i4CanonicalTempoMarkEditing.test.ts`
 - `phase3i5CanonicalClefChangeEditing.test.ts`
+- `phase3i6RehearsalBarNumberNavigationEditing.test.ts`
 
 ---
 
@@ -16,71 +17,61 @@
 - **Owner:** `OrchestralScoreDocument.scoreEvents` (scoped `ScoreEvent[]`).
 - Legacy `ScoreEventsState` arrays remain the **history write-path** mirror.
 - Tonality is represented on **key-signature** events — no `TonalityContextEvent`.
-- Gradual tempo spans use `TempoTransitionEvent` / `tempoTransition` — one canonical ID across systems.
-- Clef changes are **staff-local** on the shared clef timeline (`clefEvents` / `type: "clef"`) — no Full Score-only clef collection.
+- Gradual tempo spans use `TempoTransitionEvent` / `tempoTransition`.
+- Clef changes are **staff-local** on the shared clef timeline.
+- Bar-number display is a **document-level policy** (`barNumberPolicy`) — never one canonical event per displayed number.
 
 ---
 
-## Time-signature editing (3I.2)
+## Time-signature / key / tempo / clef (3I.2–3I.5)
 
-Commands: `SET_TIME_SIGNATURE_V1`, `REMOVE_TIME_SIGNATURE_V1` — see prior segment notes.
-
----
-
-## Key signature and tonality editing (3I.3)
-
-Commands:
-
-- `SET_KEY_SIGNATURE_V1` / `REMOVE_KEY_SIGNATURE_V1` — engraved concert key (accidentals / keyless)
-- `SET_TONALITY_CONTEXT_V1` / `REMOVE_TONALITY_CONTEXT_V1` — analytical mode/church-mode/custom scale on the **same** key timeline
-
-Rules:
-
-- Key changes never repitch notes or alter stored concert pitch / timing.
-- Keyless/atonal is explicit (`keyless: true`) — never stored as C major.
-- Modal context uses `mode: "modal"` + `churchMode` without forcing a new accidental signature.
-- Enharmonic `spellingPolicy`: `preferSharps` | `preferFlats` | `preserve`.
-- Mid-measure key events are rejected (renderers only show measure-start keys).
-- Courtesy / cancellation signatures are **derived engraving only** — never persisted.
-- Written keys for transposing instruments are derived at display time (`writtenKeyFromConcertKey`); no per-part key event copies.
+See prior segment notes.
 
 ---
 
-## Tempo mark and tempo change editing (3I.4)
+## Rehearsal marks, bar numbers, and navigation (3I.6)
 
-Commands:
+### Rehearsal marks
 
-- `SET_TEMPO_MARK_V1` / `UPDATE_TEMPO_MARK_V1` / `REMOVE_TEMPO_MARK_V1`
-- `CREATE_TEMPO_TRANSITION_V1` / `UPDATE_TEMPO_TRANSITION_V1` / `REMOVE_TEMPO_TRANSITION_V1`
+Commands: `ADD_REHEARSAL_MARK_V1` / `UPDATE_REHEARSAL_MARK_V1` / `REMOVE_REHEARSAL_MARK_V1`
 
-See prior segment notes for BPM range, transitions, and text-only continuity.
+- `labelPolicy`: `explicit` | `alphabetic` | `numeric`
+- Automatic labels are derived from canonical sequence order; explicit text stays stable
+- Removing an earlier automatic mark re-derives displayed labels without changing remaining event IDs
+- `enclosure`: `none` | `box` | `circle`
+- `placement`: `above` | `system`
+- Same-anchor duplicates follow `duplicateAnchorPolicy` (`update` default / `reject`)
+- No DOM text bounds persisted
 
----
+### Bar-number policy
 
-## Clef change editing (3I.5)
+Command: `SET_BAR_NUMBER_POLICY_V1`
 
-Commands:
+```ts
+type BarNumberPolicy = {
+  mode: "none" | "everySystem" | "everyNMeasures" | "selectedMeasures";
+  interval?: number;
+  selectedMeasureIds?: string[];
+  startNumber: number;
+  pickupNumbering: "zero" | "one" | "exclude";
+  enclosure: "none" | "box" | "circle";
+};
+```
 
-- `ADD_CLEF_CHANGE_V1` / `UPDATE_CLEF_CHANGE_V1` / `REMOVE_CLEF_CHANGE_V1`
+- Numbers are derived from measure order + policy
+- Structural insert/delete renumbers automatically via derivation
+- `selectedMeasureIds` use stable `MeasureId`s (not numeric indices)
 
-Payload (ADD): `instrumentId`, `staffId`, `measureId`, Rational `position`, canonical `clef`.
+### Navigation marks
 
-Canonical clefs (renderer-supported): `treble` | `bass` | `alto` | `tenor` | `percussion`.
+Commands: `ADD_NAVIGATION_MARK_V1` / `UPDATE_NAVIGATION_MARK_V1` / `REMOVE_NAVIGATION_MARK_V1`
 
-Rules:
+Kinds: `segno` | `coda` | `toCoda` | `fine` | `daCapo` | `dalSegno` | `daCapoAlFine` | `dalSegnoAlFine` | `daCapoAlCoda` | `dalSegnoAlCoda` | `repeatText` | `customNavigationText`
 
-- Clef is a **display/context** event — it does not identify a physical staff.
-- Clef change never moves notes, never alters stored concert pitch, never alters semantic voice.
-- Staff ownership must validate (`staff.instrumentId === payload.instrumentId`).
-- Percussion staves accept only `percussion`; pitched staves reject `percussion`.
-- Mid-measure Rational anchors are allowed.
-- Same-anchor duplicate clefs on the same staff normalize by update-in-place (stable ID).
-- Removing restores the previous explicit clef on that staff, else the staff default (not persisted as a derived event).
-- Explicit timeline clef events win over instrument-change / registry default clefs; no duplicate derived clef is persisted.
-- Courtesy clefs at system breaks remain **derived render artifacts** only.
-- Sibling staves (piano/harp upper↔lower, ossia) are independent.
-
-Legacy write-path: `ClefEvent` may carry optional `staffId` / `instrumentId` so multi-staff timelines survive history; materialize prefers those IDs over the document default staff.
+- Metadata only — no playback jump graph, no repeat expansion
+- Destination references use stable navigation event IDs
+- `targetResolutionPolicy`: `requireResolved` (default) | `allowUnresolved`
+- Unique symbols (`segno`, `coda`) reject duplicates
 
 ---
 
@@ -94,6 +85,6 @@ Opaque `ScoreEventId`; in-place update keeps the same ID; `EditingIdFactory` for
 
 - React / Full Score allowlist surface activation
 - Automatic note respelling
-- Playback / MIDI tempo-map / export mutation
+- Playback / MIDI / jump-graph / repeat expansion
 - Harmonic analysis engine changes
-- Phase 3I.6+
+- Phase 3I.7+
