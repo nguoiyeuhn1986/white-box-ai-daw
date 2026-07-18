@@ -77,6 +77,9 @@ export function toNotationHistorySnapshot(
   if (state.engravingDirectives !== undefined) {
     snapshot.engravingDirectives = state.engravingDirectives;
   }
+  if (state.pageTemplates !== undefined) {
+    snapshot.pageTemplates = state.pageTemplates;
+  }
   return snapshot;
 }
 

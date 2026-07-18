@@ -49,6 +49,11 @@ export interface NotationHistorySnapshot {
    */
   layoutProfiles?: readonly import("@/lib/engravingLayoutEditing").LayoutProfile[];
   engravingDirectives?: readonly import("@/lib/engravingLayoutEditing").EngravingDirective[];
+  /**
+   * Phase 3J.8 — Physical page templates (mm). Never stores pixels, PDF objects,
+   * or evaluated page numbers.
+   */
+  pageTemplates?: readonly import("@/lib/engravingLayoutEditing").PageTemplate[];
   /** Restored with tracks so Piano/Harp staff routing survives undo/redo. */
   noteRouting: import("@/types/noteRouting").NoteRoutingState;
   /** Phase 2F.3B — voice membership restored with tracks (optional on older snapshots). */

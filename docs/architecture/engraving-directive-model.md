@@ -1,6 +1,6 @@
-# Engraving Directive Model
+﻿# Engraving Directive Model
 
-**Status:** Phase 3J.7 complete (multimeasure rests / part layout directives).
+**Status:** Phase 3J.8 complete (page templates / margins / headers / footers).
 **Module:** `src/lib/engravingLayoutEditing/`
 **Gates:**
 - `phase3j1CanonicalEngravingDirectiveModel.test.ts`
@@ -10,6 +10,7 @@
 - `phase3j5MeasureWidthHorizontalSpacing.test.ts`
 - `phase3j6StaffGroupBarlineOverrides.test.ts`
 - `phase3j7MultimeasureRestPartLayout.test.ts`
+- `phase3j8PageTemplatesMarginsHeaders.test.ts`
 
 ---
 
@@ -31,7 +32,7 @@ Directives never store copied notes, measures, or score events. Renderer convert
 - Kinds: `fullScore` | `part` | `custom`.
 - Part profiles reference a **project instrument id**, not a copied part document.
 - Full Score and Current Part may resolve different enabled profiles over the same musical content.
-- Breaks and visibility are **profile-scoped** — a Full Score directive does not apply to a part profile.
+- Breaks and visibility are **profile-scoped** â€” a Full Score directive does not apply to a part profile.
 
 ---
 
@@ -39,13 +40,13 @@ Directives never store copied notes, measures, or score events. Renderer convert
 
 Commands: `ADD_SYSTEM_BREAK_V1` / `REMOVE_SYSTEM_BREAK_V1` / `ADD_PAGE_BREAK_V1` / `REMOVE_PAGE_BREAK_V1`
 
-Anchor: `{ measureId, edge: "before" | "after" }` — never page/system index.
+Anchor: `{ measureId, edge: "before" | "after" }` â€” never page/system index.
 
 - System break forces a new engraved system at the boundary (Page + Continuous).
 - Page break implies a system boundary; Continuous preserves a semantic gap without inventing a canonical page object.
 - Duplicate same-kind breaks at the same boundary reject (`ENGRAVING_BREAK_DUPLICATE`).
 - Break after the last measure rejects (`ENGRAVING_BREAK_END_OF_SCORE_UNSUPPORTED`).
-- Materialization: `resolveBreakFlagsForProfile` / `materializeMeasureBreakFlags` → measure `systemBreakBefore` / `pageBreakBefore` for existing planners.
+- Materialization: `resolveBreakFlagsForProfile` / `materializeMeasureBreakFlags` â†’ measure `systemBreakBefore` / `pageBreakBefore` for existing planners.
 
 ### Precedence
 
@@ -89,7 +90,7 @@ Commands:
 
 ### Semantic emptiness
 
-`resolveStaffSemanticEmptiness` — pure; notes/rests, dynamics/expression/performance marks, clefs, staff-local meter context, annotations, divisi, instrument-change labels, optional rehearsal/system context. Never glyph counts / VexFlow / DOM.
+`resolveStaffSemanticEmptiness` â€” pure; notes/rests, dynamics/expression/performance marks, clefs, staff-local meter context, annotations, divisi, instrument-change labels, optional rehearsal/system context. Never glyph counts / VexFlow / DOM.
 
 ### Hide-empty policy
 
@@ -118,15 +119,15 @@ Commands:
 - `SET_SYSTEM_SPACING_POLICY_V1`
 - `SET_FAMILY_SPACING_OVERRIDE_V1`
 
-Semantic targets only (stable IDs — never system index or y):
+Semantic targets only (stable IDs â€” never system index or y):
 `afterStaff` | `beforeStaff` | `betweenStaves` | `afterFamily` | `betweenSystems` | `firstSystemTop` | `finalSystemBottom`
 
 - Staff/family gaps: **staff-space** units
 - System/page spacing: staff-space or **millimeter**
 - Modes: `set` | `add`
 - Collision: `strict` (reject below safe minimum) or `minimumSafe` (clamp)
-- Precedence: pair override → staff/family override → system policy → canonical defaults
-- Hidden staves are omitted from the visible sequence — no phantom gaps
+- Precedence: pair override â†’ staff/family override â†’ system policy â†’ canonical defaults
+- Hidden staves are omitted from the visible sequence â€” no phantom gaps
 - Packing helpers recompute page count / continuous extent from semantic heights; they never persist y-coordinates or mutate notes/topology
 
 ---
@@ -143,7 +144,7 @@ Measure width policies: `automatic` | `minimum` | `preferred` | `fixed` (overflo
 - Targets use stable `MeasureId` (never measure index)
 - Width never changes duration or Rational note positions
 - Fixed width never clips: `reject` fails below safe minimum; `expandToFit` may exceed requested width
-- Precedence: measure override → measure-range override → horizontal policy → automatic
+- Precedence: measure override â†’ measure-range override â†’ horizontal policy â†’ automatic
 - Automatic width derives from rhythmic density, accidentals, clef/key/meter, dynamics/text, annotations
 - System packing helpers respect 3J.2 breaks and keep-together; may change system/page membership and signal cross-system relation fragment rebuild
 - Never persist absolute x-coordinates
@@ -156,15 +157,15 @@ Commands:
 - `SET_STAFF_GROUP_OVERRIDE_V1` / `UPDATE_STAFF_GROUP_OVERRIDE_V1` / `REMOVE_STAFF_GROUP_OVERRIDE_V1`
 - `SET_BARLINE_OVERRIDE_V1` / `REMOVE_BARLINE_OVERRIDE_V1`
 
-**Not** Phase 3H topology. Groups are visual connectors only — they never move a staff to another instrument or reorder staves.
+**Not** Phase 3H topology. Groups are visual connectors only â€” they never move a staff to another instrument or reorder staves.
 
 - Connectors: `none` | `bracket` | `brace` | `subBracket`
 - Barline policy on groups: `independent` | `connectMembers` | `connectThroughFamily`
 - Members must exist, be unique, and be contiguous in resolved score order
 - Incompatible overlapping groups reject
 - Hidden members: connector resolves across survivors; single survivor suppresses bracket/brace while the directive remains canonical
-- Barline modes include connection and `breakBefore` / `breakAfter` — never SVG geometry; never changes repeat/navigation score events
-- Precedence: profile group override → barline override → Phase 3H topology defaults → family defaults
+- Barline modes include connection and `breakBefore` / `breakAfter` â€” never SVG geometry; never changes repeat/navigation score events
+- Precedence: profile group override â†’ barline override â†’ Phase 3H topology defaults â†’ family defaults
 
 ---
 
@@ -198,7 +199,7 @@ showCount, countStyle: number | range
 
 `resolveMultimeasureRestsForProfile` uses semantic content (notes/rests, clefs,
 dynamics/expression/performance marks, annotations, local meter context, divisi,
-instrument changes) — never glyph counts. Policy `splitAt` barriers split groups
+instrument changes) â€” never glyph counts. Policy `splitAt` barriers split groups
 without inventing rests.
 
 ### Range overrides
@@ -216,11 +217,58 @@ into the layout profile.
 
 ---
 
+## Page templates / margins / headers (3J.8)
+
+Commands:
+- `SET_PAGE_TEMPLATE_V1`
+- `SET_PAGE_SIZE_V1` / `SET_PAGE_ORIENTATION_V1`
+- `SET_PAGE_MARGINS_V1`
+- `SET_HEADER_FOOTER_TEMPLATE_V1` / `REMOVE_HEADER_FOOTER_TEMPLATE_V1`
+- `ASSIGN_PAGE_TEMPLATE_TO_PROFILE_V1`
+
+Physical page settings use **millimeters**. Templates live on
+`NotationHistorySnapshot.pageTemplates`; profiles reference them by stable
+`pageTemplateId`. Renderer converts mm â†’ pixels locally â€” never persisted.
+
+### Page template
+
+```
+pageSize: A4 | Letter | Legal | A3 | { type: "custom", widthMm, heightMm }
+orientation: portrait | landscape
+margins: { topMm, rightMm, bottomMm, leftMm, bindingMm? }
+mirrorMargins: boolean
+firstPagePolicy?: { titleBlockOnFirstMusicPage, dedicatedTitlePage?,
+  firstPageMargins?, firstSystemOffsetMm?, suppressFirstPageHeader?,
+  pageNumberingStart? }
+```
+
+- Invalid / negative margins reject (`ENGRAVING_PAGE_MARGINS_INVALID`)
+- Non-positive content area rejects (`ENGRAVING_PAGE_CONTENT_AREA_NON_POSITIVE`)
+- Template ID remains stable across size/orientation/margin updates
+- Continuous mode ignores physical page division but may use content width
+- No PDF objects or print-driver settings
+
+### Header / footer
+
+Safe plain-text slots with approved `{{token}}` placeholders:
+`scoreTitle`, `subtitle`, `composer`, `arranger`, `lyricist`, `projectName`,
+`partName`, `instrumentName`, `pageNumber`, `pageCount`, `copyright`,
+`currentDate` (render/export-time only), `custom.<key>`.
+
+Areas: first/left/right Ã— header/footer. Unknown tokens reject (or placeholder
+under policy). HTML/script/CSS/SVG/paths reject. Evaluated page numbers are
+never persisted onto the template.
+
+Part profiles may assign a different template (different margins/headers) without
+copying canonical score metadata.
+
+---
+
 ## History / ChangeSet
 
-- Directives stored on `NotationHistorySnapshot.engravingDirectives` (+ `layoutProfiles`).
+- Directives stored on `NotationHistorySnapshot.engravingDirectives` (+ `layoutProfiles` + `pageTemplates`).
 - Layout ChangeSets mark packing / vertical / horizontal flags; never note mutations or page/system indices.
-- Undo/Redo restores exact directive IDs and anchors.
+- Undo/Redo restores exact directive IDs, template IDs, and anchors.
 
 ---
 
@@ -232,7 +280,6 @@ into the layout profile.
 
 ## Phase 3J exclusions
 
-- Page-template / header-footer directives (deferred — 3J.8+)
 - React UI / Inspector / Full Score surface allowlist activation for layout commands
 - Persistence migration of legacy measure break flags into profiles
-- PDF generation / extracted part files
+- PDF generation / extracted part files (deferred — 3J.9+)

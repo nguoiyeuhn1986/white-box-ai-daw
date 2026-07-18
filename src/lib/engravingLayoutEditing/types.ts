@@ -354,7 +354,95 @@ export type EngravingDirective = EngravingDirectiveBase & {
     | MultimeasureRestPolicyPayload
     | MultimeasureRestRangeOverridePayload
     | PartLayoutDirectivePayload
+    | PageTemplateAssignmentPayload
+    | HeaderFooterTemplatePayload
     | Readonly<Record<string, unknown>>;
+};
+
+/** Phase 3J.8 — physical page size (millimeters). */
+export type StandardPageSizeName = "A4" | "Letter" | "Legal" | "A3";
+
+export type PageSize =
+  | StandardPageSizeName
+  | {
+      type: "custom";
+      widthMm: number;
+      heightMm: number;
+    };
+
+export type PageOrientation = "portrait" | "landscape";
+
+export type PageMargins = {
+  topMm: number;
+  rightMm: number;
+  bottomMm: number;
+  leftMm: number;
+  bindingMm?: number;
+};
+
+export type HeaderFooterArea =
+  | "firstPageHeader"
+  | "leftPageHeader"
+  | "rightPageHeader"
+  | "firstPageFooter"
+  | "leftPageFooter"
+  | "rightPageFooter";
+
+export type HeaderFooterAlignment = "left" | "center" | "right";
+
+export type HeaderFooterStyleToken =
+  | "default"
+  | "italic"
+  | "roman"
+  | "bold";
+
+/**
+ * Safe header/footer slot — plain text + approved tokens only.
+ * Never stores evaluated pageNumber / pageCount.
+ */
+export type HeaderFooterSlot = {
+  area: HeaderFooterArea;
+  /** Template text with {{token}} placeholders. */
+  text: string;
+  alignment?: HeaderFooterAlignment;
+  styleToken?: HeaderFooterStyleToken;
+};
+
+export type FirstPageLayoutPolicy = {
+  titleBlockOnFirstMusicPage?: boolean;
+  /** Only when the page-layout model already supports a dedicated title page. */
+  dedicatedTitlePage?: boolean;
+  firstPageMargins?: PageMargins;
+  firstSystemOffsetMm?: number;
+  suppressFirstPageHeader?: boolean;
+  /** Logical start index for derived page numbering (never persisted evaluated). */
+  pageNumberingStart?: number;
+};
+
+/**
+ * Canonical physical page template.
+ * Renderer converts mm → pixels locally; never stores pixels/PDF objects.
+ */
+export type PageTemplate = {
+  id: PageTemplateId;
+  name: string;
+  pageSize: PageSize;
+  orientation: PageOrientation;
+  margins: PageMargins;
+  mirrorMargins: boolean;
+  headerFooterSlots?: readonly HeaderFooterSlot[];
+  firstPagePolicy?: FirstPageLayoutPolicy;
+  /** reject (default) | placeholder for unknown tokens at resolve time */
+  unknownTokenPolicy?: "reject" | "placeholder";
+};
+
+export type PageTemplateAssignmentPayload = {
+  pageTemplateId: PageTemplateId;
+};
+
+export type HeaderFooterTemplatePayload = {
+  pageTemplateId: PageTemplateId;
+  slots: readonly HeaderFooterSlot[];
 };
 
 /**

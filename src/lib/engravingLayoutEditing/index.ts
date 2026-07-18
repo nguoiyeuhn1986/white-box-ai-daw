@@ -1,5 +1,5 @@
 /**
- * Phase 3J.1–3J.7 — Canonical engraving directive / layout-profile model.
+ * Phase 3J.1–3J.8 — Canonical engraving directive / layout-profile model.
  *
  * 3J.1: contracts, validation, pure helpers.
  * 3J.2: system/page breaks and keep-together directives.
@@ -8,7 +8,8 @@
  * 3J.5: measure-width / horizontal spacing overrides.
  * 3J.6: staff-group / barline overrides (no ownership mutation).
  * 3J.7: multimeasure rests + part-specific layout directives.
- * No React UI. No Phase 3J.8.
+ * 3J.8: page templates, margins, headers/footers.
+ * No React UI. No Phase 3J.9. No PDF export.
  */
 
 export type {
@@ -59,6 +60,18 @@ export type {
   MultimeasureRestRangeOverrideKind,
   MultimeasureRestRangeOverridePayload,
   PartLayoutDirectivePayload,
+  StandardPageSizeName,
+  PageSize,
+  PageOrientation,
+  PageMargins,
+  HeaderFooterArea,
+  HeaderFooterAlignment,
+  HeaderFooterStyleToken,
+  HeaderFooterSlot,
+  FirstPageLayoutPolicy,
+  PageTemplate,
+  PageTemplateAssignmentPayload,
+  HeaderFooterTemplatePayload,
 } from "./types";
 
 export {
@@ -102,8 +115,12 @@ export {
   SET_PART_LAYOUT_DIRECTIVE_V1,
   REMOVE_PART_LAYOUT_DIRECTIVE_V1,
   SET_PAGE_TEMPLATE_V1,
+  SET_PAGE_SIZE_V1,
+  SET_PAGE_ORIENTATION_V1,
   SET_PAGE_MARGINS_V1,
   SET_HEADER_FOOTER_TEMPLATE_V1,
+  REMOVE_HEADER_FOOTER_TEMPLATE_V1,
+  ASSIGN_PAGE_TEMPLATE_TO_PROFILE_V1,
   type EngravingCommandType,
   type EngravingCommandPayloadV1,
   type EngravingCommandContractV1,
@@ -137,8 +154,12 @@ export {
   type SetPartLayoutDirectivePayloadV1,
   type RemovePartLayoutDirectivePayloadV1,
   type SetPageTemplatePayloadV1,
+  type SetPageSizePayloadV1,
+  type SetPageOrientationPayloadV1,
   type SetPageMarginsPayloadV1,
   type SetHeaderFooterTemplatePayloadV1,
+  type RemoveHeaderFooterTemplatePayloadV1,
+  type AssignPageTemplateToProfilePayloadV1,
   type CreateLayoutProfilePayloadV1,
 } from "./commands";
 
@@ -385,3 +406,47 @@ export {
   createMultimeasureRestDirectiveRegistry,
   registerMultimeasureRestDirectiveHandlers,
 } from "./multimeasureRestCommands";
+
+export {
+  STANDARD_PAGE_SIZES_MM,
+  APPROVED_HEADER_FOOTER_TOKENS,
+  HEADER_FOOTER_TEXT_MAX_LENGTH,
+  DEFAULT_PAGE_MARGINS_MM,
+  isStandardPageSizeName,
+  resolvePageDimensionsMm,
+  validatePageMargins,
+  resolveContentAreaMm,
+  extractTemplateTokens,
+  isApprovedToken,
+  validateHeaderFooterTextSafety,
+  validateHeaderFooterSlots,
+  resolveHeaderFooterText,
+  resolvePageTemplateById,
+  resolvePageTemplateForProfile,
+  resolveContinuousWidthPolicyMm,
+  recalculatePageCountFromPageTemplate,
+  assertNoEvaluatedPageNumbersPersisted,
+  selectHeaderFooterSlot,
+  defaultPageTemplate,
+  type ApprovedHeaderFooterToken,
+  type PageDimensionMm,
+  type ContentAreaMm,
+  type HeaderFooterTokenContext,
+} from "./resolvePageTemplate";
+
+export {
+  planSetPageTemplate,
+  planSetPageSize,
+  planSetPageOrientation,
+  planSetPageMargins,
+  planSetHeaderFooterTemplate,
+  planRemoveHeaderFooterTemplate,
+  planAssignPageTemplateToProfile,
+  type PageTemplatePlanDetails,
+  type PlanPageTemplateResult,
+} from "./planPageTemplateDirectives";
+
+export {
+  createPageTemplateDirectiveRegistry,
+  registerPageTemplateDirectiveHandlers,
+} from "./pageTemplateCommands";

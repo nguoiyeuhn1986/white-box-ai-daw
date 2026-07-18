@@ -23,6 +23,11 @@ import type {
   MeasureWidthPolicy,
   MultimeasureRestPolicy,
   MultimeasureRestRangeOverrideKind,
+  PageMargins,
+  PageOrientation,
+  PageSize,
+  HeaderFooterSlot,
+  FirstPageLayoutPolicy,
   SpacingCollisionPolicy,
   SpacingOverrideMode,
   StaffGroupBarlinePolicy,
@@ -90,9 +95,15 @@ export const SET_PART_LAYOUT_DIRECTIVE_V1 =
 export const REMOVE_PART_LAYOUT_DIRECTIVE_V1 =
   "REMOVE_PART_LAYOUT_DIRECTIVE_V1" as const;
 export const SET_PAGE_TEMPLATE_V1 = "SET_PAGE_TEMPLATE_V1" as const;
+export const SET_PAGE_SIZE_V1 = "SET_PAGE_SIZE_V1" as const;
+export const SET_PAGE_ORIENTATION_V1 = "SET_PAGE_ORIENTATION_V1" as const;
 export const SET_PAGE_MARGINS_V1 = "SET_PAGE_MARGINS_V1" as const;
 export const SET_HEADER_FOOTER_TEMPLATE_V1 =
   "SET_HEADER_FOOTER_TEMPLATE_V1" as const;
+export const REMOVE_HEADER_FOOTER_TEMPLATE_V1 =
+  "REMOVE_HEADER_FOOTER_TEMPLATE_V1" as const;
+export const ASSIGN_PAGE_TEMPLATE_TO_PROFILE_V1 =
+  "ASSIGN_PAGE_TEMPLATE_TO_PROFILE_V1" as const;
 
 export const ENGRAVING_COMMAND_TYPES = Object.freeze([
   ADD_SYSTEM_BREAK_V1,
@@ -125,8 +136,12 @@ export const ENGRAVING_COMMAND_TYPES = Object.freeze([
   SET_PART_LAYOUT_DIRECTIVE_V1,
   REMOVE_PART_LAYOUT_DIRECTIVE_V1,
   SET_PAGE_TEMPLATE_V1,
+  SET_PAGE_SIZE_V1,
+  SET_PAGE_ORIENTATION_V1,
   SET_PAGE_MARGINS_V1,
   SET_HEADER_FOOTER_TEMPLATE_V1,
+  REMOVE_HEADER_FOOTER_TEMPLATE_V1,
+  ASSIGN_PAGE_TEMPLATE_TO_PROFILE_V1,
 ] as const);
 
 export type EngravingCommandType = (typeof ENGRAVING_COMMAND_TYPES)[number];
@@ -343,21 +358,52 @@ export type RemovePartLayoutDirectivePayloadV1 = {
   directiveId: EngravingDirectiveId;
 };
 
-export type SetPageTemplatePayloadV1 = EngravingDirectiveRefPayloadV1 & {
+export type SetPageTemplatePayloadV1 = {
+  pageTemplateId?: PageTemplateId;
+  name: string;
+  pageSize: PageSize;
+  orientation: PageOrientation;
+  margins: PageMargins;
+  mirrorMargins?: boolean;
+  firstPagePolicy?: FirstPageLayoutPolicy;
+  unknownTokenPolicy?: "reject" | "placeholder";
+  enabled?: boolean;
+};
+
+export type SetPageSizePayloadV1 = {
+  pageTemplateId: PageTemplateId;
+  pageSize: PageSize;
+};
+
+export type SetPageOrientationPayloadV1 = {
+  pageTemplateId: PageTemplateId;
+  orientation: PageOrientation;
+};
+
+export type SetPageMarginsPayloadV1 = {
+  pageTemplateId: PageTemplateId;
+  margins: PageMargins;
+  mirrorMargins?: boolean;
+  firstPageMargins?: PageMargins;
+};
+
+export type SetHeaderFooterTemplatePayloadV1 = {
+  pageTemplateId: PageTemplateId;
+  slots: readonly HeaderFooterSlot[];
+  /** When true, replace all slots; otherwise merge by area. */
+  replaceAll?: boolean;
+};
+
+export type RemoveHeaderFooterTemplatePayloadV1 = {
+  pageTemplateId: PageTemplateId;
+  /** When omitted, removes all header/footer slots. */
+  areas?: readonly HeaderFooterSlot["area"][];
+};
+
+export type AssignPageTemplateToProfilePayloadV1 = {
+  layoutProfileId: LayoutProfileId;
   pageTemplateId: PageTemplateId;
 };
-
-export type SetPageMarginsPayloadV1 = EngravingDirectiveRefPayloadV1 & {
-  top: EngravingUnit;
-  right: EngravingUnit;
-  bottom: EngravingUnit;
-  left: EngravingUnit;
-};
-
-export type SetHeaderFooterTemplatePayloadV1 =
-  EngravingDirectiveRefPayloadV1 & {
-    template: Readonly<Record<string, unknown>>;
-  };
 
 export type CreateLayoutProfilePayloadV1 = {
   kind: LayoutProfileKind;
@@ -399,8 +445,12 @@ export type EngravingCommandPayloadV1 =
   | SetPartLayoutDirectivePayloadV1
   | RemovePartLayoutDirectivePayloadV1
   | SetPageTemplatePayloadV1
+  | SetPageSizePayloadV1
+  | SetPageOrientationPayloadV1
   | SetPageMarginsPayloadV1
   | SetHeaderFooterTemplatePayloadV1
+  | RemoveHeaderFooterTemplatePayloadV1
+  | AssignPageTemplateToProfilePayloadV1
   | CreateLayoutProfilePayloadV1;
 
 export type EngravingCommandContractV1 = {
