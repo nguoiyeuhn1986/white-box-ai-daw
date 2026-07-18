@@ -25,6 +25,8 @@ export type TimeSignatureEvent = {
   position: ScorePosition;
   numerator: number;
   denominator: number;
+  additiveGrouping?: readonly number[];
+  beatGrouping?: readonly number[];
 };
 
 export type ClefEvent = {

@@ -1,18 +1,20 @@
 # Global Score Event Editing
 
-**Status:** Phase 3I.1 complete (command model only).
+**Status:** Phase 3I.2 complete (time-signature mutation).
 **Module:** `src/lib/scoreEventEditing/`
-**Gate:** `src/lib/scoreEventEditing/__tests__/phase3i1CanonicalScoreEventCommandModel.test.ts`
+**Gates:**
+- `phase3i1CanonicalScoreEventCommandModel.test.ts`
+- `phase3i2CanonicalTimeSignatureEditing.test.ts`
 
 ---
 
 ## Canonical event ownership
 
 - **Owner:** `OrchestralScoreDocument.scoreEvents` (scoped `ScoreEvent[]`).
-- Legacy `ScoreEventsState` arrays remain a **compatibility / write-path** mirror until later consolidation — not a second timeline.
-- Instrument-change events remain topology-owned (`instrumentChanges`), resolved via `resolveActiveInstrumentAt`.
-- Tonality is represented by **key-signature** events (`key` + `mode`) — no `TonalityContextEvent`.
-- Tempo transitions are **deferred** (command contracts reserved; no `TempoTransitionEvent` yet).
+- Legacy `ScoreEventsState` arrays remain the **history write-path** mirror; document events refresh via materialize/sync.
+- Instrument-change events remain topology-owned (`instrumentChanges`).
+- Tonality is represented by **key-signature** events — no `TonalityContextEvent`.
+- Tempo transitions remain deferred.
 
 ---
 
@@ -24,10 +26,24 @@ Explicit `ScoreEventScope` only — never inferred from display text:
 |--------|---------------|
 | Meter / key / tempo | global |
 | Rehearsal / navigation | global |
-| Clef / staff-meter context | staff (`instrumentId` + `staffId`) |
+| Clef / staff-meter context | staff |
 | Instrument instructions | instrument |
 | Staff text | staff |
 | System annotations | global |
+
+---
+
+## Time-signature editing (3I.2)
+
+Commands: `SET_TIME_SIGNATURE_V1`, `REMOVE_TIME_SIGNATURE_V1`.
+
+- Meter payload: numerator, denominator, optional `additiveGrouping` / `beatGrouping`.
+- `contentPolicy`: `requireFit` | `reflowWithinExistingMeasures`.
+- `followingContextPolicy`: `untilNextEvent` | `singleMeasureOverride`.
+- Anchors default to measure start; mid-measure meter rejected.
+- Pickup duration remains Phase 3F structural ownership (not overwritten by displayed meter).
+- Reflow reuses Phase 3F Rational timeline remapping; no measure create/delete; no auto rests.
+- Courtesy / system-start repeats are **render-only** — never persisted as events.
 
 ---
 
@@ -35,44 +51,35 @@ Explicit `ScoreEventScope` only — never inferred from display text:
 
 - `ScoreEventId` is opaque and stable; array index is never identity.
 - New IDs mint from `EditingIdFactory` via `createScoreEventIdFactory`.
-- Deterministic sort: measure order → Rational position → family precedence → event id.
+- In-place update keeps the same event ID when `eventId` is supplied or an event already exists at the anchor.
 
 ---
 
 ## Effective-context resolution
 
-Pure helpers:
-
-- `resolveEffectiveMeterAt` / `Key` / `Tonality` / `Tempo` / `Clef`
-- `resolveActiveInstrumentAt` (topology instrument changes)
-- `normalizeRedundantContextEvents` drops consecutive no-op context repeats
-
-Resolution uses MeasureId order + Rational position; event id is the final tie-breaker only.
+Pure helpers: meter / key / tonality / tempo / clef / active instrument; redundant context normalization.
 
 ---
 
 ## ChangeSet responsibility
 
-`ScoreEventChangeSet` describes created/updated/removed event IDs, affected measures/instruments/staves, families touched, and boolean flags for effective-context, measure-duration, system-start signature, spacing/layout, and navigation metadata.
-
-No page numbers, SVG bounds, or VexFlow objects.
+`ScoreEventChangeSet` → `scoreEventChangeSetToEditChangeSet` for history invalidation.
+Flags cover effective context, measure-duration, system-start signature, spacing/layout, navigation.
 
 ---
 
 ## Forbidden parallel timelines
 
-- Do not invent a Full Score–only or Current Part–only event collection.
-- Do not fork meter/key/tempo into parallel arrays under new names.
+- No Full Score–only or Current Part–only meter collection.
 - Staff-local meter context never replaces the global measure-duration timeline.
 
 ---
 
-## Phase 3I exclusions (not in 3I.1)
+## Phase 3I exclusions
 
-- Mutation handlers / command-bus registration
-- React / toolbar / inspector UI
-- Tempo-transition event persistence
+- Key / tempo / rehearsal mutation handlers (later segments)
+- React / toolbar / Full Score allowlist surface activation
+- Tempo-transition persistence
 - Bar-number engraving rendering
 - Playback / MIDI / export mutation
-- Note mutation
-- Phase 3I.2+
+- Phase 3I.3+

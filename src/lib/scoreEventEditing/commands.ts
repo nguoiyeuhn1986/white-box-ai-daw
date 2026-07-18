@@ -82,12 +82,34 @@ export type ScoreEventAnchorPayload = {
   position: Rational;
 };
 
-export type SetTimeSignaturePayloadV1 = ScoreEventAnchorPayload & {
+/**
+ * Canonical meter payload for SET_TIME_SIGNATURE_V1 (Phase 3I.2).
+ * Additive parts (e.g. 3+2/8) are validated to sum to numerator.
+ */
+export type TimeSignatureMeterPayloadV1 = {
   numerator: number;
   denominator: number;
+  /** Additive grouping parts in beat units of the denominator (e.g. [3, 2] for 3+2/8). */
+  additiveGrouping?: readonly number[];
+  /** Optional beat-grouping hint for beaming/conductorial display. */
+  beatGrouping?: readonly number[];
+};
+
+export type TimeSignatureContentPolicy =
+  | "requireFit"
+  | "reflowWithinExistingMeasures";
+
+export type TimeSignatureFollowingContextPolicy =
+  | "untilNextEvent"
+  | "singleMeasureOverride";
+
+export type SetTimeSignaturePayloadV1 = ScoreEventAnchorPayload & {
+  meter: TimeSignatureMeterPayloadV1;
+  contentPolicy: TimeSignatureContentPolicy;
+  followingContextPolicy: TimeSignatureFollowingContextPolicy;
   /** Defaults to global. */
   scope?: ScoreEventScope;
-  /** When set, updates an existing event instead of creating. */
+  /** When set, updates an existing event in place (same canonical ID). */
   eventId?: ScoreEventId;
 };
 

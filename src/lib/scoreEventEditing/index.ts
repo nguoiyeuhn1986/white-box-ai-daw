@@ -1,8 +1,9 @@
 /**
- * Phase 3I.1 — Canonical musical context / score-event command model.
+ * Phase 3I.1–3I.2 — Canonical musical context / score-event command model.
  *
- * Contracts, validation, and pure resolution only.
- * No mutation handlers. No React UI. No Phase 3I.2.
+ * 3I.1: contracts, validation, pure resolution.
+ * 3I.2: SET/REMOVE time-signature handlers (no key/tempo yet).
+ * No React UI. No Phase 3I.3.
  *
  * Canonical owner: OrchestralScoreDocument.scoreEvents (no parallel timeline).
  */
@@ -64,6 +65,9 @@ export {
   type ScoreEventCommandPayloadV1,
   type ScoreEventCommandContractV1,
   type ScoreEventAnchorPayload,
+  type TimeSignatureMeterPayloadV1,
+  type TimeSignatureContentPolicy,
+  type TimeSignatureFollowingContextPolicy,
   type SetTimeSignaturePayloadV1,
   type RemoveTimeSignaturePayloadV1,
   type SetKeySignaturePayloadV1,
@@ -136,3 +140,51 @@ export {
   normalizeRedundantContextEvents,
   type NormalizeRedundantContextEventsResult,
 } from "./normalize";
+
+export {
+  CANONICAL_METER_DENOMINATORS,
+  validateCanonicalMeter,
+  type MeterValidationResult,
+} from "./meterValidation";
+
+export {
+  planTimeSignatureChange,
+  validateTimeSignatureChangePlan,
+  type TimeSignatureChangePlanDetails,
+  type PlannedMeterEventMutation,
+  type PlannedNoteRemap,
+  type PlannedAnchorRemap,
+  type PlanTimeSignatureChangeResult,
+} from "./planTimeSignatureChange";
+
+export {
+  planRemoveTimeSignature,
+  type RemoveTimeSignaturePlanDetails,
+  type PlanRemoveTimeSignatureResult,
+} from "./planRemoveTimeSignature";
+
+export {
+  applyTimeSignatureChangePlan,
+  applyRemoveTimeSignaturePlan,
+} from "./applyTimeSignaturePlans";
+
+export { scoreEventChangeSetToEditChangeSet } from "./scoreEventChangeSetBridge";
+
+export {
+  setTimeSignatureV1Handler,
+  removeTimeSignatureV1Handler,
+  registerTimeSignatureHandlers,
+  createTimeSignatureRegistry,
+  setTimeSignaturePickupOverridesForTests,
+  SET_TIME_SIGNATURE_HANDLER_CAPABILITIES,
+  REMOVE_TIME_SIGNATURE_HANDLER_CAPABILITIES,
+  type SetTimeSignatureCommandV1,
+  type RemoveTimeSignatureCommandV1,
+} from "./timeSignatureCommands";
+
+export {
+  quarterBeatsToWholes,
+  wholesToQuarterBeats,
+  noteTimeToGlobalPosition,
+  globalPositionToNoteTime,
+} from "./noteTimeBridge";

@@ -520,8 +520,9 @@ describe("Phase 3I.1 canonical score-event command model", () => {
       payload: {
         measureId: M0,
         position: { numerator: 0, denominator: 1 },
-        numerator: 4,
-        denominator: 4,
+        meter: { numerator: 4, denominator: 4 },
+        contentPolicy: "requireFit",
+        followingContextPolicy: "untilNextEvent",
         scope: { type: "global" },
       },
     };

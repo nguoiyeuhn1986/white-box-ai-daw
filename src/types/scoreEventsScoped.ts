@@ -12,7 +12,12 @@ export type KeySignaturePayload = {
   fifths: number;
   mode: "major" | "minor" | "modal";
 };
-export type TimeSignaturePayload = { numerator: number; denominator: number };
+export type TimeSignaturePayload = {
+  numerator: number;
+  denominator: number;
+  additiveGrouping?: readonly number[];
+  beatGrouping?: readonly number[];
+};
 export type ClefPayload = { clef: ClefType };
 export type RehearsalMarkPayload = { label: string };
 export type NavigationMarkPayload = {
