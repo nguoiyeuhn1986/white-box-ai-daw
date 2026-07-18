@@ -93,6 +93,10 @@ import {
   resolveFullScoreTopologyCommands,
 } from "@/components/notation/FullScoreTopologyMenuSection";
 import {
+  FullScoreLayoutMenuSection,
+  resolveFullScoreLayoutCommands,
+} from "@/components/notation/FullScoreLayoutMenuSection";
+import {
   FullScoreMarkMenuSection,
   resolveFullScoreMarkMenuAvailability,
 } from "@/components/notation/FullScoreMarkMenuSection";
@@ -579,6 +583,21 @@ export function ScoreVoiceContextMenuHost({
                 canAddAuxiliaryStaff: true,
                 canCreateDivisi: true,
                 canConfigureDoubling: true,
+              });
+            })()}
+            onAfterAction={() => setMenu(null)}
+          />
+          <FullScoreLayoutMenuSection
+            availability={(() => {
+              const interaction = getFullScoreInteractionSnapshot();
+              return resolveFullScoreLayoutCommands({
+                layoutMode: "full",
+                scoreEditorFocused: true,
+                activeMeasureId: interaction.caret?.measureId ?? null,
+                activeLayoutProfileId:
+                  orchestralDocument?.layoutProfiles?.find(
+                    (p) => p.kind === "fullScore"
+                  )?.id ?? null,
               });
             })()}
             onAfterAction={() => setMenu(null)}

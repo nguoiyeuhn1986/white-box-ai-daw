@@ -76,7 +76,7 @@ export type AssignPageTemplateToProfileCommandV1 = EditCommandEnvelope<
 
 const CAPABILITIES: EditCommandHandlerCapabilities = {
   allowedSources: ["currentPart", "fullScore", "system", "import"],
-  allowedSurfaces: ["headless", "fullScore"],
+  allowedSurfaces: ["headless", "fullScore", "currentPart"],
   requiresActiveInstrument: false,
   headlessSafe: true,
 };

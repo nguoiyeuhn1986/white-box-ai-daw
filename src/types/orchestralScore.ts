@@ -174,6 +174,18 @@ export type OrchestralScoreDocument = {
    * Phase 3H.7 — per-staff engraving type policies.
    */
   staffTypePolicies?: import("@/lib/instrumentTopology/staffPolicyTypes").StaffTypePolicyRecord[];
+  /**
+   * Phase 3J.9 — Layout profiles (Full Score / Current Part). Never copies notes.
+   */
+  layoutProfiles?: readonly import("@/lib/engravingLayoutEditing").LayoutProfile[];
+  /**
+   * Phase 3J.9 — Engraving directives (semantic layout only).
+   */
+  engravingDirectives?: readonly import("@/lib/engravingLayoutEditing").EngravingDirective[];
+  /**
+   * Phase 3J.9 — Physical page templates (mm). Never pixels/PDF/evaluated page numbers.
+   */
+  pageTemplates?: readonly import("@/lib/engravingLayoutEditing").PageTemplate[];
   layoutSettings: ScoreLayoutSettings;
   scoreEvents: import("@/types/scoreEventsScoped").ScoreEvent[];
   scoreEventsRevision: string;

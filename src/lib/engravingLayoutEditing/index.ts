@@ -1,15 +1,9 @@
 /**
- * Phase 3J.1–3J.8 — Canonical engraving directive / layout-profile model.
+ * Phase 3J.1–3J.9 — Canonical engraving directive / layout-profile model.
  *
- * 3J.1: contracts, validation, pure helpers.
- * 3J.2: system/page breaks and keep-together directives.
- * 3J.3: staff visibility + hide-empty policies.
- * 3J.4: vertical / family / system spacing overrides.
- * 3J.5: measure-width / horizontal spacing overrides.
- * 3J.6: staff-group / barline overrides (no ownership mutation).
- * 3J.7: multimeasure rests + part-specific layout directives.
- * 3J.8: page templates, margins, headers/footers.
- * No React UI. No Phase 3J.9. No PDF export.
+ * 3J.1–3J.8: domain contracts and planners.
+ * 3J.9: history / cache / persistence / surface activation (see fullScoreLayout).
+ * No React UI in this module. No Phase 3J.10. No PDF export.
  */
 
 export type {
@@ -450,3 +444,8 @@ export {
   createPageTemplateDirectiveRegistry,
   registerPageTemplateDirectiveHandlers,
 } from "./pageTemplateCommands";
+
+export {
+  createEngravingLayoutEditingRegistry,
+  registerEngravingLayoutEditingHandlers,
+} from "./registry";

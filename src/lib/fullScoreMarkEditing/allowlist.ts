@@ -17,6 +17,7 @@ import {
   FULL_SCORE_SURFACE_MUTATION_ALLOWLIST,
   FULL_SCORE_TOPOLOGY_SURFACE_ALLOWLIST,
   FULL_SCORE_TUPLET_BEAM_SURFACE_ALLOWLIST,
+  FULL_SCORE_LAYOUT_SURFACE_ALLOWLIST,
 } from "@/lib/editing/commandBus/policy";
 
 /** Count allowlist from repository slices (no hardcoded total). */
@@ -32,7 +33,8 @@ export function countFullScoreSurfaceAllowlistFromSlices(): number {
     FULL_SCORE_PEDAL_OTTAVA_TREMOLO_SURFACE_ALLOWLIST.length +
     FULL_SCORE_ARPEGGIO_GLISSANDO_SURFACE_ALLOWLIST.length +
     FULL_SCORE_TOPOLOGY_SURFACE_ALLOWLIST.length +
-    FULL_SCORE_SCORE_EVENT_SURFACE_ALLOWLIST.length
+    FULL_SCORE_SCORE_EVENT_SURFACE_ALLOWLIST.length +
+    FULL_SCORE_LAYOUT_SURFACE_ALLOWLIST.length
   );
 }
 

@@ -1,6 +1,6 @@
-﻿# Engraving Directive Model
+# Engraving Directive Model
 
-**Status:** Phase 3J.8 complete (page templates / margins / headers / footers).
+**Status:** Phase 3J.9 complete (history / cache / persistence / surface activation).
 **Module:** `src/lib/engravingLayoutEditing/`
 **Gates:**
 - `phase3j1CanonicalEngravingDirectiveModel.test.ts`
@@ -11,6 +11,7 @@
 - `phase3j6StaffGroupBarlineOverrides.test.ts`
 - `phase3j7MultimeasureRestPartLayout.test.ts`
 - `phase3j8PageTemplatesMarginsHeaders.test.ts`
+- `phase3j9LayoutSurfaceActivation.test.ts`
 
 ---
 
@@ -255,7 +256,7 @@ Safe plain-text slots with approved `{{token}}` placeholders:
 `partName`, `instrumentName`, `pageNumber`, `pageCount`, `copyright`,
 `currentDate` (render/export-time only), `custom.<key>`.
 
-Areas: first/left/right Ã— header/footer. Unknown tokens reject (or placeholder
+Areas: first/left/right × header/footer. Unknown tokens reject (or placeholder
 under policy). HTML/script/CSS/SVG/paths reject. Evaluated page numbers are
 never persisted onto the template.
 
@@ -264,11 +265,17 @@ copying canonical score metadata.
 
 ---
 
-## History / ChangeSet
+## History / ChangeSet / Surface (3J.9)
 
 - Directives stored on `NotationHistorySnapshot.engravingDirectives` (+ `layoutProfiles` + `pageTemplates`).
 - Layout ChangeSets mark packing / vertical / horizontal flags; never note mutations or page/system indices.
 - Undo/Redo restores exact directive IDs, template IDs, and anchors.
+- Cache keys hash profile + directive revision + policies + content/topology revisions (not object identity alone).
+- Semantic invalidation only (breaks → packing; visibility → topology; selection-only → empty).
+- Persist profiles/directives/templates; migrate legacy margins; never persist pixels/SVG/page indices/cache.
+- Surface allowlist: exact `ENGRAVING_COMMAND_TYPES` via `FULL_SCORE_LAYOUT_SURFACE_ALLOWLIST` (no prefix matching).
+- UI: Layout/Format menu → layout-profile resolution → command bus → EditTransaction (no direct Zustand layout mutation).
+- Pixel drag deltas convert to staff-space/mm before persistence; one completed drag = one history entry.
 
 ---
 
@@ -280,6 +287,5 @@ copying canonical score metadata.
 
 ## Phase 3J exclusions
 
-- React UI / Inspector / Full Score surface allowlist activation for layout commands
-- Persistence migration of legacy measure break flags into profiles
-- PDF generation / extracted part files (deferred — 3J.9+)
+- PDF generation / extracted part files (deferred — 3J.10+)
+- Raw geometry editing / direct Zustand layout mutation

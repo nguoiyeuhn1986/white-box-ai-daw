@@ -30,6 +30,7 @@ export default defineConfig({
       "src/lib/scoreEventEditing/**/*.test.ts",
       "src/lib/fullScoreScoreEvent/**/*.test.ts",
       "src/lib/engravingLayoutEditing/**/*.test.ts",
+      "src/lib/fullScoreLayout/**/*.test.ts",
     ],
     coverage: {
       provider: "v8",

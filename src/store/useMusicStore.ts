@@ -112,6 +112,18 @@ import {
   setFullScoreTempoMarkViaStore,
   setFullScoreTimeSignatureViaStore,
 } from "@/lib/fullScoreScoreEvent";
+import {
+  addFullScorePageBreakViaStore,
+  addFullScoreSystemBreakViaStore,
+  setFullScoreHeaderFooterViaStore,
+  setFullScorePageTemplateViaStore,
+} from "@/lib/fullScoreLayout";
+import type {
+  AddPageBreakPayloadV1,
+  AddSystemBreakPayloadV1,
+  SetHeaderFooterTemplatePayloadV1,
+  SetPageTemplatePayloadV1,
+} from "@/lib/engravingLayoutEditing";
 import type {
   AddClefChangePayloadV1,
   AddNavigationMarkPayloadV1,
@@ -1006,6 +1018,23 @@ export interface MusicStore {
   setFullScoreStaffMeterContexts: (
     payload: SetStaffMeterContextsPayloadV1
   ) => void;
+  /** Phase 3J.9 — Full Score / Current Part engraving-layout edits via command bus. */
+  addFullScoreSystemBreak: (
+    payload: AddSystemBreakPayloadV1,
+    surface?: "fullScore" | "currentPart"
+  ) => void;
+  addFullScorePageBreak: (
+    payload: AddPageBreakPayloadV1,
+    surface?: "fullScore" | "currentPart"
+  ) => void;
+  setFullScorePageTemplate: (
+    payload: SetPageTemplatePayloadV1,
+    surface?: "fullScore" | "currentPart"
+  ) => void;
+  setFullScoreHeaderFooter: (
+    payload: SetHeaderFooterTemplatePayloadV1,
+    surface?: "fullScore" | "currentPart"
+  ) => void;
   /** Set active input voice without changing staff (Current Part). */
   setInputVoice: (ordinal: VoiceOrdinal) => void;
   /** Explicit cross-staff display placement (Piano/Harp; voice ownership unchanged). */
@@ -1217,6 +1246,15 @@ function snapshotNotationHistory(state: {
     performanceMarks: clonePerformanceMarkState(
       state.orchestralDocument?.performanceMarks ?? emptyPerformanceMarkState()
     ),
+    ...(state.orchestralDocument?.layoutProfiles
+      ? { layoutProfiles: state.orchestralDocument.layoutProfiles }
+      : {}),
+    ...(state.orchestralDocument?.engravingDirectives
+      ? { engravingDirectives: state.orchestralDocument.engravingDirectives }
+      : {}),
+    ...(state.orchestralDocument?.pageTemplates
+      ? { pageTemplates: state.orchestralDocument.pageTemplates }
+      : {}),
   };
 }
 
@@ -3429,6 +3467,38 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
     setFullScoreStaffMeterContextsViaStore(
       fullScoreEditHooks(get, set),
       payload
+    );
+  },
+
+  addFullScoreSystemBreak: (payload, surface = "fullScore") => {
+    addFullScoreSystemBreakViaStore(
+      fullScoreEditHooks(get, set),
+      payload,
+      surface
+    );
+  },
+
+  addFullScorePageBreak: (payload, surface = "fullScore") => {
+    addFullScorePageBreakViaStore(
+      fullScoreEditHooks(get, set),
+      payload,
+      surface
+    );
+  },
+
+  setFullScorePageTemplate: (payload, surface = "fullScore") => {
+    setFullScorePageTemplateViaStore(
+      fullScoreEditHooks(get, set),
+      payload,
+      surface
+    );
+  },
+
+  setFullScoreHeaderFooter: (payload, surface = "fullScore") => {
+    setFullScoreHeaderFooterViaStore(
+      fullScoreEditHooks(get, set),
+      payload,
+      surface
     );
   },
 

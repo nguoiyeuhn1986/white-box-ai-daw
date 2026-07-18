@@ -16,6 +16,7 @@ import type {
 } from "./types";
 import { EDIT_COMMAND_SOURCES } from "./types";
 import { SCORE_EVENT_COMMAND_TYPES } from "@/lib/scoreEventEditing/commands";
+import { ENGRAVING_COMMAND_TYPES } from "@/lib/engravingLayoutEditing/commands";
 
 export type EditPolicyDecision = {
   allowed: boolean;
@@ -348,6 +349,14 @@ export const FULL_SCORE_SCORE_EVENT_SURFACE_ALLOWLIST = Object.freeze([
   ...SCORE_EVENT_COMMAND_TYPES,
 ] as const);
 
+/**
+ * Phase 3J.9 — Canonical engraving-layout command types (exact names).
+ * Derived from ENGRAVING_COMMAND_TYPES — never prefix-matched / never hardcoded count.
+ */
+export const FULL_SCORE_LAYOUT_SURFACE_ALLOWLIST = Object.freeze([
+  ...ENGRAVING_COMMAND_TYPES,
+] as const);
+
 export const FULL_SCORE_SURFACE_MUTATION_ALLOWLIST = Object.freeze([
   ...FULL_SCORE_NOTE_EDIT_SURFACE_ALLOWLIST,
   ...FULL_SCORE_CLIPBOARD_SURFACE_ALLOWLIST,
@@ -360,6 +369,7 @@ export const FULL_SCORE_SURFACE_MUTATION_ALLOWLIST = Object.freeze([
   ...FULL_SCORE_ARPEGGIO_GLISSANDO_SURFACE_ALLOWLIST,
   ...FULL_SCORE_TOPOLOGY_SURFACE_ALLOWLIST,
   ...FULL_SCORE_SCORE_EVENT_SURFACE_ALLOWLIST,
+  ...FULL_SCORE_LAYOUT_SURFACE_ALLOWLIST,
 ] as const);
 
 export type FullScoreSurfaceAllowedCommandType =

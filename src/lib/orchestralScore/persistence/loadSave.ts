@@ -25,6 +25,7 @@ import {
 } from "@/lib/orchestralScore/persistence/corruptPayloadRecovery";
 import { cloneDocumentWithMaterializedScoreGroups } from "@/lib/orchestralScore/groups/scoreGroupAdapter";
 import { migrateOrchestralTopologyFields } from "@/lib/fullScoreTopology/migrateOrchestralTopology";
+import { migrateEngravingLayoutFields } from "@/lib/fullScoreLayout/migrateEngravingLayoutPersistence";
 
 export type LoadedPersistedProject = {
   tracks: Tracks;
@@ -77,7 +78,7 @@ function syncLoadedOrchestralDocument(
 
   if (!synced) return null;
   return cloneDocumentWithMaterializedScoreGroups(
-    migrateOrchestralTopologyFields(synced)
+    migrateEngravingLayoutFields(migrateOrchestralTopologyFields(synced))
   );
 }
 
