@@ -8,7 +8,7 @@ import type {
   RehearsalMarkScoreEvent,
 } from "@/types/scoreEventsScoped";
 import type { OrchestralScoreDocument, StaffId } from "@/types/orchestralScore";
-import { asScoreEventId } from "@/types/orchestralScore";
+import { asScoreEventId, asStaffId } from "@/types/orchestralScore";
 import type { ScoreTimeline } from "@/types/scoreTimeline";
 import { contentHash } from "@/lib/orchestralScore/id/hashIds";
 import { keyModeFromStoreKey } from "@/lib/scoreEvents";
@@ -135,7 +135,9 @@ export function materializeScopedScoreEvents(
       id: asScoreEventId(event.id),
       type: "clef",
       scope: "staff",
-      staffId: defaultStaff,
+      staffId: event.staffId
+        ? asStaffId(event.staffId)
+        : defaultStaff,
       position: pos,
       payload: {
         clef: event.clef as ClefScoreEvent["payload"]["clef"],

@@ -90,6 +90,12 @@ export type ClefEvent = {
   id: string;
   position: ScorePosition;
   clef: string;
+  /**
+   * Staff-local clef timeline (Phase 3I.5).
+   * Optional for back-compat; materialize falls back to document default staff.
+   */
+  staffId?: string;
+  instrumentId?: string;
 };
 
 export type RehearsalMarkEvent = {

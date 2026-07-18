@@ -1,12 +1,13 @@
 # Global Score Event Editing
 
-**Status:** Phase 3I.4 complete (tempo mark + tempo transition mutation).
+**Status:** Phase 3I.5 complete (staff-local clef change mutation).
 **Module:** `src/lib/scoreEventEditing/`
 **Gates:**
 - `phase3i1CanonicalScoreEventCommandModel.test.ts`
 - `phase3i2CanonicalTimeSignatureEditing.test.ts`
 - `phase3i3CanonicalKeySignatureTonalityEditing.test.ts`
 - `phase3i4CanonicalTempoMarkEditing.test.ts`
+- `phase3i5CanonicalClefChangeEditing.test.ts`
 
 ---
 
@@ -16,6 +17,7 @@
 - Legacy `ScoreEventsState` arrays remain the **history write-path** mirror.
 - Tonality is represented on **key-signature** events — no `TonalityContextEvent`.
 - Gradual tempo spans use `TempoTransitionEvent` / `tempoTransition` — one canonical ID across systems.
+- Clef changes are **staff-local** on the shared clef timeline (`clefEvents` / `type: "clef"`) — no Full Score-only clef collection.
 
 ---
 
@@ -51,25 +53,34 @@ Commands:
 - `SET_TEMPO_MARK_V1` / `UPDATE_TEMPO_MARK_V1` / `REMOVE_TEMPO_MARK_V1`
 - `CREATE_TEMPO_TRANSITION_V1` / `UPDATE_TEMPO_TRANSITION_V1` / `REMOVE_TEMPO_TRANSITION_V1`
 
-Tempo mark fields (metadata only):
+See prior segment notes for BPM range, transitions, and text-only continuity.
 
-- `measureId` + Rational position (mid-measure allowed)
-- optional `bpm` (finite, conservative range 20–400)
-- canonical `beatUnit` + optional `dotted`
-- optional plain `text` (e.g. Allegro) — never invents a numeric BPM
-- optional `visible` / `placement`
-- stable event ID
+---
 
-Transition kinds: `accelerando` | `ritardando` | `rallentando` | `stringendo` | `targetBpm`.
+## Clef change editing (3I.5)
+
+Commands:
+
+- `ADD_CLEF_CHANGE_V1` / `UPDATE_CLEF_CHANGE_V1` / `REMOVE_CLEF_CHANGE_V1`
+
+Payload (ADD): `instrumentId`, `staffId`, `measureId`, Rational `position`, canonical `clef`.
+
+Canonical clefs (renderer-supported): `treble` | `bass` | `alto` | `tenor` | `percussion`.
 
 Rules:
 
-- Start must be strictly before end; overlapping contradictory transitions reject.
-- Transition text / target BPM are metadata only — **no playback interpolation**, **no generated intermediate tempo marks**.
-- Cross-system visual fragments map to **one** canonical transition ID.
-- Removing a mark restores the preceding numeric tempo; text-only marks do not invent BPM.
-- Same-anchor marks normalize via update-in-place (or reject under `duplicateAnchorPolicy: "reject"`).
-- Ordering uses MeasureId + Rational (legacy write-path stores quarter-beat within measure).
+- Clef is a **display/context** event — it does not identify a physical staff.
+- Clef change never moves notes, never alters stored concert pitch, never alters semantic voice.
+- Staff ownership must validate (`staff.instrumentId === payload.instrumentId`).
+- Percussion staves accept only `percussion`; pitched staves reject `percussion`.
+- Mid-measure Rational anchors are allowed.
+- Same-anchor duplicate clefs on the same staff normalize by update-in-place (stable ID).
+- Removing restores the previous explicit clef on that staff, else the staff default (not persisted as a derived event).
+- Explicit timeline clef events win over instrument-change / registry default clefs; no duplicate derived clef is persisted.
+- Courtesy clefs at system breaks remain **derived render artifacts** only.
+- Sibling staves (piano/harp upper↔lower, ossia) are independent.
+
+Legacy write-path: `ClefEvent` may carry optional `staffId` / `instrumentId` so multi-staff timelines survive history; materialize prefers those IDs over the document default staff.
 
 ---
 
@@ -85,4 +96,4 @@ Opaque `ScoreEventId`; in-place update keeps the same ID; `EditingIdFactory` for
 - Automatic note respelling
 - Playback / MIDI tempo-map / export mutation
 - Harmonic analysis engine changes
-- Phase 3I.5+
+- Phase 3I.6+

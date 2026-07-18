@@ -225,13 +225,20 @@ export function getEffectiveClefAt(
   events: ScoreEventsState,
   measure: number,
   beat = 0,
-  fallbackClef = "treble"
+  fallbackClef = "treble",
+  staffId?: string
 ): ClefEvent {
+  const scoped = staffId
+    ? events.clefEvents.filter(
+        (e) => !e.staffId || String(e.staffId) === String(staffId)
+      )
+    : events.clefEvents;
   return (
-    effectiveEventAt(events.clefEvents, measure, beat) ?? {
+    effectiveEventAt(scoped, measure, beat) ?? {
       id: "clef-fallback",
       position: scorePosition(measure, beat),
       clef: fallbackClef,
+      ...(staffId ? { staffId } : {}),
     }
   );
 }
@@ -466,7 +473,10 @@ export function cloneScoreEvents(state: ScoreEventsState): ScoreEventsState {
       ...e,
       position: { ...e.position },
     })),
-    clefEvents: state.clefEvents.map((e) => ({ ...e, position: { ...e.position } })),
+    clefEvents: state.clefEvents.map((e) => ({
+      ...e,
+      position: { ...e.position },
+    })),
     rehearsalMarkEvents: state.rehearsalMarkEvents.map((e) => ({
       ...e,
       position: { ...e.position },

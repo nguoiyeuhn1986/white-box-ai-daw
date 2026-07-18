@@ -1,11 +1,12 @@
 /**
- * Phase 3I.1–3I.4 — Canonical musical context / score-event command model.
+ * Phase 3I.1–3I.5 — Canonical musical context / score-event command model.
  *
  * 3I.1: contracts, validation, pure resolution.
  * 3I.2: SET/REMOVE time-signature handlers.
  * 3I.3: SET/REMOVE key-signature and tonality handlers.
  * 3I.4: SET/UPDATE/REMOVE tempo marks + CREATE/UPDATE/REMOVE tempo transitions.
- * No React UI. No Phase 3I.5.
+ * 3I.5: ADD/UPDATE/REMOVE staff-local clef changes.
+ * No React UI. No Phase 3I.6.
  *
  * Canonical owner: OrchestralScoreDocument.scoreEvents (no parallel timeline).
  */
@@ -325,3 +326,51 @@ export {
   type UpdateTempoTransitionCommandV1,
   type RemoveTempoTransitionCommandV1,
 } from "./tempoCommands";
+
+export {
+  CANONICAL_CLEFS,
+  isCanonicalClef,
+  validateCanonicalClef,
+  validateClefStaffCompatibility,
+  type ClefValidationResult,
+} from "./clefValidation";
+
+export {
+  planAddClefChange,
+  type PlannedClefMutation,
+  type ClefChangePlanDetails,
+  type PlanClefChangeResult,
+} from "./planAddClefChange";
+
+export {
+  planUpdateClefChange,
+  type UpdateClefChangePlanDetails,
+  type PlanUpdateClefChangeResult,
+} from "./planUpdateClefChange";
+
+export {
+  planRemoveClefChange,
+  type RemoveClefChangePlanDetails,
+  type PlanRemoveClefChangeResult,
+} from "./planRemoveClefChange";
+
+export {
+  applyAddClefChangePlan,
+  applyUpdateClefChangePlan,
+  applyRemoveClefChangePlan,
+  effectiveClefForStaffAt,
+} from "./applyClefPlans";
+
+export {
+  addClefChangeV1Handler,
+  updateClefChangeV1Handler,
+  removeClefChangeV1Handler,
+  registerClefHandlers,
+  createClefRegistry,
+  ADD_CLEF_CHANGE_HANDLER_CAPABILITIES,
+  UPDATE_CLEF_CHANGE_HANDLER_CAPABILITIES,
+  REMOVE_CLEF_CHANGE_HANDLER_CAPABILITIES,
+  type AddClefChangeCommandV1,
+  type UpdateClefChangeCommandV1,
+  type RemoveClefChangeCommandV1,
+} from "./clefCommands";
