@@ -1,4 +1,4 @@
-import type { ClefType, MeasureId, StaffId, Transposition } from "@/types/orchestralScore";
+import type {ClefType, MeasureId, StaffId, Transposition, InstrumentStaffRole} from "@/types/orchestralScore";
 import type { ScoreEvent } from "@/types/scoreEventsScoped";
 import type { RenderScoreEvent } from "@/lib/engraving/orchestralRenderModel";
 import type { Stave } from "vexflow";
@@ -54,7 +54,7 @@ export type SystemStartAttributeOptions = {
    * When omitted, key signatures follow the pitched-staff default (inherit).
    */
   staffClef?: ClefType;
-  staffRole?: "main" | "upper" | "lower" | "percussion";
+  staffRole?: InstrumentStaffRole;
   staffFamily?: string;
   instrumentId?: string;
   /**

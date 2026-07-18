@@ -6,13 +6,11 @@
  */
 
 import { compareRational, normalizeRational } from "@/lib/orchestralScore/position/rational";
-import type {
-  InstrumentId,
+import type {InstrumentId,
   MeasureId,
   NoteId,
   StaffId,
-  SystemId,
-} from "@/types/orchestralScore";
+  SystemId, InstrumentStaffRole} from "@/types/orchestralScore";
 import type { Rational } from "@/types/scorePosition";
 import {
   compareFullScoreMusicalPositions,
@@ -37,7 +35,7 @@ export type FullScoreStaffTopologyEntry = {
   /** User-facing instrument name (e.g. "Piano"). */
   displayName?: string;
   /** Staff role for labels / vertical navigation. */
-  role?: "main" | "upper" | "lower" | "percussion";
+  role?: InstrumentStaffRole;
 };
 
 export type FullScoreRangeNote = {

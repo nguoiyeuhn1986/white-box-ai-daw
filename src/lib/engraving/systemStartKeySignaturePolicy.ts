@@ -1,4 +1,4 @@
-import type { ClefType, Transposition } from "@/types/orchestralScore";
+import type {ClefType, Transposition, InstrumentStaffRole} from "@/types/orchestralScore";
 import {
   keySignatureFromStoreKey,
   writtenKeyFromConcertKey,
@@ -100,7 +100,7 @@ export function isTransposingInstrumentFamilyOrId(input: {
  */
 export function resolveStaffKeySignaturePolicy(input: {
   clef?: ClefType;
-  role?: "main" | "upper" | "lower" | "percussion";
+  role?: InstrumentStaffRole;
   family?: string;
   instrumentId?: string;
 }): KeySignaturePolicy {
@@ -145,7 +145,7 @@ export function resolveStaffKeySignaturePolicy(input: {
  */
 export function shouldSuppressSystemStartKeySignature(input: {
   clef?: ClefType;
-  role?: "main" | "upper" | "lower" | "percussion";
+  role?: InstrumentStaffRole;
   family?: string;
   instrumentId?: string;
 }): boolean {

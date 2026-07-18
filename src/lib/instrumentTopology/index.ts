@@ -1,9 +1,9 @@
 /**
- * Phase 3H.1–3H.3 — Canonical instrument and staff topology command model.
+ * Phase 3H.1–3H.4 — Canonical instrument and staff topology command model.
  *
- * Contracts, validation, ADD/REMOVE (3H.2), REORDER instrument/family (3H.3).
- * Divisi / auxiliary staff handlers deferred.
- * No React UI. No Phase 3H.4.
+ * Contracts, validation, ADD/REMOVE instruments (3H.2), REORDER (3H.3),
+ * auxiliary staff ADD/REMOVE (3H.4). Divisi deferred to 3H.5+.
+ * No React UI.
  */
 
 export type {
@@ -62,7 +62,9 @@ export {
   type InstrumentReorderFamilyPolicy,
   type ReorderInstrumentPayloadV1,
   type ReorderFamilyPayloadV1,
+  type AuxiliaryStaffRoleV1,
   type AddAuxiliaryStaffPayloadV1,
+  type AuxiliaryStaffRemovalContentPolicy,
   type RemoveAuxiliaryStaffPayloadV1,
   type CreateDivisiStructurePayloadV1,
   type ReturnToUnisonPayloadV1,
@@ -146,6 +148,36 @@ export { topologyChangeSetToEditChangeSet } from "./topologyChangeSetBridge";
 export { rebuildTopologyGroups } from "./rebuildTopologyGroups";
 
 export {
+  getCanonicalStaffCapabilities,
+  isAuxiliaryStaffRoleEligible,
+  type CanonicalStaffCapabilities,
+  type AuxiliaryStaffRole,
+} from "./registryStaffCapabilities";
+
+export {
+  planAddAuxiliaryStaff,
+  validateAddAuxiliaryStaffPlan,
+  type AddAuxiliaryStaffPlanDetails,
+  type PlanAddAuxiliaryStaffResult,
+} from "./planAddAuxiliaryStaff";
+
+export { applyAddAuxiliaryStaffPlan } from "./applyAddAuxiliaryStaff";
+
+export {
+  analyzeAuxiliaryStaffRemoval,
+  isRemovableAuxiliaryStaffRole,
+  type AuxiliaryStaffRemovalAnalysis,
+} from "./analyzeAuxiliaryStaffRemoval";
+
+export {
+  planRemoveAuxiliaryStaff,
+  type RemoveAuxiliaryStaffPlanDetails,
+  type PlanRemoveAuxiliaryStaffResult,
+} from "./planRemoveAuxiliaryStaff";
+
+export { applyRemoveAuxiliaryStaffPlan } from "./applyRemoveAuxiliaryStaff";
+
+export {
   CANONICAL_SCORE_FAMILY_ORDER,
   canonicalFamilyRank,
   partitionInstrumentsByScoreFamily,
@@ -199,6 +231,20 @@ export {
   REORDER_FAMILY_HANDLER_CAPABILITIES,
   type ReorderFamilyCommandV1,
 } from "./reorderFamilyCommand";
+
+export {
+  addAuxiliaryStaffV1Handler,
+  registerAddAuxiliaryStaffHandlers,
+  ADD_AUXILIARY_STAFF_HANDLER_CAPABILITIES,
+  type AddAuxiliaryStaffCommandV1,
+} from "./addAuxiliaryStaffCommand";
+
+export {
+  removeAuxiliaryStaffV1Handler,
+  registerRemoveAuxiliaryStaffHandlers,
+  REMOVE_AUXILIARY_STAFF_HANDLER_CAPABILITIES,
+  type RemoveAuxiliaryStaffCommandV1,
+} from "./removeAuxiliaryStaffCommand";
 
 export {
   registerAddRemoveInstrumentHandlers,

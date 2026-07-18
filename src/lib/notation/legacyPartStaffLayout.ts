@@ -1,4 +1,4 @@
-import type { ClefType, OrchestralScoreDocument, StaffId } from "@/types/orchestralScore";
+import type { ClefType, InstrumentStaffTemplate, OrchestralScoreDocument, StaffId } from "@/types/orchestralScore";
 import { asNoteId } from "@/types/orchestralScore";
 import { findInstrumentByLegacyId } from "@/lib/orchestralScore/selectors/documentSelectors";
 import {
@@ -66,6 +66,15 @@ const FALLBACK_TEMPLATES: Record<
   organ: grandStaffPair(),
 };
 
+function toLegacyPartStaffRole(
+  role: InstrumentStaffTemplate["role"]
+): LegacyPartStaffSlot["role"] {
+  if (role === "auxiliary" || role === "ossia") {
+    return "main";
+  }
+  return role;
+}
+
 function asLegacyPartClef(clef: ClefType): LegacyPartClef {
   return clef;
 }
@@ -73,11 +82,7 @@ function asLegacyPartClef(clef: ClefType): LegacyPartClef {
 function slotsFromTemplates(
   instrumentId: string,
   templateKey: string,
-  templates: {
-    staffIndex: number;
-    defaultClef: ClefType;
-    role: LegacyPartStaffSlot["role"];
-  }[]
+  templates: InstrumentStaffTemplate[]
 ): LegacyPartStaffLayout {
   const isPaired =
     templates.length === 2 &&
@@ -93,7 +98,7 @@ function slotsFromTemplates(
     return {
       staffIndex: template.staffIndex,
       clef,
-      role: template.role,
+      role: toLegacyPartStaffRole(template.role),
       y,
     };
   });

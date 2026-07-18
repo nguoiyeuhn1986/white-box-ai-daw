@@ -31,10 +31,22 @@ export type Transposition = {
   displayOctaveShift?: -2 | -1 | 0 | 1 | 2;
 };
 
+export type InstrumentStaffRole =
+  | "main"
+  | "upper"
+  | "lower"
+  | "percussion"
+  | "auxiliary"
+  | "ossia";
+
 export type InstrumentStaffTemplate = {
   staffIndex: number;
   defaultClef: ClefType;
-  role: "main" | "upper" | "lower" | "percussion";
+  /**
+   * Physical staff role within the instrument.
+   * `auxiliary` / `ossia` are Phase 3H.4 explicit extras — never auto-divisi.
+   */
+  role: InstrumentStaffRole;
 };
 
 export type InstrumentDefinition = {

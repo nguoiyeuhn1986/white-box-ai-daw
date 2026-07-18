@@ -1,10 +1,13 @@
 /**
- * Phase 3H.3 — Rebuild brace + family bracket groups after reorder.
- * Preserves instrument brace groups (paired-staff order unchanged).
- * Rebuilds family brackets from semantic scoreFamily topology.
+ * Phase 3H.3–3H.4 — Rebuild brace + family bracket groups.
+ * Braces are rebuilt from current multi-staff instruments (incl. auxiliaries).
+ * Family brackets rebuild from semantic scoreFamily topology.
  */
 
-import { buildStandardFamilyScoreGroups } from "@/lib/orchestralScore/groups/orchestralGroupTopology";
+import {
+  buildStandardFamilyScoreGroups,
+  createInstrumentBraceGroup,
+} from "@/lib/orchestralScore/groups/orchestralGroupTopology";
 import type {
   InstrumentDefinition,
   ScoreGroup,
@@ -17,7 +20,23 @@ export function rebuildTopologyGroups(input: {
   staves: readonly StaffDefinition[];
   previousGroups: readonly ScoreGroup[];
 }): ScoreGroup[] {
-  const braces = input.previousGroups.filter((g) => g.connector === "brace");
+  const braces: ScoreGroup[] = [];
+  for (const instrument of input.instruments) {
+    const owned = input.staves
+      .filter((s) => String(s.instrumentId) === String(instrument.id))
+      .sort((a, b) => a.staffIndex - b.staffIndex);
+    if (owned.length < 2) continue;
+    braces.push(
+      createInstrumentBraceGroup(
+        input.projectId,
+        instrument.templateKey,
+        0,
+        owned.map((s) => s.id),
+        instrument.shortName
+      )
+    );
+  }
+
   const custom = input.previousGroups.filter(
     (g) => g.connector !== "brace" && g.connector !== "bracket"
   );

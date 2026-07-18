@@ -7,6 +7,8 @@ export {
   commitRemoveInstrumentToStore,
   commitReorderInstrumentToStore,
   commitReorderFamilyToStore,
+  commitAddAuxiliaryStaffToStore,
+  commitRemoveAuxiliaryStaffToStore,
   type CommitFullScoreTopologyResult,
   type TopologyStoreHooks,
 } from "./applyFullScoreTopologyToStore";

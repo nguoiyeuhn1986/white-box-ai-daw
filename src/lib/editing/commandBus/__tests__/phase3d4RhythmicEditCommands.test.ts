@@ -958,7 +958,7 @@ describe("Phase 3D.4 Full Score rhythmic edit commands", () => {
     expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toContain(
       SET_FULL_SCORE_NOTE_DURATION_V1
     );
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(87);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(89);
     const a = makeNote("fs");
     const state = snapshotFrom({
       notes: [a.note],

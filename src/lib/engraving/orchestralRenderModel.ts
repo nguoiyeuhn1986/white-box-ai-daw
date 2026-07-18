@@ -1,8 +1,7 @@
 import type { Tracks } from "@/types/music";
 import type { IntegrityFlags } from "@/types/legacyTimelineMigration";
 import { emptyIntegrityFlags } from "@/types/legacyTimelineMigration";
-import type {
-  ClefType,
+import type {ClefType,
   GroupId,
   InstrumentFamily,
   InstrumentId,
@@ -12,8 +11,7 @@ import type {
   PartId,
   StaffId,
   TrackId,
-  Transposition,
-} from "@/types/orchestralScore";
+  Transposition, InstrumentStaffRole} from "@/types/orchestralScore";
 import type { InstrumentTranspositionSource } from "@/lib/orchestralScore/transposition/resolveInstrumentTransposition";
 import { asNoteId } from "@/types/orchestralScore";
 import type { ScoreTimeline } from "@/types/scoreTimeline";
@@ -70,7 +68,7 @@ export type RenderStaff = {
   staffIndex: number;
   clef: ClefType;
   visible: boolean;
-  role: "main" | "upper" | "lower" | "percussion";
+  role: InstrumentStaffRole;
   noteIds: NoteId[];
   transposition: Transposition;
   transpositionSource: InstrumentTranspositionSource;

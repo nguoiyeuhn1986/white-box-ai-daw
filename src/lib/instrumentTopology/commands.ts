@@ -14,7 +14,6 @@ import type {
   CanonicalInstrumentId,
   InstrumentTopologyRole,
   ScoreFamily,
-  StaffTopologyRole,
   StaffType,
 } from "./types";
 
@@ -122,17 +121,29 @@ export type ReorderFamilyPayloadV1 = {
   | { afterFamilyId: ScoreFamily; beforeFamilyId?: never }
 );
 
+export type AuxiliaryStaffRoleV1 = "auxiliary" | "ossia" | "percussion";
+
 export type AddAuxiliaryStaffPayloadV1 = {
   instrumentId: InstrumentId;
-  role: Exclude<StaffTopologyRole, "primary">;
+  role: AuxiliaryStaffRoleV1;
+  /** Insertion ordinal (staffIndex) within the instrument. */
+  ordinal: number;
   staffType: StaffType;
-  defaultClef: ClefType;
-  /** Insertion ordinal within the instrument; omit = append. */
-  ordinal?: number;
+  /** Clef policy applied as StaffDefinition.defaultClef. */
+  clefPolicy: ClefType;
+  visible: boolean;
 };
+
+export type AuxiliaryStaffRemovalContentPolicy =
+  | "requireEmpty"
+  | "deleteContents"
+  | "moveToStaff";
 
 export type RemoveAuxiliaryStaffPayloadV1 = {
   staffId: StaffId;
+  contentPolicy: AuxiliaryStaffRemovalContentPolicy;
+  /** Required when contentPolicy is moveToStaff. */
+  destinationStaffId?: StaffId;
 };
 
 export type CreateDivisiStructurePayloadV1 = {

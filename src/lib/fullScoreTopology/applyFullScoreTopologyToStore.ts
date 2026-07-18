@@ -16,12 +16,16 @@ import {
   runFullScoreTopologyTransaction,
 } from "@/lib/editing/commandBus/fullScoreTopologyAdapter";
 import {
+  ADD_AUXILIARY_STAFF_V1,
   ADD_INSTRUMENT_V1,
+  REMOVE_AUXILIARY_STAFF_V1,
   REMOVE_INSTRUMENT_V1,
   REORDER_FAMILY_V1,
   REORDER_INSTRUMENT_V1,
   TOPOLOGY_COMMAND_VERSION,
+  type AddAuxiliaryStaffPayloadV1,
   type AddInstrumentPayloadV1,
+  type RemoveAuxiliaryStaffPayloadV1,
   type RemoveInstrumentPayloadV1,
   type ReorderFamilyPayloadV1,
   type ReorderInstrumentPayloadV1,
@@ -141,12 +145,16 @@ function runTopologyCommand(input: {
     | typeof ADD_INSTRUMENT_V1
     | typeof REMOVE_INSTRUMENT_V1
     | typeof REORDER_INSTRUMENT_V1
-    | typeof REORDER_FAMILY_V1;
+    | typeof REORDER_FAMILY_V1
+    | typeof ADD_AUXILIARY_STAFF_V1
+    | typeof REMOVE_AUXILIARY_STAFF_V1;
   payload:
     | AddInstrumentPayloadV1
     | RemoveInstrumentPayloadV1
     | ReorderInstrumentPayloadV1
-    | ReorderFamilyPayloadV1;
+    | ReorderFamilyPayloadV1
+    | AddAuxiliaryStaffPayloadV1
+    | RemoveAuxiliaryStaffPayloadV1;
 }): CommitFullScoreTopologyResult {
   const document = input.hooks.getDocument();
   if (!document) {
@@ -260,6 +268,28 @@ export function commitReorderFamilyToStore(input: {
   return runTopologyCommand({
     hooks: input.hooks,
     type: REORDER_FAMILY_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitAddAuxiliaryStaffToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: AddAuxiliaryStaffPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: ADD_AUXILIARY_STAFF_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitRemoveAuxiliaryStaffToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: RemoveAuxiliaryStaffPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: REMOVE_AUXILIARY_STAFF_V1,
     payload: input.payload,
   });
 }

@@ -1,10 +1,8 @@
-import type {
-  ClefType,
+import type {ClefType,
   GroupId,
   InstrumentFamily,
   InstrumentId,
-  StaffId,
-} from "@/types/orchestralScore";
+  StaffId, InstrumentStaffRole} from "@/types/orchestralScore";
 
 export type InstrumentNameKind = "full" | "short";
 
@@ -41,7 +39,7 @@ export type EngravingStaffLayout = {
   label: string;
   labelKind: InstrumentNameKind;
   family: InstrumentFamily;
-  role: "main" | "upper" | "lower" | "percussion";
+  role: InstrumentStaffRole;
   isFirstStaffOfInstrument: boolean;
   isLastStaffOfInstrument: boolean;
   isPairedStaff: boolean;

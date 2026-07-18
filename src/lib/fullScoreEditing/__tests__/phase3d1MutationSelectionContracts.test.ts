@@ -450,6 +450,8 @@ describe("Phase 3D.1 Full Score mutation selection contracts", () => {
       "REMOVE_INSTRUMENT_V1",
       "REORDER_INSTRUMENT_V1",
       "REORDER_FAMILY_V1",
+      "ADD_AUXILIARY_STAFF_V1",
+      "REMOVE_AUXILIARY_STAFF_V1",
     ]);
   });
 });
