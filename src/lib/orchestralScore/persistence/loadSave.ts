@@ -24,6 +24,7 @@ import {
   logPersistedScoreRecoveryWarning,
 } from "@/lib/orchestralScore/persistence/corruptPayloadRecovery";
 import { cloneDocumentWithMaterializedScoreGroups } from "@/lib/orchestralScore/groups/scoreGroupAdapter";
+import { migrateOrchestralTopologyFields } from "@/lib/fullScoreTopology/migrateOrchestralTopology";
 
 export type LoadedPersistedProject = {
   tracks: Tracks;
@@ -74,7 +75,10 @@ function syncLoadedOrchestralDocument(
     scoreEvents,
   }).orchestralDocument;
 
-  return synced ? cloneDocumentWithMaterializedScoreGroups(synced) : null;
+  if (!synced) return null;
+  return cloneDocumentWithMaterializedScoreGroups(
+    migrateOrchestralTopologyFields(synced)
+  );
 }
 
 function recoveryReason(error: unknown): string {

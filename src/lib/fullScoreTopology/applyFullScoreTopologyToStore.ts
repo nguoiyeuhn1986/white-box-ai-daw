@@ -419,7 +419,24 @@ export function commitAddInstrumentToStore(input: {
 export function commitRemoveInstrumentToStore(input: {
   hooks: TopologyStoreHooks;
   payload: RemoveInstrumentPayloadV1;
+  options?: { confirmDestructive?: boolean };
 }): CommitFullScoreTopologyResult {
+  if (
+    input.payload.contentPolicy === "deleteContents" &&
+    !input.options?.confirmDestructive
+  ) {
+    return {
+      status: "rejected",
+      diagnostics: [
+        {
+          code: "TOPOLOGY_DELETE_CONFIRMATION_REQUIRED",
+          message:
+            "Destructive instrument removal requires explicit confirmation",
+        },
+      ],
+      singleTransaction: true,
+    };
+  }
   return runTopologyCommand({
     hooks: input.hooks,
     type: REMOVE_INSTRUMENT_V1,
@@ -463,7 +480,24 @@ export function commitAddAuxiliaryStaffToStore(input: {
 export function commitRemoveAuxiliaryStaffToStore(input: {
   hooks: TopologyStoreHooks;
   payload: RemoveAuxiliaryStaffPayloadV1;
+  options?: { confirmDestructive?: boolean };
 }): CommitFullScoreTopologyResult {
+  if (
+    input.payload.contentPolicy === "deleteContents" &&
+    !input.options?.confirmDestructive
+  ) {
+    return {
+      status: "rejected",
+      diagnostics: [
+        {
+          code: "TOPOLOGY_DELETE_CONFIRMATION_REQUIRED",
+          message:
+            "Destructive auxiliary-staff removal requires explicit confirmation",
+        },
+      ],
+      singleTransaction: true,
+    };
+  }
   return runTopologyCommand({
     hooks: input.hooks,
     type: REMOVE_AUXILIARY_STAFF_V1,
@@ -507,7 +541,24 @@ export function commitReturnToUnisonToStore(input: {
 export function commitRemoveDivisiStructureToStore(input: {
   hooks: TopologyStoreHooks;
   payload: RemoveDivisiStructurePayloadV1;
+  options?: { confirmDestructive?: boolean };
 }): CommitFullScoreTopologyResult {
+  if (
+    input.payload.contentPolicy === "deleteContents" &&
+    !input.options?.confirmDestructive
+  ) {
+    return {
+      status: "rejected",
+      diagnostics: [
+        {
+          code: "TOPOLOGY_DELETE_CONFIRMATION_REQUIRED",
+          message:
+            "Destructive divisi removal requires explicit confirmation",
+        },
+      ],
+      singleTransaction: true,
+    };
+  }
   return runTopologyCommand({
     hooks: input.hooks,
     type: REMOVE_DIVISI_STRUCTURE_V1,

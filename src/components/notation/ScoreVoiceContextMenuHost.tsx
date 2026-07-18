@@ -89,6 +89,10 @@ import {
 } from "@/lib/fullScoreStructural";
 import { FullScoreStructuralMenuSection } from "@/components/notation/FullScoreStructuralMenuSection";
 import {
+  FullScoreTopologyMenuSection,
+  resolveFullScoreTopologyCommands,
+} from "@/components/notation/FullScoreTopologyMenuSection";
+import {
   FullScoreMarkMenuSection,
   resolveFullScoreMarkMenuAvailability,
 } from "@/components/notation/FullScoreMarkMenuSection";
@@ -524,6 +528,8 @@ export function ScoreVoiceContextMenuHost({
           data-full-score-mark-context-menu="true"
           data-score-structural-command-palette="true"
           data-score-mark-command-palette="true"
+          data-score-topology-command-palette="true"
+          data-full-score-topology-context-menu="true"
           className="fixed z-[60] min-w-[220px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-xl"
           style={{ left: menu.x, top: menu.y }}
           onMouseDown={(event) => event.stopPropagation()}
@@ -555,6 +561,24 @@ export function ScoreVoiceContextMenuHost({
                 scoreEditorFocused: true,
                 activeMeasureHasContent: hasContent,
                 destructiveDeleteConfirmed: true,
+              });
+            })()}
+            onAfterAction={() => setMenu(null)}
+          />
+          <FullScoreTopologyMenuSection
+            availability={(() => {
+              const interaction = getFullScoreInteractionSnapshot();
+              return resolveFullScoreTopologyCommands({
+                layoutMode: "full",
+                scoreEditorFocused: true,
+                activeInstrumentId: interaction.caret?.instrumentId ?? null,
+                activeStaffId: interaction.caret?.staffId ?? null,
+                hasProjectInstruments: Boolean(
+                  orchestralDocument?.instruments.length
+                ),
+                canAddAuxiliaryStaff: true,
+                canCreateDivisi: true,
+                canConfigureDoubling: true,
               });
             })()}
             onAfterAction={() => setMenu(null)}

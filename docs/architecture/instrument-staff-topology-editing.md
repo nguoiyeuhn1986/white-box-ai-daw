@@ -1,7 +1,7 @@
 # Instrument and Staff Topology Editing
 
-**Status:** Phase 3H.6 (instrument doubling and timed instrument changes).
-**Module:** `src/lib/instrumentTopology/`
+**Status:** Phase 3H.9 (history, cache, persistence, and Full Score surface activation).
+**Modules:** `src/lib/instrumentTopology/`, `src/lib/fullScoreTopology/`
 
 ---
 
@@ -21,31 +21,40 @@ Registry templates must never be rewritten by topology commands. Project instanc
 - Project instrument IDs and staff IDs are opaque branded strings.
 - Doubling / instrument changes keep the same project `InstrumentId`.
 - Undo/Redo restores exact IDs through `NotationHistorySnapshot.scoreTopology`.
+- Redo never remints IDs or reruns placement heuristics.
 
 ---
 
-## Phase 3H.2–3H.6 commands
+## Phase 3H commands (activated on Full Score)
 
-Registered handlers:
+Exact allowlisted types (18):
 
-- `ADD_INSTRUMENT_V1` / `REMOVE_INSTRUMENT_V1` (3H.2)
-- `REORDER_INSTRUMENT_V1` / `REORDER_FAMILY_V1` (3H.3)
-- `ADD_AUXILIARY_STAFF_V1` / `REMOVE_AUXILIARY_STAFF_V1` (3H.4)
-- `CREATE_DIVISI_STRUCTURE_V1` / `UPDATE_DIVISI_STRUCTURE_V1` / `RETURN_TO_UNISON_V1` / `REMOVE_DIVISI_STRUCTURE_V1` (3H.5)
-- `SET_INSTRUMENT_DOUBLING_V1` / `ADD_INSTRUMENT_CHANGE_V1` / `UPDATE_INSTRUMENT_CHANGE_V1` / `REMOVE_INSTRUMENT_CHANGE_V1` (3H.6)
+- `ADD_INSTRUMENT_V1` / `REMOVE_INSTRUMENT_V1`
+- `REORDER_INSTRUMENT_V1` / `REORDER_FAMILY_V1`
+- `ADD_AUXILIARY_STAFF_V1` / `REMOVE_AUXILIARY_STAFF_V1`
+- `CREATE_DIVISI_STRUCTURE_V1` / `UPDATE_DIVISI_STRUCTURE_V1` / `RETURN_TO_UNISON_V1` / `REMOVE_DIVISI_STRUCTURE_V1`
+- `SET_INSTRUMENT_DOUBLING_V1` / `ADD_INSTRUMENT_CHANGE_V1` / `UPDATE_INSTRUMENT_CHANGE_V1` / `REMOVE_INSTRUMENT_CHANGE_V1`
+- `SET_STAFF_CLEF_POLICY_V1` / `SET_STAFF_TYPE_V1` / `SET_INSTRUMENT_TRANSPOSITION_POLICY_V1`
+- `SET_INSTRUMENT_VISIBILITY_V1`
 
-Doubling / change rules:
-
-- Eligibility from canonical registry compatibility groups
-- Timed `InstrumentChangeEvent` records; continuous deterministic sequences
-- Same-anchor conflicts reject
-- Note IDs and stored concert pitch are never rewritten
-- No playback / MIDI / sample switching in this phase
-- Percussion pitched↔unpitched with content rejects (staff-type policy is 3H.7)
+UI dispatches only through `useMusicStore` → ViaStore → command bus. Destructive removals with `deleteContents` require `confirmDestructive`.
 
 ---
 
-## Explicit exclusions (still deferred)
+## Invalidation
 
-- Staff clef / staff type policy (Phase 3H.7+)
+Topology `ChangeSet` maps to `structuralChange: true`, which yields `invalidateTopology` and `invalidateAllSystems` for Page/Continuous rebuild and stale hitbox cleanup.
+
+---
+
+## Persistence
+
+`migrateOrchestralTopologyFields` normalizes optional topology collections idempotently on load. Unknown compatible fields survive via object spread.
+
+---
+
+## Explicit exclusions
+
+- Print / PDF / MusicXML part generation (deferred)
 - Playback sample switching / MIDI program changes
+- Phase 3H.10+

@@ -27,6 +27,10 @@ import {
   FullScoreStructuralMenuSection,
 } from "@/components/notation/FullScoreStructuralMenuSection";
 import {
+  FullScoreTopologyMenuSection,
+  resolveFullScoreTopologyCommands,
+} from "@/components/notation/FullScoreTopologyMenuSection";
+import {
   deriveFullScoreCommandTarget,
   getFullScoreInteractionSnapshot,
   subscribeFullScoreInteraction,
@@ -384,6 +388,21 @@ function ViewOptionsMenu({
     });
   }, [layoutMode, orchestralDocument, fsSelectionRevision]);
 
+  const fsTopology = useMemo(() => {
+    void fsSelectionRevision;
+    const interaction = getFullScoreInteractionSnapshot();
+    return resolveFullScoreTopologyCommands({
+      layoutMode,
+      scoreEditorFocused: true,
+      activeInstrumentId: interaction.caret?.instrumentId ?? null,
+      activeStaffId: interaction.caret?.staffId ?? null,
+      hasProjectInstruments: Boolean(orchestralDocument?.instruments.length),
+      canAddAuxiliaryStaff: true,
+      canCreateDivisi: true,
+      canConfigureDoubling: true,
+    });
+  }, [layoutMode, orchestralDocument, fsSelectionRevision]);
+
   const staffMove = layoutMode === "full" ? fsStaffMove : partStaffMove;
   const voiceAssign = layoutMode === "full" ? fsVoiceAssign : partVoiceAssign;
 
@@ -482,6 +501,10 @@ function ViewOptionsMenu({
               <div className="my-1 border-t border-[#333]" />
               <FullScoreStructuralMenuSection
                 availability={fsStructural}
+                onAfterAction={() => setOpen(false)}
+              />
+              <FullScoreTopologyMenuSection
+                availability={fsTopology}
                 onAfterAction={() => setOpen(false)}
               />
             </>

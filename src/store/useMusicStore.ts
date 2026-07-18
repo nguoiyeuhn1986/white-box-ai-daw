@@ -81,6 +81,47 @@ import {
   splitFullScoreMeasureAtCaretViaStore,
 } from "@/lib/fullScoreStructural";
 import {
+  addFullScoreAuxiliaryStaffViaStore,
+  addFullScoreInstrumentChangeViaStore,
+  addFullScoreInstrumentViaStore,
+  createFullScoreDivisiViaStore,
+  removeFullScoreAuxiliaryStaffViaStore,
+  removeFullScoreDivisiViaStore,
+  removeFullScoreInstrumentChangeViaStore,
+  removeFullScoreInstrumentViaStore,
+  reorderFullScoreFamilyViaStore,
+  reorderFullScoreInstrumentViaStore,
+  returnFullScoreToUnisonViaStore,
+  setFullScoreInstrumentDoublingViaStore,
+  setFullScoreInstrumentTranspositionPolicyViaStore,
+  setFullScoreInstrumentVisibilityViaStore,
+  setFullScoreStaffClefPolicyViaStore,
+  setFullScoreStaffTypeViaStore,
+  updateFullScoreDivisiViaStore,
+  updateFullScoreInstrumentChangeViaStore,
+  type TopologyStoreHooks,
+} from "@/lib/fullScoreTopology";
+import type {
+  AddAuxiliaryStaffPayloadV1,
+  AddInstrumentChangePayloadV1,
+  AddInstrumentPayloadV1,
+  CreateDivisiStructurePayloadV1,
+  RemoveAuxiliaryStaffPayloadV1,
+  RemoveDivisiStructurePayloadV1,
+  RemoveInstrumentChangePayloadV1,
+  RemoveInstrumentPayloadV1,
+  ReorderFamilyPayloadV1,
+  ReorderInstrumentPayloadV1,
+  ReturnToUnisonPayloadV1,
+  SetInstrumentDoublingPayloadV1,
+  SetInstrumentTranspositionPolicyPayloadV1,
+  SetInstrumentVisibilityPayloadV1,
+  SetStaffClefPolicyPayloadV1,
+  SetStaffTypePayloadV1,
+  UpdateDivisiStructurePayloadV1,
+  UpdateInstrumentChangePayloadV1,
+} from "@/lib/instrumentTopology";
+import {
   applyFullScoreSlurCommandViaStore,
   applyFullScoreTieCommandViaStore,
   deleteFullScoreSelectedRelationViaStore,
@@ -387,10 +428,6 @@ import {
 import { noteUpdatesForPartRepitch } from "@/lib/notation/partStaffAwareRepitch";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
-import {
-  pickFallbackVisibleInstrument,
-  setDocumentInstrumentVisible,
-} from "@/lib/instrumentRegistry/projectPartInstruments";
 import { resolveCanonicalInstrumentId } from "@/lib/instrumentRegistry/canonicalInstruments";
 import {
   applyAddScoreEventCommand,
@@ -900,6 +937,41 @@ export interface MusicStore {
     confirmDestructive?: boolean;
     contentPolicy?: "requireEmpty" | "deleteContents";
   }) => void;
+  /** Phase 3H.9 — Full Score instrument/staff topology via command bus. */
+  addFullScoreInstrument: (payload: AddInstrumentPayloadV1) => void;
+  removeFullScoreInstrument: (
+    payload: RemoveInstrumentPayloadV1 & { confirmDestructive?: boolean }
+  ) => void;
+  reorderFullScoreInstrument: (payload: ReorderInstrumentPayloadV1) => void;
+  reorderFullScoreFamily: (payload: ReorderFamilyPayloadV1) => void;
+  addFullScoreAuxiliaryStaff: (payload: AddAuxiliaryStaffPayloadV1) => void;
+  removeFullScoreAuxiliaryStaff: (
+    payload: RemoveAuxiliaryStaffPayloadV1 & { confirmDestructive?: boolean }
+  ) => void;
+  createFullScoreDivisi: (payload: CreateDivisiStructurePayloadV1) => void;
+  updateFullScoreDivisi: (payload: UpdateDivisiStructurePayloadV1) => void;
+  returnFullScoreToUnison: (payload: ReturnToUnisonPayloadV1) => void;
+  removeFullScoreDivisi: (
+    payload: RemoveDivisiStructurePayloadV1 & { confirmDestructive?: boolean }
+  ) => void;
+  setFullScoreInstrumentDoubling: (
+    payload: SetInstrumentDoublingPayloadV1
+  ) => void;
+  addFullScoreInstrumentChange: (payload: AddInstrumentChangePayloadV1) => void;
+  updateFullScoreInstrumentChange: (
+    payload: UpdateInstrumentChangePayloadV1
+  ) => void;
+  removeFullScoreInstrumentChange: (
+    payload: RemoveInstrumentChangePayloadV1
+  ) => void;
+  setFullScoreStaffClefPolicy: (payload: SetStaffClefPolicyPayloadV1) => void;
+  setFullScoreStaffType: (payload: SetStaffTypePayloadV1) => void;
+  setFullScoreInstrumentTranspositionPolicy: (
+    payload: SetInstrumentTranspositionPolicyPayloadV1
+  ) => void;
+  setFullScoreInstrumentVisibility: (
+    payload: SetInstrumentVisibilityPayloadV1
+  ) => void;
   /** Set active input voice without changing staff (Current Part). */
   setInputVoice: (ordinal: VoiceOrdinal) => void;
   /** Explicit cross-staff display placement (Piano/Harp; voice ownership unchanged). */
@@ -1138,6 +1210,39 @@ function fullScoreEditHooks(
     pushHistory: () => get().pushHistory(),
     setScoreState: (patch) => set(patch),
     runValidation: () => get().runValidation(),
+  };
+}
+
+function topologyStoreHooks(
+  get: () => MusicStore,
+  set: (
+    partial:
+      | Partial<MusicStore>
+      | ((state: MusicStore) => Partial<MusicStore>)
+  ) => void
+): TopologyStoreHooks {
+  return {
+    ...fullScoreEditHooks(get, set),
+    getActiveInstrument: () => get().activeInstrument,
+    getActiveTrack: () => get().activeTrack,
+    setActivePart: ({ activeInstrument, activeTrack }) => {
+      set((state) => ({
+        activeInstrument,
+        activeTrack,
+        activeInstrumentsByFamily: {
+          ...state.activeInstrumentsByFamily,
+          [activeTrack]: activeInstrument,
+        },
+      }));
+    },
+    clearPartScopedUiState: () => {
+      set({
+        selectedNoteIds: [],
+        selectedNotationRelation: null,
+        selectedExpressiveMark: null,
+        selectedPerformanceMark: null,
+      });
+    },
   };
 }
 
@@ -3159,6 +3264,99 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   deleteFullScoreMeasureRange: (options) => {
     deleteFullScoreMeasureRangeViaStore(fullScoreEditHooks(get, set), options);
+  },
+
+  addFullScoreInstrument: (payload) => {
+    addFullScoreInstrumentViaStore(topologyStoreHooks(get, set), payload);
+  },
+
+  removeFullScoreInstrument: (payload) => {
+    const { confirmDestructive, ...rest } = payload;
+    removeFullScoreInstrumentViaStore(topologyStoreHooks(get, set), rest, {
+      confirmDestructive,
+    });
+  },
+
+  reorderFullScoreInstrument: (payload) => {
+    reorderFullScoreInstrumentViaStore(topologyStoreHooks(get, set), payload);
+  },
+
+  reorderFullScoreFamily: (payload) => {
+    reorderFullScoreFamilyViaStore(topologyStoreHooks(get, set), payload);
+  },
+
+  addFullScoreAuxiliaryStaff: (payload) => {
+    addFullScoreAuxiliaryStaffViaStore(topologyStoreHooks(get, set), payload);
+  },
+
+  removeFullScoreAuxiliaryStaff: (payload) => {
+    const { confirmDestructive, ...rest } = payload;
+    removeFullScoreAuxiliaryStaffViaStore(topologyStoreHooks(get, set), rest, {
+      confirmDestructive,
+    });
+  },
+
+  createFullScoreDivisi: (payload) => {
+    createFullScoreDivisiViaStore(topologyStoreHooks(get, set), payload);
+  },
+
+  updateFullScoreDivisi: (payload) => {
+    updateFullScoreDivisiViaStore(topologyStoreHooks(get, set), payload);
+  },
+
+  returnFullScoreToUnison: (payload) => {
+    returnFullScoreToUnisonViaStore(topologyStoreHooks(get, set), payload);
+  },
+
+  removeFullScoreDivisi: (payload) => {
+    const { confirmDestructive, ...rest } = payload;
+    removeFullScoreDivisiViaStore(topologyStoreHooks(get, set), rest, {
+      confirmDestructive,
+    });
+  },
+
+  setFullScoreInstrumentDoubling: (payload) => {
+    setFullScoreInstrumentDoublingViaStore(topologyStoreHooks(get, set), payload);
+  },
+
+  addFullScoreInstrumentChange: (payload) => {
+    addFullScoreInstrumentChangeViaStore(topologyStoreHooks(get, set), payload);
+  },
+
+  updateFullScoreInstrumentChange: (payload) => {
+    updateFullScoreInstrumentChangeViaStore(
+      topologyStoreHooks(get, set),
+      payload
+    );
+  },
+
+  removeFullScoreInstrumentChange: (payload) => {
+    removeFullScoreInstrumentChangeViaStore(
+      topologyStoreHooks(get, set),
+      payload
+    );
+  },
+
+  setFullScoreStaffClefPolicy: (payload) => {
+    setFullScoreStaffClefPolicyViaStore(topologyStoreHooks(get, set), payload);
+  },
+
+  setFullScoreStaffType: (payload) => {
+    setFullScoreStaffTypeViaStore(topologyStoreHooks(get, set), payload);
+  },
+
+  setFullScoreInstrumentTranspositionPolicy: (payload) => {
+    setFullScoreInstrumentTranspositionPolicyViaStore(
+      topologyStoreHooks(get, set),
+      payload
+    );
+  },
+
+  setFullScoreInstrumentVisibility: (payload) => {
+    setFullScoreInstrumentVisibilityViaStore(
+      topologyStoreHooks(get, set),
+      payload
+    );
   },
 
   setInputVoice: (ordinal) => {
@@ -6141,48 +6339,24 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       };
     }),
 
-  setProjectInstrumentVisible: (legacyOrTemplateId, visible) =>
-    set((state) => {
-      if (!state.orchestralDocument) return state;
-      const priorRouting = state.orchestralDocument.noteRouting;
-      const orchestralDocument = setDocumentInstrumentVisible(
-        state.orchestralDocument,
-        legacyOrTemplateId,
-        visible
-      );
-      const canonicalId = resolveCanonicalInstrumentId(legacyOrTemplateId);
-      if (!visible && state.activeInstrument === canonicalId) {
-        const hidden = state.orchestralDocument.instruments.find(
-          (instrument) =>
-            resolveCanonicalInstrumentId(instrument.legacyTrackId ?? "") ===
-              canonicalId ||
-            resolveCanonicalInstrumentId(instrument.templateKey) === canonicalId
-        );
-        const fallback = pickFallbackVisibleInstrument(orchestralDocument, {
-          preferredStorageFamily: state.activeTrack,
-          previousScoreOrder: hidden?.scoreOrder,
-        });
-        const next = getOrchestraInstrument(fallback);
-        return {
-          orchestralDocument: {
-            ...orchestralDocument,
-            noteRouting: priorRouting,
-          },
-          activeInstrument: fallback,
-          activeTrack: next?.storageFamily ?? next?.family ?? state.activeTrack,
-          activeInstrumentsByFamily: {
-            ...state.activeInstrumentsByFamily,
-            [next?.storageFamily ?? next?.family ?? state.activeTrack]: fallback,
-          },
-        };
-      }
-      return {
-        orchestralDocument: {
-          ...orchestralDocument,
-          noteRouting: priorRouting,
-        },
-      };
-    }),
+  setProjectInstrumentVisible: (legacyOrTemplateId, visible) => {
+    const state = get();
+    if (!state.orchestralDocument) return;
+    const canonicalId = resolveCanonicalInstrumentId(legacyOrTemplateId);
+    const target = state.orchestralDocument.instruments.find(
+      (instrument) =>
+        instrument.legacyTrackId === canonicalId ||
+        instrument.templateKey === canonicalId ||
+        resolveCanonicalInstrumentId(instrument.legacyTrackId ?? "") ===
+          canonicalId ||
+        resolveCanonicalInstrumentId(instrument.templateKey) === canonicalId
+    );
+    if (!target) return;
+    setFullScoreInstrumentVisibilityViaStore(topologyStoreHooks(get, set), {
+      instrumentId: target.id,
+      visible,
+    });
+  },
 
   setInstrumentInspectorOpen: (open) => set({ instrumentInspectorOpen: open }),
   setAiConductor: (on) => set({ aiConductor: on }),
