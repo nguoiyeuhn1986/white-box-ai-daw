@@ -1,10 +1,11 @@
 /**
- * Phase 3J.1–3J.3 — Canonical engraving directive / layout-profile model.
+ * Phase 3J.1–3J.4 — Canonical engraving directive / layout-profile model.
  *
  * 3J.1: contracts, validation, pure helpers.
  * 3J.2: system/page breaks and keep-together directives.
- * 3J.3: staff visibility + hide-empty policies (no spacing).
- * No React UI. No Phase 3J.4.
+ * 3J.3: staff visibility + hide-empty policies.
+ * 3J.4: vertical / family / system spacing overrides (no measure-width).
+ * No React UI. No Phase 3J.5.
  */
 
 export type {
@@ -32,6 +33,13 @@ export type {
   HideEmptyStavesPolicy,
   HideEmptyStavesPolicyPayload,
   InstrumentVisibilityLayoutOverridePayload,
+  VerticalSpacingTarget,
+  SpacingOverrideMode,
+  SpacingCollisionPolicy,
+  VerticalSpacingOverridePayload,
+  SystemSpacingPolicy,
+  SystemSpacingPolicyPayload,
+  FamilySpacingOverridePayload,
 } from "./types";
 
 export {
@@ -58,6 +66,8 @@ export {
   REMOVE_INSTRUMENT_VISIBILITY_LAYOUT_OVERRIDE_V1,
   SET_VERTICAL_SPACING_OVERRIDE_V1,
   REMOVE_VERTICAL_SPACING_OVERRIDE_V1,
+  SET_SYSTEM_SPACING_POLICY_V1,
+  SET_FAMILY_SPACING_OVERRIDE_V1,
   SET_MEASURE_WIDTH_OVERRIDE_V1,
   REMOVE_MEASURE_WIDTH_OVERRIDE_V1,
   SET_HORIZONTAL_SPACING_POLICY_V1,
@@ -86,6 +96,8 @@ export {
   type RemoveInstrumentVisibilityLayoutOverridePayloadV1,
   type SetVerticalSpacingOverridePayloadV1,
   type RemoveVerticalSpacingOverridePayloadV1,
+  type SetSystemSpacingPolicyPayloadV1,
+  type SetFamilySpacingOverridePayloadV1,
   type SetMeasureWidthOverridePayloadV1,
   type RemoveMeasureWidthOverridePayloadV1,
   type SetHorizontalSpacingPolicyPayloadV1,
@@ -211,3 +223,39 @@ export {
   createVisibilityDirectiveRegistry,
   registerVisibilityDirectiveHandlers,
 } from "./visibilityCommands";
+
+export {
+  CANONICAL_VERTICAL_SPACING_DEFAULTS,
+  STAFF_SPACE_TO_MM,
+  resolveVerticalSpacingGap,
+  resolveVisibleStaffGaps,
+  resolveSystemSpacingPolicyForProfile,
+  computeSafeMinimumStaffSpace,
+  applyCollisionPolicy,
+  recalculatePageCountFromVerticalSpacing,
+  recalculateContinuousExtentFromVerticalSpacing,
+  estimateSystemHeightStaffSpace,
+  engravingUnitToStaffSpace,
+  engravingUnitToMillimeters,
+  isVerticalSpacingDirective,
+  isFamilySpacingDirective,
+  isSystemSpacingPolicyDirective,
+  targetKey,
+  type SpacingStaffCandidate,
+  type ResolvedSpacingGap,
+  type SpacingCollisionContext,
+} from "./resolveVerticalSpacing";
+
+export {
+  planSetVerticalSpacingOverride,
+  planRemoveVerticalSpacingOverride,
+  planSetSystemSpacingPolicy,
+  planSetFamilySpacingOverride,
+  type SpacingPlanDetails,
+  type PlanSpacingResult,
+} from "./planSpacingDirectives";
+
+export {
+  createSpacingDirectiveRegistry,
+  registerSpacingDirectiveHandlers,
+} from "./spacingCommands";

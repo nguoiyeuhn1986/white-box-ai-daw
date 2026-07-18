@@ -1,11 +1,12 @@
 # Engraving Directive Model
 
-**Status:** Phase 3J.3 complete (staff visibility + hide-empty policies).
+**Status:** Phase 3J.4 complete (vertical / family / system spacing overrides).
 **Module:** `src/lib/engravingLayoutEditing/`
 **Gates:**
 - `phase3j1CanonicalEngravingDirectiveModel.test.ts`
 - `phase3j2SystemPageBreakDirectives.test.ts`
 - `phase3j3StaffVisibilityHideEmptyPolicies.test.ts`
+- `phase3j4VerticalSpacingOverrides.test.ts`
 
 ---
 
@@ -107,10 +108,30 @@ Document-global `layoutSettings.hideEmptyStaves` in `visibleStaffResolver.ts` re
 
 ---
 
+## Vertical spacing (3J.4)
+
+Commands:
+- `SET_VERTICAL_SPACING_OVERRIDE_V1` / `REMOVE_VERTICAL_SPACING_OVERRIDE_V1`
+- `SET_SYSTEM_SPACING_POLICY_V1`
+- `SET_FAMILY_SPACING_OVERRIDE_V1`
+
+Semantic targets only (stable IDs — never system index or y):
+`afterStaff` | `beforeStaff` | `betweenStaves` | `afterFamily` | `betweenSystems` | `firstSystemTop` | `finalSystemBottom`
+
+- Staff/family gaps: **staff-space** units
+- System/page spacing: staff-space or **millimeter**
+- Modes: `set` | `add`
+- Collision: `strict` (reject below safe minimum) or `minimumSafe` (clamp)
+- Precedence: pair override → staff/family override → system policy → canonical defaults
+- Hidden staves are omitted from the visible sequence — no phantom gaps
+- Packing helpers recompute page count / continuous extent from semantic heights; they never persist y-coordinates or mutate notes/topology
+
+---
+
 ## History / ChangeSet
 
 - Directives stored on `NotationHistorySnapshot.engravingDirectives` (+ `layoutProfiles`).
-- Visibility ChangeSets mark `verticalLayoutChanged` + `systemPackingChanged` (connectors/labels); never note mutations or page/system indices.
+- Visibility / spacing ChangeSets mark vertical + packing flags; never note mutations or page/system indices.
 - Undo/Redo restores exact directive IDs and anchors.
 
 ---
@@ -123,6 +144,6 @@ Document-global `layoutSettings.hideEmptyStaves` in `visibleStaffResolver.ts` re
 
 ## Phase 3J exclusions
 
-- Vertical / horizontal spacing overrides (deferred — 3J.4+)
+- Measure-width / horizontal spacing overrides (deferred — 3J.5+)
 - React UI / Inspector / Full Score surface allowlist activation for layout commands
 - Persistence migration of legacy measure break flags into profiles

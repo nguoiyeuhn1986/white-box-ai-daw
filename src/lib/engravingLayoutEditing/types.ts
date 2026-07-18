@@ -53,6 +53,8 @@ export type EngravingDirectiveFamily =
   | "staffVisibility"
   | "hideEmptyStavesPolicy"
   | "verticalSpacing"
+  | "familySpacing"
+  | "systemSpacingPolicy"
   | "horizontalSpacing"
   | "measureWidth"
   | "staffGroupOverride"
@@ -124,29 +126,6 @@ export type InstrumentVisibilityLayoutOverridePayload = {
   populatedHidePolicy?: "reject" | "allowHidePopulated";
 };
 
-export type EngravingDirectiveBase = {
-  id: EngravingDirectiveId;
-  layoutProfileId: LayoutProfileId;
-  enabled: boolean;
-  family: EngravingDirectiveFamily;
-  scope: EngravingDirectiveScope;
-};
-
-/**
- * Canonical directive envelope.
- * Break / keep-together / visibility payloads are typed; spacing remains opaque.
- */
-export type EngravingDirective = EngravingDirectiveBase & {
-  payload?:
-    | SystemBreakDirectivePayload
-    | PageBreakDirectivePayload
-    | KeepMeasuresTogetherDirectivePayload
-    | StaffVisibilityOverridePayload
-    | HideEmptyStavesPolicyPayload
-    | InstrumentVisibilityLayoutOverridePayload
-    | Readonly<Record<string, unknown>>;
-};
-
 /** Staff-relative spacing unit — renderer converts to pixels locally. */
 export type StaffSpace = {
   unit: "staffSpace";
@@ -160,6 +139,77 @@ export type MillimeterUnit = {
 };
 
 export type EngravingUnit = StaffSpace | MillimeterUnit;
+
+/** Phase 3J.4 — semantic vertical spacing targets (never system index / y). */
+export type VerticalSpacingTarget =
+  | { type: "afterStaff"; staffId: StaffId }
+  | { type: "beforeStaff"; staffId: StaffId }
+  | {
+      type: "betweenStaves";
+      upperStaffId: StaffId;
+      lowerStaffId: StaffId;
+    }
+  | { type: "afterFamily"; familyId: string }
+  | { type: "betweenSystems"; boundaryMeasureId: MeasureId }
+  | { type: "firstSystemTop" }
+  | { type: "finalSystemBottom" };
+
+export type SpacingOverrideMode = "set" | "add";
+
+/** Collision handling when requested gap is below safe minimum. */
+export type SpacingCollisionPolicy = "strict" | "minimumSafe";
+
+export type VerticalSpacingOverridePayload = {
+  target: VerticalSpacingTarget;
+  spacing: EngravingUnit;
+  mode: SpacingOverrideMode;
+  collisionPolicy?: SpacingCollisionPolicy;
+};
+
+export type SystemSpacingPolicy = {
+  betweenSystems?: EngravingUnit;
+  firstSystemTop?: EngravingUnit;
+  finalSystemBottom?: EngravingUnit;
+  collisionPolicy?: SpacingCollisionPolicy;
+};
+
+export type SystemSpacingPolicyPayload = {
+  policy: SystemSpacingPolicy;
+};
+
+export type FamilySpacingOverridePayload = {
+  familyId: string;
+  /** Gap after the last visible staff of this family. */
+  spacing: EngravingUnit;
+  mode: SpacingOverrideMode;
+  collisionPolicy?: SpacingCollisionPolicy;
+};
+
+export type EngravingDirectiveBase = {
+  id: EngravingDirectiveId;
+  layoutProfileId: LayoutProfileId;
+  enabled: boolean;
+  family: EngravingDirectiveFamily;
+  scope: EngravingDirectiveScope;
+};
+
+/**
+ * Canonical directive envelope.
+ * Break / keep-together / visibility / spacing payloads are typed.
+ */
+export type EngravingDirective = EngravingDirectiveBase & {
+  payload?:
+    | SystemBreakDirectivePayload
+    | PageBreakDirectivePayload
+    | KeepMeasuresTogetherDirectivePayload
+    | StaffVisibilityOverridePayload
+    | HideEmptyStavesPolicyPayload
+    | InstrumentVisibilityLayoutOverridePayload
+    | VerticalSpacingOverridePayload
+    | SystemSpacingPolicyPayload
+    | FamilySpacingOverridePayload
+    | Readonly<Record<string, unknown>>;
+};
 
 /**
  * Domain ChangeSet for layout-directive edits.

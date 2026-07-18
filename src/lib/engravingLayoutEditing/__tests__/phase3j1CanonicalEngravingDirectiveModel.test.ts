@@ -319,7 +319,7 @@ describe("Phase 3J.1 — Canonical engraving directive model", () => {
     expect(roundTrip.type).toBe(ADD_SYSTEM_BREAK_V1);
     expect(roundTrip.version).toBe(1);
     expect(ENGRAVING_COMMAND_TYPES).toContain(SET_PAGE_MARGINS_V1);
-    expect(ENGRAVING_COMMAND_TYPES).toHaveLength(25);
+    expect(ENGRAVING_COMMAND_TYPES).toHaveLength(27);
   });
 
   it("19. No React/store/VexFlow dependencies", () => {

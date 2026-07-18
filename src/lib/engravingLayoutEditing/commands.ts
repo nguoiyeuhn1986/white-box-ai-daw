@@ -20,8 +20,12 @@ import type {
   LayoutProfileKind,
   LayoutProfileTarget,
   MeasureBoundaryAnchor,
+  SpacingCollisionPolicy,
+  SpacingOverrideMode,
   StaffVisibilityMode,
   StaffVisibilityRange,
+  SystemSpacingPolicy,
+  VerticalSpacingTarget,
 } from "./types";
 
 export const ENGRAVING_COMMAND_VERSION = 1 as const;
@@ -48,6 +52,10 @@ export const SET_VERTICAL_SPACING_OVERRIDE_V1 =
   "SET_VERTICAL_SPACING_OVERRIDE_V1" as const;
 export const REMOVE_VERTICAL_SPACING_OVERRIDE_V1 =
   "REMOVE_VERTICAL_SPACING_OVERRIDE_V1" as const;
+export const SET_SYSTEM_SPACING_POLICY_V1 =
+  "SET_SYSTEM_SPACING_POLICY_V1" as const;
+export const SET_FAMILY_SPACING_OVERRIDE_V1 =
+  "SET_FAMILY_SPACING_OVERRIDE_V1" as const;
 export const SET_MEASURE_WIDTH_OVERRIDE_V1 =
   "SET_MEASURE_WIDTH_OVERRIDE_V1" as const;
 export const REMOVE_MEASURE_WIDTH_OVERRIDE_V1 =
@@ -84,6 +92,8 @@ export const ENGRAVING_COMMAND_TYPES = Object.freeze([
   REMOVE_INSTRUMENT_VISIBILITY_LAYOUT_OVERRIDE_V1,
   SET_VERTICAL_SPACING_OVERRIDE_V1,
   REMOVE_VERTICAL_SPACING_OVERRIDE_V1,
+  SET_SYSTEM_SPACING_POLICY_V1,
+  SET_FAMILY_SPACING_OVERRIDE_V1,
   SET_MEASURE_WIDTH_OVERRIDE_V1,
   REMOVE_MEASURE_WIDTH_OVERRIDE_V1,
   SET_HORIZONTAL_SPACING_POLICY_V1,
@@ -177,14 +187,32 @@ export type RemoveInstrumentVisibilityLayoutOverridePayloadV1 = {
 
 export type SetVerticalSpacingOverridePayloadV1 =
   EngravingDirectiveRefPayloadV1 & {
-    scope: EngravingDirectiveScope;
+    target: VerticalSpacingTarget;
     spacing: EngravingUnit;
+    mode?: SpacingOverrideMode;
+    collisionPolicy?: SpacingCollisionPolicy;
+    enabled?: boolean;
   };
 
 export type RemoveVerticalSpacingOverridePayloadV1 = {
   layoutProfileId: LayoutProfileId;
   directiveId: EngravingDirectiveId;
 };
+
+export type SetSystemSpacingPolicyPayloadV1 =
+  EngravingDirectiveRefPayloadV1 & {
+    policy: SystemSpacingPolicy;
+    enabled?: boolean;
+  };
+
+export type SetFamilySpacingOverridePayloadV1 =
+  EngravingDirectiveRefPayloadV1 & {
+    familyId: string;
+    spacing: EngravingUnit;
+    mode?: SpacingOverrideMode;
+    collisionPolicy?: SpacingCollisionPolicy;
+    enabled?: boolean;
+  };
 
 export type SetMeasureWidthOverridePayloadV1 =
   EngravingDirectiveRefPayloadV1 & {
@@ -273,6 +301,8 @@ export type EngravingCommandPayloadV1 =
   | RemoveInstrumentVisibilityLayoutOverridePayloadV1
   | SetVerticalSpacingOverridePayloadV1
   | RemoveVerticalSpacingOverridePayloadV1
+  | SetSystemSpacingPolicyPayloadV1
+  | SetFamilySpacingOverridePayloadV1
   | SetMeasureWidthOverridePayloadV1
   | RemoveMeasureWidthOverridePayloadV1
   | SetHorizontalSpacingPolicyPayloadV1
