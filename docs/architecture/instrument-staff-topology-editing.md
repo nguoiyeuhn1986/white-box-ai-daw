@@ -1,6 +1,6 @@
 # Instrument and Staff Topology Editing
 
-**Status:** Phase 3H.9 (history, cache, persistence, and Full Score surface activation).
+**Status:** Phase 3H.10 complete — see [instrument-staff-divisi-doubling-editing.md](./instrument-staff-divisi-doubling-editing.md).
 **Modules:** `src/lib/instrumentTopology/`, `src/lib/fullScoreTopology/`
 
 ---
@@ -57,4 +57,6 @@ Topology `ChangeSet` maps to `structuralChange: true`, which yields `invalidateT
 
 - Print / PDF / MusicXML part generation (deferred)
 - Playback sample switching / MIDI program changes
-- Phase 3H.10+
+- Phase 3I (not started)
+
+Full Phase 3H behavior (canonical topology through surface activation) is gated by `phase3h10InstrumentStaffDivisiDoublingIntegrationGate.test.ts`.
