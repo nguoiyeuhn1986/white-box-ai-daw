@@ -10,6 +10,14 @@ export type GroupId = string & { readonly __brand: "GroupId" };
 export type ScoreEventId = string & { readonly __brand: "ScoreEventId" };
 export type VoiceId = string & { readonly __brand: "VoiceId" };
 export type SystemId = string & { readonly __brand: "SystemId" };
+/** Layout profile identity — never derived from display name or array index. */
+export type LayoutProfileId = string & { readonly __brand: "LayoutProfileId" };
+/** Engraving directive identity — opaque and stable across rename/reorder. */
+export type EngravingDirectiveId = string & {
+  readonly __brand: "EngravingDirectiveId";
+};
+/** Optional page-template reference for a layout profile. */
+export type PageTemplateId = string & { readonly __brand: "PageTemplateId" };
 
 export type InstrumentFamily =
   | "strings"
@@ -257,4 +265,16 @@ export function asVoiceId(id: string): VoiceId {
 
 export function asSystemId(id: string): SystemId {
   return id as SystemId;
+}
+
+export function asLayoutProfileId(id: string): LayoutProfileId {
+  return id as LayoutProfileId;
+}
+
+export function asEngravingDirectiveId(id: string): EngravingDirectiveId {
+  return id as EngravingDirectiveId;
+}
+
+export function asPageTemplateId(id: string): PageTemplateId {
+  return id as PageTemplateId;
 }

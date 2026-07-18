@@ -29,6 +29,7 @@ export default defineConfig({
       "src/lib/fullScoreTopology/**/*.test.ts",
       "src/lib/scoreEventEditing/**/*.test.ts",
       "src/lib/fullScoreScoreEvent/**/*.test.ts",
+      "src/lib/engravingLayoutEditing/**/*.test.ts",
     ],
     coverage: {
       provider: "v8",
