@@ -24,10 +24,13 @@ import type {
   MeasureWidthPolicy,
   SpacingCollisionPolicy,
   SpacingOverrideMode,
+  StaffGroupBarlinePolicy,
+  StaffGroupConnectorKind,
   StaffVisibilityMode,
   StaffVisibilityRange,
   SystemSpacingPolicy,
   VerticalSpacingTarget,
+  BarlineConnectionMode,
 } from "./types";
 
 export const ENGRAVING_COMMAND_VERSION = 1 as const;
@@ -68,6 +71,8 @@ export const SET_MEASURE_RANGE_SPACING_OVERRIDE_V1 =
   "SET_MEASURE_RANGE_SPACING_OVERRIDE_V1" as const;
 export const SET_STAFF_GROUP_OVERRIDE_V1 =
   "SET_STAFF_GROUP_OVERRIDE_V1" as const;
+export const UPDATE_STAFF_GROUP_OVERRIDE_V1 =
+  "UPDATE_STAFF_GROUP_OVERRIDE_V1" as const;
 export const REMOVE_STAFF_GROUP_OVERRIDE_V1 =
   "REMOVE_STAFF_GROUP_OVERRIDE_V1" as const;
 export const SET_BARLINE_OVERRIDE_V1 = "SET_BARLINE_OVERRIDE_V1" as const;
@@ -103,6 +108,7 @@ export const ENGRAVING_COMMAND_TYPES = Object.freeze([
   SET_HORIZONTAL_SPACING_POLICY_V1,
   SET_MEASURE_RANGE_SPACING_OVERRIDE_V1,
   SET_STAFF_GROUP_OVERRIDE_V1,
+  UPDATE_STAFF_GROUP_OVERRIDE_V1,
   REMOVE_STAFF_GROUP_OVERRIDE_V1,
   SET_BARLINE_OVERRIDE_V1,
   REMOVE_BARLINE_OVERRIDE_V1,
@@ -245,9 +251,25 @@ export type SetMeasureRangeSpacingOverridePayloadV1 =
     enabled?: boolean;
   };
 
-export type SetStaffGroupOverridePayloadV1 = EngravingDirectiveRefPayloadV1 & {
-  familyId: string;
-  override: Readonly<Record<string, unknown>>;
+export type SetStaffGroupOverridePayloadV1 =
+  EngravingDirectiveRefPayloadV1 & {
+    memberStaffIds: StaffId[];
+    connector: StaffGroupConnectorKind;
+    label?: string;
+    shortLabel?: string;
+    barlinePolicy?: StaffGroupBarlinePolicy;
+    enabled?: boolean;
+  };
+
+export type UpdateStaffGroupOverridePayloadV1 = {
+  layoutProfileId: LayoutProfileId;
+  directiveId: EngravingDirectiveId;
+  memberStaffIds?: StaffId[];
+  connector?: StaffGroupConnectorKind;
+  label?: string | null;
+  shortLabel?: string | null;
+  barlinePolicy?: StaffGroupBarlinePolicy;
+  enabled?: boolean;
 };
 
 export type RemoveStaffGroupOverridePayloadV1 = {
@@ -256,8 +278,17 @@ export type RemoveStaffGroupOverridePayloadV1 = {
 };
 
 export type SetBarlineOverridePayloadV1 = EngravingDirectiveRefPayloadV1 & {
-  scope: EngravingDirectiveScope;
-  override: Readonly<Record<string, unknown>>;
+  mode: BarlineConnectionMode;
+  staffIds?: StaffId[];
+  groupDirectiveId?: EngravingDirectiveId;
+  range?:
+    | { type: "entireScore" }
+    | {
+        type: "measureRange";
+        startMeasureId: MeasureId;
+        endMeasureId: MeasureId;
+      };
+  enabled?: boolean;
 };
 
 export type RemoveBarlineOverridePayloadV1 = {
@@ -322,6 +353,7 @@ export type EngravingCommandPayloadV1 =
   | SetHorizontalSpacingPolicyPayloadV1
   | SetMeasureRangeSpacingOverridePayloadV1
   | SetStaffGroupOverridePayloadV1
+  | UpdateStaffGroupOverridePayloadV1
   | RemoveStaffGroupOverridePayloadV1
   | SetBarlineOverridePayloadV1
   | RemoveBarlineOverridePayloadV1

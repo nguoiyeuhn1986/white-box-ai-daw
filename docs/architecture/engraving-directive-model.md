@@ -1,6 +1,6 @@
 # Engraving Directive Model
 
-**Status:** Phase 3J.5 complete (measure-width / horizontal spacing overrides).
+**Status:** Phase 3J.6 complete (staff-group / barline overrides).
 **Module:** `src/lib/engravingLayoutEditing/`
 **Gates:**
 - `phase3j1CanonicalEngravingDirectiveModel.test.ts`
@@ -8,6 +8,7 @@
 - `phase3j3StaffVisibilityHideEmptyPolicies.test.ts`
 - `phase3j4VerticalSpacingOverrides.test.ts`
 - `phase3j5MeasureWidthHorizontalSpacing.test.ts`
+- `phase3j6StaffGroupBarlineOverrides.test.ts`
 
 ---
 
@@ -148,10 +149,28 @@ Measure width policies: `automatic` | `minimum` | `preferred` | `fixed` (overflo
 
 ---
 
+## Staff group / barline overrides (3J.6)
+
+Commands:
+- `SET_STAFF_GROUP_OVERRIDE_V1` / `UPDATE_STAFF_GROUP_OVERRIDE_V1` / `REMOVE_STAFF_GROUP_OVERRIDE_V1`
+- `SET_BARLINE_OVERRIDE_V1` / `REMOVE_BARLINE_OVERRIDE_V1`
+
+**Not** Phase 3H topology. Groups are visual connectors only — they never move a staff to another instrument or reorder staves.
+
+- Connectors: `none` | `bracket` | `brace` | `subBracket`
+- Barline policy on groups: `independent` | `connectMembers` | `connectThroughFamily`
+- Members must exist, be unique, and be contiguous in resolved score order
+- Incompatible overlapping groups reject
+- Hidden members: connector resolves across survivors; single survivor suppresses bracket/brace while the directive remains canonical
+- Barline modes include connection and `breakBefore` / `breakAfter` — never SVG geometry; never changes repeat/navigation score events
+- Precedence: profile group override → barline override → Phase 3H topology defaults → family defaults
+
+---
+
 ## History / ChangeSet
 
 - Directives stored on `NotationHistorySnapshot.engravingDirectives` (+ `layoutProfiles`).
-- Visibility / spacing / measure-width ChangeSets mark packing flags; never note mutations or page/system indices.
+- Layout ChangeSets mark packing / vertical / horizontal flags; never note mutations or page/system indices.
 - Undo/Redo restores exact directive IDs and anchors.
 
 ---
@@ -164,6 +183,6 @@ Measure width policies: `automatic` | `minimum` | `preferred` | `fixed` (overflo
 
 ## Phase 3J exclusions
 
-- Staff-group / barline / multimeasure-rest / page-template directives (deferred — 3J.6+)
+- Multimeasure-rest / page-template / header-footer directives (deferred — 3J.7+)
 - React UI / Inspector / Full Score surface allowlist activation for layout commands
 - Persistence migration of legacy measure break flags into profiles

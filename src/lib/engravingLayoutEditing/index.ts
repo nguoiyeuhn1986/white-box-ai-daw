@@ -1,12 +1,13 @@
 /**
- * Phase 3J.1–3J.5 — Canonical engraving directive / layout-profile model.
+ * Phase 3J.1–3J.6 — Canonical engraving directive / layout-profile model.
  *
  * 3J.1: contracts, validation, pure helpers.
  * 3J.2: system/page breaks and keep-together directives.
  * 3J.3: staff visibility + hide-empty policies.
  * 3J.4: vertical / family / system spacing overrides.
- * 3J.5: measure-width / horizontal spacing overrides (no note-timing mutation).
- * No React UI. No Phase 3J.6.
+ * 3J.5: measure-width / horizontal spacing overrides.
+ * 3J.6: staff-group / barline overrides (no ownership mutation).
+ * No React UI. No Phase 3J.7.
  */
 
 export type {
@@ -46,6 +47,11 @@ export type {
   HorizontalSpacingPolicy,
   HorizontalSpacingPolicyPayload,
   MeasureRangeSpacingOverridePayload,
+  StaffGroupConnectorKind,
+  StaffGroupBarlinePolicy,
+  StaffGroupOverridePayload,
+  BarlineConnectionMode,
+  BarlineOverridePayload,
 } from "./types";
 
 export {
@@ -79,6 +85,7 @@ export {
   SET_HORIZONTAL_SPACING_POLICY_V1,
   SET_MEASURE_RANGE_SPACING_OVERRIDE_V1,
   SET_STAFF_GROUP_OVERRIDE_V1,
+  UPDATE_STAFF_GROUP_OVERRIDE_V1,
   REMOVE_STAFF_GROUP_OVERRIDE_V1,
   SET_BARLINE_OVERRIDE_V1,
   REMOVE_BARLINE_OVERRIDE_V1,
@@ -110,6 +117,7 @@ export {
   type SetHorizontalSpacingPolicyPayloadV1,
   type SetMeasureRangeSpacingOverridePayloadV1,
   type SetStaffGroupOverridePayloadV1,
+  type UpdateStaffGroupOverridePayloadV1,
   type RemoveStaffGroupOverridePayloadV1,
   type SetBarlineOverridePayloadV1,
   type RemoveBarlineOverridePayloadV1,
@@ -301,3 +309,34 @@ export {
   createHorizontalSpacingDirectiveRegistry,
   registerHorizontalSpacingDirectiveHandlers,
 } from "./horizontalSpacingCommands";
+
+export {
+  resolveStaffGroupOverrides,
+  resolveBarlineOverrides,
+  mergeStaffGroupsForEngraving,
+  areStaffIdsContiguousInOrder,
+  hasDuplicateStaffIds,
+  staffGroupsOverlapIncompatibly,
+  staffOwnershipFingerprint,
+  staffOrderFingerprint,
+  isStaffGroupOverrideDirective,
+  isBarlineOverrideDirective,
+  type OrderedStaffRef,
+  type ResolvedStaffGroupConnector,
+  type ResolvedBarlineConnection,
+} from "./resolveStaffGroupOverrides";
+
+export {
+  planSetStaffGroupOverride,
+  planUpdateStaffGroupOverride,
+  planRemoveStaffGroupOverride,
+  planSetBarlineOverride,
+  planRemoveBarlineOverride,
+  type StaffGroupPlanDetails,
+  type PlanStaffGroupResult,
+} from "./planStaffGroupDirectives";
+
+export {
+  createStaffGroupDirectiveRegistry,
+  registerStaffGroupDirectiveHandlers,
+} from "./staffGroupCommands";

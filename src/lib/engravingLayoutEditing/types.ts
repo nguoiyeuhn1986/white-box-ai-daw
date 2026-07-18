@@ -226,6 +226,48 @@ export type MeasureRangeSpacingOverridePayload = {
   policy: MeasureWidthPolicy;
 };
 
+/** Phase 3J.6 — visual grouping only; never changes instrument ownership. */
+export type StaffGroupConnectorKind =
+  | "none"
+  | "bracket"
+  | "brace"
+  | "subBracket";
+
+export type StaffGroupBarlinePolicy =
+  | "independent"
+  | "connectMembers"
+  | "connectThroughFamily";
+
+export type StaffGroupOverridePayload = {
+  memberStaffIds: StaffId[];
+  connector: StaffGroupConnectorKind;
+  label?: string;
+  shortLabel?: string;
+  barlinePolicy: StaffGroupBarlinePolicy;
+};
+
+export type BarlineConnectionMode =
+  | "independent"
+  | "connectMembers"
+  | "connectThroughFamily"
+  | "breakBefore"
+  | "breakAfter";
+
+export type BarlineOverridePayload = {
+  mode: BarlineConnectionMode;
+  /** Staff ids in resolved order for connection / break scope. */
+  staffIds?: StaffId[];
+  /** Optional link to a staff-group override directive. */
+  groupDirectiveId?: EngravingDirectiveId;
+  range?:
+    | { type: "entireScore" }
+    | {
+        type: "measureRange";
+        startMeasureId: MeasureId;
+        endMeasureId: MeasureId;
+      };
+};
+
 export type EngravingDirectiveBase = {
   id: EngravingDirectiveId;
   layoutProfileId: LayoutProfileId;
@@ -236,7 +278,7 @@ export type EngravingDirectiveBase = {
 
 /**
  * Canonical directive envelope.
- * Break / keep-together / visibility / spacing / measure-width payloads are typed.
+ * Break / keep-together / visibility / spacing / grouping payloads are typed.
  */
 export type EngravingDirective = EngravingDirectiveBase & {
   payload?:
@@ -252,6 +294,8 @@ export type EngravingDirective = EngravingDirectiveBase & {
     | MeasureWidthOverridePayload
     | HorizontalSpacingPolicyPayload
     | MeasureRangeSpacingOverridePayload
+    | StaffGroupOverridePayload
+    | BarlineOverridePayload
     | Readonly<Record<string, unknown>>;
 };
 
