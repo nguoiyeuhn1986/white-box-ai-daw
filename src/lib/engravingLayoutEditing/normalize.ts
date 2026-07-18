@@ -20,6 +20,7 @@ const FAMILY_ORDER: readonly EngravingDirectiveFamily[] = Object.freeze([
   "systemSpacingPolicy",
   "horizontalSpacing",
   "measureWidth",
+  "measureRangeSpacing",
   "staffGroupOverride",
   "barlineOverride",
   "multimeasureRestPolicy",

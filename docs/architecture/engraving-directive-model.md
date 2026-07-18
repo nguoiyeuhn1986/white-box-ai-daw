@@ -1,12 +1,13 @@
 # Engraving Directive Model
 
-**Status:** Phase 3J.4 complete (vertical / family / system spacing overrides).
+**Status:** Phase 3J.5 complete (measure-width / horizontal spacing overrides).
 **Module:** `src/lib/engravingLayoutEditing/`
 **Gates:**
 - `phase3j1CanonicalEngravingDirectiveModel.test.ts`
 - `phase3j2SystemPageBreakDirectives.test.ts`
 - `phase3j3StaffVisibilityHideEmptyPolicies.test.ts`
 - `phase3j4VerticalSpacingOverrides.test.ts`
+- `phase3j5MeasureWidthHorizontalSpacing.test.ts`
 
 ---
 
@@ -128,10 +129,29 @@ Semantic targets only (stable IDs — never system index or y):
 
 ---
 
+## Measure width / horizontal spacing (3J.5)
+
+Commands:
+- `SET_MEASURE_WIDTH_OVERRIDE_V1` / `REMOVE_MEASURE_WIDTH_OVERRIDE_V1`
+- `SET_HORIZONTAL_SPACING_POLICY_V1`
+- `SET_MEASURE_RANGE_SPACING_OVERRIDE_V1`
+
+Measure width policies: `automatic` | `minimum` | `preferred` | `fixed` (overflow `reject` | `expandToFit`) | `scale`
+
+- Targets use stable `MeasureId` (never measure index)
+- Width never changes duration or Rational note positions
+- Fixed width never clips: `reject` fails below safe minimum; `expandToFit` may exceed requested width
+- Precedence: measure override → measure-range override → horizontal policy → automatic
+- Automatic width derives from rhythmic density, accidentals, clef/key/meter, dynamics/text, annotations
+- System packing helpers respect 3J.2 breaks and keep-together; may change system/page membership and signal cross-system relation fragment rebuild
+- Never persist absolute x-coordinates
+
+---
+
 ## History / ChangeSet
 
 - Directives stored on `NotationHistorySnapshot.engravingDirectives` (+ `layoutProfiles`).
-- Visibility / spacing ChangeSets mark vertical + packing flags; never note mutations or page/system indices.
+- Visibility / spacing / measure-width ChangeSets mark packing flags; never note mutations or page/system indices.
 - Undo/Redo restores exact directive IDs and anchors.
 
 ---
@@ -144,6 +164,6 @@ Semantic targets only (stable IDs — never system index or y):
 
 ## Phase 3J exclusions
 
-- Measure-width / horizontal spacing overrides (deferred — 3J.5+)
+- Staff-group / barline / multimeasure-rest / page-template directives (deferred — 3J.6+)
 - React UI / Inspector / Full Score surface allowlist activation for layout commands
 - Persistence migration of legacy measure break flags into profiles

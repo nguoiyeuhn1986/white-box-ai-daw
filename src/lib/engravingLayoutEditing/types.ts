@@ -57,6 +57,7 @@ export type EngravingDirectiveFamily =
   | "systemSpacingPolicy"
   | "horizontalSpacing"
   | "measureWidth"
+  | "measureRangeSpacing"
   | "staffGroupOverride"
   | "barlineOverride"
   | "multimeasureRestPolicy"
@@ -185,6 +186,46 @@ export type FamilySpacingOverridePayload = {
   collisionPolicy?: SpacingCollisionPolicy;
 };
 
+/** Phase 3J.5 — measure width policy (semantic — never absolute x). */
+export type MeasureWidthPolicy =
+  | { type: "automatic" }
+  | { type: "minimum"; width: EngravingUnit }
+  | { type: "preferred"; width: EngravingUnit }
+  | {
+      type: "fixed";
+      width: EngravingUnit;
+      overflowPolicy: "reject" | "expandToFit";
+    }
+  | { type: "scale"; factor: number };
+
+export type MeasureWidthOverridePayload = {
+  measureId: MeasureId;
+  policy: MeasureWidthPolicy;
+};
+
+export type HorizontalSpacingPolicy = {
+  proportionalSpacing?: boolean;
+  minimumNoteDistance?: EngravingUnit;
+  accidentalPadding?: EngravingUnit;
+  /** Only applied when lyrics are already supported in the surface. */
+  lyricPadding?: EngravingUnit;
+  interMeasurePadding?: EngravingUnit;
+  stretchToSystemWidth?: boolean;
+  finalSystemJustification?: "none" | "stretch" | "left";
+  /** 0–1 fraction of system width; below → short last system. */
+  shortLastSystemThreshold?: number;
+};
+
+export type HorizontalSpacingPolicyPayload = {
+  policy: HorizontalSpacingPolicy;
+};
+
+export type MeasureRangeSpacingOverridePayload = {
+  startMeasureId: MeasureId;
+  endMeasureId: MeasureId;
+  policy: MeasureWidthPolicy;
+};
+
 export type EngravingDirectiveBase = {
   id: EngravingDirectiveId;
   layoutProfileId: LayoutProfileId;
@@ -195,7 +236,7 @@ export type EngravingDirectiveBase = {
 
 /**
  * Canonical directive envelope.
- * Break / keep-together / visibility / spacing payloads are typed.
+ * Break / keep-together / visibility / spacing / measure-width payloads are typed.
  */
 export type EngravingDirective = EngravingDirectiveBase & {
   payload?:
@@ -208,6 +249,9 @@ export type EngravingDirective = EngravingDirectiveBase & {
     | VerticalSpacingOverridePayload
     | SystemSpacingPolicyPayload
     | FamilySpacingOverridePayload
+    | MeasureWidthOverridePayload
+    | HorizontalSpacingPolicyPayload
+    | MeasureRangeSpacingOverridePayload
     | Readonly<Record<string, unknown>>;
 };
 

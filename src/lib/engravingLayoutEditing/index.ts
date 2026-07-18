@@ -1,11 +1,12 @@
 /**
- * Phase 3J.1–3J.4 — Canonical engraving directive / layout-profile model.
+ * Phase 3J.1–3J.5 — Canonical engraving directive / layout-profile model.
  *
  * 3J.1: contracts, validation, pure helpers.
  * 3J.2: system/page breaks and keep-together directives.
  * 3J.3: staff visibility + hide-empty policies.
- * 3J.4: vertical / family / system spacing overrides (no measure-width).
- * No React UI. No Phase 3J.5.
+ * 3J.4: vertical / family / system spacing overrides.
+ * 3J.5: measure-width / horizontal spacing overrides (no note-timing mutation).
+ * No React UI. No Phase 3J.6.
  */
 
 export type {
@@ -40,6 +41,11 @@ export type {
   SystemSpacingPolicy,
   SystemSpacingPolicyPayload,
   FamilySpacingOverridePayload,
+  MeasureWidthPolicy,
+  MeasureWidthOverridePayload,
+  HorizontalSpacingPolicy,
+  HorizontalSpacingPolicyPayload,
+  MeasureRangeSpacingOverridePayload,
 } from "./types";
 
 export {
@@ -71,6 +77,7 @@ export {
   SET_MEASURE_WIDTH_OVERRIDE_V1,
   REMOVE_MEASURE_WIDTH_OVERRIDE_V1,
   SET_HORIZONTAL_SPACING_POLICY_V1,
+  SET_MEASURE_RANGE_SPACING_OVERRIDE_V1,
   SET_STAFF_GROUP_OVERRIDE_V1,
   REMOVE_STAFF_GROUP_OVERRIDE_V1,
   SET_BARLINE_OVERRIDE_V1,
@@ -101,6 +108,7 @@ export {
   type SetMeasureWidthOverridePayloadV1,
   type RemoveMeasureWidthOverridePayloadV1,
   type SetHorizontalSpacingPolicyPayloadV1,
+  type SetMeasureRangeSpacingOverridePayloadV1,
   type SetStaffGroupOverridePayloadV1,
   type RemoveStaffGroupOverridePayloadV1,
   type SetBarlineOverridePayloadV1,
@@ -259,3 +267,37 @@ export {
   createSpacingDirectiveRegistry,
   registerSpacingDirectiveHandlers,
 } from "./spacingCommands";
+
+export {
+  CANONICAL_MEASURE_WIDTH_DEFAULTS,
+  deriveMeasureWidthContentHints,
+  computeAutomaticMeasureWidthStaffSpace,
+  resolveHorizontalSpacingPolicyForProfile,
+  resolveMeasureWidth,
+  packMeasuresIntoSystemsFromWidths,
+  pageCountFromPackedSystems,
+  crossSystemRelationFragmentRebuildRequired,
+  validateMeasureWidthPolicyUnit,
+  validateHorizontalSpacingPolicy,
+  isMeasureWidthDirective,
+  isMeasureRangeSpacingDirective,
+  isHorizontalSpacingPolicyDirective,
+  type MeasureWidthContentHints,
+  type MeasureWidthStateSlices,
+  type ResolvedMeasureWidth,
+  type PackedSystemMembership,
+} from "./resolveMeasureWidth";
+
+export {
+  planSetMeasureWidthOverride,
+  planRemoveMeasureWidthOverride,
+  planSetHorizontalSpacingPolicy,
+  planSetMeasureRangeSpacingOverride,
+  type HorizontalPlanDetails,
+  type PlanHorizontalResult,
+} from "./planHorizontalSpacingDirectives";
+
+export {
+  createHorizontalSpacingDirectiveRegistry,
+  registerHorizontalSpacingDirectiveHandlers,
+} from "./horizontalSpacingCommands";

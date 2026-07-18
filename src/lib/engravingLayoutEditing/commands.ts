@@ -16,10 +16,12 @@ import type {
   EngravingDirectiveScope,
   EngravingUnit,
   HideEmptyStavesPolicy,
+  HorizontalSpacingPolicy,
   KeepMeasuresTogetherStrength,
   LayoutProfileKind,
   LayoutProfileTarget,
   MeasureBoundaryAnchor,
+  MeasureWidthPolicy,
   SpacingCollisionPolicy,
   SpacingOverrideMode,
   StaffVisibilityMode,
@@ -62,6 +64,8 @@ export const REMOVE_MEASURE_WIDTH_OVERRIDE_V1 =
   "REMOVE_MEASURE_WIDTH_OVERRIDE_V1" as const;
 export const SET_HORIZONTAL_SPACING_POLICY_V1 =
   "SET_HORIZONTAL_SPACING_POLICY_V1" as const;
+export const SET_MEASURE_RANGE_SPACING_OVERRIDE_V1 =
+  "SET_MEASURE_RANGE_SPACING_OVERRIDE_V1" as const;
 export const SET_STAFF_GROUP_OVERRIDE_V1 =
   "SET_STAFF_GROUP_OVERRIDE_V1" as const;
 export const REMOVE_STAFF_GROUP_OVERRIDE_V1 =
@@ -97,6 +101,7 @@ export const ENGRAVING_COMMAND_TYPES = Object.freeze([
   SET_MEASURE_WIDTH_OVERRIDE_V1,
   REMOVE_MEASURE_WIDTH_OVERRIDE_V1,
   SET_HORIZONTAL_SPACING_POLICY_V1,
+  SET_MEASURE_RANGE_SPACING_OVERRIDE_V1,
   SET_STAFF_GROUP_OVERRIDE_V1,
   REMOVE_STAFF_GROUP_OVERRIDE_V1,
   SET_BARLINE_OVERRIDE_V1,
@@ -217,7 +222,8 @@ export type SetFamilySpacingOverridePayloadV1 =
 export type SetMeasureWidthOverridePayloadV1 =
   EngravingDirectiveRefPayloadV1 & {
     measureId: MeasureId;
-    width: EngravingUnit;
+    policy: MeasureWidthPolicy;
+    enabled?: boolean;
   };
 
 export type RemoveMeasureWidthOverridePayloadV1 = {
@@ -227,8 +233,16 @@ export type RemoveMeasureWidthOverridePayloadV1 = {
 
 export type SetHorizontalSpacingPolicyPayloadV1 =
   EngravingDirectiveRefPayloadV1 & {
-    scope?: EngravingDirectiveScope;
-    policy: Readonly<Record<string, unknown>>;
+    policy: HorizontalSpacingPolicy;
+    enabled?: boolean;
+  };
+
+export type SetMeasureRangeSpacingOverridePayloadV1 =
+  EngravingDirectiveRefPayloadV1 & {
+    startMeasureId: MeasureId;
+    endMeasureId: MeasureId;
+    policy: MeasureWidthPolicy;
+    enabled?: boolean;
   };
 
 export type SetStaffGroupOverridePayloadV1 = EngravingDirectiveRefPayloadV1 & {
@@ -306,6 +320,7 @@ export type EngravingCommandPayloadV1 =
   | SetMeasureWidthOverridePayloadV1
   | RemoveMeasureWidthOverridePayloadV1
   | SetHorizontalSpacingPolicyPayloadV1
+  | SetMeasureRangeSpacingOverridePayloadV1
   | SetStaffGroupOverridePayloadV1
   | RemoveStaffGroupOverridePayloadV1
   | SetBarlineOverridePayloadV1
