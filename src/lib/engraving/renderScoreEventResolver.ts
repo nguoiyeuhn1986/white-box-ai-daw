@@ -6,13 +6,14 @@ import { compareRational } from "@/lib/orchestralScore/position/rational";
 
 const EVENT_TYPE_PRIORITY: Record<ScoreEvent["type"], number> = {
   tempo: 0,
-  keySignature: 1,
-  timeSignature: 2,
-  clef: 3,
-  staffMeterContext: 4,
-  rehearsalMark: 5,
-  navigationMark: 6,
-  scoreAnnotation: 7,
+  tempoTransition: 1,
+  keySignature: 2,
+  timeSignature: 3,
+  clef: 4,
+  staffMeterContext: 5,
+  rehearsalMark: 6,
+  navigationMark: 7,
+  scoreAnnotation: 8,
 };
 
 function measureOrder(

@@ -512,7 +512,7 @@ describe("Phase 3I.1 canonical score-event command model", () => {
     expect(SCORE_EVENT_COMMAND_TYPES).toContain(ADD_NAVIGATION_MARK_V1);
     expect(SCORE_EVENT_COMMAND_TYPES).toContain(ADD_SCORE_ANNOTATION_V1);
     expect(SCORE_EVENT_COMMAND_TYPES).toContain(CREATE_TEMPO_TRANSITION_V1);
-    expect(SCORE_EVENT_COMMAND_TYPES).toHaveLength(24);
+    expect(SCORE_EVENT_COMMAND_TYPES).toHaveLength(25);
 
     const command: ScoreEventCommandContractV1 = {
       type: SET_TIME_SIGNATURE_V1,
@@ -610,10 +610,10 @@ describe("Phase 3I.1 canonical score-event command model", () => {
       expect(src).not.toMatch(/createParallel.*Events/);
     }
     // Tonality resolves from key signature — no TonalityContextEvent type in module.
+    // Tempo transitions use TempoTransitionEvent (Phase 3I.4) on the same scoreEvents owner.
     for (const file of readModuleSources()) {
       const src = stripComments(readFileSync(file, "utf8"));
       expect(src).not.toMatch(/\bTonalityContextEvent\b/);
-      expect(src).not.toMatch(/\bTempoTransitionEvent\b/);
     }
     const tonality = resolveEffectiveTonalityAt({
       events: sampleEvents(),

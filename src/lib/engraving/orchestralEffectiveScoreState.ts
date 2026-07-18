@@ -53,7 +53,10 @@ export function effectiveScoreLevelFromDocument(
     const measure = measures.find((m) => m.id === entry.effectiveAtMeasureId);
     if (!measure || measure.order > firstOrder) continue;
     if (entry.event.type === "tempo") {
-      tempoBpm = entry.event.payload.bpm;
+      const bpm = entry.event.payload.bpm;
+      if (typeof bpm === "number" && Number.isFinite(bpm)) {
+        tempoBpm = bpm;
+      }
     }
   }
 

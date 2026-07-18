@@ -133,6 +133,13 @@ export function ensureScoreEventsMigrated(
       timeSignatureEvents: sortByPosition(events.timeSignatureEvents),
       clefEvents: sortByPosition(events.clefEvents),
       rehearsalMarkEvents: sortByPosition(events.rehearsalMarkEvents),
+      tempoTransitionEvents: events.tempoTransitionEvents
+        ? [...events.tempoTransitionEvents].sort((a, b) => {
+            const byStart = compareScorePositions(a.start, b.start);
+            if (byStart !== 0) return byStart;
+            return compareScorePositions(a.end, b.end);
+          })
+        : events.tempoTransitionEvents,
     };
   }
   return migrateDefaultsToScoreEvents(defaults);
@@ -161,8 +168,19 @@ export function getEffectiveTempoAt(
   beat = 0,
   fallbackBpm = 120
 ): TempoEvent {
+  // Prefer last tempo mark that carries a numeric BPM (text-only does not invent BPM).
+  const sorted = [...events.tempoEvents].sort((a, b) =>
+    compareScorePositions(a.position, b.position)
+  );
+  let best: TempoEvent | null = null;
+  for (const event of sorted) {
+    if (!isPositionBeforeOrAt(event.position, measure, beat)) break;
+    if (typeof event.bpm === "number" && Number.isFinite(event.bpm)) {
+      best = event;
+    }
+  }
   return (
-    effectiveEventAt(events.tempoEvents, measure, beat) ?? {
+    best ?? {
       id: "tempo-fallback",
       position: scorePosition(measure, beat),
       bpm: fallbackBpm,
@@ -314,7 +332,7 @@ export function legacyGlobalsFromScoreEvents(events: ScoreEventsState): {
   const key = getEffectiveKeyAt(events, 0);
   const meter = getEffectiveTimeSignatureAt(events, 0);
   return {
-    tempo: tempo.bpm,
+    tempo: tempo.bpm ?? 120,
     key: key.key,
     timeSignature: formatTimeSignatureParts(meter.numerator, meter.denominator),
     tempoText: tempo.text,
@@ -452,6 +470,11 @@ export function cloneScoreEvents(state: ScoreEventsState): ScoreEventsState {
     rehearsalMarkEvents: state.rehearsalMarkEvents.map((e) => ({
       ...e,
       position: { ...e.position },
+    })),
+    tempoTransitionEvents: state.tempoTransitionEvents?.map((e) => ({
+      ...e,
+      start: { ...e.start },
+      end: { ...e.end },
     })),
   };
 }

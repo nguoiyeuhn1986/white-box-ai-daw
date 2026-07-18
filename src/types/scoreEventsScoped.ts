@@ -6,7 +6,25 @@ import type {
 } from "@/types/orchestralScore";
 import type { ScorePosition } from "@/types/scorePosition";
 
-export type TempoPayload = { bpm: number; text?: string };
+export type TempoPayload = {
+  /** Absent for text-only indications — do not invent a numeric tempo. */
+  bpm?: number;
+  text?: string;
+  beatUnit?: import("@/types/scoreEvents").TempoBeatUnit;
+  dotted?: boolean;
+  visible?: boolean;
+  placement?: import("@/types/scoreEvents").TempoPlacement;
+};
+
+export type TempoTransitionPayload = {
+  kind: import("@/types/scoreEvents").TempoTransitionKind;
+  endMeasureId: import("@/types/orchestralScore").MeasureId;
+  endOffset: import("@/types/scorePosition").Rational;
+  startBpm?: number;
+  endBpm?: number;
+  text?: string;
+  visible?: boolean;
+};
 export type ChurchModeId =
   | "ionian"
   | "dorian"
@@ -61,6 +79,16 @@ export type TempoScoreEvent = ScoreEventBase & {
   type: "tempo";
   scope: "global" | "system";
   payload: TempoPayload;
+};
+
+/**
+ * Gradual tempo transition span. `position` is the start anchor;
+ * end lives in payload. One canonical ID across systems.
+ */
+export type TempoTransitionScoreEvent = ScoreEventBase & {
+  type: "tempoTransition";
+  scope: "global" | "system";
+  payload: TempoTransitionPayload;
 };
 
 /**
@@ -120,6 +148,7 @@ export type StaffMeterContextScoreEvent = ScoreEventBase & {
 
 export type ScoreEvent =
   | TempoScoreEvent
+  | TempoTransitionScoreEvent
   | KeySignatureScoreEvent
   | TimeSignatureScoreEvent
   | ClefScoreEvent
@@ -144,6 +173,7 @@ export function validateScoreEvent(event: ScoreEvent): ValidationResult {
     }
   } else if (
     event.type === "tempo" ||
+    event.type === "tempoTransition" ||
     event.type === "keySignature" ||
     event.type === "timeSignature" ||
     event.type === "rehearsalMark" ||

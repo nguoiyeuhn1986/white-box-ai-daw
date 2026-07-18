@@ -153,21 +153,43 @@ export function resolveEffectiveTempoAt(
   const tempos = input.events.filter(
     (e): e is Extract<ScoreEvent, { type: "tempo" }> => e.type === "tempo"
   );
-  const active = lastEventAtOrBefore(
+  const sorted = sortScoreEventsDeterministically(
     tempos,
-    input.measureId,
-    input.position,
     input.measureOrder
-  );
-  if (!active) {
+  ) as Extract<ScoreEvent, { type: "tempo" }>[];
+  const query = { measureId: input.measureId, position: input.position };
+  let lastAny: Extract<ScoreEvent, { type: "tempo" }> | null = null;
+  let lastBpm: Extract<ScoreEvent, { type: "tempo" }> | null = null;
+  for (const event of sorted) {
+    if (
+      compareScoreEventAnchors(
+        eventAnchorFromScoreEvent(event),
+        query,
+        input.measureOrder
+      ) <= 0
+    ) {
+      lastAny = event;
+      if (
+        typeof event.payload.bpm === "number" &&
+        Number.isFinite(event.payload.bpm)
+      ) {
+        lastBpm = event;
+      }
+    } else {
+      break;
+    }
+  }
+  if (!lastAny && !lastBpm) {
     return unresolved("No effective tempo at position");
   }
   return Object.freeze({
     ok: true,
     value: Object.freeze({
-      bpm: active.payload.bpm,
-      text: active.payload.text,
-      eventId: active.id,
+      bpm: lastBpm?.payload.bpm ?? null,
+      text: lastAny?.payload.text,
+      eventId: lastAny?.id ?? lastBpm?.id ?? null,
+      beatUnit: lastAny?.payload.beatUnit ?? lastBpm?.payload.beatUnit,
+      dotted: lastAny?.payload.dotted ?? lastBpm?.payload.dotted,
     }),
     diagnostics: Object.freeze([]),
   });

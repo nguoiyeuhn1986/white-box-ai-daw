@@ -749,7 +749,7 @@ describe("Phase 3F.3 atomic measure deletion", () => {
       const idx = Number(
         String(e.position.measureId).replace(/^m/, "") || "0"
       );
-      if (idx <= 1) bestBpm = e.bpm;
+      if (idx <= 1) bestBpm = e.bpm ?? bestBpm;
     }
     expect(bestBpm).toBe(144);
   });

@@ -28,6 +28,7 @@ export type ScoreEventChangeSetInput = {
 
 const FAMILY_ORDER: readonly ScoreEventFamily[] = Object.freeze([
   "tempo",
+  "tempoTransition",
   "keySignature",
   "timeSignature",
   "clef",

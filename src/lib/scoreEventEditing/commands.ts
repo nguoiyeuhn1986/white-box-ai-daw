@@ -1,10 +1,8 @@
 /**
  * Phase 3I.1 — Versioned score-event command contracts (payloads only).
  *
- * No handlers in this segment. Future phases register exact `_V1` types.
+ * Handlers for meter/key/tempo land in later 3I segments.
  * Tonality commands operate on key-signature semantics (no TonalityContextEvent).
- * Tempo-transition commands are reserved; the canonical model has no
- * TempoTransitionEvent yet (SCORE_EVENT_UNSUPPORTED until a later segment).
  */
 
 import type {
@@ -17,6 +15,9 @@ import type {
 import type { Rational } from "@/types/scorePosition";
 import type {
   KeySignatureMode,
+  TempoBeatUnit,
+  TempoPlacement,
+  TempoTransitionKind,
 } from "@/types/scoreEvents";
 import type { BarNumberPolicy, ScoreEventScope } from "./types";
 
@@ -29,6 +30,7 @@ export const REMOVE_KEY_SIGNATURE_V1 = "REMOVE_KEY_SIGNATURE_V1" as const;
 export const SET_TONALITY_CONTEXT_V1 = "SET_TONALITY_CONTEXT_V1" as const;
 export const REMOVE_TONALITY_CONTEXT_V1 = "REMOVE_TONALITY_CONTEXT_V1" as const;
 export const SET_TEMPO_MARK_V1 = "SET_TEMPO_MARK_V1" as const;
+export const UPDATE_TEMPO_MARK_V1 = "UPDATE_TEMPO_MARK_V1" as const;
 export const REMOVE_TEMPO_MARK_V1 = "REMOVE_TEMPO_MARK_V1" as const;
 export const CREATE_TEMPO_TRANSITION_V1 = "CREATE_TEMPO_TRANSITION_V1" as const;
 export const UPDATE_TEMPO_TRANSITION_V1 = "UPDATE_TEMPO_TRANSITION_V1" as const;
@@ -55,6 +57,7 @@ export const SCORE_EVENT_COMMAND_TYPES = Object.freeze([
   SET_TONALITY_CONTEXT_V1,
   REMOVE_TONALITY_CONTEXT_V1,
   SET_TEMPO_MARK_V1,
+  UPDATE_TEMPO_MARK_V1,
   REMOVE_TEMPO_MARK_V1,
   CREATE_TEMPO_TRANSITION_V1,
   UPDATE_TEMPO_TRANSITION_V1,
@@ -159,32 +162,57 @@ export type RemoveTonalityContextPayloadV1 = {
 };
 
 export type SetTempoMarkPayloadV1 = ScoreEventAnchorPayload & {
-  bpm: number;
+  /** Omit for text-only indications — never invent a numeric tempo. */
+  bpm?: number;
   text?: string;
+  beatUnit?: TempoBeatUnit;
+  dotted?: boolean;
+  visible?: boolean;
+  placement?: TempoPlacement;
+  /**
+   * When "reject", refuse if another tempo mark already occupies the anchor.
+   * Default "update" updates the existing event in place.
+   */
+  duplicateAnchorPolicy?: "update" | "reject";
   scope?: ScoreEventScope;
   eventId?: ScoreEventId;
+};
+
+export type UpdateTempoMarkPayloadV1 = {
+  eventId: ScoreEventId;
+  measureId?: MeasureId;
+  position?: Rational;
+  bpm?: number | null;
+  text?: string | null;
+  beatUnit?: TempoBeatUnit | null;
+  dotted?: boolean | null;
+  visible?: boolean | null;
+  placement?: TempoPlacement | null;
 };
 
 export type RemoveTempoMarkPayloadV1 = {
   eventId: ScoreEventId;
 };
 
-/** Reserved — no TempoTransitionEvent in the canonical model yet. */
 export type CreateTempoTransitionPayloadV1 = ScoreEventAnchorPayload & {
-  startBpm: number;
-  endBpm: number;
+  kind: TempoTransitionKind;
   end: ScoreEventAnchorPayload;
+  startBpm?: number;
+  endBpm?: number;
   text?: string;
+  visible?: boolean;
   scope?: ScoreEventScope;
 };
 
 export type UpdateTempoTransitionPayloadV1 = {
   eventId: ScoreEventId;
-  startBpm?: number;
-  endBpm?: number;
+  kind?: TempoTransitionKind;
   start?: ScoreEventAnchorPayload;
   end?: ScoreEventAnchorPayload;
+  startBpm?: number | null;
+  endBpm?: number | null;
   text?: string | null;
+  visible?: boolean | null;
 };
 
 export type RemoveTempoTransitionPayloadV1 = {
@@ -281,6 +309,7 @@ export type ScoreEventCommandPayloadV1 =
   | SetTonalityContextPayloadV1
   | RemoveTonalityContextPayloadV1
   | SetTempoMarkPayloadV1
+  | UpdateTempoMarkPayloadV1
   | RemoveTempoMarkPayloadV1
   | CreateTempoTransitionPayloadV1
   | UpdateTempoTransitionPayloadV1

@@ -27,11 +27,12 @@ const FAMILY_PRECEDENCE: Readonly<Record<string, number>> = Object.freeze({
   timeSignature: 0,
   keySignature: 1,
   tempo: 2,
-  clef: 3,
-  staffMeterContext: 4,
-  rehearsalMark: 5,
-  navigationMark: 6,
-  scoreAnnotation: 7,
+  tempoTransition: 3,
+  clef: 4,
+  staffMeterContext: 5,
+  rehearsalMark: 6,
+  navigationMark: 7,
+  scoreAnnotation: 8,
 });
 
 export function eventAnchorFromScoreEvent(event: ScoreEvent): ScoreEventAnchor {

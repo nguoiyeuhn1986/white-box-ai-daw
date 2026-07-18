@@ -1,10 +1,11 @@
 /**
- * Phase 3I.1–3I.3 — Canonical musical context / score-event command model.
+ * Phase 3I.1–3I.4 — Canonical musical context / score-event command model.
  *
  * 3I.1: contracts, validation, pure resolution.
  * 3I.2: SET/REMOVE time-signature handlers.
  * 3I.3: SET/REMOVE key-signature and tonality handlers.
- * No React UI. No Phase 3I.4 (tempo).
+ * 3I.4: SET/UPDATE/REMOVE tempo marks + CREATE/UPDATE/REMOVE tempo transitions.
+ * No React UI. No Phase 3I.5.
  *
  * Canonical owner: OrchestralScoreDocument.scoreEvents (no parallel timeline).
  */
@@ -45,6 +46,7 @@ export {
   SET_TONALITY_CONTEXT_V1,
   REMOVE_TONALITY_CONTEXT_V1,
   SET_TEMPO_MARK_V1,
+  UPDATE_TEMPO_MARK_V1,
   REMOVE_TEMPO_MARK_V1,
   CREATE_TEMPO_TRANSITION_V1,
   UPDATE_TEMPO_TRANSITION_V1,
@@ -76,6 +78,7 @@ export {
   type SetTonalityContextPayloadV1,
   type RemoveTonalityContextPayloadV1,
   type SetTempoMarkPayloadV1,
+  type UpdateTempoMarkPayloadV1,
   type RemoveTempoMarkPayloadV1,
   type CreateTempoTransitionPayloadV1,
   type UpdateTempoTransitionPayloadV1,
@@ -245,3 +248,80 @@ export {
   HORN_IN_F_TRANSPOSITION,
   PICCOLO_TRANSPOSITION,
 } from "./writtenKeyDerivation";
+
+export {
+  TEMPO_BPM_MIN,
+  TEMPO_BPM_MAX,
+  CANONICAL_TEMPO_BEAT_UNITS,
+  CANONICAL_TEMPO_TRANSITION_KINDS,
+  CANONICAL_TEMPO_PLACEMENTS,
+  validateTempoMark,
+  validateTempoTransitionKind,
+  validateOptionalBpm,
+  type TempoMarkValidationInput,
+  type TempoMarkResolution,
+  type TempoValidationResult,
+} from "./tempoValidation";
+
+export {
+  planTempoMarkChange,
+  type PlannedTempoMarkMutation,
+  type TempoMarkChangePlanDetails,
+  type PlanTempoMarkChangeResult,
+} from "./planTempoMarkChange";
+
+export {
+  planUpdateTempoMark,
+  type UpdateTempoMarkPlanDetails,
+  type PlanUpdateTempoMarkResult,
+} from "./planUpdateTempoMark";
+
+export {
+  planRemoveTempoMark,
+  type RemoveTempoMarkPlanDetails,
+  type PlanRemoveTempoMarkResult,
+} from "./planRemoveTempoMark";
+
+export {
+  planCreateTempoTransition,
+  planUpdateTempoTransition,
+  planRemoveTempoTransition,
+  type PlannedTempoTransitionMutation,
+  type TempoTransitionChangePlanDetails,
+  type PlanTempoTransitionResult,
+  type RemoveTempoTransitionPlanDetails,
+  type PlanRemoveTempoTransitionResult,
+  type ResolvedTransitionAnchor,
+} from "./planTempoTransition";
+
+export {
+  applyTempoMarkChangePlan,
+  applyUpdateTempoMarkPlan,
+  applyRemoveTempoMarkPlan,
+  applyTempoTransitionChangePlan,
+  applyRemoveTempoTransitionPlan,
+  effectiveNumericTempoAt,
+} from "./applyTempoPlans";
+
+export {
+  setTempoMarkV1Handler,
+  updateTempoMarkV1Handler,
+  removeTempoMarkV1Handler,
+  createTempoTransitionV1Handler,
+  updateTempoTransitionV1Handler,
+  removeTempoTransitionV1Handler,
+  registerTempoHandlers,
+  createTempoRegistry,
+  SET_TEMPO_MARK_HANDLER_CAPABILITIES,
+  UPDATE_TEMPO_MARK_HANDLER_CAPABILITIES,
+  REMOVE_TEMPO_MARK_HANDLER_CAPABILITIES,
+  CREATE_TEMPO_TRANSITION_HANDLER_CAPABILITIES,
+  UPDATE_TEMPO_TRANSITION_HANDLER_CAPABILITIES,
+  REMOVE_TEMPO_TRANSITION_HANDLER_CAPABILITIES,
+  type SetTempoMarkCommandV1,
+  type UpdateTempoMarkCommandV1,
+  type RemoveTempoMarkCommandV1,
+  type CreateTempoTransitionCommandV1,
+  type UpdateTempoTransitionCommandV1,
+  type RemoveTempoTransitionCommandV1,
+} from "./tempoCommands";

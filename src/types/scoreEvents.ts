@@ -18,11 +18,50 @@ export type ChurchModeId =
 
 export type KeySpellingPolicy = "preferSharps" | "preferFlats" | "preserve";
 
+export type TempoBeatUnit =
+  | "whole"
+  | "half"
+  | "quarter"
+  | "eighth"
+  | "sixteenth";
+
+export type TempoPlacement = "above" | "below" | "system";
+
+export type TempoTransitionKind =
+  | "accelerando"
+  | "ritardando"
+  | "rallentando"
+  | "stringendo"
+  | "targetBpm";
+
 export type TempoEvent = {
   id: string;
   position: ScorePosition;
-  bpm: number;
+  /**
+   * Numeric metronome mark. Absent for text-only indications (e.g. Allegro)
+   * — never invent a BPM for text-only events.
+   */
+  bpm?: number;
   text?: string;
+  beatUnit?: TempoBeatUnit;
+  dotted?: boolean;
+  visible?: boolean;
+  placement?: TempoPlacement;
+};
+
+/**
+ * Gradual tempo span metadata (Phase 3I.4).
+ * No playback interpolation; no generated intermediate tempo marks.
+ */
+export type TempoTransitionEvent = {
+  id: string;
+  start: ScorePosition;
+  end: ScorePosition;
+  kind: TempoTransitionKind;
+  startBpm?: number;
+  endBpm?: number;
+  text?: string;
+  visible?: boolean;
 };
 
 export type KeySignatureEvent = {
@@ -72,6 +111,8 @@ export interface ScoreEventsState {
   timeSignatureEvents: TimeSignatureEvent[];
   clefEvents: ClefEvent[];
   rehearsalMarkEvents: RehearsalMarkEvent[];
+  /** Phase 3I.4 — optional for back-compat with existing snapshots. */
+  tempoTransitionEvents?: TempoTransitionEvent[];
 }
 
 export interface EffectiveScoreValues {

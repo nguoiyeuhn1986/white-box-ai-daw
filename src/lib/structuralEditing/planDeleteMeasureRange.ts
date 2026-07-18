@@ -106,6 +106,7 @@ function effectiveTempoAt(
   for (const event of scoreEvents.tempoEvents) {
     const idx = measureIndexFromId(event.position.measureId);
     if (idx > order) continue;
+    if (typeof event.bpm !== "number" || !Number.isFinite(event.bpm)) continue;
     if (idx >= bestIndex) {
       bestIndex = idx;
       best = { bpm: event.bpm, text: event.text, eventId: event.id };

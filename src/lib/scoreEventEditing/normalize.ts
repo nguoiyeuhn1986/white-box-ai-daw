@@ -38,7 +38,14 @@ function sameTempo(
   a: Extract<ScoreEvent, { type: "tempo" }>,
   b: Extract<ScoreEvent, { type: "tempo" }>
 ): boolean {
-  return a.payload.bpm === b.payload.bpm && a.payload.text === b.payload.text;
+  return (
+    a.payload.bpm === b.payload.bpm &&
+    a.payload.text === b.payload.text &&
+    a.payload.beatUnit === b.payload.beatUnit &&
+    a.payload.dotted === b.payload.dotted &&
+    a.payload.visible === b.payload.visible &&
+    a.payload.placement === b.payload.placement
+  );
 }
 
 function sameClef(

@@ -1065,7 +1065,7 @@ describe("Phase 3F.7 relation and span structural remapping", () => {
     let best = 120;
     for (const e of result.state.scoreEvents.tempoEvents) {
       const idx = Number(String(e.position.measureId).replace(/^m/, "") || "0");
-      if (idx <= 0) best = e.bpm;
+      if (idx <= 0) best = e.bpm ?? best;
     }
     expect(best).toBe(144);
   });

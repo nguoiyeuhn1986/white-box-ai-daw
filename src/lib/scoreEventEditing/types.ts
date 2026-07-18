@@ -21,6 +21,7 @@ import type {
   ScoreEvent,
   StaffMeterContextScoreEvent,
   TempoScoreEvent,
+  TempoTransitionScoreEvent,
   TimeSignatureScoreEvent,
 } from "@/types/scoreEventsScoped";
 
@@ -43,10 +44,11 @@ export type CanonicalScoreEventBase = {
 /**
  * Global musical-context events.
  * Tonality is carried by KeySignatureScoreEvent (key + mode) — no TonalityContextEvent.
- * Tempo transitions are deferred (no TempoTransitionEvent in the canonical model yet).
+ * Gradual tempo spans use TempoTransitionScoreEvent (one ID across systems).
  */
 export type CanonicalGlobalScoreEvent =
   | TempoScoreEvent
+  | TempoTransitionScoreEvent
   | KeySignatureScoreEvent
   | TimeSignatureScoreEvent
   | RehearsalMarkScoreEvent
@@ -62,6 +64,7 @@ export type CanonicalScoreEvent = ScoreEvent;
 
 export type ScoreEventFamily =
   | "tempo"
+  | "tempoTransition"
   | "keySignature"
   | "timeSignature"
   | "clef"
@@ -119,9 +122,12 @@ export type EffectiveKey = {
 export type EffectiveTonality = EffectiveKey;
 
 export type EffectiveTempo = {
-  bpm: number;
+  /** Numeric BPM from the last mark that carries one — never invented from text-only. */
+  bpm: number | null;
   text?: string;
   eventId: ScoreEventId | null;
+  beatUnit?: import("@/types/scoreEvents").TempoBeatUnit;
+  dotted?: boolean;
 };
 
 export type EffectiveClef = {
