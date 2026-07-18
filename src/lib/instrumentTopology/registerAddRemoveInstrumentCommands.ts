@@ -1,5 +1,5 @@
 /**
- * Phase 3H.2–3H.4 — Registry for instrument topology add/remove/reorder/auxiliary staff.
+ * Phase 3H.2–3H.5 — Registry for instrument topology mutations.
  */
 
 import {
@@ -13,6 +13,7 @@ import { registerReorderInstrumentHandlers } from "./reorderInstrumentCommand";
 import { registerReorderFamilyHandlers } from "./reorderFamilyCommand";
 import { registerAddAuxiliaryStaffHandlers } from "./addAuxiliaryStaffCommand";
 import { registerRemoveAuxiliaryStaffHandlers } from "./removeAuxiliaryStaffCommand";
+import { registerDivisiStructureHandlers } from "./divisiStructureCommands";
 
 export function registerAddRemoveInstrumentHandlers(
   registry: EditCommandRegistry<CommandBusHistoryState>
@@ -23,6 +24,7 @@ export function registerAddRemoveInstrumentHandlers(
   registerReorderFamilyHandlers(registry);
   registerAddAuxiliaryStaffHandlers(registry);
   registerRemoveAuxiliaryStaffHandlers(registry);
+  registerDivisiStructureHandlers(registry);
 }
 
 export function createAddRemoveInstrumentRegistry(): EditCommandRegistry<CommandBusHistoryState> {
@@ -31,6 +33,6 @@ export function createAddRemoveInstrumentRegistry(): EditCommandRegistry<Command
   return registry;
 }
 
-/** Alias — full instrument topology mutation registry (3H.2–3H.4). */
+/** Alias — full instrument topology mutation registry (3H.2–3H.5). */
 export const createTopologyInstrumentRegistry =
   createAddRemoveInstrumentRegistry;

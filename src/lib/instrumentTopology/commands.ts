@@ -16,6 +16,14 @@ import type {
   ScoreFamily,
   StaffType,
 } from "./types";
+import type {
+  DivisiMode,
+  DivisiNoteDistributionPolicy,
+  DivisiStructureId,
+  RemoveDivisiContentPolicy,
+  ReturnToUnisonContentPolicy,
+  ScorePositionAnchor,
+} from "./divisiTypes";
 
 export const TOPOLOGY_COMMAND_VERSION = 1 as const;
 
@@ -26,7 +34,9 @@ export const REORDER_FAMILY_V1 = "REORDER_FAMILY_V1" as const;
 export const ADD_AUXILIARY_STAFF_V1 = "ADD_AUXILIARY_STAFF_V1" as const;
 export const REMOVE_AUXILIARY_STAFF_V1 = "REMOVE_AUXILIARY_STAFF_V1" as const;
 export const CREATE_DIVISI_STRUCTURE_V1 = "CREATE_DIVISI_STRUCTURE_V1" as const;
+export const UPDATE_DIVISI_STRUCTURE_V1 = "UPDATE_DIVISI_STRUCTURE_V1" as const;
 export const RETURN_TO_UNISON_V1 = "RETURN_TO_UNISON_V1" as const;
+export const REMOVE_DIVISI_STRUCTURE_V1 = "REMOVE_DIVISI_STRUCTURE_V1" as const;
 export const SET_INSTRUMENT_DOUBLING_V1 = "SET_INSTRUMENT_DOUBLING_V1" as const;
 export const ADD_INSTRUMENT_CHANGE_V1 = "ADD_INSTRUMENT_CHANGE_V1" as const;
 export const REMOVE_INSTRUMENT_CHANGE_V1 =
@@ -46,7 +56,9 @@ export const TOPOLOGY_COMMAND_TYPES = Object.freeze([
   ADD_AUXILIARY_STAFF_V1,
   REMOVE_AUXILIARY_STAFF_V1,
   CREATE_DIVISI_STRUCTURE_V1,
+  UPDATE_DIVISI_STRUCTURE_V1,
   RETURN_TO_UNISON_V1,
+  REMOVE_DIVISI_STRUCTURE_V1,
   SET_INSTRUMENT_DOUBLING_V1,
   ADD_INSTRUMENT_CHANGE_V1,
   REMOVE_INSTRUMENT_CHANGE_V1,
@@ -148,12 +160,36 @@ export type RemoveAuxiliaryStaffPayloadV1 = {
 
 export type CreateDivisiStructurePayloadV1 = {
   instrumentId: InstrumentId;
-  /** Number of divisi staves to introduce (≥ 1). */
-  divisiCount: number;
+  sourceStaffId: StaffId;
+  start: ScorePositionAnchor;
+  /** Omit for open-ended divisi. */
+  end?: ScorePositionAnchor;
+  mode: Exclude<DivisiMode, "unis">;
+  /** Required when mode is "divisi"; inferred for a2 / a3 / soloTutti. */
+  divisiCount?: number;
+  /** Semantic labels; defaults derived from mode when omitted. */
+  labels?: string[];
+  noteDistribution: DivisiNoteDistributionPolicy;
+};
+
+export type UpdateDivisiStructurePayloadV1 = {
+  divisiStructureId: DivisiStructureId;
+  /** Set end; pass null to clear (re-open). */
+  end?: ScorePositionAnchor | null;
+  labels?: string[];
+  /** Mode changes that alter division staff count are rejected. */
+  mode?: DivisiMode;
 };
 
 export type ReturnToUnisonPayloadV1 = {
-  instrumentId: InstrumentId;
+  divisiStructureId: DivisiStructureId;
+  end: ScorePositionAnchor;
+  contentPolicy: ReturnToUnisonContentPolicy;
+};
+
+export type RemoveDivisiStructurePayloadV1 = {
+  divisiStructureId: DivisiStructureId;
+  contentPolicy: RemoveDivisiContentPolicy;
 };
 
 export type SetInstrumentDoublingPayloadV1 = {
@@ -203,7 +239,9 @@ export type TopologyCommandPayloadV1 =
   | AddAuxiliaryStaffPayloadV1
   | RemoveAuxiliaryStaffPayloadV1
   | CreateDivisiStructurePayloadV1
+  | UpdateDivisiStructurePayloadV1
   | ReturnToUnisonPayloadV1
+  | RemoveDivisiStructurePayloadV1
   | SetInstrumentDoublingPayloadV1
   | AddInstrumentChangePayloadV1
   | RemoveInstrumentChangePayloadV1

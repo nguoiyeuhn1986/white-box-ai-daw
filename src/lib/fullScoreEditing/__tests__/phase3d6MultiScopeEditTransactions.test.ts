@@ -854,6 +854,10 @@ describe("Phase 3D.6 multi-instrument edit transactions", () => {
       "REORDER_FAMILY_V1",
       "ADD_AUXILIARY_STAFF_V1",
       "REMOVE_AUXILIARY_STAFF_V1",
+      "CREATE_DIVISI_STRUCTURE_V1",
+      "UPDATE_DIVISI_STRUCTURE_V1",
+      "RETURN_TO_UNISON_V1",
+      "REMOVE_DIVISI_STRUCTURE_V1",
     ]);
     for (const file of readdirSync(MODULE_ROOT)) {
       if (!file.endsWith(".ts") || file.startsWith("__")) continue;

@@ -54,7 +54,9 @@ export function resetFullScoreTopologyRegistryForTests(): void {
 export type FullScoreTopologyDocumentSlice = Pick<
   OrchestralScoreDocument,
   "instruments" | "staves" | "staffTrackMappings" | "groups"
->;
+> & {
+  divisiStructures?: OrchestralScoreDocument["divisiStructures"];
+};
 
 export type RunFullScoreTopologyTransactionInput = {
   snapshot: NotationHistorySnapshot;

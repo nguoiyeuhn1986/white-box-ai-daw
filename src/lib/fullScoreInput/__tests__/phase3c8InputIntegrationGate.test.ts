@@ -664,7 +664,7 @@ describe("Phase 3C.8 Full Score note/chord input integration gate", () => {
     expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toContain(
       INSERT_FULL_SCORE_CHORD_V1
     );
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(89);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(93);
   });
 
   it("22. Non-allowlisted Part delete remains rejected", () => {

@@ -1487,8 +1487,12 @@ describe("Phase 3D.8 Full Score note editing integration gate", () => {
       "REORDER_FAMILY_V1",
       "ADD_AUXILIARY_STAFF_V1",
       "REMOVE_AUXILIARY_STAFF_V1",
+      "CREATE_DIVISI_STRUCTURE_V1",
+      "UPDATE_DIVISI_STRUCTURE_V1",
+      "RETURN_TO_UNISON_V1",
+      "REMOVE_DIVISI_STRUCTURE_V1",
     ]);
-    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(89);
+    expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST).toHaveLength(93);
     for (const cmd of FULL_SCORE_SURFACE_MUTATION_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }

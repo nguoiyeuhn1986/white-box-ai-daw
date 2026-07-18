@@ -1,5 +1,5 @@
 /**
- * Phase 3H.2 — Full Score / store topology apply surface.
+ * Phase 3H.2–3H.5 — Full Score / store topology apply surface.
  */
 
 export {
@@ -9,6 +9,10 @@ export {
   commitReorderFamilyToStore,
   commitAddAuxiliaryStaffToStore,
   commitRemoveAuxiliaryStaffToStore,
+  commitCreateDivisiStructureToStore,
+  commitUpdateDivisiStructureToStore,
+  commitReturnToUnisonToStore,
+  commitRemoveDivisiStructureToStore,
   type CommitFullScoreTopologyResult,
   type TopologyStoreHooks,
 } from "./applyFullScoreTopologyToStore";

@@ -1,8 +1,9 @@
 /**
- * Phase 3H.1–3H.4 — Canonical instrument and staff topology command model.
+ * Phase 3H.1–3H.5 — Canonical instrument and staff topology command model.
  *
  * Contracts, validation, ADD/REMOVE instruments (3H.2), REORDER (3H.3),
- * auxiliary staff ADD/REMOVE (3H.4). Divisi deferred to 3H.5+.
+ * auxiliary staff (3H.4), explicit divisi / unison (3H.5).
+ * Doubling / instrument changes deferred to 3H.6+.
  * No React UI.
  */
 
@@ -42,7 +43,9 @@ export {
   ADD_AUXILIARY_STAFF_V1,
   REMOVE_AUXILIARY_STAFF_V1,
   CREATE_DIVISI_STRUCTURE_V1,
+  UPDATE_DIVISI_STRUCTURE_V1,
   RETURN_TO_UNISON_V1,
+  REMOVE_DIVISI_STRUCTURE_V1,
   SET_INSTRUMENT_DOUBLING_V1,
   ADD_INSTRUMENT_CHANGE_V1,
   REMOVE_INSTRUMENT_CHANGE_V1,
@@ -67,7 +70,9 @@ export {
   type AuxiliaryStaffRemovalContentPolicy,
   type RemoveAuxiliaryStaffPayloadV1,
   type CreateDivisiStructurePayloadV1,
+  type UpdateDivisiStructurePayloadV1,
   type ReturnToUnisonPayloadV1,
+  type RemoveDivisiStructurePayloadV1,
   type SetInstrumentDoublingPayloadV1,
   type AddInstrumentChangePayloadV1,
   type RemoveInstrumentChangePayloadV1,
@@ -107,6 +112,7 @@ export {
   emptyScoreTopologySnapshot,
   orderedInstruments,
   reindexInstrumentScoreOrders,
+  listDivisiStructures,
 } from "./scoreTopologySnapshot";
 
 export {
@@ -245,6 +251,77 @@ export {
   REMOVE_AUXILIARY_STAFF_HANDLER_CAPABILITIES,
   type RemoveAuxiliaryStaffCommandV1,
 } from "./removeAuxiliaryStaffCommand";
+
+export {
+  asDivisiStructureId,
+  cloneDivisiStructure,
+  cloneScorePositionAnchor,
+  compareScorePositionAnchors,
+  defaultDivisiLabels,
+  divisionStaffCountForMode,
+  divisiRangesOverlap,
+  type DivisiStructureId,
+  type ScorePositionAnchor,
+  type DivisiMode,
+  type DivisiStructure,
+  type DivisiVoiceToStaffMapping,
+  type DivisiNoteDistributionPolicy,
+  type ReturnToUnisonContentPolicy,
+  type RemoveDivisiContentPolicy,
+} from "./divisiTypes";
+
+export {
+  getCanonicalDivisiCapabilities,
+  isDivisiModeEligible,
+  type CanonicalDivisiCapabilities,
+} from "./registryDivisiCapabilities";
+
+export {
+  planCreateDivisiStructure,
+  type CreateDivisiStructurePlanDetails,
+  type PlanCreateDivisiStructureResult,
+} from "./planCreateDivisiStructure";
+
+export {
+  planUpdateDivisiStructure,
+  type UpdateDivisiStructurePlanDetails,
+  type PlanUpdateDivisiStructureResult,
+} from "./planUpdateDivisiStructure";
+
+export {
+  planReturnToUnison,
+  type ReturnToUnisonPlanDetails,
+  type PlanReturnToUnisonResult,
+} from "./planReturnToUnison";
+
+export {
+  planRemoveDivisiStructure,
+  type RemoveDivisiStructurePlanDetails,
+  type PlanRemoveDivisiStructureResult,
+} from "./planRemoveDivisiStructure";
+
+export {
+  applyCreateDivisiStructurePlan,
+  applyUpdateDivisiStructurePlan,
+  applyReturnToUnisonPlan,
+  applyRemoveDivisiStructurePlan,
+} from "./applyDivisiStructurePlans";
+
+export {
+  createDivisiStructureV1Handler,
+  updateDivisiStructureV1Handler,
+  returnToUnisonV1Handler,
+  removeDivisiStructureV1Handler,
+  registerDivisiStructureHandlers,
+  CREATE_DIVISI_STRUCTURE_HANDLER_CAPABILITIES,
+  UPDATE_DIVISI_STRUCTURE_HANDLER_CAPABILITIES,
+  RETURN_TO_UNISON_HANDLER_CAPABILITIES,
+  REMOVE_DIVISI_STRUCTURE_HANDLER_CAPABILITIES,
+  type CreateDivisiStructureCommandV1,
+  type UpdateDivisiStructureCommandV1,
+  type ReturnToUnisonCommandV1,
+  type RemoveDivisiStructureCommandV1,
+} from "./divisiStructureCommands";
 
 export {
   registerAddRemoveInstrumentHandlers,

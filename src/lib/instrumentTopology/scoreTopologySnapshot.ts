@@ -8,18 +8,28 @@ import type {
   StaffDefinition,
   StaffTrackMapping,
 } from "@/types/orchestralScore";
+import {
+  cloneDivisiStructure,
+  type DivisiStructure,
+} from "./divisiTypes";
 
 export type ScoreTopologySnapshot = {
   instruments: InstrumentDefinition[];
   staves: StaffDefinition[];
   groups: ScoreGroup[];
   staffTrackMappings: StaffTrackMapping[];
+  /** Phase 3H.5 — explicit divisi structures (optional on older snapshots). */
+  divisiStructures?: DivisiStructure[];
 };
 
 export function cloneScoreTopologySnapshot(
   topology: Readonly<ScoreTopologySnapshot>
 ): ScoreTopologySnapshot {
-  return JSON.parse(JSON.stringify(topology)) as ScoreTopologySnapshot;
+  const cloned = JSON.parse(JSON.stringify(topology)) as ScoreTopologySnapshot;
+  if (topology.divisiStructures) {
+    cloned.divisiStructures = topology.divisiStructures.map(cloneDivisiStructure);
+  }
+  return cloned;
 }
 
 export function emptyScoreTopologySnapshot(): ScoreTopologySnapshot {
@@ -28,6 +38,7 @@ export function emptyScoreTopologySnapshot(): ScoreTopologySnapshot {
     staves: [],
     groups: [],
     staffTrackMappings: [],
+    divisiStructures: [],
   };
 }
 
@@ -47,4 +58,10 @@ export function reindexInstrumentScoreOrders(
     ...instrument,
     scoreOrder: (index + 1) * 10,
   }));
+}
+
+export function listDivisiStructures(
+  topology: Readonly<ScoreTopologySnapshot>
+): DivisiStructure[] {
+  return [...(topology.divisiStructures ?? [])];
 }

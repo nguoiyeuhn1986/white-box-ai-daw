@@ -26,6 +26,8 @@ export type EditCommandScoreDocumentSlice = Pick<
 > & {
   /** Optional groups for Phase 3H.2+ topology commands. */
   groups?: OrchestralScoreDocument["groups"];
+  /** Optional divisi structures for Phase 3H.5 topology commands. */
+  divisiStructures?: OrchestralScoreDocument["divisiStructures"];
 };
 
 export const EDIT_COMMAND_SOURCES = [

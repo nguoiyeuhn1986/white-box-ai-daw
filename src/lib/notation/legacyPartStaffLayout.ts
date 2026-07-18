@@ -69,7 +69,7 @@ const FALLBACK_TEMPLATES: Record<
 function toLegacyPartStaffRole(
   role: InstrumentStaffTemplate["role"]
 ): LegacyPartStaffSlot["role"] {
-  if (role === "auxiliary" || role === "ossia") {
+  if (role === "auxiliary" || role === "ossia" || role === "divisi") {
     return "main";
   }
   return role;

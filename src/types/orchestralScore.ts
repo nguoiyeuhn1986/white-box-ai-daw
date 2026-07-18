@@ -37,7 +37,8 @@ export type InstrumentStaffRole =
   | "lower"
   | "percussion"
   | "auxiliary"
-  | "ossia";
+  | "ossia"
+  | "divisi";
 
 export type InstrumentStaffTemplate = {
   staffIndex: number;
@@ -45,6 +46,7 @@ export type InstrumentStaffTemplate = {
   /**
    * Physical staff role within the instrument.
    * `auxiliary` / `ossia` are Phase 3H.4 explicit extras — never auto-divisi.
+   * `divisi` is Phase 3H.5 — only via CREATE_DIVISI_STRUCTURE_V1.
    */
   role: InstrumentStaffRole;
 };
@@ -130,6 +132,11 @@ export type OrchestralScoreDocument = {
   staves: StaffDefinition[];
   groups: ScoreGroup[];
   staffTrackMappings: StaffTrackMapping[];
+  /**
+   * Phase 3H.5 — explicit divisi / unison structures.
+   * Absent on legacy documents — treat as empty.
+   */
+  divisiStructures?: import("@/lib/instrumentTopology/divisiTypes").DivisiStructure[];
   layoutSettings: ScoreLayoutSettings;
   scoreEvents: import("@/types/scoreEventsScoped").ScoreEvent[];
   scoreEventsRevision: string;

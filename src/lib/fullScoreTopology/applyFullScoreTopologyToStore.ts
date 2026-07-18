@@ -1,5 +1,5 @@
 /**
- * Phase 3H.2–3H.3 — Apply instrument topology commands to music store.
+ * Phase 3H.2–3H.5 — Apply instrument topology commands to music store.
  *
  * Domain handlers stay pure. This layer bridges:
  * snapshot → EditTransaction → history → setScoreState + Current Part fallback.
@@ -18,17 +18,25 @@ import {
 import {
   ADD_AUXILIARY_STAFF_V1,
   ADD_INSTRUMENT_V1,
+  CREATE_DIVISI_STRUCTURE_V1,
   REMOVE_AUXILIARY_STAFF_V1,
+  REMOVE_DIVISI_STRUCTURE_V1,
   REMOVE_INSTRUMENT_V1,
   REORDER_FAMILY_V1,
   REORDER_INSTRUMENT_V1,
+  RETURN_TO_UNISON_V1,
   TOPOLOGY_COMMAND_VERSION,
+  UPDATE_DIVISI_STRUCTURE_V1,
   type AddAuxiliaryStaffPayloadV1,
   type AddInstrumentPayloadV1,
+  type CreateDivisiStructurePayloadV1,
   type RemoveAuxiliaryStaffPayloadV1,
+  type RemoveDivisiStructurePayloadV1,
   type RemoveInstrumentPayloadV1,
   type ReorderFamilyPayloadV1,
   type ReorderInstrumentPayloadV1,
+  type ReturnToUnisonPayloadV1,
+  type UpdateDivisiStructurePayloadV1,
 } from "@/lib/instrumentTopology";
 import { getCurrentPartPilotEditRevision } from "@/lib/editing/commandBus/currentPartPilotDiagnostics";
 import type { FullScoreEditStoreHooks } from "@/lib/fullScoreEdit/applyFullScoreEditToStore";
@@ -52,6 +60,30 @@ export type TopologyStoreHooks = FullScoreEditStoreHooks & {
   }) => void;
 };
 
+type TopologyCommandType =
+  | typeof ADD_INSTRUMENT_V1
+  | typeof REMOVE_INSTRUMENT_V1
+  | typeof REORDER_INSTRUMENT_V1
+  | typeof REORDER_FAMILY_V1
+  | typeof ADD_AUXILIARY_STAFF_V1
+  | typeof REMOVE_AUXILIARY_STAFF_V1
+  | typeof CREATE_DIVISI_STRUCTURE_V1
+  | typeof UPDATE_DIVISI_STRUCTURE_V1
+  | typeof RETURN_TO_UNISON_V1
+  | typeof REMOVE_DIVISI_STRUCTURE_V1;
+
+type TopologyCommandPayload =
+  | AddInstrumentPayloadV1
+  | RemoveInstrumentPayloadV1
+  | ReorderInstrumentPayloadV1
+  | ReorderFamilyPayloadV1
+  | AddAuxiliaryStaffPayloadV1
+  | RemoveAuxiliaryStaffPayloadV1
+  | CreateDivisiStructurePayloadV1
+  | UpdateDivisiStructurePayloadV1
+  | ReturnToUnisonPayloadV1
+  | RemoveDivisiStructurePayloadV1;
+
 function snapshotFrom(
   hooks: TopologyStoreHooks,
   document: OrchestralScoreDocument
@@ -65,6 +97,7 @@ function snapshotFrom(
       staves: document.staves,
       groups: document.groups,
       staffTrackMappings: document.staffTrackMappings,
+      divisiStructures: document.divisiStructures ?? [],
     },
     noteRouting: document.noteRouting,
     voiceRouting: document.voiceRouting,
@@ -91,6 +124,8 @@ function documentFromState(
     groups: topology?.groups ?? document.groups,
     staffTrackMappings:
       topology?.staffTrackMappings ?? document.staffTrackMappings,
+    divisiStructures:
+      topology?.divisiStructures ?? document.divisiStructures ?? [],
     noteRouting: state.noteRouting,
     voiceRouting: state.voiceRouting ?? document.voiceRouting,
     crossStaffPlacements:
@@ -106,13 +141,39 @@ function documentFromState(
 }
 
 function storageFamilyFromKey(key: string): TrackFamily {
-  if (key.includes("woodwind") || ["flute", "oboe", "clarinet", "bassoon", "piccolo", "english_horn", "bass_clarinet", "contrabassoon"].includes(key)) {
+  if (
+    key.includes("woodwind") ||
+    [
+      "flute",
+      "oboe",
+      "clarinet",
+      "bassoon",
+      "piccolo",
+      "english_horn",
+      "bass_clarinet",
+      "contrabassoon",
+    ].includes(key)
+  ) {
     return "woodwinds";
   }
-  if (["horn", "trumpet", "trombone", "tuba", "bass_trombone"].some((k) => key.startsWith(k))) {
+  if (
+    ["horn", "trumpet", "trombone", "tuba", "bass_trombone"].some((k) =>
+      key.startsWith(k)
+    )
+  ) {
     return "brass";
   }
-  if (["timpani", "cymbal", "snare", "bass_drum", "triangle", "tubular_bells", "percussion"].includes(key)) {
+  if (
+    [
+      "timpani",
+      "cymbal",
+      "snare",
+      "bass_drum",
+      "triangle",
+      "tubular_bells",
+      "percussion",
+    ].includes(key)
+  ) {
     return "percussion";
   }
   return "strings";
@@ -141,20 +202,8 @@ function applyActivePartFallback(
 
 function runTopologyCommand(input: {
   hooks: TopologyStoreHooks;
-  type:
-    | typeof ADD_INSTRUMENT_V1
-    | typeof REMOVE_INSTRUMENT_V1
-    | typeof REORDER_INSTRUMENT_V1
-    | typeof REORDER_FAMILY_V1
-    | typeof ADD_AUXILIARY_STAFF_V1
-    | typeof REMOVE_AUXILIARY_STAFF_V1;
-  payload:
-    | AddInstrumentPayloadV1
-    | RemoveInstrumentPayloadV1
-    | ReorderInstrumentPayloadV1
-    | ReorderFamilyPayloadV1
-    | AddAuxiliaryStaffPayloadV1
-    | RemoveAuxiliaryStaffPayloadV1;
+  type: TopologyCommandType;
+  payload: TopologyCommandPayload;
 }): CommitFullScoreTopologyResult {
   const document = input.hooks.getDocument();
   if (!document) {
@@ -178,6 +227,7 @@ function runTopologyCommand(input: {
       staves: document.staves,
       groups: document.groups,
       staffTrackMappings: document.staffTrackMappings,
+      divisiStructures: document.divisiStructures ?? [],
     },
     transaction: createTopologyCommandTransaction({
       type: input.type,
@@ -290,6 +340,50 @@ export function commitRemoveAuxiliaryStaffToStore(input: {
   return runTopologyCommand({
     hooks: input.hooks,
     type: REMOVE_AUXILIARY_STAFF_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitCreateDivisiStructureToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: CreateDivisiStructurePayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: CREATE_DIVISI_STRUCTURE_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitUpdateDivisiStructureToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: UpdateDivisiStructurePayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: UPDATE_DIVISI_STRUCTURE_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitReturnToUnisonToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: ReturnToUnisonPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: RETURN_TO_UNISON_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitRemoveDivisiStructureToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: RemoveDivisiStructurePayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: REMOVE_DIVISI_STRUCTURE_V1,
     payload: input.payload,
   });
 }

@@ -1,6 +1,6 @@
 # Instrument and Staff Topology Editing
 
-**Status:** Phase 3H.3 (instrument / family reordering).
+**Status:** Phase 3H.5 (explicit divisi / unison structures).
 **Module:** `src/lib/instrumentTopology/`
 
 ---
@@ -20,7 +20,7 @@ Registry templates must never be rewritten by topology commands. Project instanc
 
 - Project instrument IDs and staff IDs are opaque branded strings.
 - Reorder changes order lists / `scoreOrder` only — IDs stay put.
-- New IDs come from `EditingIdFactory` via `createTopologyIdFactory` (ADD only).
+- New IDs come from `EditingIdFactory` via `createTopologyIdFactory` (ADD / divisi staff minting).
 - Undo/Redo restores exact IDs and order through `NotationHistorySnapshot.scoreTopology`.
 
 ---
@@ -34,13 +34,22 @@ Topology contracts and validators use `scoreFamily` exclusively. Module sources 
 
 ---
 
-## Phase 3H.2–3H.3 commands
+## Phase 3H.2–3H.5 commands
 
 Registered handlers:
 
 - `ADD_INSTRUMENT_V1` / `REMOVE_INSTRUMENT_V1` (3H.2)
-- `REORDER_INSTRUMENT_V1` — semantic destination + `preserveFamily` | `allowFamilyMove`
-- `REORDER_FAMILY_V1` — atomic family-block move; relative order inside family preserved
+- `REORDER_INSTRUMENT_V1` / `REORDER_FAMILY_V1` (3H.3)
+- `ADD_AUXILIARY_STAFF_V1` / `REMOVE_AUXILIARY_STAFF_V1` (3H.4)
+- `CREATE_DIVISI_STRUCTURE_V1` / `UPDATE_DIVISI_STRUCTURE_V1` / `RETURN_TO_UNISON_V1` / `REMOVE_DIVISI_STRUCTURE_V1` (3H.5)
+
+Divisi rules:
+
+- Explicit `DivisiStructure` records on `scoreTopology.divisiStructures`
+- Eligible section instruments only (registry capabilities — never voice/stem inference)
+- Stable division `StaffId`s; no duplicate instrument instances
+- Note redistribution only via explicit mapping policy
+- Overlapping incompatible ranges reject
 
 Also provided (planner only, never auto-run):
 
@@ -50,14 +59,9 @@ Execution guarantees:
 
 - one EditTransaction / one history entry / one revision
 - `TopologyChangeSet` → `EditChangeSet` with `structuralChange: true` (Full Score topology invalidation)
-- reorder does not mutate notes, routing, relation IDs, or staff IDs
-- paired-staff brace order within an instrument is preserved
 
 ---
 
 ## Explicit exclusions (still deferred)
 
-- Divisi / return to unison
-- Auxiliary staff add/remove
-- Doubling / instrument changes
-- Phase 3H.4 not started
+- Doubling / instrument changes (Phase 3H.6+)

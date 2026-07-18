@@ -10,10 +10,12 @@ import {
   type InstrumentId,
   type StaffId,
 } from "@/types/orchestralScore";
+import { asDivisiStructureId, type DivisiStructureId } from "./divisiTypes";
 
 export type TopologyIdFactory = {
   nextInstrumentId(): InstrumentId;
   nextStaffId(): StaffId;
+  nextDivisiStructureId(): DivisiStructureId;
 };
 
 /**
@@ -21,10 +23,15 @@ export type TopologyIdFactory = {
  */
 export function createTopologyIdFactory(
   idFactory: EditingIdFactory,
-  options?: { instrumentPrefix?: string; staffPrefix?: string }
+  options?: {
+    instrumentPrefix?: string;
+    staffPrefix?: string;
+    divisiPrefix?: string;
+  }
 ): TopologyIdFactory {
   const instrumentPrefix = options?.instrumentPrefix ?? "inst-topo";
   const staffPrefix = options?.staffPrefix ?? "staff-topo";
+  const divisiPrefix = options?.divisiPrefix ?? "divisi-topo";
   return {
     nextInstrumentId() {
       const cmd = String(idFactory.nextCommandId());
@@ -33,6 +40,10 @@ export function createTopologyIdFactory(
     nextStaffId() {
       const cmd = String(idFactory.nextCommandId());
       return asStaffId(`${staffPrefix}-${cmd}`);
+    },
+    nextDivisiStructureId() {
+      const cmd = String(idFactory.nextCommandId());
+      return asDivisiStructureId(`${divisiPrefix}-${cmd}`);
     },
   };
 }

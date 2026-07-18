@@ -27,6 +27,8 @@ export interface NotationHistorySnapshot {
     staves: import("@/types/orchestralScore").StaffDefinition[];
     groups: import("@/types/orchestralScore").ScoreGroup[];
     staffTrackMappings: import("@/types/orchestralScore").StaffTrackMapping[];
+    /** Phase 3H.5 — explicit divisi structures. */
+    divisiStructures?: import("@/lib/instrumentTopology/divisiTypes").DivisiStructure[];
   };
   /** Restored with tracks so Piano/Harp staff routing survives undo/redo. */
   noteRouting: import("@/types/noteRouting").NoteRoutingState;
