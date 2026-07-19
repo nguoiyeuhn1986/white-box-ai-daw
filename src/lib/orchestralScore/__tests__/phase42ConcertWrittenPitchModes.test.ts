@@ -61,7 +61,7 @@ import { resolveScoreEditorRendererDecision } from "@/components/notation/scoreE
 import { resolveOrchestralViewState } from "@/lib/engraving/orchestralViewResolver";
 import { migrateLegacyToPersistedProject } from "@/lib/orchestralScore/migration/migrateLegacyToDocument";
 import { migrateDefaultsToScoreEvents } from "@/lib/scoreEvents";
-import { asProjectId, asInstrumentId, asNoteId } from "@/types/orchestralScore";
+import { asProjectId, asNoteId } from "@/types/orchestralScore";
 import type { OrchestralRenderProject } from "@/lib/engraving/orchestralRenderModel";
 import { buildOrchestralRenderModel } from "@/lib/engraving/orchestralRenderModel";
 import { ORCHESTRAL_SCORE_FEATURE_FLAGS } from "@/lib/orchestralScore/featureFlags";

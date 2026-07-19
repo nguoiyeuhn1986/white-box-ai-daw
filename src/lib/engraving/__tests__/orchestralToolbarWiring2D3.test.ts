@@ -6,7 +6,6 @@ import {
   AVAILABLE_IN_CURRENT_PART_REASON,
   FIXTURE_OVERRIDE_DISABLED_REASON,
   READONLY_FULL_SCORE_REASON,
-  TRANSPOSED_FULL_SCORE_UNSUPPORTED_REASON,
   resolveOrchestralToolbarCommandPolicy,
 } from "@/lib/engraving/orchestralToolbarCommandPolicy";
 import {

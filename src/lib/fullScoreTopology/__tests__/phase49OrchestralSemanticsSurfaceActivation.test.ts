@@ -43,8 +43,6 @@ import {
   CREATE_PERCUSSION_MAP_V1,
   TOPOLOGY_COMMAND_TYPES,
   TOPOLOGY_COMMAND_VERSION,
-  asCanonicalInstrumentId,
-  asPercussionMapId,
   asPercussionSoundId,
   buildDefaultUnpitchedPercussionMap,
   createAddRemoveInstrumentRegistry,

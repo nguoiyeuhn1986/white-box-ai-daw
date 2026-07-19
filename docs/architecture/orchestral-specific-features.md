@@ -1,7 +1,8 @@
 # Orchestral-Specific Features
 
-**Status:** Phase 4 complete (4.1–4.10)
+**Status:** Phase 4 complete (4.1–4.11)
 **Gate:** `src/lib/instrumentTopology/__tests__/phase410OrchestralSpecificFeaturesIntegrationGate.test.ts`
+**Lint baseline:** Phase 4.11 restored project ESLint to **≤104 warnings** (0 errors) by removing unused imports introduced in 4.2 (`0a40bb9`) and 4.9 (`f9f2319`).
 
 ---
 
