@@ -219,12 +219,22 @@ export function drawMeasureNotesOnStave(input: {
   measureOrderById?: ReadonlyMap<string, number>;
   pitchDisplayMode?: "concert" | "written" | "transposed";
   transposition?: import("@/types/orchestralScore").Transposition | null;
+  /**
+   * Phase 4.3 — when set, written pitch uses the effective instrument
+   * transposition at each note onset (instrument-change timeline).
+   */
+  transpositionForNote?: (
+    note: Note
+  ) => import("@/types/orchestralScore").Transposition | null | undefined;
 }): OrchestralRenderDiagnostic | null {
   const { measureBeats } = parseTimeSignature(input.timeSignature);
   const displayNotes = projectNotesForPitchDisplay(
     input.notes,
     input.transposition,
-    input.pitchDisplayMode ?? "concert"
+    input.pitchDisplayMode ?? "concert",
+    input.transpositionForNote
+      ? { transpositionForNote: input.transpositionForNote }
+      : undefined
   );
   const sanitized = sanitizeMeasure(displayNotes, input.measureIndex, measureBeats);
 

@@ -18,6 +18,11 @@ import type { MeasureDefinition, ScoreTimeline } from "@/types/scoreTimeline";
 import type { ScoreEventsState } from "@/types/scoreEvents";
 import type { SplitMeasurePlanDetails } from "./planSplitMeasure";
 import { applyOneAnchorRemap } from "./planMeasureAnchorRemaps";
+import {
+  applyInstrumentChangeAnchorRemaps,
+  planInstrumentChangeRemapsOnSplit,
+} from "@/lib/instrumentTopology/remapInstrumentChangeAnchors";
+import { cloneScoreTopologySnapshot } from "@/lib/instrumentTopology/scoreTopologySnapshot";
 
 function shiftScoreEventsForSplit(
   events: ScoreEventsState,
@@ -107,10 +112,27 @@ export function applySplitMeasurePlan(
   );
   const marks = applyAnchorRemaps(state, details);
 
+  let scoreTopology = state.scoreTopology;
+  if (scoreTopology?.instrumentChanges?.length) {
+    const remaps = planInstrumentChangeRemapsOnSplit({
+      changes: scoreTopology.instrumentChanges,
+      measureId: details.preservedMeasureId,
+      rightMeasureId: details.createdMeasureId,
+      splitPosition: details.splitPosition,
+    });
+    const cloned = cloneScoreTopologySnapshot(scoreTopology);
+    cloned.instrumentChanges = applyInstrumentChangeAnchorRemaps(
+      cloned.instrumentChanges ?? [],
+      remaps
+    );
+    scoreTopology = cloned;
+  }
+
   const next: CommandBusHistoryState = {
     ...state,
     timeline,
     scoreEvents,
+    scoreTopology,
     tracks: {
       strings: state.tracks.strings.map((n) => ({ ...n })),
       woodwinds: state.tracks.woodwinds.map((n) => ({ ...n })),

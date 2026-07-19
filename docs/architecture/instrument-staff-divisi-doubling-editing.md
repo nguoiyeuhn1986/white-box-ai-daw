@@ -48,6 +48,7 @@ See also: [instrument-staff-topology-editing.md](./instrument-staff-topology-edi
 - `SET_INSTRUMENT_DOUBLING_V1` defines available registry instruments for one player.
 - Timed `ADD_INSTRUMENT_CHANGE_V1` (update/remove) resolves display instrument at an anchor.
 - Project `InstrumentId` stays stable; stored concert pitch is not mutated; one player part remains.
+- Phase 4.3: `displayPolicy`, effective-instrument / transposition helpers, structural anchor remaps — see [instrument-changes-player-doubling.md](./instrument-changes-player-doubling.md).
 
 ---
 

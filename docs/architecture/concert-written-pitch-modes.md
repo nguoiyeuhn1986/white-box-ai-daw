@@ -54,5 +54,5 @@
 
 ## Explicit exclusions (not Phase 4.2)
 
-- Instrument-change editing UI (Phase 4.3+)
+- Instrument changes / player doubling → **Phase 4.3** (see [instrument-changes-player-doubling.md](./instrument-changes-player-doubling.md))
 - Divisi / cue / condensing editing

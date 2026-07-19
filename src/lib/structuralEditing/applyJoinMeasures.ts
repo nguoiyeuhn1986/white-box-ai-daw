@@ -23,6 +23,12 @@ import {
 } from "./diagnostics";
 import { SPLIT_JOIN_DIAGNOSTIC_CODES } from "./splitJoinDiagnostics";
 import { applyOneAnchorRemap } from "./planMeasureAnchorRemaps";
+import {
+  applyInstrumentChangeAnchorRemaps,
+  planInstrumentChangeRemapsOnJoin,
+} from "@/lib/instrumentTopology/remapInstrumentChangeAnchors";
+import { cloneScoreTopologySnapshot } from "@/lib/instrumentTopology/scoreTopologySnapshot";
+import { normalizeRational } from "@/lib/orchestralScore/position/rational";
 
 function shiftScoreEventsForJoin(
   events: ScoreEventsState,
@@ -162,10 +168,27 @@ export function applyJoinMeasuresPlan(
     details.firstOrder
   );
 
+  let scoreTopology = state.scoreTopology;
+  if (scoreTopology?.instrumentChanges?.length) {
+    const remaps = planInstrumentChangeRemapsOnJoin({
+      changes: scoreTopology.instrumentChanges,
+      leftMeasureId: details.firstMeasureId,
+      rightMeasureId: details.removedMeasureId,
+      leftDuration: normalizeRational(details.firstDuration),
+    });
+    const cloned = cloneScoreTopologySnapshot(scoreTopology);
+    cloned.instrumentChanges = applyInstrumentChangeAnchorRemaps(
+      cloned.instrumentChanges ?? [],
+      remaps
+    );
+    scoreTopology = cloned;
+  }
+
   const next: CommandBusHistoryState = {
     ...state,
     timeline,
     scoreEvents,
+    scoreTopology,
     tracks: {
       strings: state.tracks.strings.map((n) => ({ ...n })),
       woodwinds: state.tracks.woodwinds.map((n) => ({ ...n })),

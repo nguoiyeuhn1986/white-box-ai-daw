@@ -41,6 +41,10 @@ export type InstrumentDoublingDefinition = {
 /**
  * Time-anchored switch of sounding/display registry instrument for one player.
  * Note IDs and stored concert pitch are never rewritten by change events.
+ *
+ * Phase 4.3: optional `displayPolicy` for labels / cautionary / system-start.
+ * Player identity remains `projectInstrumentId` (`PlayerId` alias).
+ * Destination remains `toRegistryInstrumentId` (registry, not a new project instrument).
  */
 export type InstrumentChangeEvent = {
   id: InstrumentChangeEventId;
@@ -49,7 +53,13 @@ export type InstrumentChangeEvent = {
   position: Rational;
   fromRegistryInstrumentId: CanonicalInstrumentId;
   toRegistryInstrumentId: CanonicalInstrumentId;
+  /** @deprecated Prefer displayPolicy.label — kept for migration / save-load. */
   displayText?: string;
+  displayPolicy?: {
+    label?: string;
+    showAtSystemStart?: boolean;
+    cautionary?: boolean;
+  };
 };
 
 export function cloneInstrumentDoublingDefinition(
@@ -77,6 +87,13 @@ export function cloneInstrumentChangeEvent(
     fromRegistryInstrumentId: e.fromRegistryInstrumentId,
     toRegistryInstrumentId: e.toRegistryInstrumentId,
     displayText: e.displayText,
+    displayPolicy: e.displayPolicy
+      ? {
+          label: e.displayPolicy.label,
+          showAtSystemStart: e.displayPolicy.showAtSystemStart,
+          cautionary: e.displayPolicy.cautionary,
+        }
+      : undefined,
   };
 }
 

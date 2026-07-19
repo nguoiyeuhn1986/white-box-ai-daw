@@ -38,6 +38,11 @@ import {
 } from "@/types/expressiveMarks";
 import { emptyNoteRoutingState } from "@/types/noteRouting";
 import {
+  applyInstrumentChangeAnchorRemaps,
+  planInstrumentChangeRemapsOnDelete,
+} from "@/lib/instrumentTopology/remapInstrumentChangeAnchors";
+import { cloneScoreTopologySnapshot } from "@/lib/instrumentTopology/scoreTopologySnapshot";
+import {
   emptyPerformanceMarkState,
   type OttavaSpan,
   type PedalSpan,
@@ -63,6 +68,7 @@ import {
   structuralDiagnostic,
   type StructuralEditDiagnostic,
 } from "./diagnostics";
+import { METADATA_REMAP_DIAGNOSTIC_CODES } from "./metadataRemapDiagnostics";
 import type { DeleteMeasurePlanDetails } from "./planDeleteMeasure";
 
 function cloneTracks(tracks: Tracks): Tracks {
@@ -497,11 +503,50 @@ export function applyDeleteMeasurePlan(
     const timeline = buildNextTimeline(state.timeline, details);
     const scoreEvents = rebuildScoreEvents(state.scoreEvents, details);
 
+    let scoreTopology = state.scoreTopology;
+    if (scoreTopology?.instrumentChanges?.length) {
+      const replacement =
+        details.spanRemaps.find((r) => r.replacementMeasureId)
+          ?.replacementMeasureId ??
+        timeline.measures.find(
+          (m) => String(m.id) !== String(details.removedMeasureId)
+        )?.id;
+      const planned = planInstrumentChangeRemapsOnDelete({
+        changes: scoreTopology.instrumentChanges,
+        removedMeasureId: details.removedMeasureId,
+        replacementMeasureId: replacement,
+        policy:
+          details.spanPolicy === "remapSafely" ? "remapSafely" : "reject",
+      });
+      if (!planned.ok) {
+        return {
+          ok: false,
+          state,
+          diagnostics: [
+            structuralDiagnostic(
+              METADATA_REMAP_DIAGNOSTIC_CODES.STRUCTURAL_POINT_ANCHOR_DELETED,
+              "error",
+              planned.reason ??
+                "Instrument change anchored on deleted measure",
+              [String(details.removedMeasureId)]
+            ),
+          ],
+        };
+      }
+      const cloned = cloneScoreTopologySnapshot(scoreTopology);
+      cloned.instrumentChanges = applyInstrumentChangeAnchorRemaps(
+        cloned.instrumentChanges ?? [],
+        planned.remaps
+      );
+      scoreTopology = cloned;
+    }
+
     const nextState: CommandBusHistoryState = {
       ...state,
       timeline,
       tracks,
       scoreEvents,
+      scoreTopology,
       noteRouting,
       voiceRouting,
       ties,

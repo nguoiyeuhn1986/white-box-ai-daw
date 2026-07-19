@@ -362,6 +362,42 @@ export {
 } from "./resolveDisplayInstrument";
 
 export {
+  resolveEffectiveInstrumentAtPosition,
+  resolveInstrumentChangeSequence,
+  validateInstrumentChangeTimeline,
+  resolveChangeDisplayLabel,
+  resolveChangeDisplayPolicy,
+  resolveEffectiveTranspositionAtPosition,
+  isDestinationStaffTopologyCompatible,
+  requiredStaffCountForRegistryInstrument,
+  transpositionForRegistryInstrument,
+  hasConflictingChangeAtAnchor,
+  scorePositionFromNoteOnsetInMeasure,
+  buildEffectiveNoteTranspositionResolver,
+  type EffectiveInstrumentAtPosition,
+} from "./resolveEffectiveInstrumentChange";
+
+export { resolveEffectiveRangeAtPosition } from "./effectivePlayerRange";
+
+export {
+  toInstrumentChangeView,
+  playerDoublingAssignmentFromDefinition,
+  type InstrumentChangeView,
+  type InstrumentChangeDisplayPolicy,
+  type PlayerDoublingAssignment,
+} from "./instrumentChangeViews";
+
+export {
+  planInstrumentChangeRemapsOnSplit,
+  planInstrumentChangeRemapsOnJoin,
+  planInstrumentChangeRemapsOnDelete,
+  applyInstrumentChangeAnchorRemaps,
+  remapScoreTopologyInstrumentChanges,
+  type InstrumentChangeAnchorRemap,
+  type InstrumentChangeDeletePolicy,
+} from "./remapInstrumentChangeAnchors";
+
+export {
   planSetInstrumentDoubling,
   type SetInstrumentDoublingPlanDetails,
   type PlanSetInstrumentDoublingResult,

@@ -166,6 +166,20 @@ export function planUpdateInstrumentChange(input: {
       next.displayText = payload.displayText;
     }
   }
+  if (payload.displayPolicy !== undefined) {
+    if (payload.displayPolicy === null) {
+      delete next.displayPolicy;
+    } else {
+      next.displayPolicy = {
+        label: payload.displayPolicy.label,
+        showAtSystemStart: payload.displayPolicy.showAtSystemStart,
+        cautionary: payload.displayPolicy.cautionary,
+      };
+      if (payload.displayPolicy.label !== undefined) {
+        next.displayText = payload.displayPolicy.label;
+      }
+    }
+  }
 
   for (const other of existing) {
     if (String(other.id) === String(current.id)) continue;

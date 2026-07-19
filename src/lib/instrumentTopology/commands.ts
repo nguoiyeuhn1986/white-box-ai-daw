@@ -219,6 +219,12 @@ export type AddInstrumentChangePayloadV1 = {
    */
   fromRegistryInstrumentId?: CanonicalInstrumentId;
   displayText?: string;
+  /** Phase 4.3 — optional label / cautionary / system-start policy. */
+  displayPolicy?: {
+    label?: string;
+    showAtSystemStart?: boolean;
+    cautionary?: boolean;
+  };
 };
 
 export type UpdateInstrumentChangePayloadV1 = {
@@ -228,6 +234,12 @@ export type UpdateInstrumentChangePayloadV1 = {
   toRegistryInstrumentId?: CanonicalInstrumentId;
   /** Pass null to clear displayText. */
   displayText?: string | null;
+  /** Pass null to clear displayPolicy. */
+  displayPolicy?: {
+    label?: string;
+    showAtSystemStart?: boolean;
+    cautionary?: boolean;
+  } | null;
 };
 
 export type RemoveInstrumentChangePayloadV1 = {

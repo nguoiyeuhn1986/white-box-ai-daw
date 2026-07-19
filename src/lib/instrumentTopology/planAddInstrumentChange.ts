@@ -31,6 +31,7 @@ import {
   isUnsafePercussionInstrumentConversion,
 } from "./registryDoublingCapabilities";
 import { resolveRegistryInstrumentBeforeAnchor } from "./resolveDisplayInstrument";
+import { isDestinationStaffTopologyCompatible } from "./resolveEffectiveInstrumentChange";
 import { asCanonicalInstrumentId } from "./types";
 import {
   cloneScoreTopologySnapshot,
@@ -280,6 +281,27 @@ export function planAddInstrumentChange(input: {
     return { ok: false, diagnostics };
   }
 
+  const staffCount = topology.staves.filter(
+    (s) => String(s.instrumentId) === String(instrument.id)
+  ).length;
+  if (
+    !isDestinationStaffTopologyCompatible({
+      instrument,
+      destinationRegistryInstrumentId: toId,
+      staffCount,
+    })
+  ) {
+    diagnostics.push(
+      topologyDiagnostic(
+        TOPOLOGY_DIAGNOSTIC_CODES.TOPOLOGY_DOUBLING_UNSUPPORTED,
+        "error",
+        `Destination "${toId}" requires unsupported staff topology for this player`,
+        [String(instrument.id), toId]
+      )
+    );
+    return { ok: false, diagnostics };
+  }
+
   if (!input.context.idFactory) {
     return { ok: true, diagnostics };
   }
@@ -294,7 +316,16 @@ export function planAddInstrumentChange(input: {
     position,
     fromRegistryInstrumentId: fromId,
     toRegistryInstrumentId: toId,
-    displayText: payload.displayText,
+    displayText: payload.displayText ?? payload.displayPolicy?.label,
+    displayPolicy: payload.displayPolicy
+      ? {
+          label: payload.displayPolicy.label,
+          showAtSystemStart: payload.displayPolicy.showAtSystemStart,
+          cautionary: payload.displayPolicy.cautionary,
+        }
+      : payload.displayText
+        ? { label: payload.displayText }
+        : undefined,
   };
 
   const nextChanges = sortInstrumentChangeEvents(
