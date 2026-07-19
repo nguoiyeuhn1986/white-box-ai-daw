@@ -47,7 +47,7 @@ export function validateStaffTrackMappings(
 export function verifyPitchDisplayConvention(
   document: OrchestralScoreDocument,
   visibleStaves: ReturnType<typeof resolveVisibleStaves>,
-  pitchDisplay: "concert" | "transposed"
+  pitchDisplay: "concert" | "written" | "transposed"
 ): { supported: boolean; details: string[] } {
   if (pitchDisplay === "concert") {
     return { supported: true, details: [] };

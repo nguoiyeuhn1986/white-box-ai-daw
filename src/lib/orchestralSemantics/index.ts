@@ -2,7 +2,7 @@
  * Phase 4.1 — Canonical orchestral semantics model.
  *
  * Model, validation, normalization, and pure resolution only.
- * No UI commands. No pitch-mode mutation. No Phase 4.2.
+ * Phase 4.2 owns concert/written pitch mode wiring outside this module.
  * Does not create a second instrument registry.
  */
 

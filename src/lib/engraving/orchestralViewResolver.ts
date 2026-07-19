@@ -1,6 +1,10 @@
 import type { ScoreScrollMode } from "@/lib/scoreEditorViewStore";
 import type { OrchestralRenderDiagnostic } from "@/lib/engraving/vexflow/vexflowDiagnostics";
 import { createOrchestralDiagnostic } from "@/lib/engraving/vexflow/vexflowDiagnostics";
+import {
+  normalizePitchMode,
+  type AnyPitchModeInput,
+} from "@/lib/orchestralScore/transposition/pitchMode";
 
 /** Canonical Page / Continuous mode for orchestral Full Score (alias of ScoreScrollMode). */
 export type OrchestralScoreViewMode = ScoreScrollMode;
@@ -16,11 +20,12 @@ export type OrchestralViewState = {
 export function resolveOrchestralViewState(input: {
   requestedViewMode: OrchestralScoreViewMode;
   useOrchestral: boolean;
-  pitchMode: "concert" | "transposed";
+  pitchMode: AnyPitchModeInput;
   layoutMode: "fullScore" | "currentPart";
   continuousFailed?: boolean;
 }): OrchestralViewState {
   const requested = input.requestedViewMode;
+  const pitchMode = normalizePitchMode(input.pitchMode);
 
   if (input.layoutMode === "currentPart" || !input.useOrchestral) {
     return {
@@ -28,29 +33,6 @@ export function resolveOrchestralViewState(input: {
       resolvedMode: requested,
       renderer: "legacy",
       readOnly: true,
-    };
-  }
-
-  if (input.pitchMode === "transposed") {
-    return {
-      requestedMode: requested,
-      resolvedMode: requested,
-      renderer: "legacy",
-      readOnly: true,
-      diagnostic: createOrchestralDiagnostic(
-        "UNSUPPORTED_PITCH_DISPLAY",
-        "Transposed pitch display is not supported for orchestral renderer",
-        undefined,
-        {
-          category: "data",
-          layoutMode: "fullScore",
-          pitchMode: "transposed",
-          rendererMode: "legacy",
-          finalRenderer: "legacy",
-          fallbackReason: "UNSUPPORTED_PITCH_DISPLAY",
-          failedGate: "UNSUPPORTED_PITCH_DISPLAY",
-        }
-      ),
     };
   }
 
@@ -67,7 +49,7 @@ export function resolveOrchestralViewState(input: {
         {
           category: "layout",
           layoutMode: "fullScore",
-          pitchMode: "concert",
+          pitchMode,
           rendererMode: "orchestral",
           finalRenderer: "orchestral",
           fallbackReason: "CONTINUOUS_LAYOUT_FAILED",

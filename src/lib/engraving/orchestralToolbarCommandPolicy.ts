@@ -56,7 +56,7 @@ export const AVAILABLE_IN_CURRENT_PART_REASON =
   "Available in Current Part / editing mode";
 
 export const TRANSPOSED_FULL_SCORE_UNSUPPORTED_REASON =
-  "Transposed Full Score is not supported yet";
+  "Written Full Score pitch mode is available";
 
 const ALL_ENABLED: OrchestralToolbarCommandPolicy = {
   key: "enabled",
@@ -102,12 +102,11 @@ export function resolveOrchestralToolbarCommandPolicy(
     ...ALL_ENABLED,
     pageContinuous: "enabled",
     pitchMode: "enabled",
-    // Concert remains available; Transposed must not drop into legacy silently.
-    transposedPitch: "disabled",
+    // Concert + Written pitch modes are both supported on live Full Score.
+    transposedPitch: "enabled",
     zoom: "enabled",
     navigation: "enabled",
   };
-  reasons.transposedPitch = TRANSPOSED_FULL_SCORE_UNSUPPORTED_REASON;
 
   const fixture = input.renderSource === "fixture-override";
   const scoreLevelReason = fixture

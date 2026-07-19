@@ -9,7 +9,7 @@ import {
   runOrchestralFixtureSmoke,
   snapshotOrchestralFixtureMetadata,
 } from "@/lib/engraving/fixtures/orchestralFixtureSmokeHarness";
-import { buildOrchestralRenderModel } from "@/lib/engraving/orchestralRenderModel";
+import { buildOrchestralRenderModel, resolveScoreRendererMode } from "@/lib/engraving/orchestralRenderModel";
 import {
   buildRenderedOrchestralPageModel,
   validateRenderedOrchestralPageModel,
@@ -30,7 +30,6 @@ import {
   createOrchestralDiagnostic,
   logOrchestralDiagnostic,
 } from "@/lib/engraving/vexflow/vexflowDiagnostics";
-import { renderOrchestralScorePage } from "@/lib/engraving/vexflow/vexflowPageRenderer";
 
 const ENABLED = { useOrchestralScoreRenderer: true } as const;
 
@@ -205,34 +204,21 @@ describe("Phase 2C.1 orchestral renderer fixtures and smoke validation", () => {
     );
   });
 
-  it("smoke validation catches transposed pitch as unsupported at page render", () => {
+  it("smoke validation allows written pitch (no UNSUPPORTED_PITCH_DISPLAY)", () => {
     const fixture = buildStringOrchestraFixture();
-    const built = buildOrchestralRenderModel(fixture, ENABLED);
+    const built = buildOrchestralRenderModel(fixture, ENABLED, {
+      pitchDisplay: "written",
+    });
     expect(built.ok).toBe(true);
     if (!built.ok) return;
-    const model = { ...built.model, pitchDisplay: "transposed" as const };
-    const diagnostic = renderOrchestralScorePage({
-      pagePlan: {
-        pageIndex: 0,
-        systems: [
-          {
-            systemIndex: 0,
-            measureIndices: [0],
-            isFirstSystemOnPage: true,
-            isFirstSystemInScore: true,
-          },
-        ],
-      },
-      model,
-      groups: fixture.orchestralDocument.groups,
-      notesByStaff: new Map(),
-      container: { innerHTML: "" } as unknown as HTMLDivElement,
-      documentMeasures: fixture.orchestralDocument.timeline.measures,
+    expect(built.model.pitchDisplay).toBe("written");
+
+    const resolution = resolveScoreRendererMode(fixture, ENABLED, {
+      mode: "fullScore",
+      pitchDisplay: "written",
     });
-    expect(diagnostic?.code).toBe("UNSUPPORTED_PITCH_DISPLAY");
-    expect(diagnostic?.category ?? categorizeOrchestralDiagnostic(diagnostic!.code)).toBe(
-      "data"
-    );
+    expect(resolution.mode).toBe("orchestral");
+    expect(resolution.eligibility.eligible).toBe(true);
   });
 
   it("snapshot metadata is stable and includes label kinds", () => {

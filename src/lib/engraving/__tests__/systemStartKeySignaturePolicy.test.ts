@@ -146,14 +146,14 @@ describe("system-start key signature house style", () => {
     ).toBe("C");
   });
 
-  it("Concert C + future Transposed resolver: Clarinet→D, Horn→G", () => {
+  it("Concert C + Written resolver: Clarinet→D, Horn→G", () => {
     expect(transposeKeySignatureForInstrument("C", BB_CLARINET_TRANSPOSITION)).toBe("D");
     expect(transposeKeySignatureForInstrument("C", HORN_IN_F_TRANSPOSITION)).toBe("G");
 
     expect(
       resolveDisplayedKeySignature({
         concertKey: "C",
-        pitchDisplayMode: "transposed",
+        pitchDisplayMode: "written",
         policy: "written",
         transposition: BB_CLARINET_TRANSPOSITION,
       })
@@ -162,22 +162,22 @@ describe("system-start key signature house style", () => {
     expect(
       resolveDisplayedKeySignature({
         concertKey: "C",
-        pitchDisplayMode: "transposed",
+        pitchDisplayMode: "written",
         policy: "written",
         transposition: HORN_IN_F_TRANSPOSITION,
       })
     ).toBe("G");
 
-    // inherit / non-transposing stay concert key even in transposed mode
+    // inherit / non-transposing stay concert key even in written mode
     expect(
       resolveDisplayedKeySignature({
         concertKey: "C",
-        pitchDisplayMode: "transposed",
+        pitchDisplayMode: "written",
         policy: "inherit",
       })
     ).toBe("C");
 
-    const clarinetTransposed = resolveSystemStartAttributes(
+    const clarinetWritten = resolveSystemStartAttributes(
       { keySignature: "C", timeSignature: "4/4" },
       systemStartOptions({
         systemStart: true,
@@ -186,18 +186,18 @@ describe("system-start key signature house style", () => {
         staffClef: "treble",
         staffFamily: "woodwinds",
         instrumentId: "clarinet",
-        pitchDisplayMode: "transposed",
+        pitchDisplayMode: "written",
         transposition: BB_CLARINET_TRANSPOSITION,
         fallbackKeySignature: "C",
       })
     );
-    expect(clarinetTransposed.keySignaturePolicy).toBe("written");
-    expect(clarinetTransposed.keySignature).toBe("D");
+    expect(clarinetWritten.keySignaturePolicy).toBe("written");
+    expect(clarinetWritten.keySignature).toBe("D");
   });
 
-  it("Timpani / Snare / Cymbals: no key in concert or transposed display mode", () => {
+  it("Timpani / Snare / Cymbals: no key in concert or written display mode", () => {
     for (const instrumentId of ["timpani", "snare", "cymbal"]) {
-      for (const pitchDisplayMode of ["concert", "transposed"] as const) {
+      for (const pitchDisplayMode of ["concert", "written"] as const) {
         const resolved = resolveSystemStartAttributes(
           { keySignature: "C", timeSignature: "4/4" },
           systemStartOptions({

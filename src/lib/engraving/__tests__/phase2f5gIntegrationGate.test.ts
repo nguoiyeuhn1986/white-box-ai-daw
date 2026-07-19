@@ -835,7 +835,7 @@ describe("Phase 2F.5G — expressive notation integration gate", () => {
     expect(serialized).not.toMatch(/@ts-ignore/);
   });
 
-  it("part switch clears expressive selection/hitboxes; shared cache survives Current Part; transposed Full Score disabled", () => {
+  it("part switch clears expressive selection/hitboxes; shared cache survives Current Part; written Full Score keeps orchestral", () => {
     const registry = createEmptyExpressiveMarkHitboxRegistry();
     registry.instrumentId = "piano";
     registry.marks.push({
@@ -879,26 +879,34 @@ describe("Phase 2F.5G — expressive notation integration gate", () => {
     expect(getSharedOrchestralSystemRenderCache().get(key)).toBeDefined();
 
     expect(scoreScopeFromLayoutMode("full")).toBe("fullScore");
-    const fullTransposed = resolveOrchestralViewState({
+    const fullWritten = resolveOrchestralViewState({
       requestedViewMode: "continuous",
       useOrchestral: true,
-      pitchMode: "transposed",
+      pitchMode: "written",
       layoutMode: "fullScore",
     });
-    expect(fullTransposed.renderer).toBe("legacy");
-    expect(fullTransposed.readOnly).toBe(true);
+    expect(fullWritten.renderer).toBe("orchestral");
+    expect(fullWritten.readOnly).toBe(true);
 
     const store = useMusicStore.getState();
+    const doc = store.orchestralDocument!;
     const decision = resolveScoreEditorRendererDecision({
       layoutMode: "full",
-      pitchMode: "transposed",
+      pitchMode: "written",
       project: {
         tracks: store.tracks,
-        orchestralDocument: store.orchestralDocument,
+        orchestralDocument: {
+          ...doc,
+          layoutSettings: {
+            ...doc.layoutSettings,
+            hideEmptyStaves: false,
+            useOrchestralScoreRenderer: true,
+          },
+        },
       },
       devOrchestralRendererOverride: true,
     });
-    expect(decision.useOrchestral).toBe(false);
+    expect(decision.useOrchestral).toBe(true);
 
     const page = resolveOrchestralViewState({
       requestedViewMode: "page",

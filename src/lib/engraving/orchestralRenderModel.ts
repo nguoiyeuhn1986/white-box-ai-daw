@@ -27,6 +27,7 @@ import {
   buildSystemEngravingMetaMaps,
   type SystemEngravingMetaMaps,
 } from "@/lib/engraving/systemEngravingMeta";
+import { normalizePitchMode } from "@/lib/orchestralScore/transposition/pitchMode";
 
 export type RendererMode = "legacy" | "orchestral";
 
@@ -91,7 +92,7 @@ export type RenderScoreEvent = {
 
 export type OrchestralRenderModel = {
   mode: "fullScore" | "selectedFamily" | "currentPart";
-  pitchDisplay: "concert" | "transposed";
+  pitchDisplay: "concert" | "written";
   timeline: ScoreTimeline;
   staves: RenderStaff[];
   groups: RenderGroup[];
@@ -110,7 +111,7 @@ export type OrchestralRenderProject = {
 
 export type OrchestralRenderOptions = {
   mode?: OrchestralRenderModel["mode"];
-  pitchDisplay?: "concert" | "transposed";
+  pitchDisplay?: "concert" | "written" | "transposed";
   selectedFamily?: InstrumentFamily;
   selectedInstrumentId?: InstrumentId;
   selectedPartId?: PartId;
@@ -150,7 +151,9 @@ export function buildOrchestralRenderModel(
 
   const document = project.orchestralDocument!;
   const mode = options.mode ?? document.layoutSettings.defaultView;
-  const pitchDisplay = options.pitchDisplay ?? document.layoutSettings.pitchDisplay;
+  const pitchDisplay = normalizePitchMode(
+    options.pitchDisplay ?? document.layoutSettings.pitchDisplay
+  );
 
   const staves = resolveVisibleStaves(document, project.tracks, {
     ...options,

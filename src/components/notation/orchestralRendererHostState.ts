@@ -53,7 +53,7 @@ function logFallback(
   metadata: {
     decisionSource: OrchestralRendererDecisionSource;
     layoutMode: "fullScore" | "currentPart";
-    pitchMode: "concert" | "transposed";
+    pitchMode: "concert" | "written" | "transposed";
     rendererMode: "orchestral" | "legacy";
     eligibilityResult: string;
     rendererContext: OrchestralRendererContext;

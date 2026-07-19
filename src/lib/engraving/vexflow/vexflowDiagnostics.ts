@@ -59,7 +59,7 @@ export type OrchestralRenderDiagnostic = {
   category?: OrchestralFallbackCategory;
   decisionSource?: OrchestralRendererDecisionSource;
   layoutMode?: "fullScore" | "currentPart";
-  pitchMode?: "concert" | "transposed";
+  pitchMode?: "concert" | "written" | "transposed";
   rendererMode?: "orchestral" | "legacy";
   eligibilityResult?: string;
   finalRenderer?: "orchestral" | "legacy";

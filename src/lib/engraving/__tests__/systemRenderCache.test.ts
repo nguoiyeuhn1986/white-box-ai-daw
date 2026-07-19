@@ -185,12 +185,12 @@ describe("systemRenderCacheKey", () => {
       pitchMode: "concert" as const,
     };
     const concert = buildSystemRenderCacheKey(parts);
-    const transposed = buildSystemRenderCacheKey({
+    const written = buildSystemRenderCacheKey({
       ...parts,
-      pitchMode: "transposed",
+      pitchMode: "written",
     });
     const wider = buildSystemRenderCacheKey({ ...parts, width: 1200 });
-    expect(concert).not.toBe(transposed);
+    expect(concert).not.toBe(written);
     expect(concert).not.toBe(wider);
   });
 });

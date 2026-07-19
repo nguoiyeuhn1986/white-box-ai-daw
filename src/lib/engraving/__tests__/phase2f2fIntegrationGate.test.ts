@@ -197,7 +197,7 @@ describe("Phase 2F.2F — Piano/Harp editing integration gate", () => {
     }
   });
 
-  it("keeps Full Score read-only, transposed Full Score disabled, Current Part editable", () => {
+  it("keeps Full Score read-only, written Full Score on orchestral, Current Part editable", () => {
     expect(scoreScopeFromLayoutMode("full")).toBe("fullScore");
     expect(scoreScopeFromLayoutMode("part")).toBe("currentPart");
 
@@ -210,31 +210,36 @@ describe("Phase 2F.2F — Piano/Harp editing integration gate", () => {
     expect(fullConcert.renderer).toBe("orchestral");
     expect(fullConcert.readOnly).toBe(true);
 
-    const fullTransposed = resolveOrchestralViewState({
+    const fullWritten = resolveOrchestralViewState({
       requestedViewMode: "continuous",
       useOrchestral: true,
-      pitchMode: "transposed",
+      pitchMode: "written",
       layoutMode: "fullScore",
     });
-    expect(fullTransposed.renderer).toBe("legacy");
-    expect(fullTransposed.readOnly).toBe(true);
-    expect(fullTransposed.diagnostic?.code).toBe("UNSUPPORTED_PITCH_DISPLAY");
+    expect(fullWritten.renderer).toBe("orchestral");
+    expect(fullWritten.readOnly).toBe(true);
+    expect(fullWritten.diagnostic?.code).toBeUndefined();
 
     const store = useMusicStore.getState();
+    const doc = store.orchestralDocument!;
     const decision = resolveScoreEditorRendererDecision({
       layoutMode: "full",
-      pitchMode: "transposed",
+      pitchMode: "written",
       project: {
         tracks: store.tracks,
-        orchestralDocument: store.orchestralDocument,
+        orchestralDocument: {
+          ...doc,
+          layoutSettings: {
+            ...doc.layoutSettings,
+            hideEmptyStaves: false,
+            useOrchestralScoreRenderer: true,
+          },
+        },
       },
       devOrchestralRendererOverride: true,
     });
-    expect(decision.useOrchestral).toBe(false);
+    expect(decision.useOrchestral).toBe(true);
     expect(decision.scope).toBe("fullScore");
-    if (!decision.useOrchestral) {
-      expect(decision.diagnostic.code).toBe("UNSUPPORTED_PITCH_DISPLAY");
-    }
 
     const partDecision = resolveScoreEditorRendererDecision({
       layoutMode: "part",

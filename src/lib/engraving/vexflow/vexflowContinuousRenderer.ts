@@ -47,13 +47,6 @@ export function renderOrchestralContinuousScore(input: {
     );
   }
 
-  if (input.model.pitchDisplay === "transposed") {
-    return createOrchestralDiagnostic(
-      "UNSUPPORTED_PITCH_DISPLAY",
-      "Transposed pitch display is not supported in Phase 2C"
-    );
-  }
-
   try {
     const includeTitle = Boolean(input.title || input.composer);
     const layout = buildContinuousViewLayout({

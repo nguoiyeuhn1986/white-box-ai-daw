@@ -65,6 +65,27 @@ import {
   type VoiceId,
 } from "@/types/orchestralScore";
 import type { ScoreTimeline } from "@/types/scoreTimeline";
+import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
+import { resolveInstrumentTransposition } from "@/lib/orchestralScore/transposition/resolveInstrumentTransposition";
+import { CONCERT_TRANSPOSITION } from "@/lib/orchestralScore/transposition/presets";
+import {
+  concertPitchInputFromDisplayInput,
+  shouldInverseTransposeForEdit,
+} from "@/lib/orchestralScore/transposition/editPitchAdapter";
+
+function resolveInstrumentIdForNote(
+  document: OrchestralScoreDocument,
+  noteId: string
+): string | null {
+  const assignment = document.noteRouting?.assignments?.[noteId];
+  if (assignment?.staffId) {
+    const staff = document.staves.find(
+      (s) => String(s.id) === String(assignment.staffId)
+    );
+    if (staff) return String(staff.instrumentId);
+  }
+  return null;
+}
 
 export type FullScoreEditStoreHooks = {
   getTracks: () => Tracks;
@@ -508,9 +529,40 @@ export function repitchFullScoreSelectionViaStore(
   hooks: FullScoreEditStoreHooks,
   changes: FullScoreRepitchChangeV1[]
 ): CommitFullScoreEditResult | null {
+  const document = hooks.getDocument();
+  const pitchMode = getScoreEditorViewSnapshot().pitchMode;
+  let resolvedChanges = changes;
+  if (document && shouldInverseTransposeForEdit(pitchMode)) {
+    const next: FullScoreRepitchChangeV1[] = [];
+    for (const change of changes) {
+      const instrumentId = resolveInstrumentIdForNote(
+        document,
+        String(change.noteId)
+      );
+      const instrument = instrumentId
+        ? document.instruments.find((i) => String(i.id) === instrumentId)
+        : undefined;
+      const transposition = instrument
+        ? resolveInstrumentTransposition(instrument)
+        : CONCERT_TRANSPOSITION;
+      const concert = concertPitchInputFromDisplayInput(
+        change.pitch,
+        transposition,
+        pitchMode
+      );
+      if (!concert) {
+        setFullScoreInputDiagnostic(
+          "Unsupported written repitch spelling for this instrument"
+        );
+        return null;
+      }
+      next.push({ ...change, pitch: concert });
+    }
+    resolvedChanges = next;
+  }
   return applyMultiScopeEditViaStore(hooks, {
     type: "repitch",
-    changes,
+    changes: resolvedChanges,
   });
 }
 

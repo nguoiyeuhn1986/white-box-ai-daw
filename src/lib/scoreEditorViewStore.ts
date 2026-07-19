@@ -1,8 +1,13 @@
 import type { HarmonyDisplayMode } from "@/types/harmonyTimeline";
+import {
+  normalizePitchMode,
+  type ScorePitchMode,
+  type AnyPitchModeInput,
+} from "@/lib/orchestralScore/transposition/pitchMode";
 
 export type ScoreLayoutMode = "full" | "part";
 export type ScoreScrollMode = "page" | "continuous";
-export type ScorePitchMode = "concert" | "transposed";
+export type { ScorePitchMode };
 
 export interface ScoreEditorViewState {
   layoutMode: ScoreLayoutMode;
@@ -35,10 +40,13 @@ function readPersistedState(): ScoreEditorViewState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_STATE;
-    const parsed = JSON.parse(raw) as Partial<ScoreEditorViewState>;
+    const parsed = JSON.parse(raw) as Partial<ScoreEditorViewState> & {
+      pitchMode?: AnyPitchModeInput;
+    };
     return {
       ...DEFAULT_STATE,
       ...parsed,
+      pitchMode: normalizePitchMode(parsed.pitchMode),
       harmonyDisplayMode:
         parsed.harmonyDisplayMode === "functional" ||
         parsed.harmonyDisplayMode === "jazz" ||
@@ -123,9 +131,14 @@ export function setScoreScrollMode(mode: ScoreScrollMode) {
   emit();
 }
 
-export function setScorePitchMode(mode: ScorePitchMode) {
-  if (state.pitchMode === mode) return;
-  state = { ...state, pitchMode: mode };
+/**
+ * Pitch mode is a view/edit interpretation only.
+ * Must not create musical history or mutate note data.
+ */
+export function setScorePitchMode(mode: AnyPitchModeInput) {
+  const normalized = normalizePitchMode(mode);
+  if (state.pitchMode === normalized) return;
+  state = { ...state, pitchMode: normalized };
   persistState();
   emit();
 }

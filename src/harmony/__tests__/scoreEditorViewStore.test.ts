@@ -28,10 +28,10 @@ describe("scoreEditorViewStore", () => {
 
   it("updates scroll and pitch modes independently", () => {
     setScoreScrollMode("page");
-    setScorePitchMode("transposed");
+    setScorePitchMode("written");
     const snap = getScoreEditorViewSnapshot();
     expect(snap.scrollMode).toBe("page");
-    expect(snap.pitchMode).toBe("transposed");
+    expect(snap.pitchMode).toBe("written");
   });
 
   it("updates harmony lane display and collapse settings", () => {

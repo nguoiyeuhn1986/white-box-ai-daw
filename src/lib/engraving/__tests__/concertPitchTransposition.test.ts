@@ -114,13 +114,13 @@ describe("resolveInstrumentTransposition", () => {
   });
 });
 
-describe("transposed pitch eligibility", () => {
-  it("full orchestra with strings plus Bb clarinet remains eligible in transposed pitch mode", () => {
+describe("written pitch eligibility", () => {
+  it("full orchestra with strings plus Bb clarinet remains eligible in written pitch mode", () => {
     const project = buildProject();
     const eligibility = canUseOrchestralScoreRenderer(
       project,
       { useOrchestralScoreRenderer: true },
-      { pitchDisplay: "transposed" }
+      { pitchDisplay: "written" }
     );
     expect(eligibility.eligible).toBe(true);
   });
@@ -139,7 +139,7 @@ describe("transposed pitch eligibility", () => {
     const eligibility = canUseOrchestralScoreRenderer(
       project,
       { useOrchestralScoreRenderer: true },
-      { pitchDisplay: "transposed" }
+      { pitchDisplay: "written" }
     );
 
     expect(eligibility.eligible).toBe(false);

@@ -38,6 +38,31 @@ import {
   setFullScoreInputDiagnostic,
 } from "./inputSessionStore";
 import type { FullScorePitchInput } from "./types";
+import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
+import { resolveInstrumentTransposition } from "@/lib/orchestralScore/transposition/resolveInstrumentTransposition";
+import { concertPitchInputFromDisplayInput } from "@/lib/orchestralScore/transposition/editPitchAdapter";
+import { CONCERT_TRANSPOSITION } from "@/lib/orchestralScore/transposition/presets";
+import type { InstrumentDefinition } from "@/types/orchestralScore";
+
+function resolveSessionInstrument(
+  document: OrchestralScoreDocument,
+  instrumentId: string
+): InstrumentDefinition | undefined {
+  return document.instruments.find((i) => String(i.id) === String(instrumentId));
+}
+
+function concertPitchForActiveMode(
+  document: OrchestralScoreDocument,
+  instrumentId: string,
+  displayed: FullScorePitchInput
+): FullScorePitchInput | null {
+  const instrument = resolveSessionInstrument(document, instrumentId);
+  const transposition = instrument
+    ? resolveInstrumentTransposition(instrument)
+    : CONCERT_TRANSPOSITION;
+  const pitchMode = getScoreEditorViewSnapshot().pitchMode;
+  return concertPitchInputFromDisplayInput(displayed, transposition, pitchMode);
+}
 
 export type FullScoreInputStoreHooks = {
   getTracks: () => Tracks;
@@ -172,6 +197,16 @@ export function insertFullScoreNoteViaStore(
     getSharedOrchestralSystemRenderCache()
   );
 
+  const concertPitch = concertPitchForActiveMode(
+    document,
+    String(inputUi.session.instrumentId),
+    pitch
+  );
+  if (!concertPitch) {
+    setFullScoreInputDiagnostic("Unsupported written pitch spelling for this instrument");
+    return null;
+  }
+
   const result = commitFullScoreNoteInput({
     snapshot: snapshotFrom(hooks, document),
     document,
@@ -184,7 +219,7 @@ export function insertFullScoreNoteViaStore(
     session: inputUi.session,
     caret: interaction.caret,
     selection: interaction.selection,
-    pitch,
+    pitch: concertPitch,
     noteId,
     activeInstrumentId: asInstrumentId(String(inputUi.session.instrumentId)),
     captureBeforeMutation: () => hooks.pushHistory(),
@@ -264,6 +299,22 @@ export function commitFullScoreChordViaStore(
     getSharedOrchestralSystemRenderCache()
   );
 
+  const concertPitches: FullScorePitchInput[] = [];
+  for (const displayed of inputUi.chordPreview.pitches) {
+    const concert = concertPitchForActiveMode(
+      document,
+      String(inputUi.session.instrumentId),
+      displayed
+    );
+    if (!concert) {
+      setFullScoreInputDiagnostic(
+        "Unsupported written chord pitch spelling for this instrument"
+      );
+      return null;
+    }
+    concertPitches.push(concert);
+  }
+
   const result = commitFullScoreChordInput({
     snapshot: snapshotFrom(hooks, document),
     document,
@@ -276,7 +327,7 @@ export function commitFullScoreChordViaStore(
     session: inputUi.session,
     caret: interaction.caret,
     selection: interaction.selection,
-    pitches: inputUi.chordPreview.pitches,
+    pitches: concertPitches,
     noteIds,
     activeInstrumentId: asInstrumentId(String(inputUi.session.instrumentId)),
     captureBeforeMutation: () => hooks.pushHistory(),

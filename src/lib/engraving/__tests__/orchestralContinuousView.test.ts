@@ -117,15 +117,15 @@ describe("Phase 2D view-mode resolution", () => {
     expect(state.renderer).toBe("legacy");
   });
 
-  it("6. Transposed retains safe legacy fallback", () => {
+  it("6. Written pitch keeps orchestral renderer (Phase 4.2)", () => {
     const state = resolveOrchestralViewState({
       requestedViewMode: "page",
       useOrchestral: true,
-      pitchMode: "transposed",
+      pitchMode: "written",
       layoutMode: "fullScore",
     });
-    expect(state.renderer).toBe("legacy");
-    expect(state.diagnostic?.code).toBe("UNSUPPORTED_PITCH_DISPLAY");
+    expect(state.renderer).toBe("orchestral");
+    expect(state.diagnostic).toBeUndefined();
   });
 
   it("7. default feature flag remains false", () => {

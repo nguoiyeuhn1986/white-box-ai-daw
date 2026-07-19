@@ -88,16 +88,6 @@ export function renderOrchestralSystemArtifact(
     );
   }
 
-  if (input.model.pitchDisplay === "transposed") {
-    return emptyArtifact(
-      input,
-      createOrchestralDiagnostic(
-        "UNSUPPORTED_PITCH_DISPLAY",
-        "Transposed pitch display is not supported in Phase 2C"
-      )
-    );
-  }
-
   let temp: HTMLDivElement | null = null;
   try {
     const height = Math.max(1, Math.ceil(input.placement.height));
@@ -142,6 +132,7 @@ export function renderOrchestralSystemArtifact(
       expressiveMarks: input.expressiveMarks,
       performanceMarks: input.performanceMarks,
       measureOrderById,
+      pitchDisplayMode: input.model.pitchDisplay,
     });
 
     const renderedHeight = Math.max(height, Math.ceil(result.height));

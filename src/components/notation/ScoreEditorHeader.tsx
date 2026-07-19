@@ -724,13 +724,14 @@ export function ScoreEditorHeader() {
         ariaLabel="Pitch display"
         value={pitchMode}
         onChange={(id) => {
+          const next = id as string;
           if (
-            id === "transposed" &&
+            (next === "written" || next === "transposed") &&
             surface.policy.transposedPitch === "disabled"
           ) {
             return;
           }
-          setPitchMode(id);
+          setPitchMode(next === "transposed" ? "written" : next);
         }}
         dataToolbarGroup="pitch-mode"
         dataCommandName="pitchMode"
@@ -743,8 +744,8 @@ export function ScoreEditorHeader() {
             dataCommandPolicy: "enabled",
           },
           {
-            id: "transposed",
-            label: "Transposed",
+            id: "written",
+            label: "Written",
             disabled: surface.policy.transposedPitch === "disabled",
             title: surface.reasons.transposedPitch,
             dataCommandName: "transposedPitch",

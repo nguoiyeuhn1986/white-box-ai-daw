@@ -194,13 +194,6 @@ export function renderOrchestralScorePage(input: {
     return createOrchestralDiagnostic("INVALID_RENDER_MODEL", "No visible staves to render");
   }
 
-  if (input.model.pitchDisplay === "transposed") {
-    return createOrchestralDiagnostic(
-      "UNSUPPORTED_PITCH_DISPLAY",
-      "Transposed pitch display is not supported in Phase 2C"
-    );
-  }
-
   const margins = resolvePageMargins(input.pageMargins);
   const systemSpacing = input.systemSpacing ?? ORCHESTRAL_SYSTEM_GAP;
   const timeSignature = resolveOrchestralTimeSignature(input.model);
@@ -279,6 +272,7 @@ export function renderOrchestralScorePage(input: {
       ctx,
       yStart: yCursor,
       geometry,
+      pitchDisplayMode: input.model.pitchDisplay,
     });
 
     if (result.diagnostic) {

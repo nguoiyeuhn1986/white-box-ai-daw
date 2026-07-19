@@ -9,6 +9,7 @@ import {
   type OrchestralRendererDecisionSource,
   type OrchestralRendererFailedGate,
 } from "@/lib/engraving/vexflow/vexflowDiagnostics";
+import { normalizePitchMode } from "@/lib/orchestralScore/transposition/pitchMode";
 
 /** Canonical Score Editor scope, decoupled from the "full"/"part" UI toggle labels. */
 export type ScoreEditorScope = "fullScore" | "currentPart";
@@ -121,34 +122,11 @@ export function resolveScoreEditorRendererDecision(input: {
     devOverride
   );
 
-  // Phase 2C supports Concert Pitch only. Transposed is a known, expected limitation.
-  if (input.pitchMode === "transposed") {
-    const metadata: ScoreEditorRendererDecisionMetadata = {
-      decisionSource,
-      layoutMode: scope,
-      pitchMode: input.pitchMode,
-      rendererMode: "legacy",
-      eligibilityResult: "not-evaluated",
-      finalRenderer: "legacy",
-      fallbackReason: "UNSUPPORTED_PITCH_DISPLAY",
-      failedGate: "UNSUPPORTED_PITCH_DISPLAY",
-      rendererContext: "scoreEditor",
-    };
-    return {
-      useOrchestral: false,
-      scope,
-      metadata,
-      diagnostic: diagnosticForDecision(
-        "UNSUPPORTED_PITCH_DISPLAY",
-        "Score Editor Full Score is in Transposed pitch display; Phase 2C orchestral renderer supports Concert Pitch only",
-        metadata
-      ),
-    };
-  }
+  const pitchDisplay = normalizePitchMode(input.pitchMode);
 
   const resolution = resolveScoreRendererMode(input.project, featureFlags, {
     mode: "fullScore",
-    pitchDisplay: "concert",
+    pitchDisplay,
   });
 
   if (resolution.mode === "orchestral" && resolution.eligibility.eligible) {

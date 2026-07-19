@@ -20,6 +20,8 @@ import {
   type OrchestralPerfScenarioId,
   type OrchestralRenderPerformanceMetrics,
 } from "@/lib/engraving/orchestralRenderPerformance";
+import { useScoreEditorView } from "@/hooks/useScoreEditorView";
+import { normalizePitchMode } from "@/lib/orchestralScore/transposition/pitchMode";
 
 type OrchestralScoreRendererHostProps = {
   legacyFallback: ReactNode;
@@ -52,6 +54,10 @@ export function OrchestralScoreRendererHost({
   const tracks = useMusicStore((state) => state.tracks);
   const orchestralDocument = useMusicStore((state) => state.orchestralDocument);
   const integrityFlags = useMusicStore((state) => state.integrityFlags);
+  const { pitchMode } = useScoreEditorView();
+  const pitchDisplay = normalizePitchMode(
+    decisionMetadata?.pitchMode ?? pitchMode
+  );
   const scoreEventsRevision = orchestralDocument?.scoreEventsRevision ?? null;
   const legacyResetKey = `${scoreEventsRevision ?? ""}|${String(runtimeProjectOverride)}|${runtimeOverrideEnabled}`;
   const [legacyRuntimeFallback, setLegacyRuntimeFallback] = useState({
@@ -119,7 +125,7 @@ export function OrchestralScoreRendererHost({
       };
     return resolveOrchestralRendererHostState(
       project,
-      { mode: "fullScore", pitchDisplay: "concert" },
+      { mode: "fullScore", pitchDisplay },
       runtimeOverrideEnabled,
       rendererContext
     );
@@ -127,6 +133,7 @@ export function OrchestralScoreRendererHost({
     forceLegacy,
     integrityFlags,
     orchestralDocument,
+    pitchDisplay,
     runtimeOverrideEnabled,
     runtimeProjectOverride,
     rendererContext,
@@ -272,6 +279,8 @@ export function useOrchestralRendererHostState(): OrchestralRendererHostState {
   const tracks = useMusicStore((state) => state.tracks);
   const orchestralDocument = useMusicStore((state) => state.orchestralDocument);
   const integrityFlags = useMusicStore((state) => state.integrityFlags);
+  const { pitchMode } = useScoreEditorView();
+  const pitchDisplay = normalizePitchMode(pitchMode);
 
   return useMemo(
     () =>
@@ -281,8 +290,8 @@ export function useOrchestralRendererHostState(): OrchestralRendererHostState {
           tracks,
           integrityFlags: integrityFlags ?? emptyIntegrityFlags(),
         },
-        { mode: "fullScore", pitchDisplay: "concert" }
+        { mode: "fullScore", pitchDisplay }
       ),
-    [integrityFlags, orchestralDocument, tracks]
+    [integrityFlags, orchestralDocument, pitchDisplay, tracks]
   );
 }

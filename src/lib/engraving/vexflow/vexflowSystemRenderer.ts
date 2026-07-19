@@ -128,6 +128,8 @@ export function renderOrchestralSystem(input: {
   performanceMarks?: import("@/types/performanceMarks").PerformanceMarkState | null;
   /** Measure id → order for dynamic anchors. */
   measureOrderById?: ReadonlyMap<string, number>;
+  /** Concert vs written pitch display. */
+  pitchDisplayMode?: "concert" | "written" | "transposed";
 }): {
   height: number;
   staffYs: number[];
@@ -209,6 +211,7 @@ export function renderOrchestralSystem(input: {
         clefChanged: changeFlags.clefChanged,
         keyChanged: changeFlags.keyChanged,
         timeChanged: changeFlags.timeChanged,
+        pitchDisplayMode: input.pitchDisplayMode ?? "concert",
       });
 
       if (isSystemInitial && attributes.missing.length > 0) {
@@ -373,6 +376,8 @@ export function renderOrchestralSystem(input: {
         performanceMarks: input.performanceMarks,
         staffId: entry.staffLayout.staffId,
         measureOrderById: input.measureOrderById,
+        pitchDisplayMode: input.pitchDisplayMode ?? "concert",
+        transposition: entry.staffLayout.transposition,
       });
       if (diagnostic) {
         return {

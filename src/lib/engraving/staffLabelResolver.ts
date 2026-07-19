@@ -85,6 +85,7 @@ export function resolveStaffLabels(
       labelKind: nameKind,
       family: staff.family,
       role: staff.role,
+      transposition: staff.transposition,
       ...pairedMeta,
     };
   });

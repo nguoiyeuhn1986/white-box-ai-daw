@@ -8,9 +8,13 @@ import type { KeySignaturePayload } from "@/types/scoreEventsScoped";
 import { writtenKeyFromConcertKey } from "@/lib/orchestralScore/transposition/keyConvert";
 import {
   BB_CLARINET_TRANSPOSITION,
+  A_CLARINET_TRANSPOSITION,
   ENGLISH_HORN_TRANSPOSITION,
   HORN_IN_F_TRANSPOSITION,
   PICCOLO_TRANSPOSITION,
+  EB_ALTO_SAX_TRANSPOSITION,
+  CONTRABASSOON_TRANSPOSITION,
+  GUITAR_TRANSPOSITION,
   transpositionForTemplateKey,
 } from "@/lib/orchestralScore/transposition/presets";
 
@@ -39,7 +43,11 @@ export function resolveWrittenKeyForTemplate(
 
 export {
   BB_CLARINET_TRANSPOSITION,
+  A_CLARINET_TRANSPOSITION,
   ENGLISH_HORN_TRANSPOSITION,
   HORN_IN_F_TRANSPOSITION,
   PICCOLO_TRANSPOSITION,
+  EB_ALTO_SAX_TRANSPOSITION,
+  CONTRABASSOON_TRANSPOSITION,
+  GUITAR_TRANSPOSITION,
 };

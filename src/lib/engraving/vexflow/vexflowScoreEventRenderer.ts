@@ -11,6 +11,7 @@ import {
 } from "@/lib/engraving/systemStartKeySignaturePolicy";
 import { resolveMeasureStartModifiers } from "@/lib/engraving/measureStartModifiers";
 import { logMeterDiagnostic } from "@/lib/engraving/meterDiagnostics";
+import { normalizePitchMode } from "@/lib/orchestralScore/transposition/pitchMode";
 
 export {
   ORCHESTRAL_KEY_SIGNATURE_HOUSE_STYLE,
@@ -43,11 +44,10 @@ export type SystemStartAttributeOptions = {
   /** Used when no time event is resolved for this measure. */
   fallbackTimeSignature?: string;
   /**
-   * Current pitch display mode. Orchestral renderer is Concert-only today;
-   * Transposed is accepted so the resolver stays ready for Phase 2E+.
+   * Current pitch display mode. Written mode derives instrument keys / pitches.
    */
-  pitchDisplayMode?: PitchDisplayMode;
-  /** Instrument transposition metadata for future Transposed View key resolve. */
+  pitchDisplayMode?: PitchDisplayMode | "transposed";
+  /** Instrument transposition metadata for written-pitch key resolve. */
   transposition?: Transposition | null;
   /**
    * Staff identity used by the shared Page/Continuous key-signature policy.
@@ -113,7 +113,9 @@ export function resolveSystemStartAttributes(
 ): ResolvedSystemStartAttributes {
   const restate = isSystemInitialColumn(options);
   const clef = effective.clef ?? options.defaultClef;
-  const pitchDisplayMode: PitchDisplayMode = options.pitchDisplayMode ?? "concert";
+  const pitchDisplayMode: PitchDisplayMode = normalizePitchMode(
+    options.pitchDisplayMode ?? "concert"
+  );
   const staffIdentity = {
     clef: options.staffClef ?? options.defaultClef,
     role: options.staffRole,

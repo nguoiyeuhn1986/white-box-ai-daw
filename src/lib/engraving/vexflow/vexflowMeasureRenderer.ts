@@ -18,6 +18,7 @@ import {
   type OrchestralRenderDiagnostic,
 } from "@/lib/engraving/vexflow/vexflowDiagnostics";
 import type { ExpressiveMarkState } from "@/types/expressiveMarks";
+import { projectNotesForPitchDisplay } from "@/lib/orchestralScore/transposition/projectNotesForPitchDisplay";
 import {
   prepareArticulationsFromState,
   articulationsForTickableNoteIds,
@@ -216,9 +217,16 @@ export function drawMeasureNotesOnStave(input: {
   staffId?: string | null;
   /** Optional measure id → order map for dynamics. */
   measureOrderById?: ReadonlyMap<string, number>;
+  pitchDisplayMode?: "concert" | "written" | "transposed";
+  transposition?: import("@/types/orchestralScore").Transposition | null;
 }): OrchestralRenderDiagnostic | null {
   const { measureBeats } = parseTimeSignature(input.timeSignature);
-  const sanitized = sanitizeMeasure(input.notes, input.measureIndex, measureBeats);
+  const displayNotes = projectNotesForPitchDisplay(
+    input.notes,
+    input.transposition,
+    input.pitchDisplayMode ?? "concert"
+  );
+  const sanitized = sanitizeMeasure(displayNotes, input.measureIndex, measureBeats);
 
   if (!sanitized.valid) {
     return createOrchestralDiagnostic(

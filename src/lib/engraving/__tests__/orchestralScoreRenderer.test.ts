@@ -23,7 +23,6 @@ import {
 import { scoreGroupHasConnector } from "@/lib/orchestralScore/groups/scoreGroupAdapter";
 import {
   planOrchestralPages,
-  renderOrchestralScorePage,
 } from "@/lib/engraving/vexflow/vexflowPageRenderer";
 import { resolveEffectiveScoreEventsForMeasure } from "@/lib/engraving/vexflow/vexflowScoreEventRenderer";
 
@@ -261,22 +260,24 @@ describe("Phase 2C orchestral score renderer", () => {
     expect(hostModule.includes("undo")).toBe(false);
   });
 
-  it("14. unsupported pitch display triggers diagnostic fallback path", () => {
+  it("14. written pitch display is supported (no UNSUPPORTED_PITCH_DISPLAY gate)", () => {
     const project = buildProject();
-    const built = buildOrchestralRenderModel(project, { useOrchestralScoreRenderer: true });
+    const resolution = resolveScoreRendererMode(
+      project,
+      { useOrchestralScoreRenderer: true },
+      { mode: "fullScore", pitchDisplay: "written" }
+    );
+    expect(resolution.mode).toBe("orchestral");
+    expect(resolution.eligibility.eligible).toBe(true);
+
+    const built = buildOrchestralRenderModel(project, {
+      useOrchestralScoreRenderer: true,
+    }, {
+      pitchDisplay: "written",
+    });
     expect(built.ok).toBe(true);
     if (!built.ok) return;
-    const model = { ...built.model, pitchDisplay: "transposed" as const };
-    const container = { innerHTML: "" } as unknown as HTMLDivElement;
-    const diagnostic = renderOrchestralScorePage({
-      pagePlan: { pageIndex: 0, systems: [{ systemIndex: 0, measureIndices: [0], isFirstSystemOnPage: true, isFirstSystemInScore: true }] },
-      model,
-      groups: project.orchestralDocument!.groups,
-      notesByStaff: new Map(),
-      container,
-      documentMeasures: project.orchestralDocument!.timeline.measures,
-    });
-    expect(diagnostic?.code).toBe("UNSUPPORTED_PITCH_DISPLAY");
+    expect(built.model.pitchDisplay).toBe("written");
   });
 
   it("15. default feature flags keep orchestral renderer disabled", () => {

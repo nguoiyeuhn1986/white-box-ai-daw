@@ -32,6 +32,7 @@ export function createOrchestralStave(input: {
   clefChanged?: boolean;
   keyChanged?: boolean;
   timeChanged?: boolean;
+  pitchDisplayMode?: "concert" | "written" | "transposed";
 }): { stave: Stave; attributes: ResolvedSystemStartAttributes } {
   const stave = new Stave(input.x, input.y, input.width);
   const options: SystemStartAttributeOptions = {
@@ -40,12 +41,12 @@ export function createOrchestralStave(input: {
     defaultClef: input.staffLayout.clef,
     fallbackKeySignature: input.fallbackKeySignature,
     fallbackTimeSignature: input.fallbackTimeSignature,
-    // Orchestral renderer remains Concert Pitch only; Transposed is resolver-ready.
-    pitchDisplayMode: "concert",
+    pitchDisplayMode: input.pitchDisplayMode ?? "concert",
     staffClef: input.staffLayout.clef,
     staffRole: input.staffLayout.role,
     staffFamily: input.staffLayout.family,
     instrumentId: input.staffLayout.instrumentId,
+    transposition: input.staffLayout.transposition,
     clefChanged: input.clefChanged,
     keyChanged: input.keyChanged,
     timeChanged: input.timeChanged,

@@ -157,7 +157,7 @@ export function OrchestralScoreRenderer({
   const [isPanning, setIsPanning] = useState(false);
   const [spaceHeld, setSpaceHeld] = useState(false);
 
-  const { scrollMode } = useScoreEditorView();
+  const { scrollMode, pitchMode } = useScoreEditorView();
   const notationZoom = useMusicStore((s) => s.notationZoom);
   const setNotationZoom = useMusicStore((s) => s.setNotationZoom);
   const { model, document, notesByStaff } = hostState;
@@ -180,11 +180,11 @@ export function OrchestralScoreRenderer({
       resolveOrchestralViewState({
         requestedViewMode: scrollMode,
         useOrchestral: true,
-        pitchMode: "concert",
+        pitchMode,
         layoutMode: "fullScore",
         continuousFailed,
       }),
-    [continuousFailed, scrollMode]
+    [continuousFailed, pitchMode, scrollMode]
   );
   const resolvedMode = viewState.resolvedMode;
 

@@ -35,7 +35,7 @@ export type ToolbarStateDiagnosticDetails = {
   uiKey?: string;
   renderedKey?: string;
   effectiveScoreKey?: string;
-  pitchDisplayMode?: "concert" | "transposed";
+  pitchDisplayMode?: "concert" | "written" | "transposed";
   rendererSource?: OrchestralRenderSource;
   commandName?: OrchestralToolbarCommandName;
   commandPolicy?: OrchestralToolbarCommandPolicy[OrchestralToolbarCommandName];
@@ -89,7 +89,7 @@ export function assertKeyUiMatchesRender(input: {
   uiKey: string;
   renderedKey: string;
   effectiveScoreKey: string;
-  pitchDisplayMode: "concert" | "transposed";
+  pitchDisplayMode: "concert" | "written" | "transposed";
   rendererSource: OrchestralRenderSource;
   renderRevision?: string;
 }): void {

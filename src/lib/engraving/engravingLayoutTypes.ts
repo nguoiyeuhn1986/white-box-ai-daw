@@ -1,8 +1,12 @@
-import type {ClefType,
+import type {
+  ClefType,
   GroupId,
   InstrumentFamily,
   InstrumentId,
-  StaffId, InstrumentStaffRole} from "@/types/orchestralScore";
+  StaffId,
+  InstrumentStaffRole,
+  Transposition,
+} from "@/types/orchestralScore";
 
 export type InstrumentNameKind = "full" | "short";
 
@@ -44,6 +48,8 @@ export type EngravingStaffLayout = {
   isLastStaffOfInstrument: boolean;
   isPairedStaff: boolean;
   pairedStaffId?: StaffId;
+  /** Instrument transposition for written-pitch projection / key derivation. */
+  transposition?: Transposition;
 };
 
 export type GroupConnectorKind = "bracket" | "brace";

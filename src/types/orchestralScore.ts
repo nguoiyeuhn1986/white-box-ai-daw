@@ -130,7 +130,8 @@ export type ScoreLayoutSettings = {
   pageMargins: { top: number; right: number; bottom: number; left: number };
   defaultView: "fullScore" | "currentPart" | "selectedFamily";
   scrollMode: "page" | "continuous";
-  pitchDisplay: "concert" | "transposed";
+  /** Concert = sounding; written = instrument transposition display (legacy alias: transposed). */
+  pitchDisplay: "concert" | "written";
   activeTemplateId: "symphonyStandard" | "cinematicExpanded";
   useOrchestralScoreRenderer: boolean;
 };

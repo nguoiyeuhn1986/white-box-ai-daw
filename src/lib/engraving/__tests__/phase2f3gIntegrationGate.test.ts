@@ -811,7 +811,7 @@ describe("Phase 2F.3G — multi-voice and cross-staff integration gate", () => {
     expect(cache.get(sys1.cacheKey)).toBeDefined();
   });
 
-  it("opening Current Part does not clear shared Full Score cache; Full Score stays read-only; transposed disabled", () => {
+  it("opening Current Part does not clear shared Full Score cache; Full Score stays read-only; written keeps orchestral", () => {
     const shared = new SystemRenderCache();
     setSharedOrchestralSystemRenderCacheForTests(shared);
     const key = "2f3g-shared-keep";
@@ -826,26 +826,34 @@ describe("Phase 2F.3G — multi-voice and cross-staff integration gate", () => {
     expect(scoreScopeFromLayoutMode("part")).toBe("currentPart");
     expect(allowsNoteEntry("noteInput")).toBe(true);
 
-    const fullTransposed = resolveOrchestralViewState({
+    const fullWritten = resolveOrchestralViewState({
       requestedViewMode: "continuous",
       useOrchestral: true,
-      pitchMode: "transposed",
+      pitchMode: "written",
       layoutMode: "fullScore",
     });
-    expect(fullTransposed.renderer).toBe("legacy");
-    expect(fullTransposed.readOnly).toBe(true);
+    expect(fullWritten.renderer).toBe("orchestral");
+    expect(fullWritten.readOnly).toBe(true);
 
     const store = useMusicStore.getState();
+    const doc = store.orchestralDocument!;
     const decision = resolveScoreEditorRendererDecision({
       layoutMode: "full",
-      pitchMode: "transposed",
+      pitchMode: "written",
       project: {
         tracks: store.tracks,
-        orchestralDocument: store.orchestralDocument,
+        orchestralDocument: {
+          ...doc,
+          layoutSettings: {
+            ...doc.layoutSettings,
+            hideEmptyStaves: false,
+            useOrchestralScoreRenderer: true,
+          },
+        },
       },
       devOrchestralRendererOverride: true,
     });
-    expect(decision.useOrchestral).toBe(false);
+    expect(decision.useOrchestral).toBe(true);
     expect(decision.scope).toBe("fullScore");
   });
 

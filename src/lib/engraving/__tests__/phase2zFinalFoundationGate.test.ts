@@ -320,15 +320,15 @@ describe("Phase 2Z — final score editor foundation gate", () => {
       pitchMode: "concert",
       layoutMode: "fullScore",
     });
-    const fullTransposed = resolveOrchestralViewState({
+    const fullWritten = resolveOrchestralViewState({
       requestedViewMode: "continuous",
       useOrchestral: true,
-      pitchMode: "transposed",
+      pitchMode: "written",
       layoutMode: "fullScore",
     });
     expect(fullConcert.readOnly).toBe(true);
-    expect(fullTransposed.readOnly).toBe(true);
-    expect(fullTransposed.renderer).toBe("legacy");
+    expect(fullWritten.readOnly).toBe(true);
+    expect(fullWritten.renderer).toBe("orchestral");
 
     const page = resolveOrchestralViewState({
       requestedViewMode: "page",

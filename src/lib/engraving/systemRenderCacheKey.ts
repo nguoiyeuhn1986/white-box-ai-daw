@@ -5,7 +5,16 @@ import type { EngravedSystemPlan } from "@/lib/engraving/engravedSystemPlan";
 import type { RenderScoreEvent } from "@/lib/engraving/orchestralRenderModel";
 import type { PageMargins } from "@/lib/engraving/pageViewLayout";
 
-export type PitchDisplayMode = "concert" | "transposed";
+export type PitchDisplayMode = "concert" | "written";
+
+/** Accept legacy `"transposed"` when parsing persisted / older cache keys. */
+function normalizeCachePitchMode(
+  mode: string | undefined
+): PitchDisplayMode | null {
+  if (mode === "concert") return "concert";
+  if (mode === "written" || mode === "transposed") return "written";
+  return null;
+}
 
 /**
  * Explicit key material for one orchestral system artifact.
@@ -323,6 +332,8 @@ export function buildSystemRenderCacheKey(
   parts: SystemRenderCacheKeyParts
 ): SystemRenderCacheKey {
   const width = Number.isFinite(parts.width) ? Math.round(parts.width) : 0;
+  const pitchMode =
+    normalizeCachePitchMode(parts.pitchMode) ?? "concert";
   return [
     "sys-art-v1",
     parts.systemId,
@@ -330,7 +341,7 @@ export function buildSystemRenderCacheKey(
     parts.layoutHash,
     parts.scoreEventState,
     String(width),
-    parts.pitchMode,
+    pitchMode,
   ].join("|");
 }
 
@@ -341,7 +352,7 @@ export function buildSystemRenderCacheKeyFromInputs(input: {
   layout: SystemLayoutHashInput;
   scoreEvents: ScoreEventStateHashInput;
   width: number;
-  pitchMode: PitchDisplayMode;
+  pitchMode: PitchDisplayMode | "transposed";
 }): SystemRenderCacheKey {
   return buildSystemRenderCacheKey({
     systemId: input.systemId,
@@ -349,7 +360,7 @@ export function buildSystemRenderCacheKeyFromInputs(input: {
     layoutHash: buildSystemLayoutHash(input.layout),
     scoreEventState: buildScoreEventStateHash(input.scoreEvents),
     width: input.width,
-    pitchMode: input.pitchMode,
+    pitchMode: normalizeCachePitchMode(input.pitchMode) ?? "concert",
   });
 }
 
@@ -360,9 +371,8 @@ export function parseSystemRenderCacheKey(
   const parts = key.split("|");
   if (parts.length !== 7 || parts[0] !== "sys-art-v1") return null;
   const width = Number(parts[5]);
-  const pitchMode = parts[6];
-  if (!Number.isFinite(width)) return null;
-  if (pitchMode !== "concert" && pitchMode !== "transposed") return null;
+  const pitchMode = normalizeCachePitchMode(parts[6]);
+  if (!Number.isFinite(width) || pitchMode === null) return null;
   return {
     systemId: parts[1]!,
     contentHash: parts[2]!,

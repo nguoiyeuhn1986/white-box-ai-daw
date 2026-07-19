@@ -94,7 +94,7 @@ function epochFrom(input: {
   width?: number;
   zoom?: number;
   revision?: string;
-  pitchMode?: "concert" | "transposed";
+  pitchMode?: "concert" | "written";
   systems?: EngravedSystemPlan[];
 }): ScoreRenderEpoch {
   const systems = input.systems ?? [

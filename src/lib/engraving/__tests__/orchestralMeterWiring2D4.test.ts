@@ -394,16 +394,14 @@ describe("Phase 2D.4 — canonical meter wiring / timeline / modifiers", () => {
     expect(timpani.keySignatureApplied).toBe(false);
   });
 
-  it("30-31. orchestral renderer read-only; Transposed Full Score disabled", () => {
+  it("30-31. orchestral renderer read-only; Written Full Score pitch enabled (Phase 4.2)", () => {
     const live = resolveOrchestralToolbarCommandPolicy({
       orchestralFullScoreActive: true,
       renderSource: "live-score",
     });
     expect(live.policy.noteEntry).toBe("disabled");
-    expect(live.policy.transposedPitch).toBe("disabled");
-    expect(live.reasons.transposedPitch).toBe(
-      TRANSPOSED_FULL_SCORE_UNSUPPORTED_REASON
-    );
+    expect(live.policy.transposedPitch).toBe("enabled");
+    expect(live.reasons.transposedPitch).toBeUndefined();
 
     const header = readFileSync(
       join(process.cwd(), "src/components/notation/ScoreEditorHeader.tsx"),
@@ -412,7 +410,7 @@ describe("Phase 2D.4 — canonical meter wiring / timeline / modifiers", () => {
     expect(header).toContain("surface.reasons.transposedPitch");
     expect(header).toContain('dataCommandName: "transposedPitch"');
     expect(TRANSPOSED_FULL_SCORE_UNSUPPORTED_REASON).toBe(
-      "Transposed Full Score is not supported yet"
+      "Written Full Score pitch mode is available"
     );
   });
 

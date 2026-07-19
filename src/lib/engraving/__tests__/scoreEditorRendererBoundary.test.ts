@@ -42,17 +42,16 @@ describe("Phase 2C.2 Score Editor renderer boundary", () => {
     expect(decision.scope).toBe("fullScore");
   });
 
-  it("2. Full Score + Transposed + flag true does not use the unsupported Phase 2C renderer", () => {
+  it("2. Full Score + Written pitch uses the orchestral renderer (Phase 4.2)", () => {
     const project = eligibleProject();
     const decision = resolveScoreEditorRendererDecision({
       layoutMode: "full",
-      pitchMode: "transposed",
+      pitchMode: "written",
       project,
     });
-    expect(decision.useOrchestral).toBe(false);
-    if (decision.useOrchestral) return;
-    expect(decision.diagnostic?.code).toBe("UNSUPPORTED_PITCH_DISPLAY");
-    expect(decision.diagnostic?.eligibilityReason).toBe("UNSUPPORTED_PITCH_DISPLAY");
+    expect(decision.useOrchestral).toBe(true);
+    expect(decision.scope).toBe("fullScore");
+    expect(decision.metadata.pitchMode).toBe("written");
   });
 
   it("3. Current Part keeps the legacy renderer regardless of flag/pitch", () => {
@@ -64,7 +63,7 @@ describe("Phase 2C.2 Score Editor renderer boundary", () => {
     });
     const decisionTransposed = resolveScoreEditorRendererDecision({
       layoutMode: "part",
-      pitchMode: "transposed",
+      pitchMode: "written",
       project,
     });
     expect(decisionConcert.useOrchestral).toBe(false);
@@ -179,7 +178,7 @@ describe("Phase 2C.2 Score Editor renderer boundary", () => {
     expect(() =>
       resolveScoreEditorRendererDecision({
         layoutMode: "full",
-        pitchMode: "transposed",
+        pitchMode: "written",
         project: frozen,
       })
     ).not.toThrow();
@@ -191,7 +190,7 @@ describe("Phase 2C.2 Score Editor renderer boundary", () => {
     const before = JSON.stringify(project.tracks);
     resolveScoreEditorRendererDecision({
       layoutMode: "full",
-      pitchMode: "transposed",
+      pitchMode: "written",
       project,
     });
     const after = JSON.stringify(project.tracks);
@@ -256,22 +255,18 @@ describe("Phase 2C.2 Score Editor renderer boundary", () => {
     ).toBe(false);
   });
 
-  it("14. Full Score + Transposed + dev override falls back safely", () => {
+  it("14. Full Score + Written + dev override uses orchestral renderer (Phase 4.2)", () => {
     const project = buildStringOrchestraFixture();
     project.orchestralDocument.layoutSettings.useOrchestralScoreRenderer = false;
     const decision = resolveScoreEditorRendererDecision({
       layoutMode: "full",
-      pitchMode: "transposed",
+      pitchMode: "written",
       project,
       devOrchestralRendererOverride: true,
     });
 
-    expect(decision.useOrchestral).toBe(false);
-    if (decision.useOrchestral) return;
-    expect(decision.diagnostic?.code).toBe("UNSUPPORTED_PITCH_DISPLAY");
-    expect(decision.diagnostic?.eligibilityReason).toBe(
-      "UNSUPPORTED_PITCH_DISPLAY"
-    );
+    expect(decision.useOrchestral).toBe(true);
+    expect(decision.metadata.pitchMode).toBe("written");
   });
 
   it("15. default flag false still preserves legacy behavior without override", () => {

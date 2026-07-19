@@ -3,19 +3,24 @@ import {
   keySignatureFromStoreKey,
   writtenKeyFromConcertKey,
 } from "@/lib/orchestralScore/transposition/keyConvert";
+import {
+  isWrittenPitchMode,
+  normalizePitchMode,
+  type PitchDisplayMode,
+} from "@/lib/orchestralScore/transposition/pitchMode";
 
 /**
  * Per-staff key-signature policy.
  *
- * - inherit: use the score concert key in Concert View; same in Transposed unless
+ * - inherit: use the score concert key in Concert View; same in Written unless
  *   a more specific policy applies.
  * - none: never draw a key signature (timpani / unpitched percussion).
- * - written: staff has written-key behavior when Transposed View is supported.
+ * - written: staff has written-key behavior when Written Pitch mode is active.
  *   Does NOT mean Concert View draws the written key.
  */
 export type KeySignaturePolicy = "inherit" | "none" | "written";
 
-export type PitchDisplayMode = "concert" | "transposed";
+export type { PitchDisplayMode };
 
 /**
  * House style for orchestral system-start key signatures.
@@ -24,7 +29,7 @@ export type PitchDisplayMode = "concert" | "transposed";
 export const ORCHESTRAL_KEY_SIGNATURE_HOUSE_STYLE = {
   /**
    * Clarinet / Horn / other transposing instruments carry a "written" policy
-   * for future Transposed View. Concert View still shows the concert key.
+   * for Written Pitch view. Concert View still shows the concert key.
    */
   transposingInstrumentsKeyPolicy: "written" as const satisfies KeySignaturePolicy,
   /** Timpani: clef + time, no key signature. */
@@ -89,8 +94,10 @@ export function isTransposingInstrumentFamilyOrId(input: {
     id.includes("horn") ||
     id.includes("trumpet") ||
     id.includes("saxophone") ||
+    id.includes("sax") ||
     id.includes("english_horn") ||
-    id.includes("cor_anglais")
+    id.includes("cor_anglais") ||
+    id.includes("guitar")
   );
 }
 
@@ -154,7 +161,7 @@ export function shouldSuppressSystemStartKeySignature(input: {
 
 /**
  * Transpose a concert key string into the instrument's written key.
- * Used only when pitchDisplayMode === "transposed" and policy === "written".
+ * Used only when pitchDisplayMode is written and policy === "written".
  */
 export function transposeKeySignatureForInstrument(
   concertKey: string,
@@ -172,9 +179,9 @@ export function transposeKeySignatureForInstrument(
 
 export type ResolveDisplayedKeySignatureInput = {
   concertKey?: string;
-  pitchDisplayMode: PitchDisplayMode;
+  pitchDisplayMode: PitchDisplayMode | "transposed";
   policy: KeySignaturePolicy;
-  /** Required when policy is "written" and pitchDisplayMode is "transposed". */
+  /** Required when policy is "written" and pitchDisplayMode is written. */
   transposition?: Transposition | null;
 };
 
@@ -182,7 +189,7 @@ export type ResolveDisplayedKeySignatureInput = {
  * Resolve the key signature string that should be drawn for the current view.
  *
  * Concert View always returns the concert key (unless policy is "none").
- * "written" only affects Transposed View.
+ * "written" policy only affects Written Pitch mode.
  */
 export function resolveDisplayedKeySignature(
   input: ResolveDisplayedKeySignatureInput
@@ -195,16 +202,22 @@ export function resolveDisplayedKeySignature(
     return undefined;
   }
 
-  if (input.pitchDisplayMode === "concert") {
+  const pitchMode = normalizePitchMode(input.pitchDisplayMode);
+  if (pitchMode === "concert") {
     return input.concertKey;
   }
 
-  // Future Transposed View path (resolver ready; orchestral renderer still Concert-only).
   if (input.policy === "written") {
     return transposeKeySignatureForInstrument(input.concertKey, input.transposition);
   }
 
   return input.concertKey;
+}
+
+export function pitchDisplayModeIsWritten(
+  mode: ResolveDisplayedKeySignatureInput["pitchDisplayMode"]
+): boolean {
+  return isWrittenPitchMode(mode);
 }
 
 export type SystemStartKeyDiagnosticKind =

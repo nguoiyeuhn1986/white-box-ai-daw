@@ -79,11 +79,11 @@ deterministically by registry id then project id.
 
 ## Explicit Phase 4 exclusions (not in 4.1)
 
-- Pitch-mode mutation / written↔concert note rewriting
+- Pitch-mode mutation / written↔concert note rewriting → **Phase 4.2**
 - Instrument-change editing UI
 - Divisi / unison / solo / a2 / tutti editing
 - Cue staff editing / cue extraction
 - Part extraction
 - Condensing implementation
 - Percussion map editing
-- Phase 4.2+
+- Phase 4.3+
