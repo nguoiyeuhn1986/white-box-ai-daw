@@ -22,6 +22,10 @@ import {
   applyInstrumentChangeAnchorRemaps,
   planInstrumentChangeRemapsOnSplit,
 } from "@/lib/instrumentTopology/remapInstrumentChangeAnchors";
+import {
+  applyDivisiStructureAnchorRemaps,
+  planDivisiStructureRemapsOnSplit,
+} from "@/lib/instrumentTopology/remapDivisiStructureAnchors";
 import { cloneScoreTopologySnapshot } from "@/lib/instrumentTopology/scoreTopologySnapshot";
 
 function shiftScoreEventsForSplit(
@@ -113,18 +117,32 @@ export function applySplitMeasurePlan(
   const marks = applyAnchorRemaps(state, details);
 
   let scoreTopology = state.scoreTopology;
-  if (scoreTopology?.instrumentChanges?.length) {
-    const remaps = planInstrumentChangeRemapsOnSplit({
-      changes: scoreTopology.instrumentChanges,
-      measureId: details.preservedMeasureId,
-      rightMeasureId: details.createdMeasureId,
-      splitPosition: details.splitPosition,
-    });
+  if (scoreTopology?.instrumentChanges?.length || scoreTopology?.divisiStructures?.length) {
     const cloned = cloneScoreTopologySnapshot(scoreTopology);
-    cloned.instrumentChanges = applyInstrumentChangeAnchorRemaps(
-      cloned.instrumentChanges ?? [],
-      remaps
-    );
+    if (cloned.instrumentChanges?.length) {
+      const remaps = planInstrumentChangeRemapsOnSplit({
+        changes: cloned.instrumentChanges,
+        measureId: details.preservedMeasureId,
+        rightMeasureId: details.createdMeasureId,
+        splitPosition: details.splitPosition,
+      });
+      cloned.instrumentChanges = applyInstrumentChangeAnchorRemaps(
+        cloned.instrumentChanges ?? [],
+        remaps
+      );
+    }
+    if (cloned.divisiStructures?.length) {
+      const remaps = planDivisiStructureRemapsOnSplit({
+        structures: cloned.divisiStructures,
+        measureId: details.preservedMeasureId,
+        rightMeasureId: details.createdMeasureId,
+        splitPosition: details.splitPosition,
+      });
+      cloned.divisiStructures = applyDivisiStructureAnchorRemaps(
+        cloned.divisiStructures,
+        remaps
+      );
+    }
     scoreTopology = cloned;
   }
 

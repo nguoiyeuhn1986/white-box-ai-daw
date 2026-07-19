@@ -17,12 +17,15 @@ import type {
   StaffType,
 } from "./types";
 import type {
+  DivisiAssignment,
   DivisiMode,
   DivisiNoteDistributionPolicy,
   DivisiStructureId,
   RemoveDivisiContentPolicy,
   ReturnToUnisonContentPolicy,
   ScorePositionAnchor,
+  SectionLabelPolicy,
+  SectionPlayingMode,
 } from "./divisiTypes";
 import type { InstrumentChangeEventId } from "./doublingChangeTypes";
 import type {
@@ -53,6 +56,14 @@ export const SET_INSTRUMENT_TRANSPOSITION_POLICY_V1 =
   "SET_INSTRUMENT_TRANSPOSITION_POLICY_V1" as const;
 export const SET_INSTRUMENT_VISIBILITY_V1 =
   "SET_INSTRUMENT_VISIBILITY_V1" as const;
+/** Phase 4.4 — semantics-only section-playing spans (no staff minting). */
+export const CREATE_SECTION_MODE_SPAN_V1 =
+  "CREATE_SECTION_MODE_SPAN_V1" as const;
+export const UPDATE_SECTION_MODE_SPAN_V1 =
+  "UPDATE_SECTION_MODE_SPAN_V1" as const;
+export const REMOVE_SECTION_MODE_SPAN_V1 =
+  "REMOVE_SECTION_MODE_SPAN_V1" as const;
+export const SET_DIVISI_ASSIGNMENT_V1 = "SET_DIVISI_ASSIGNMENT_V1" as const;
 
 export const TOPOLOGY_COMMAND_TYPES = Object.freeze([
   ADD_INSTRUMENT_V1,
@@ -73,6 +84,10 @@ export const TOPOLOGY_COMMAND_TYPES = Object.freeze([
   SET_STAFF_TYPE_V1,
   SET_INSTRUMENT_TRANSPOSITION_POLICY_V1,
   SET_INSTRUMENT_VISIBILITY_V1,
+  CREATE_SECTION_MODE_SPAN_V1,
+  UPDATE_SECTION_MODE_SPAN_V1,
+  REMOVE_SECTION_MODE_SPAN_V1,
+  SET_DIVISI_ASSIGNMENT_V1,
 ] as const);
 
 export type TopologyCommandType = (typeof TOPOLOGY_COMMAND_TYPES)[number];
@@ -171,7 +186,7 @@ export type CreateDivisiStructurePayloadV1 = {
   start: ScorePositionAnchor;
   /** Omit for open-ended divisi. */
   end?: ScorePositionAnchor;
-  mode: Exclude<DivisiMode, "unis">;
+  mode: Exclude<DivisiMode, "unis" | "unison">;
   /** Required when mode is "divisi"; inferred for a2 / a3 / soloTutti. */
   divisiCount?: number;
   /** Semantic labels; defaults derived from mode when omitted. */
@@ -197,6 +212,42 @@ export type ReturnToUnisonPayloadV1 = {
 export type RemoveDivisiStructurePayloadV1 = {
   divisiStructureId: DivisiStructureId;
   contentPolicy: RemoveDivisiContentPolicy;
+};
+
+/**
+ * Phase 4.4 — Create a semantics-only section-mode span.
+ * References existing staffIds only; never mints staves or moves notes.
+ */
+export type CreateSectionModeSpanPayloadV1 = {
+  instrumentId: InstrumentId;
+  /** Existing staves owned by the instrument (at least one). */
+  staffIds: StaffId[];
+  start: ScorePositionAnchor;
+  end?: ScorePositionAnchor;
+  mode: SectionPlayingMode;
+  assignment?: DivisiAssignment;
+  labelPolicy?: SectionLabelPolicy;
+  labels?: string[];
+};
+
+export type UpdateSectionModeSpanPayloadV1 = {
+  sectionModeSpanId: DivisiStructureId;
+  end?: ScorePositionAnchor | null;
+  mode?: SectionPlayingMode;
+  staffIds?: StaffId[];
+  labelPolicy?: SectionLabelPolicy | null;
+  labels?: string[];
+  assignment?: DivisiAssignment | null;
+};
+
+export type RemoveSectionModeSpanPayloadV1 = {
+  sectionModeSpanId: DivisiStructureId;
+};
+
+export type SetDivisiAssignmentPayloadV1 = {
+  sectionModeSpanId: DivisiStructureId;
+  /** Pass null to clear assignment lanes. */
+  assignment: DivisiAssignment | null;
 };
 
 export type SetInstrumentDoublingPayloadV1 = {
@@ -278,6 +329,10 @@ export type TopologyCommandPayloadV1 =
   | UpdateDivisiStructurePayloadV1
   | ReturnToUnisonPayloadV1
   | RemoveDivisiStructurePayloadV1
+  | CreateSectionModeSpanPayloadV1
+  | UpdateSectionModeSpanPayloadV1
+  | RemoveSectionModeSpanPayloadV1
+  | SetDivisiAssignmentPayloadV1
   | SetInstrumentDoublingPayloadV1
   | AddInstrumentChangePayloadV1
   | UpdateInstrumentChangePayloadV1

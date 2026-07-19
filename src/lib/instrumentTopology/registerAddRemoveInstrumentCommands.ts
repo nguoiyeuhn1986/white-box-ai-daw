@@ -14,6 +14,7 @@ import { registerReorderFamilyHandlers } from "./reorderFamilyCommand";
 import { registerAddAuxiliaryStaffHandlers } from "./addAuxiliaryStaffCommand";
 import { registerRemoveAuxiliaryStaffHandlers } from "./removeAuxiliaryStaffCommand";
 import { registerDivisiStructureHandlers } from "./divisiStructureCommands";
+import { registerSectionModeSpanHandlers } from "./sectionModeSpanCommands";
 import { registerDoublingChangeHandlers } from "./doublingChangeCommands";
 import { registerStaffPolicyHandlers } from "./staffPolicyCommands";
 import { registerInstrumentVisibilityHandlers } from "./instrumentVisibilityCommand";
@@ -28,6 +29,7 @@ export function registerAddRemoveInstrumentHandlers(
   registerAddAuxiliaryStaffHandlers(registry);
   registerRemoveAuxiliaryStaffHandlers(registry);
   registerDivisiStructureHandlers(registry);
+  registerSectionModeSpanHandlers(registry);
   registerDoublingChangeHandlers(registry);
   registerStaffPolicyHandlers(registry);
   registerInstrumentVisibilityHandlers(registry);

@@ -41,6 +41,10 @@ import {
   applyInstrumentChangeAnchorRemaps,
   planInstrumentChangeRemapsOnDelete,
 } from "@/lib/instrumentTopology/remapInstrumentChangeAnchors";
+import {
+  applyDivisiStructureAnchorRemaps,
+  planDivisiStructureRemapsOnDelete,
+} from "@/lib/instrumentTopology/remapDivisiStructureAnchors";
 import { cloneScoreTopologySnapshot } from "@/lib/instrumentTopology/scoreTopologySnapshot";
 import {
   emptyPerformanceMarkState,
@@ -504,40 +508,70 @@ export function applyDeleteMeasurePlan(
     const scoreEvents = rebuildScoreEvents(state.scoreEvents, details);
 
     let scoreTopology = state.scoreTopology;
-    if (scoreTopology?.instrumentChanges?.length) {
+    if (scoreTopology?.instrumentChanges?.length || scoreTopology?.divisiStructures?.length) {
       const replacement =
         details.spanRemaps.find((r) => r.replacementMeasureId)
           ?.replacementMeasureId ??
         timeline.measures.find(
           (m) => String(m.id) !== String(details.removedMeasureId)
         )?.id;
-      const planned = planInstrumentChangeRemapsOnDelete({
-        changes: scoreTopology.instrumentChanges,
-        removedMeasureId: details.removedMeasureId,
-        replacementMeasureId: replacement,
-        policy:
-          details.spanPolicy === "remapSafely" ? "remapSafely" : "reject",
-      });
-      if (!planned.ok) {
-        return {
-          ok: false,
-          state,
-          diagnostics: [
-            structuralDiagnostic(
-              METADATA_REMAP_DIAGNOSTIC_CODES.STRUCTURAL_POINT_ANCHOR_DELETED,
-              "error",
-              planned.reason ??
-                "Instrument change anchored on deleted measure",
-              [String(details.removedMeasureId)]
-            ),
-          ],
-        };
-      }
       const cloned = cloneScoreTopologySnapshot(scoreTopology);
-      cloned.instrumentChanges = applyInstrumentChangeAnchorRemaps(
-        cloned.instrumentChanges ?? [],
-        planned.remaps
-      );
+      if (cloned.instrumentChanges?.length) {
+        const planned = planInstrumentChangeRemapsOnDelete({
+          changes: cloned.instrumentChanges,
+          removedMeasureId: details.removedMeasureId,
+          replacementMeasureId: replacement,
+          policy:
+            details.spanPolicy === "remapSafely" ? "remapSafely" : "reject",
+        });
+        if (!planned.ok) {
+          return {
+            ok: false,
+            state,
+            diagnostics: [
+              structuralDiagnostic(
+                METADATA_REMAP_DIAGNOSTIC_CODES.STRUCTURAL_POINT_ANCHOR_DELETED,
+                "error",
+                planned.reason ??
+                  "Instrument change anchored on deleted measure",
+                [String(details.removedMeasureId)]
+              ),
+            ],
+          };
+        }
+        cloned.instrumentChanges = applyInstrumentChangeAnchorRemaps(
+          cloned.instrumentChanges ?? [],
+          planned.remaps
+        );
+      }
+      if (cloned.divisiStructures?.length) {
+        const planned = planDivisiStructureRemapsOnDelete({
+          structures: cloned.divisiStructures,
+          deletedMeasureId: details.removedMeasureId,
+          policy:
+            details.spanPolicy === "remapSafely" ? "remapSafely" : "reject",
+          successorMeasureId: replacement,
+        });
+        if (!planned.ok) {
+          return {
+            ok: false,
+            state,
+            diagnostics: [
+              structuralDiagnostic(
+                METADATA_REMAP_DIAGNOSTIC_CODES.STRUCTURAL_POINT_ANCHOR_DELETED,
+                "error",
+                planned.reason ??
+                  "Divisi structure anchored on deleted measure",
+                [String(details.removedMeasureId)]
+              ),
+            ],
+          };
+        }
+        cloned.divisiStructures = applyDivisiStructureAnchorRemaps(
+          cloned.divisiStructures,
+          planned.remaps
+        );
+      }
       scoreTopology = cloned;
     }
 

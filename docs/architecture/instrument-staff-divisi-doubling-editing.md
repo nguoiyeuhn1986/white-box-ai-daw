@@ -40,6 +40,7 @@ See also: [instrument-staff-topology-editing.md](./instrument-staff-topology-edi
 - Explicit structures only (`CREATE_DIVISI_STRUCTURE_V1`, update, `RETURN_TO_UNISON_V1`, remove).
 - Modes include a2 / a3 / soloTutti; voice-to-staff mapping is explicit when distributing notes.
 - Overlaps reject; voice IDs are preserved; divisi never creates duplicate player parts.
+- Phase 4.4: semantics-only section-mode spans (`CREATE_SECTION_MODE_SPAN_V1`, solo / tutti / a2–a4 / unison) — see [section-divisi-semantics.md](./section-divisi-semantics.md).
 
 ---
 
@@ -74,7 +75,7 @@ See also: [instrument-staff-topology-editing.md](./instrument-staff-topology-edi
 - Undo/Redo restores exact instrument/staff/divisi/change IDs (no remint on redo).
 - Invalidation: `invalidateTopology` + `invalidateAllSystems` (Page and Continuous).
 - Load path: idempotent `migrateOrchestralTopologyFields`.
-- Full Score surface: exact 18-command topology allowlist; UI via `useMusicStore` → ViaStore → command bus.
+- Full Score surface: exact 22-command topology allowlist; UI via `useMusicStore` → ViaStore → command bus.
 
 ---
 

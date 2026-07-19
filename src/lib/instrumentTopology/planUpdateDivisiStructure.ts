@@ -71,7 +71,7 @@ function bootstrapTopology(input: {
 }
 
 function staffCountForMode(mode: DivisiMode, existingCount: number): number | null {
-  if (mode === "unis") return existingCount;
+  if (mode === "unis" || mode === "unison") return existingCount;
   return divisionStaffCountForMode(mode, existingCount);
 }
 

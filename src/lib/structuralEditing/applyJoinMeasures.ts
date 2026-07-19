@@ -27,6 +27,10 @@ import {
   applyInstrumentChangeAnchorRemaps,
   planInstrumentChangeRemapsOnJoin,
 } from "@/lib/instrumentTopology/remapInstrumentChangeAnchors";
+import {
+  applyDivisiStructureAnchorRemaps,
+  planDivisiStructureRemapsOnJoin,
+} from "@/lib/instrumentTopology/remapDivisiStructureAnchors";
 import { cloneScoreTopologySnapshot } from "@/lib/instrumentTopology/scoreTopologySnapshot";
 import { normalizeRational } from "@/lib/orchestralScore/position/rational";
 
@@ -169,18 +173,32 @@ export function applyJoinMeasuresPlan(
   );
 
   let scoreTopology = state.scoreTopology;
-  if (scoreTopology?.instrumentChanges?.length) {
-    const remaps = planInstrumentChangeRemapsOnJoin({
-      changes: scoreTopology.instrumentChanges,
-      leftMeasureId: details.firstMeasureId,
-      rightMeasureId: details.removedMeasureId,
-      leftDuration: normalizeRational(details.firstDuration),
-    });
+  if (scoreTopology?.instrumentChanges?.length || scoreTopology?.divisiStructures?.length) {
     const cloned = cloneScoreTopologySnapshot(scoreTopology);
-    cloned.instrumentChanges = applyInstrumentChangeAnchorRemaps(
-      cloned.instrumentChanges ?? [],
-      remaps
-    );
+    if (cloned.instrumentChanges?.length) {
+      const remaps = planInstrumentChangeRemapsOnJoin({
+        changes: cloned.instrumentChanges,
+        leftMeasureId: details.firstMeasureId,
+        rightMeasureId: details.removedMeasureId,
+        leftDuration: normalizeRational(details.firstDuration),
+      });
+      cloned.instrumentChanges = applyInstrumentChangeAnchorRemaps(
+        cloned.instrumentChanges ?? [],
+        remaps
+      );
+    }
+    if (cloned.divisiStructures?.length) {
+      const remaps = planDivisiStructureRemapsOnJoin({
+        structures: cloned.divisiStructures,
+        leftMeasureId: details.firstMeasureId,
+        rightMeasureId: details.removedMeasureId,
+        leftDuration: normalizeRational(details.firstDuration),
+      });
+      cloned.divisiStructures = applyDivisiStructureAnchorRemaps(
+        cloned.divisiStructures,
+        remaps
+      );
+    }
     scoreTopology = cloned;
   }
 

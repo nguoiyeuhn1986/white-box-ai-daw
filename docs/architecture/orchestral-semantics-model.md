@@ -81,9 +81,9 @@ deterministically by registry id then project id.
 
 - Pitch-mode mutation / written↔concert note rewriting → **Phase 4.2** (complete)
 - Instrument changes / player doubling → **Phase 4.3** (complete)
-- Divisi / unison / solo / a2 / tutti editing
+- Divisi / unison / solo / a2 / tutti editing → **Phase 4.4** (complete)
 - Cue staff editing / cue extraction
 - Part extraction
 - Condensing implementation
 - Percussion map editing
-- Phase 4.4+
+- Phase 4.5+

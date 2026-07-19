@@ -56,6 +56,10 @@ export {
   SET_STAFF_TYPE_V1,
   SET_INSTRUMENT_TRANSPOSITION_POLICY_V1,
   SET_INSTRUMENT_VISIBILITY_V1,
+  CREATE_SECTION_MODE_SPAN_V1,
+  UPDATE_SECTION_MODE_SPAN_V1,
+  REMOVE_SECTION_MODE_SPAN_V1,
+  SET_DIVISI_ASSIGNMENT_V1,
   type TopologyCommandType,
   type TopologyCommandContractV1,
   type TopologyCommandPayloadV1,
@@ -76,6 +80,10 @@ export {
   type UpdateDivisiStructurePayloadV1,
   type ReturnToUnisonPayloadV1,
   type RemoveDivisiStructurePayloadV1,
+  type CreateSectionModeSpanPayloadV1,
+  type UpdateSectionModeSpanPayloadV1,
+  type RemoveSectionModeSpanPayloadV1,
+  type SetDivisiAssignmentPayloadV1,
   type SetInstrumentDoublingPayloadV1,
   type AddInstrumentChangePayloadV1,
   type UpdateInstrumentChangePayloadV1,
@@ -265,12 +273,22 @@ export {
   asDivisiStructureId,
   cloneDivisiStructure,
   cloneScorePositionAnchor,
+  cloneDivisiAssignment,
   compareScorePositionAnchors,
   defaultDivisiLabels,
   divisionStaffCountForMode,
   divisiRangesOverlap,
+  normalizeSectionPlayingMode,
+  toPersistedDivisiMode,
+  isSectionPlayingMode,
+  isSplittingSectionMode,
+  staffIdsForDivisiStructure,
   type DivisiStructureId,
   type ScorePositionAnchor,
+  type SectionPlayingMode,
+  type SectionLabelPolicy,
+  type DivisiAssignmentLane,
+  type DivisiAssignment,
   type DivisiMode,
   type DivisiStructure,
   type DivisiVoiceToStaffMapping,
@@ -282,8 +300,70 @@ export {
 export {
   getCanonicalDivisiCapabilities,
   isDivisiModeEligible,
+  isSectionPlayingModeEligible,
   type CanonicalDivisiCapabilities,
 } from "./registryDivisiCapabilities";
+
+export {
+  toSectionModeSpan,
+  type SectionModeSpan,
+} from "./sectionPlayingViews";
+
+export {
+  resolveSectionModeDisplayLabel,
+  resolveEffectiveSectionModeAtPosition,
+  resolveSectionModeSequence,
+  resolveSectionModeFragments,
+  resolveSectionModeCondensingEligibility,
+  type SectionModeDisplayLabel,
+} from "./resolveSectionPlayingMode";
+
+export {
+  planDivisiStructureRemapsOnSplit,
+  planDivisiStructureRemapsOnJoin,
+  planDivisiStructureRemapsOnDelete,
+  applyDivisiStructureAnchorRemaps,
+  applyDivisiStructureRemapsToTopology,
+  type DivisiStructureAnchorRemap,
+  type DivisiStructureDeletePolicy,
+} from "./remapDivisiStructureAnchors";
+
+export {
+  planCreateSectionModeSpan,
+  type CreateSectionModeSpanPlanDetails,
+  type PlanCreateSectionModeSpanResult,
+} from "./planCreateSectionModeSpan";
+
+export {
+  planUpdateSectionModeSpan,
+  planRemoveSectionModeSpan,
+  planSetDivisiAssignment,
+  type UpdateSectionModeSpanPlanDetails,
+  type PlanUpdateSectionModeSpanResult,
+  type RemoveSectionModeSpanPlanDetails,
+  type PlanRemoveSectionModeSpanResult,
+  type SetDivisiAssignmentPlanDetails,
+  type PlanSetDivisiAssignmentResult,
+} from "./planUpdateSectionModeSpan";
+
+export {
+  applyCreateSectionModeSpanPlan,
+  applyUpdateSectionModeSpanPlan,
+  applyRemoveSectionModeSpanPlan,
+  applySetDivisiAssignmentPlan,
+} from "./applySectionModeSpanPlans";
+
+export {
+  createSectionModeSpanV1Handler,
+  updateSectionModeSpanV1Handler,
+  removeSectionModeSpanV1Handler,
+  setDivisiAssignmentV1Handler,
+  registerSectionModeSpanHandlers,
+  type CreateSectionModeSpanCommandV1,
+  type UpdateSectionModeSpanCommandV1,
+  type RemoveSectionModeSpanCommandV1,
+  type SetDivisiAssignmentCommandV1,
+} from "./sectionModeSpanCommands";
 
 export {
   planCreateDivisiStructure,
