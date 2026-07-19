@@ -1,22 +1,29 @@
 /**
- * Phase 3H.2 — Project TopologyChangeSet onto shared EditChangeSet.
+ * Phase 3H.2 / 4.9 — Project TopologyChangeSet onto shared EditChangeSet.
  */
 
 import {
   normalizeEditChangeSet,
   type EditChangeSet,
 } from "@/lib/editing/commandBus";
+import {
+  hasOrchestralSemanticsInvalidation,
+} from "./changeSet";
 import type { TopologyChangeSet } from "./types";
 
 export function topologyChangeSetToEditChangeSet(
   topology: TopologyChangeSet
 ): EditChangeSet {
+  const geometry = topology.invalidation?.scoreGeometryChanged === true;
+  const semantics = hasOrchestralSemanticsInvalidation(topology.invalidation);
   return normalizeEditChangeSet({
     noteIds: [],
     instrumentIds: [
       ...topology.createdInstrumentIds,
       ...topology.removedInstrumentIds,
       ...topology.reorderedInstrumentIds,
+      ...((topology.affectedTranspositionPolicyInstrumentIds ??
+        []) as import("@/types/orchestralScore").InstrumentId[]),
     ],
     staffIds: [
       ...topology.createdStaffIds,
@@ -24,8 +31,18 @@ export function topologyChangeSetToEditChangeSet(
       ...topology.reorderedStaffIds,
     ],
     measureIds: [],
-    relationIds: [],
+    relationIds: [
+      ...(topology.affectedInstrumentChangeIds ?? []),
+      ...(topology.affectedDivisiStructureIds ?? []),
+      ...(topology.affectedCueDirectiveIds ?? []),
+      ...(topology.affectedPartDefinitionIds ?? []),
+      ...(topology.affectedCondensingGroupIds ?? []),
+      ...(topology.affectedPercussionMapIds ?? []),
+    ],
     engravingMarkIds: [],
-    structuralChange: true,
+    structuralChange: geometry || semantics || topology.topologyChanged,
+    orchestralSemantics: topology.invalidation
+      ? { ...topology.invalidation }
+      : undefined,
   });
 }

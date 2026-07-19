@@ -303,6 +303,8 @@ export function planCreateSectionModeSpan(input: {
   const changeSet = normalizeTopologyChangeSet({
     affectedFamilyIds: [instrument.family],
     reorderedStaffIds: payload.staffIds,
+    affectedDivisiStructureIds: [String(spanId)],
+    invalidation: { sectionDivisiSpansChanged: true },
   });
 
   return {

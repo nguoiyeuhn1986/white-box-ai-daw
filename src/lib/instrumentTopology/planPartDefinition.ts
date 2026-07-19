@@ -188,6 +188,8 @@ export function planCreatePartDefinition(input: {
 
   const changeSet = normalizeTopologyChangeSet({
     affectedFamilyIds: [],
+    affectedPartDefinitionIds: [String(draft.id)],
+    invalidation: { partProjectionChanged: true },
   });
 
   return {
@@ -320,6 +322,8 @@ export function planUpdatePartDefinition(input: {
 
   const changeSet = normalizeTopologyChangeSet({
     affectedFamilyIds: [],
+    affectedPartDefinitionIds: [String(next.id)],
+    invalidation: { partProjectionChanged: true },
   });
 
   return {
@@ -410,6 +414,8 @@ export function planRemovePartDefinition(input: {
 
   const changeSet = normalizeTopologyChangeSet({
     affectedFamilyIds: [],
+    affectedPartDefinitionIds: [String(payload.partDefinitionId)],
+    invalidation: { partProjectionChanged: true },
   });
 
   return {

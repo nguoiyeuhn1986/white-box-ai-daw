@@ -33,10 +33,64 @@ export type EditChangeSetInput = {
   relationIds?: readonly string[];
   engravingMarkIds?: readonly string[];
   structuralChange?: boolean;
+  orchestralSemantics?: EditChangeSet["orchestralSemantics"];
 };
 
 function isValidId(id: unknown): id is string {
   return typeof id === "string" && id.length > 0 && id.trim() === id;
+}
+
+function hasOrchestralSemanticsFlags(
+  flags: EditChangeSet["orchestralSemantics"] | undefined
+): boolean {
+  if (!flags) return false;
+  return (
+    flags.pitchSpellingOrKeyChanged ||
+    flags.staffLabelsChanged ||
+    flags.partProjectionChanged ||
+    flags.cueProjectionChanged ||
+    flags.condensingEligibilityChanged ||
+    flags.percussionGlyphMappingChanged ||
+    flags.scoreGeometryChanged ||
+    flags.effectiveTranspositionChanged ||
+    flags.instrumentChangeTimelineChanged ||
+    flags.sectionDivisiSpansChanged
+  );
+}
+
+function mergeOrchestralSemantics(
+  sets: readonly (EditChangeSet | EditChangeSetInput)[]
+): EditChangeSet["orchestralSemantics"] | undefined {
+  const any = sets.some((s) => hasOrchestralSemanticsFlags(s.orchestralSemantics));
+  if (!any) return undefined;
+  const merged = {
+    pitchSpellingOrKeyChanged: false,
+    staffLabelsChanged: false,
+    partProjectionChanged: false,
+    cueProjectionChanged: false,
+    condensingEligibilityChanged: false,
+    percussionGlyphMappingChanged: false,
+    scoreGeometryChanged: false,
+    effectiveTranspositionChanged: false,
+    instrumentChangeTimelineChanged: false,
+    sectionDivisiSpansChanged: false,
+  };
+  for (const s of sets) {
+    const f = s.orchestralSemantics;
+    if (!f) continue;
+    merged.pitchSpellingOrKeyChanged ||= f.pitchSpellingOrKeyChanged;
+    merged.staffLabelsChanged ||= f.staffLabelsChanged;
+    merged.partProjectionChanged ||= f.partProjectionChanged;
+    merged.cueProjectionChanged ||= f.cueProjectionChanged;
+    merged.condensingEligibilityChanged ||= f.condensingEligibilityChanged;
+    merged.percussionGlyphMappingChanged ||= f.percussionGlyphMappingChanged;
+    merged.scoreGeometryChanged ||= f.scoreGeometryChanged;
+    merged.effectiveTranspositionChanged ||= f.effectiveTranspositionChanged;
+    merged.instrumentChangeTimelineChanged ||=
+      f.instrumentChangeTimelineChanged;
+    merged.sectionDivisiSpansChanged ||= f.sectionDivisiSpansChanged;
+  }
+  return Object.freeze(merged);
 }
 
 /**
@@ -73,6 +127,11 @@ export function normalizeEditChangeSet(
   const relationIds = dedupeSortIds(input.relationIds ?? []);
   const engravingMarkIds = dedupeSortIds(input.engravingMarkIds ?? []);
   const structuralChange = input.structuralChange === true;
+  const orchestralSemantics = hasOrchestralSemanticsFlags(
+    input.orchestralSemantics
+  )
+    ? Object.freeze({ ...input.orchestralSemantics! })
+    : undefined;
 
   if (
     noteIds.length === 0 &&
@@ -81,7 +140,8 @@ export function normalizeEditChangeSet(
     measureIds.length === 0 &&
     relationIds.length === 0 &&
     engravingMarkIds.length === 0 &&
-    !structuralChange
+    !structuralChange &&
+    !orchestralSemantics
   ) {
     return EMPTY_EDIT_CHANGE_SET;
   }
@@ -94,6 +154,7 @@ export function normalizeEditChangeSet(
     relationIds,
     engravingMarkIds,
     structuralChange,
+    ...(orchestralSemantics ? { orchestralSemantics } : {}),
   });
 }
 
@@ -112,6 +173,7 @@ export function mergeEditChangeSets(
     relationIds: sets.flatMap((s) => s.relationIds ?? []),
     engravingMarkIds: sets.flatMap((s) => s.engravingMarkIds ?? []),
     structuralChange: sets.some((s) => s.structuralChange === true),
+    orchestralSemantics: mergeOrchestralSemantics(sets),
   });
 }
 

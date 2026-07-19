@@ -125,7 +125,10 @@ export {
 export {
   createEmptyTopologyChangeSet,
   normalizeTopologyChangeSet,
+  emptyOrchestralSemanticsInvalidation,
+  hasOrchestralSemanticsInvalidation,
   type TopologyChangeSetInput,
+  type OrchestralSemanticsInvalidationFlags,
 } from "./changeSet";
 
 export {

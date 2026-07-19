@@ -1,5 +1,5 @@
 /**
- * Phase 3H.9 — Compact topology command catalog for menus / palette.
+ * Phase 3H.9 / 4.9 — Compact topology command catalog for menus / palette.
  * Labels only — execution goes through store → commit*ToStore.
  */
 
@@ -17,7 +17,13 @@ export type TopologyUiActionId =
   | "setClefPolicy"
   | "setStaffType"
   | "setTranspositionPolicy"
-  | "toggleVisibility";
+  | "toggleVisibility"
+  | "createSectionModeSpan"
+  | "createCueDirective"
+  | "createPartDefinition"
+  | "createCondensingGroup"
+  | "createPercussionMap"
+  | "setPercussionSound";
 
 export type TopologyUiCommandDescriptor = {
   id: TopologyUiActionId;
@@ -97,6 +103,36 @@ export function listFullScoreTopologyCommands(): readonly TopologyUiCommandDescr
       id: "toggleVisibility",
       label: "Toggle visibility",
       commandType: "SET_INSTRUMENT_VISIBILITY_V1",
+    },
+    {
+      id: "createSectionModeSpan",
+      label: "Create section/divisi span",
+      commandType: "CREATE_SECTION_MODE_SPAN_V1",
+    },
+    {
+      id: "createCueDirective",
+      label: "Create cue directive",
+      commandType: "CREATE_CUE_DIRECTIVE_V1",
+    },
+    {
+      id: "createPartDefinition",
+      label: "Create part definition",
+      commandType: "CREATE_PART_DEFINITION_V1",
+    },
+    {
+      id: "createCondensingGroup",
+      label: "Create condensing group",
+      commandType: "CREATE_CONDENSING_GROUP_V1",
+    },
+    {
+      id: "createPercussionMap",
+      label: "Create percussion map",
+      commandType: "CREATE_PERCUSSION_MAP_V1",
+    },
+    {
+      id: "setPercussionSound",
+      label: "Set percussion sound",
+      commandType: "SET_PERCUSSION_SOUND_V1",
     },
   ]);
 }

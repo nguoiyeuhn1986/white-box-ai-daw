@@ -169,6 +169,10 @@ function noteFingerprint(
     dotted: note.dotted ?? false,
     dynamic: note.dynamic ?? null,
     accent: note.accent ?? false,
+    percussionSoundId: note.percussionSoundId
+      ? String(note.percussionSoundId)
+      : null,
+    percussionNotehead: note.percussionNotehead ?? null,
   };
 }
 

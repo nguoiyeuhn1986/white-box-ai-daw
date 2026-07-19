@@ -88,4 +88,5 @@ Removing a project instrument cleans its percussion maps.
 - Audio playback / sample libraries  
 - MIDI drum maps as semantic identity  
 - Persisted y-coordinates, glyph IDs, or SVG paths  
-- Phase 4.9+  
+- Phase 4.9 history / persistence / cache / surface activation → **complete** (`orchestral-semantics-history-persistence-cache.md`)
+- Phase 4.10+

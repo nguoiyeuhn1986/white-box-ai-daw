@@ -1,6 +1,6 @@
 /**
- * Phase 3H.9 — Enable/disable Full Score topology commands.
- * Current Part does not mutate topology; Full Score only.
+ * Phase 3H.9 / 4.9 — Enable/disable Full Score topology commands.
+ * Current Part does not mutate topology / orchestral catalogs; Full Score only.
  */
 
 import type { CanonicalInstrumentId } from "@/lib/instrumentTopology";
@@ -28,6 +28,12 @@ export type FullScoreTopologyCommandAvailability = {
   setStaffType: FullScoreTopologyCommandState;
   setTranspositionPolicy: FullScoreTopologyCommandState;
   toggleVisibility: FullScoreTopologyCommandState;
+  createSectionModeSpan: FullScoreTopologyCommandState;
+  createCueDirective: FullScoreTopologyCommandState;
+  createPartDefinition: FullScoreTopologyCommandState;
+  createCondensingGroup: FullScoreTopologyCommandState;
+  createPercussionMap: FullScoreTopologyCommandState;
+  setPercussionSound: FullScoreTopologyCommandState;
   anyEnabled: boolean;
   shortcutsEnabled: boolean;
   activeInstrumentId: string | null;
@@ -49,17 +55,46 @@ function enabled(
   return { enabled: true, tooltip, ...extra };
 }
 
+function allDisabled(
+  reason: string,
+  tips: Record<string, string>
+): FullScoreTopologyCommandAvailability {
+  return {
+    addInstrument: disabled(tips.add, reason),
+    removeInstrument: disabled(tips.remove, reason),
+    reorderInstrument: disabled(tips.reorder, reason),
+    reorderFamily: disabled(tips.reorderFamily, reason),
+    addAuxiliaryStaff: disabled(tips.addAux, reason),
+    removeAuxiliaryStaff: disabled(tips.removeAux, reason),
+    createDivisi: disabled(tips.divisi, reason),
+    returnToUnison: disabled(tips.unison, reason),
+    setDoubling: disabled(tips.doubling, reason),
+    addInstrumentChange: disabled(tips.change, reason),
+    setClefPolicy: disabled(tips.clef, reason),
+    setStaffType: disabled(tips.staffType, reason),
+    setTranspositionPolicy: disabled(tips.transposition, reason),
+    toggleVisibility: disabled(tips.visibility, reason),
+    createSectionModeSpan: disabled(tips.section, reason),
+    createCueDirective: disabled(tips.cue, reason),
+    createPartDefinition: disabled(tips.part, reason),
+    createCondensingGroup: disabled(tips.condensing, reason),
+    createPercussionMap: disabled(tips.percMap, reason),
+    setPercussionSound: disabled(tips.percSound, reason),
+    anyEnabled: false,
+    shortcutsEnabled: false,
+    activeInstrumentId: null,
+    activeStaffId: null,
+  };
+}
+
 export function resolveFullScoreTopologyCommands(input: {
   layoutMode: "part" | "full" | string | undefined;
   scoreEditorFocused: boolean;
   textOrInspectorFocused?: boolean;
-  /** Project instrument under caret / selection. */
   activeInstrumentId?: InstrumentId | string | null;
   activeStaffId?: StaffId | string | null;
   hasProjectInstruments?: boolean;
-  /** Active instrument has non-rest content (for destructive remove). */
   activeInstrumentHasContent?: boolean;
-  /** Active auxiliary staff has content. */
   activeAuxiliaryStaffHasContent?: boolean;
   canAddAuxiliaryStaff?: boolean;
   canCreateDivisi?: boolean;
@@ -81,54 +116,20 @@ export function resolveFullScoreTopologyCommands(input: {
     staffType: "Set staff type",
     transposition: "Set transposition policy",
     visibility: "Toggle instrument visibility",
+    section: "Create section/divisi span",
+    cue: "Create cue directive",
+    part: "Create part definition",
+    condensing: "Create condensing group",
+    percMap: "Create percussion map",
+    percSound: "Set percussion sound",
   } as const;
 
   if (input.layoutMode !== "full") {
-    const reason = "Full Score topology editing only";
-    return {
-      addInstrument: disabled(tips.add, reason),
-      removeInstrument: disabled(tips.remove, reason),
-      reorderInstrument: disabled(tips.reorder, reason),
-      reorderFamily: disabled(tips.reorderFamily, reason),
-      addAuxiliaryStaff: disabled(tips.addAux, reason),
-      removeAuxiliaryStaff: disabled(tips.removeAux, reason),
-      createDivisi: disabled(tips.divisi, reason),
-      returnToUnison: disabled(tips.unison, reason),
-      setDoubling: disabled(tips.doubling, reason),
-      addInstrumentChange: disabled(tips.change, reason),
-      setClefPolicy: disabled(tips.clef, reason),
-      setStaffType: disabled(tips.staffType, reason),
-      setTranspositionPolicy: disabled(tips.transposition, reason),
-      toggleVisibility: disabled(tips.visibility, reason),
-      anyEnabled: false,
-      shortcutsEnabled: false,
-      activeInstrumentId: null,
-      activeStaffId: null,
-    };
+    return allDisabled("Full Score topology editing only", tips);
   }
 
   if (input.textOrInspectorFocused) {
-    const reason = "Editor text field focused";
-    return {
-      addInstrument: disabled(tips.add, reason),
-      removeInstrument: disabled(tips.remove, reason),
-      reorderInstrument: disabled(tips.reorder, reason),
-      reorderFamily: disabled(tips.reorderFamily, reason),
-      addAuxiliaryStaff: disabled(tips.addAux, reason),
-      removeAuxiliaryStaff: disabled(tips.removeAux, reason),
-      createDivisi: disabled(tips.divisi, reason),
-      returnToUnison: disabled(tips.unison, reason),
-      setDoubling: disabled(tips.doubling, reason),
-      addInstrumentChange: disabled(tips.change, reason),
-      setClefPolicy: disabled(tips.clef, reason),
-      setStaffType: disabled(tips.staffType, reason),
-      setTranspositionPolicy: disabled(tips.transposition, reason),
-      toggleVisibility: disabled(tips.visibility, reason),
-      anyEnabled: false,
-      shortcutsEnabled: false,
-      activeInstrumentId: null,
-      activeStaffId: null,
-    };
+    return allDisabled("Editor text field focused", tips);
   }
 
   const instrumentId = input.activeInstrumentId
@@ -192,6 +193,27 @@ export function resolveFullScoreTopologyCommands(input: {
     ? enabled(tips.visibility)
     : disabled(tips.visibility, "No active instrument");
 
+  const createSectionModeSpan =
+    instrumentId && staffId
+      ? enabled(tips.section)
+      : disabled(tips.section, "No active instrument/staff");
+  const createCueDirective =
+    instrumentId && staffId
+      ? enabled(tips.cue)
+      : disabled(tips.cue, "No active instrument/staff");
+  const createPartDefinition = hasInstruments
+    ? enabled(tips.part)
+    : disabled(tips.part, "No instruments");
+  const createCondensingGroup = hasInstruments
+    ? enabled(tips.condensing)
+    : disabled(tips.condensing, "No instruments");
+  const createPercussionMap = instrumentId
+    ? enabled(tips.percMap)
+    : disabled(tips.percMap, "No active instrument");
+  const setPercussionSound = instrumentId
+    ? enabled(tips.percSound)
+    : disabled(tips.percSound, "No active instrument");
+
   const states = [
     addInstrument,
     removeInstrument,
@@ -207,6 +229,12 @@ export function resolveFullScoreTopologyCommands(input: {
     setStaffType,
     setTranspositionPolicy,
     toggleVisibility,
+    createSectionModeSpan,
+    createCueDirective,
+    createPartDefinition,
+    createCondensingGroup,
+    createPercussionMap,
+    setPercussionSound,
   ];
 
   return {
@@ -224,8 +252,15 @@ export function resolveFullScoreTopologyCommands(input: {
     setStaffType,
     setTranspositionPolicy,
     toggleVisibility,
+    createSectionModeSpan,
+    createCueDirective,
+    createPartDefinition,
+    createCondensingGroup,
+    createPercussionMap,
+    setPercussionSound,
     anyEnabled: states.some((s) => s.enabled),
-    shortcutsEnabled: Boolean(input.scoreEditorFocused) && !input.textOrInspectorFocused,
+    shortcutsEnabled:
+      Boolean(input.scoreEditorFocused) && !input.textOrInspectorFocused,
     activeInstrumentId: instrumentId,
     activeStaffId: staffId,
   };

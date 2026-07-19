@@ -109,6 +109,27 @@ export type TopologyChangeSet = {
   removedStaffIds: readonly StaffId[];
   reorderedStaffIds: readonly StaffId[];
   affectedFamilyIds: readonly string[];
+  /** Phase 4.9 — orchestral semantics entity IDs (stable through undo/redo). */
+  affectedInstrumentChangeIds: readonly string[];
+  affectedDivisiStructureIds: readonly string[];
+  affectedCueDirectiveIds: readonly string[];
+  affectedPartDefinitionIds: readonly string[];
+  affectedCondensingGroupIds: readonly string[];
+  affectedPercussionMapIds: readonly string[];
+  affectedTranspositionPolicyInstrumentIds: readonly string[];
+  /** Narrow invalidation hints — selection-only stays all-false. */
+  invalidation: {
+    pitchSpellingOrKeyChanged: boolean;
+    staffLabelsChanged: boolean;
+    partProjectionChanged: boolean;
+    cueProjectionChanged: boolean;
+    condensingEligibilityChanged: boolean;
+    percussionGlyphMappingChanged: boolean;
+    scoreGeometryChanged: boolean;
+    effectiveTranspositionChanged: boolean;
+    instrumentChangeTimelineChanged: boolean;
+    sectionDivisiSpansChanged: boolean;
+  };
   topologyChanged: true;
 };
 

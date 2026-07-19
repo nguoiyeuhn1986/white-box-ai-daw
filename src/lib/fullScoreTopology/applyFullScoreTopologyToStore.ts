@@ -19,43 +19,81 @@ import {
   ADD_AUXILIARY_STAFF_V1,
   ADD_INSTRUMENT_CHANGE_V1,
   ADD_INSTRUMENT_V1,
+  CREATE_CONDENSING_GROUP_V1,
+  CREATE_CUE_DIRECTIVE_V1,
   CREATE_DIVISI_STRUCTURE_V1,
+  CREATE_PART_DEFINITION_V1,
+  CREATE_PERCUSSION_MAP_V1,
+  CREATE_SECTION_MODE_SPAN_V1,
   REMOVE_AUXILIARY_STAFF_V1,
+  REMOVE_CONDENSING_GROUP_V1,
+  REMOVE_CUE_DIRECTIVE_V1,
   REMOVE_DIVISI_STRUCTURE_V1,
   REMOVE_INSTRUMENT_CHANGE_V1,
   REMOVE_INSTRUMENT_V1,
+  REMOVE_PART_DEFINITION_V1,
+  REMOVE_PERCUSSION_MAP_V1,
+  REMOVE_SECTION_MODE_SPAN_V1,
   REORDER_FAMILY_V1,
   REORDER_INSTRUMENT_V1,
   RETURN_TO_UNISON_V1,
+  SET_DIVISI_ASSIGNMENT_V1,
   SET_INSTRUMENT_DOUBLING_V1,
   SET_INSTRUMENT_TRANSPOSITION_POLICY_V1,
   SET_INSTRUMENT_VISIBILITY_V1,
+  SET_PERCUSSION_NOTEHEAD_V1,
+  SET_PERCUSSION_SOUND_V1,
   SET_STAFF_CLEF_POLICY_V1,
   SET_STAFF_TYPE_V1,
   TOPOLOGY_COMMAND_VERSION,
+  UPDATE_CONDENSING_GROUP_V1,
+  UPDATE_CUE_DIRECTIVE_V1,
   UPDATE_DIVISI_STRUCTURE_V1,
   UPDATE_INSTRUMENT_CHANGE_V1,
+  UPDATE_PART_DEFINITION_V1,
+  UPDATE_PERCUSSION_MAP_V1,
+  UPDATE_SECTION_MODE_SPAN_V1,
   isActivePartRetained,
   pickFallbackVisiblePart,
   legacyKeyForDescriptor,
+  type TopologyCommandPayloadV1,
+  type TopologyCommandType,
   type AddAuxiliaryStaffPayloadV1,
   type AddInstrumentChangePayloadV1,
   type AddInstrumentPayloadV1,
+  type CreateCondensingGroupPayloadV1,
+  type CreateCueDirectivePayloadV1,
   type CreateDivisiStructurePayloadV1,
+  type CreatePartDefinitionPayloadV1,
+  type CreatePercussionMapPayloadV1,
+  type CreateSectionModeSpanPayloadV1,
   type RemoveAuxiliaryStaffPayloadV1,
+  type RemoveCondensingGroupPayloadV1,
+  type RemoveCueDirectivePayloadV1,
   type RemoveDivisiStructurePayloadV1,
   type RemoveInstrumentChangePayloadV1,
   type RemoveInstrumentPayloadV1,
+  type RemovePartDefinitionPayloadV1,
+  type RemovePercussionMapPayloadV1,
+  type RemoveSectionModeSpanPayloadV1,
   type ReorderFamilyPayloadV1,
   type ReorderInstrumentPayloadV1,
   type ReturnToUnisonPayloadV1,
+  type SetDivisiAssignmentPayloadV1,
   type SetInstrumentDoublingPayloadV1,
   type SetInstrumentTranspositionPolicyPayloadV1,
   type SetInstrumentVisibilityPayloadV1,
+  type SetPercussionNoteheadPayloadV1,
+  type SetPercussionSoundPayloadV1,
   type SetStaffClefPolicyPayloadV1,
   type SetStaffTypePayloadV1,
+  type UpdateCondensingGroupPayloadV1,
+  type UpdateCueDirectivePayloadV1,
   type UpdateDivisiStructurePayloadV1,
   type UpdateInstrumentChangePayloadV1,
+  type UpdatePartDefinitionPayloadV1,
+  type UpdatePercussionMapPayloadV1,
+  type UpdateSectionModeSpanPayloadV1,
 } from "@/lib/instrumentTopology";
 import { getCurrentPartPilotEditRevision } from "@/lib/editing/commandBus/currentPartPilotDiagnostics";
 import type { FullScoreEditStoreHooks } from "@/lib/fullScoreEdit/applyFullScoreEditToStore";
@@ -82,45 +120,7 @@ export type TopologyStoreHooks = FullScoreEditStoreHooks & {
   clearPartScopedUiState?: () => void;
 };
 
-type TopologyCommandType =
-  | typeof ADD_INSTRUMENT_V1
-  | typeof REMOVE_INSTRUMENT_V1
-  | typeof REORDER_INSTRUMENT_V1
-  | typeof REORDER_FAMILY_V1
-  | typeof ADD_AUXILIARY_STAFF_V1
-  | typeof REMOVE_AUXILIARY_STAFF_V1
-  | typeof CREATE_DIVISI_STRUCTURE_V1
-  | typeof UPDATE_DIVISI_STRUCTURE_V1
-  | typeof RETURN_TO_UNISON_V1
-  | typeof REMOVE_DIVISI_STRUCTURE_V1
-  | typeof SET_INSTRUMENT_DOUBLING_V1
-  | typeof ADD_INSTRUMENT_CHANGE_V1
-  | typeof UPDATE_INSTRUMENT_CHANGE_V1
-  | typeof REMOVE_INSTRUMENT_CHANGE_V1
-  | typeof SET_STAFF_CLEF_POLICY_V1
-  | typeof SET_STAFF_TYPE_V1
-  | typeof SET_INSTRUMENT_TRANSPOSITION_POLICY_V1
-  | typeof SET_INSTRUMENT_VISIBILITY_V1;
-
-type TopologyCommandPayload =
-  | AddInstrumentPayloadV1
-  | RemoveInstrumentPayloadV1
-  | ReorderInstrumentPayloadV1
-  | ReorderFamilyPayloadV1
-  | AddAuxiliaryStaffPayloadV1
-  | RemoveAuxiliaryStaffPayloadV1
-  | CreateDivisiStructurePayloadV1
-  | UpdateDivisiStructurePayloadV1
-  | ReturnToUnisonPayloadV1
-  | RemoveDivisiStructurePayloadV1
-  | SetInstrumentDoublingPayloadV1
-  | AddInstrumentChangePayloadV1
-  | UpdateInstrumentChangePayloadV1
-  | RemoveInstrumentChangePayloadV1
-  | SetStaffClefPolicyPayloadV1
-  | SetStaffTypePayloadV1
-  | SetInstrumentTranspositionPolicyPayloadV1
-  | SetInstrumentVisibilityPayloadV1;
+type TopologyCommandPayload = TopologyCommandPayloadV1;
 
 function snapshotFrom(
   hooks: TopologyStoreHooks,
@@ -664,6 +664,206 @@ export function commitSetInstrumentVisibilityToStore(input: {
   return runTopologyCommand({
     hooks: input.hooks,
     type: SET_INSTRUMENT_VISIBILITY_V1,
+    payload: input.payload,
+  });
+}
+
+/** Phase 4.9 — orchestral semantics ViaStore commits (exact command types). */
+
+export function commitCreateSectionModeSpanToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: CreateSectionModeSpanPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: CREATE_SECTION_MODE_SPAN_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitUpdateSectionModeSpanToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: UpdateSectionModeSpanPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: UPDATE_SECTION_MODE_SPAN_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitRemoveSectionModeSpanToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: RemoveSectionModeSpanPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: REMOVE_SECTION_MODE_SPAN_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitSetDivisiAssignmentToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: SetDivisiAssignmentPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: SET_DIVISI_ASSIGNMENT_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitCreateCueDirectiveToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: CreateCueDirectivePayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: CREATE_CUE_DIRECTIVE_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitUpdateCueDirectiveToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: UpdateCueDirectivePayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: UPDATE_CUE_DIRECTIVE_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitRemoveCueDirectiveToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: RemoveCueDirectivePayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: REMOVE_CUE_DIRECTIVE_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitCreatePartDefinitionToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: CreatePartDefinitionPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: CREATE_PART_DEFINITION_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitUpdatePartDefinitionToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: UpdatePartDefinitionPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: UPDATE_PART_DEFINITION_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitRemovePartDefinitionToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: RemovePartDefinitionPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: REMOVE_PART_DEFINITION_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitCreateCondensingGroupToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: CreateCondensingGroupPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: CREATE_CONDENSING_GROUP_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitUpdateCondensingGroupToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: UpdateCondensingGroupPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: UPDATE_CONDENSING_GROUP_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitRemoveCondensingGroupToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: RemoveCondensingGroupPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: REMOVE_CONDENSING_GROUP_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitCreatePercussionMapToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: CreatePercussionMapPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: CREATE_PERCUSSION_MAP_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitUpdatePercussionMapToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: UpdatePercussionMapPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: UPDATE_PERCUSSION_MAP_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitRemovePercussionMapToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: RemovePercussionMapPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: REMOVE_PERCUSSION_MAP_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitSetPercussionSoundToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: SetPercussionSoundPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: SET_PERCUSSION_SOUND_V1,
+    payload: input.payload,
+  });
+}
+
+export function commitSetPercussionNoteheadToStore(input: {
+  hooks: TopologyStoreHooks;
+  payload: SetPercussionNoteheadPayloadV1;
+}): CommitFullScoreTopologyResult {
+  return runTopologyCommand({
+    hooks: input.hooks,
+    type: SET_PERCUSSION_NOTEHEAD_V1,
     payload: input.payload,
   });
 }

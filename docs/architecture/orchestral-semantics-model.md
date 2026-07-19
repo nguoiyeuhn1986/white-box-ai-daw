@@ -86,6 +86,7 @@ deterministically by registry id then project id.
 - Canonical part definitions / projection → **Phase 4.6** (complete)
 - Condensing eligibility / planning model → **Phase 4.7** (complete)
 - Pitched / unpitched percussion mapping → **Phase 4.8** (complete)
+- Orchestral semantics history / persistence / cache / surface activation → **Phase 4.9** (complete)
 - Part extraction / export
 - Condensing graphical implementation
-- Phase 4.9+
+- Phase 4.10+

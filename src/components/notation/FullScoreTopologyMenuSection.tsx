@@ -50,6 +50,12 @@ export function runFullScoreTopologyUiAction(
     case "returnToUnison":
     case "addInstrumentChange":
     case "setDoubling":
+    case "createSectionModeSpan":
+    case "createCueDirective":
+    case "createPartDefinition":
+    case "createCondensingGroup":
+    case "createPercussionMap":
+    case "setPercussionSound":
       // Destination / structure-id / change anchors require dedicated pickers;
       // store APIs remain available for Track Manager and tests.
       break;
@@ -174,6 +180,18 @@ export function FullScoreTopologyMenuSection(props: {
         return availability.setTranspositionPolicy;
       case "toggleVisibility":
         return availability.toggleVisibility;
+      case "createSectionModeSpan":
+        return availability.createSectionModeSpan;
+      case "createCueDirective":
+        return availability.createCueDirective;
+      case "createPartDefinition":
+        return availability.createPartDefinition;
+      case "createCondensingGroup":
+        return availability.createCondensingGroup;
+      case "createPercussionMap":
+        return availability.createPercussionMap;
+      case "setPercussionSound":
+        return availability.setPercussionSound;
     }
   };
 

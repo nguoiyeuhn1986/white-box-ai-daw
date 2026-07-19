@@ -22,6 +22,8 @@ export type EngravingLayoutCacheKeyInput = {
   musicalContentRevision: string;
   scoreEventContextRevision: string;
   instrumentTopologyRevision: string;
+  /** Phase 4.9 — orchestral semantics derived context (optional). */
+  orchestralSemanticsContextHash?: string;
 };
 
 export function hashEngravingDirectiveCollection(
@@ -95,6 +97,8 @@ export function buildEngravingLayoutCacheKey(
       musicalContentRevision: input.musicalContentRevision,
       scoreEventContextRevision: input.scoreEventContextRevision,
       instrumentTopologyRevision: input.instrumentTopologyRevision,
+      orchestralSemanticsContextHash:
+        input.orchestralSemanticsContextHash ?? null,
     })
   );
 }

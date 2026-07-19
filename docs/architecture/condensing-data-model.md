@@ -75,4 +75,5 @@ Group removal never deletes canonical music.
 - Merging / rewriting canonical notes
 - Aggressive automatic condensing
 - Percussion mapping → **Phase 4.8** (complete)
-- Phase 4.9+
+- History / persistence / cache / surface activation → **Phase 4.9** (complete)
+- Phase 4.10+

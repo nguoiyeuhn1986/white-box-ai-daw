@@ -192,6 +192,11 @@ export function planSetInstrumentTranspositionPolicy(input: {
 
   const changeSet = normalizeTopologyChangeSet({
     affectedFamilyIds: [instrument.family],
+    affectedTranspositionPolicyInstrumentIds: [String(instrument.id)],
+    invalidation: {
+      effectiveTranspositionChanged: true,
+      pitchSpellingOrKeyChanged: true,
+    },
   });
 
   return {

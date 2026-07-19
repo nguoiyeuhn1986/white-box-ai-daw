@@ -377,6 +377,11 @@ export function planCreateDivisiStructure(input: {
     createdStaffIds,
     reorderedStaffIds: owned.map((s) => s.id),
     affectedFamilyIds: [instrument.family],
+    affectedDivisiStructureIds: [String(structureId)],
+    invalidation: {
+      sectionDivisiSpansChanged: true,
+      scoreGeometryChanged: true,
+    },
   });
 
   return {

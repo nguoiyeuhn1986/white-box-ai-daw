@@ -59,4 +59,5 @@ Topology allowlist length: **28** (was 25 after Phase 4.5).
 - PDF / MusicXML export
 - Condensing eligibility → **Phase 4.7** (complete)
 - Percussion mapping → **Phase 4.8** (complete)
-- Phase 4.9+
+- History / persistence / cache / surface activation → **Phase 4.9** (complete)
+- Phase 4.10+

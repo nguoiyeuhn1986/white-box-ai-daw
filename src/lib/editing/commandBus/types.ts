@@ -111,6 +111,22 @@ export type EditChangeSet = {
   relationIds: readonly string[];
   engravingMarkIds: readonly string[];
   structuralChange: boolean;
+  /**
+   * Phase 4.9 — optional narrow orchestral-semantics invalidation hints.
+   * Selection-only / view pitch-mode switches omit this (empty invalidation).
+   */
+  orchestralSemantics?: {
+    pitchSpellingOrKeyChanged: boolean;
+    staffLabelsChanged: boolean;
+    partProjectionChanged: boolean;
+    cueProjectionChanged: boolean;
+    condensingEligibilityChanged: boolean;
+    percussionGlyphMappingChanged: boolean;
+    scoreGeometryChanged: boolean;
+    effectiveTranspositionChanged: boolean;
+    instrumentChangeTimelineChanged: boolean;
+    sectionDivisiSpansChanged: boolean;
+  };
 };
 
 export type EditCommandResult<TState> = {

@@ -360,6 +360,11 @@ export function planAddInstrumentChange(input: {
   const changeSet = normalizeTopologyChangeSet({
     reorderedInstrumentIds: [instrument.id],
     affectedFamilyIds: [instrument.family],
+    affectedInstrumentChangeIds: [String(createdChangeId)],
+    invalidation: {
+      instrumentChangeTimelineChanged: true,
+      staffLabelsChanged: true,
+    },
   });
 
   return {

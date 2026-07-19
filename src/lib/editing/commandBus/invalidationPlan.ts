@@ -60,9 +60,23 @@ export type DeriveEditInvalidationPlanInput = {
 };
 
 function isEmptyChangeSet(changeSet: EditChangeSet): boolean {
+  const semantics = changeSet.orchestralSemantics;
+  const hasSemantics =
+    semantics &&
+    (semantics.pitchSpellingOrKeyChanged ||
+      semantics.staffLabelsChanged ||
+      semantics.partProjectionChanged ||
+      semantics.cueProjectionChanged ||
+      semantics.condensingEligibilityChanged ||
+      semantics.percussionGlyphMappingChanged ||
+      semantics.scoreGeometryChanged ||
+      semantics.effectiveTranspositionChanged ||
+      semantics.instrumentChangeTimelineChanged ||
+      semantics.sectionDivisiSpansChanged);
   return (
     changeSet === EMPTY_EDIT_CHANGE_SET ||
     (!changeSet.structuralChange &&
+      !hasSemantics &&
       changeSet.noteIds.length === 0 &&
       changeSet.instrumentIds.length === 0 &&
       changeSet.staffIds.length === 0 &&

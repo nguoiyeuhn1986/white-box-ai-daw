@@ -189,6 +189,8 @@ export function planCreatePercussionMap(input: {
 
   const changeSet = normalizeTopologyChangeSet({
     affectedFamilyIds: ["percussion"],
+    affectedPercussionMapIds: [String(draft.id)],
+    invalidation: { percussionGlyphMappingChanged: true },
   });
   return {
     ok: true,
@@ -327,6 +329,8 @@ export function planUpdatePercussionMap(input: {
 
   const changeSet = normalizeTopologyChangeSet({
     affectedFamilyIds: ["percussion"],
+    affectedPercussionMapIds: [String(next.id)],
+    invalidation: { percussionGlyphMappingChanged: true },
   });
   return {
     ok: true,
@@ -442,6 +446,8 @@ export function planRemovePercussionMap(input: {
 
   const changeSet = normalizeTopologyChangeSet({
     affectedFamilyIds: ["percussion"],
+    affectedPercussionMapIds: [String(payload.percussionMapId)],
+    invalidation: { percussionGlyphMappingChanged: true },
   });
   return {
     ok: true,
@@ -575,6 +581,8 @@ export function planSetPercussionSound(input: {
 
   const changeSet = normalizeTopologyChangeSet({
     affectedFamilyIds: ["percussion"],
+    affectedPercussionMapIds: [String(map.id)],
+    invalidation: { percussionGlyphMappingChanged: true },
   });
   return {
     ok: true,
@@ -686,6 +694,7 @@ export function planSetPercussionNotehead(input: {
 
   const changeSet = normalizeTopologyChangeSet({
     affectedFamilyIds: ["percussion"],
+    invalidation: { percussionGlyphMappingChanged: true },
   });
   return {
     ok: true,

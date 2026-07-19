@@ -192,6 +192,8 @@ export function planCreateCueDirective(input: {
   const changeSet = normalizeTopologyChangeSet({
     affectedFamilyIds: [],
     reorderedStaffIds: [payload.destinationStaffId],
+    affectedCueDirectiveIds: [String(cueId)],
+    invalidation: { cueProjectionChanged: true },
   });
 
   return {

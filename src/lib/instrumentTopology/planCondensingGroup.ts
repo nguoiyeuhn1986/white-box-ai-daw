@@ -159,7 +159,11 @@ export function planCreateCondensingGroup(input: {
     cloneCondensingGroup(draft),
   ];
 
-  const changeSet = normalizeTopologyChangeSet({ affectedFamilyIds: [payload.family] });
+  const changeSet = normalizeTopologyChangeSet({
+    affectedFamilyIds: [payload.family],
+    affectedCondensingGroupIds: [String(draft.id)],
+    invalidation: { condensingEligibilityChanged: true },
+  });
   return {
     ok: true,
     diagnostics,
@@ -275,6 +279,8 @@ export function planUpdateCondensingGroup(input: {
 
   const changeSet = normalizeTopologyChangeSet({
     affectedFamilyIds: [next.family],
+    affectedCondensingGroupIds: [String(next.id)],
+    invalidation: { condensingEligibilityChanged: true },
   });
   return {
     ok: true,
@@ -359,6 +365,8 @@ export function planRemoveCondensingGroup(input: {
 
   const changeSet = normalizeTopologyChangeSet({
     affectedFamilyIds: [found.family],
+    affectedCondensingGroupIds: [String(found.id)],
+    invalidation: { condensingEligibilityChanged: true },
   });
   return {
     ok: true,
