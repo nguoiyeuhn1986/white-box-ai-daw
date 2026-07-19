@@ -60,4 +60,4 @@ Topology allowlist length: **28** (was 25 after Phase 4.5).
 - Condensing eligibility → **Phase 4.7** (complete)
 - Percussion mapping → **Phase 4.8** (complete)
 - History / persistence / cache / surface activation → **Phase 4.9** (complete)
-- Phase 4.10+
+- Orchestral-specific features integration gate → **Phase 4.10** (complete)

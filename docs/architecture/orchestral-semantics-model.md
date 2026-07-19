@@ -87,6 +87,7 @@ deterministically by registry id then project id.
 - Condensing eligibility / planning model → **Phase 4.7** (complete)
 - Pitched / unpitched percussion mapping → **Phase 4.8** (complete)
 - Orchestral semantics history / persistence / cache / surface activation → **Phase 4.9** (complete)
+- Orchestral-specific features integration gate → **Phase 4.10** (complete; `orchestral-specific-features.md`)
 - Part extraction / export
 - Condensing graphical implementation
-- Phase 4.10+
+- Phase 5+

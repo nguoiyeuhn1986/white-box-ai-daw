@@ -1,0 +1,117 @@
+# Orchestral-Specific Features
+
+**Status:** Phase 4 complete (4.1–4.10)
+**Gate:** `src/lib/instrumentTopology/__tests__/phase410OrchestralSpecificFeaturesIntegrationGate.test.ts`
+
+---
+
+## Canonical orchestral semantic layer
+
+Phase 4 separates:
+
+| Concept | Identity | Owns notes? |
+|---------|----------|-------------|
+| Registry instrument | Catalog id (`flute`, `piccolo`) | No |
+| Project instrument | Branded `InstrumentId` | No (routing only) |
+| Staff | Branded `StaffId` | No (routing only) |
+| Track / storage family | Workstation storage | Storage bucket |
+| Part | `PartDefinitionId` | No — projection only |
+| Player | Alias of project instrument | No |
+
+Canonical musical notes remain **single-source** on document tracks. Orchestral semantics never invent a second note store or duplicate registry.
+
+---
+
+## Transposition and pitch modes
+
+- Stored pitch is **concert**.
+- Written pitch is a **derived projection**.
+- Concert / Written mode is a view policy (`setScorePitchMode`) — it does not mutate notes and does not create musical history.
+- Covered families include Bb, A, Eb, F, piccolo octave, and double-bass octave instruments.
+- Written-mode insertion and repitch inverse-transpose into concert storage.
+- Clipboard and ties use sounding (concert) pitch; enharmonic spelling is preserved through round-trips.
+
+---
+
+## Instrument changes and doubling
+
+- Doubling definitions declare available registry instruments for a player.
+- Instrument changes are **timeline events** with stable IDs.
+- Effective instrument / transposition resolves along the continuous change sequence.
+- Changes must not remint note IDs or duplicate tracks.
+
+---
+
+## Divisi / section semantics
+
+Section-playing modes (`divisi`, `unison`, `solo`, `tutti`, `a2`, …) are explicit spans.
+
+- Lane assignment is explicit.
+- Spans do **not** automatically redistribute notes.
+- Semantics-only spans do **not** create or delete staves (staff minting remains the older explicit divisi path when required).
+
+---
+
+## Cue projection
+
+- Cue directives reference source content by identity and range.
+- Engraving cue notes are **derived projections** (`playback: false`).
+- Source edits update projections; directives never copy canonical notes.
+- Source-deletion policy is explicit (`invalidate` | `remove`).
+- Optional written-pitch projection to destination transposition.
+
+---
+
+## Part definitions
+
+- Default catalog projects one part per project instrument (plus paired-staff / doubling naming rules).
+- Parts reference instruments/staves and layout/MMR/cue/instrument-change policies.
+- Current Part edits mutate the **canonical** document — never a copied part score.
+- Removing a part definition never deletes music.
+
+---
+
+## Condensing planning boundary
+
+- Condensing groups + eligibility plans only.
+- Compatible pairs may be eligible; transposition, divisi, cues, instrument changes, and independent dynamics block conservatively.
+- Derived lanes reference source note IDs only.
+- No canonical condensed notes and no Full Score renderer substitution.
+
+---
+
+## Percussion mapping
+
+- `PercussionMap` / `PercussionSoundDefinition` own notation identity (staff line, notehead).
+- Pitched percussion retains canonical pitch; unpitched uses map position.
+- Never persist rendered y, glyph IDs, SVG, samples, or MIDI drum maps as semantic identity.
+
+---
+
+## History / persistence / cache
+
+- One orchestral mutation → one `EditTransaction` → one history entry → one `EditRevision`.
+- Undo/Redo restores exact stable IDs (no remint / re-infer).
+- Persistence stores semantic IDs and policies only — not projections, condensed notes, or geometry.
+- Migration is idempotent.
+- Cache keys include pitch mode, effective instrument segment, part, cues, percussion maps, condensing identity, and layout profile.
+
+---
+
+## Surface policies
+
+- Full Score may edit Phase 4 topology/orchestral semantics (exact allowlist, length **36**).
+- Current Part may edit canonical notes and display derived semantics; it must not mutate global part catalog or condensing groups by default.
+- UI path: command construction → surface policy → transaction → history → ChangeSet → invalidation. No direct store mutation.
+- Input-focus shortcut guards remain in force.
+
+---
+
+## Deferred functionality (not Phase 4)
+
+- Graphical condensed Full Score rendering
+- Part extraction / export packages
+- MIDI drum maps / sample libraries as semantic owners
+- Aggressive automatic condensing
+- Collaboration sync protocols
+- Phase 5+ product surfaces

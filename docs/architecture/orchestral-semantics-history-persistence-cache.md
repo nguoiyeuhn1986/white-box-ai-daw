@@ -16,7 +16,7 @@ Activation and hardening of validated Phase 4.1–4.8 orchestral semantics acros
 - render/cache invalidation
 - Full Score / Current Part / Inspector / layout profiles
 
-No new domain features. No Phase 4.10 work.
+No new domain features. Phase 4.10 is the integration gate (`orchestral-specific-features.md`).
 
 ---
 
@@ -82,4 +82,6 @@ Do not persist written-pitch rendered notes, cue projection notes, condensed not
 - New orchestral domain features  
 - Graphical condensing / part export  
 - MIDI / AI / playback / sample libraries  
-- Phase 4.10+  
+- Phase 5+
+
+Phase 4.10 (integration gate) is documented in `orchestral-specific-features.md`.
