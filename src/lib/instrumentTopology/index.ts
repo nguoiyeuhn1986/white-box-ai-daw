@@ -60,6 +60,9 @@ export {
   UPDATE_SECTION_MODE_SPAN_V1,
   REMOVE_SECTION_MODE_SPAN_V1,
   SET_DIVISI_ASSIGNMENT_V1,
+  CREATE_CUE_DIRECTIVE_V1,
+  UPDATE_CUE_DIRECTIVE_V1,
+  REMOVE_CUE_DIRECTIVE_V1,
   type TopologyCommandType,
   type TopologyCommandContractV1,
   type TopologyCommandPayloadV1,
@@ -84,6 +87,9 @@ export {
   type UpdateSectionModeSpanPayloadV1,
   type RemoveSectionModeSpanPayloadV1,
   type SetDivisiAssignmentPayloadV1,
+  type CreateCueDirectivePayloadV1,
+  type UpdateCueDirectivePayloadV1,
+  type RemoveCueDirectivePayloadV1,
   type SetInstrumentDoublingPayloadV1,
   type AddInstrumentChangePayloadV1,
   type UpdateInstrumentChangePayloadV1,
@@ -127,6 +133,7 @@ export {
   listDivisiStructures,
   listInstrumentDoublings,
   listInstrumentChanges,
+  listCueDirectives,
   listInstrumentTranspositionPolicies,
   listStaffClefPolicies,
   listStaffTypePolicies,
@@ -364,6 +371,73 @@ export {
   type RemoveSectionModeSpanCommandV1,
   type SetDivisiAssignmentCommandV1,
 } from "./sectionModeSpanCommands";
+
+export {
+  asCueDirectiveId,
+  cloneCueDirective,
+  cloneCueRange,
+  cueRangeIsOrdered,
+  type CueDirectiveId,
+  type CueLabelPolicy,
+  type CueStemPolicy,
+  type CueRange,
+  type CueDirective,
+} from "./cueDirectiveTypes";
+
+export {
+  resolveCueProjection,
+  resolveCueDisplayLabel,
+  cueProjectionExcludedFromPlayback,
+  cueProjectionExcludedFromNormalMutation,
+  isCanonicalNoteId,
+  type CueProjectedNote,
+  type CueProjectionResult,
+  type CueDestinationContext,
+} from "./resolveCueProjection";
+
+export { validateCueDirective } from "./validateCueDirective";
+
+export {
+  planCueDirectiveRemapsOnSplit,
+  planCueDirectiveRemapsOnJoin,
+  planCueDirectiveRemapsOnDelete,
+  applyCueDirectiveAnchorRemaps,
+  applyCueDirectiveRemapsToTopology,
+  type CueDirectiveAnchorRemap,
+  type CueDirectiveDeletePolicy,
+} from "./remapCueDirectiveAnchors";
+
+export {
+  planCreateCueDirective,
+  type CreateCueDirectivePlanDetails,
+  type PlanCreateCueDirectiveResult,
+} from "./planCreateCueDirective";
+
+export {
+  planUpdateCueDirective,
+  planRemoveCueDirective,
+  cleanupCueDirectivesForMissingSource,
+  type UpdateCueDirectivePlanDetails,
+  type PlanUpdateCueDirectiveResult,
+  type RemoveCueDirectivePlanDetails,
+  type PlanRemoveCueDirectiveResult,
+} from "./planUpdateCueDirective";
+
+export {
+  applyCreateCueDirectivePlan,
+  applyUpdateCueDirectivePlan,
+  applyRemoveCueDirectivePlan,
+} from "./applyCueDirectivePlans";
+
+export {
+  createCueDirectiveV1Handler,
+  updateCueDirectiveV1Handler,
+  removeCueDirectiveV1Handler,
+  registerCueDirectiveHandlers,
+  type CreateCueDirectiveCommandV1,
+  type UpdateCueDirectiveCommandV1,
+  type RemoveCueDirectiveCommandV1,
+} from "./cueDirectiveCommands";
 
 export {
   planCreateDivisiStructure,

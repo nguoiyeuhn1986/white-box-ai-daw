@@ -45,6 +45,10 @@ import {
   applyDivisiStructureAnchorRemaps,
   planDivisiStructureRemapsOnDelete,
 } from "@/lib/instrumentTopology/remapDivisiStructureAnchors";
+import {
+  applyCueDirectiveAnchorRemaps,
+  planCueDirectiveRemapsOnDelete,
+} from "@/lib/instrumentTopology/remapCueDirectiveAnchors";
 import { cloneScoreTopologySnapshot } from "@/lib/instrumentTopology/scoreTopologySnapshot";
 import {
   emptyPerformanceMarkState,
@@ -508,7 +512,11 @@ export function applyDeleteMeasurePlan(
     const scoreEvents = rebuildScoreEvents(state.scoreEvents, details);
 
     let scoreTopology = state.scoreTopology;
-    if (scoreTopology?.instrumentChanges?.length || scoreTopology?.divisiStructures?.length) {
+    if (
+      scoreTopology?.instrumentChanges?.length ||
+      scoreTopology?.divisiStructures?.length ||
+      scoreTopology?.cueDirectives?.length
+    ) {
       const replacement =
         details.spanRemaps.find((r) => r.replacementMeasureId)
           ?.replacementMeasureId ??
@@ -569,6 +577,33 @@ export function applyDeleteMeasurePlan(
         }
         cloned.divisiStructures = applyDivisiStructureAnchorRemaps(
           cloned.divisiStructures,
+          planned.remaps
+        );
+      }
+      if (cloned.cueDirectives?.length) {
+        const planned = planCueDirectiveRemapsOnDelete({
+          cues: cloned.cueDirectives,
+          deletedMeasureId: details.removedMeasureId,
+          policy:
+            details.spanPolicy === "remapSafely" ? "remapSafely" : "reject",
+          successorMeasureId: replacement,
+        });
+        if (!planned.ok) {
+          return {
+            ok: false,
+            state,
+            diagnostics: [
+              structuralDiagnostic(
+                METADATA_REMAP_DIAGNOSTIC_CODES.STRUCTURAL_POINT_ANCHOR_DELETED,
+                "error",
+                planned.reason ?? "Cue directive anchored on deleted measure",
+                [String(details.removedMeasureId)]
+              ),
+            ],
+          };
+        }
+        cloned.cueDirectives = applyCueDirectiveAnchorRemaps(
+          cloned.cueDirectives,
           planned.remaps
         );
       }

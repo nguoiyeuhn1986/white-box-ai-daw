@@ -33,6 +33,8 @@ export interface NotationHistorySnapshot {
     instrumentDoublings?: import("@/lib/instrumentTopology/doublingChangeTypes").InstrumentDoublingDefinition[];
     /** Phase 3H.6 — timed instrument-change events. */
     instrumentChanges?: import("@/lib/instrumentTopology/doublingChangeTypes").InstrumentChangeEvent[];
+    /** Phase 4.5 — cue directives (references only). */
+    cueDirectives?: import("@/lib/instrumentTopology/cueDirectiveTypes").CueDirective[];
     /** Phase 3H.7 — transposition / clef / staff-type policies. */
     instrumentTranspositionPolicies?: import("@/lib/instrumentTopology/staffPolicyTypes").InstrumentTranspositionPolicyRecord[];
     staffClefPolicies?: import("@/lib/instrumentTopology/staffPolicyTypes").StaffClefPolicyRecord[];

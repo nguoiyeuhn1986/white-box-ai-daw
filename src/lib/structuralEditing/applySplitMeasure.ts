@@ -26,6 +26,10 @@ import {
   applyDivisiStructureAnchorRemaps,
   planDivisiStructureRemapsOnSplit,
 } from "@/lib/instrumentTopology/remapDivisiStructureAnchors";
+import {
+  applyCueDirectiveAnchorRemaps,
+  planCueDirectiveRemapsOnSplit,
+} from "@/lib/instrumentTopology/remapCueDirectiveAnchors";
 import { cloneScoreTopologySnapshot } from "@/lib/instrumentTopology/scoreTopologySnapshot";
 
 function shiftScoreEventsForSplit(
@@ -117,7 +121,11 @@ export function applySplitMeasurePlan(
   const marks = applyAnchorRemaps(state, details);
 
   let scoreTopology = state.scoreTopology;
-  if (scoreTopology?.instrumentChanges?.length || scoreTopology?.divisiStructures?.length) {
+  if (
+    scoreTopology?.instrumentChanges?.length ||
+    scoreTopology?.divisiStructures?.length ||
+    scoreTopology?.cueDirectives?.length
+  ) {
     const cloned = cloneScoreTopologySnapshot(scoreTopology);
     if (cloned.instrumentChanges?.length) {
       const remaps = planInstrumentChangeRemapsOnSplit({
@@ -140,6 +148,18 @@ export function applySplitMeasurePlan(
       });
       cloned.divisiStructures = applyDivisiStructureAnchorRemaps(
         cloned.divisiStructures,
+        remaps
+      );
+    }
+    if (cloned.cueDirectives?.length) {
+      const remaps = planCueDirectiveRemapsOnSplit({
+        cues: cloned.cueDirectives,
+        measureId: details.preservedMeasureId,
+        rightMeasureId: details.createdMeasureId,
+        splitPosition: details.splitPosition,
+      });
+      cloned.cueDirectives = applyCueDirectiveAnchorRemaps(
+        cloned.cueDirectives,
         remaps
       );
     }

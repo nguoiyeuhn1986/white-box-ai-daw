@@ -18,6 +18,7 @@ export function migrateOrchestralTopologyFields(
     divisiStructures: document.divisiStructures ?? [],
     instrumentDoublings: document.instrumentDoublings ?? [],
     instrumentChanges: document.instrumentChanges ?? [],
+    cueDirectives: document.cueDirectives ?? [],
     instrumentTranspositionPolicies:
       document.instrumentTranspositionPolicies ?? [],
     staffClefPolicies: document.staffClefPolicies ?? [],
@@ -38,6 +39,7 @@ export function isTopologyMigrationIdempotent(
       divisiStructures: once.divisiStructures,
       instrumentDoublings: once.instrumentDoublings,
       instrumentChanges: once.instrumentChanges,
+      cueDirectives: once.cueDirectives,
       instrumentTranspositionPolicies: once.instrumentTranspositionPolicies,
       staffClefPolicies: once.staffClefPolicies,
       staffTypePolicies: once.staffTypePolicies,
@@ -48,6 +50,7 @@ export function isTopologyMigrationIdempotent(
       divisiStructures: twice.divisiStructures,
       instrumentDoublings: twice.instrumentDoublings,
       instrumentChanges: twice.instrumentChanges,
+      cueDirectives: twice.cueDirectives,
       instrumentTranspositionPolicies: twice.instrumentTranspositionPolicies,
       staffClefPolicies: twice.staffClefPolicies,
       staffTypePolicies: twice.staffTypePolicies,

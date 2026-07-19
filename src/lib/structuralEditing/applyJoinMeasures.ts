@@ -31,6 +31,10 @@ import {
   applyDivisiStructureAnchorRemaps,
   planDivisiStructureRemapsOnJoin,
 } from "@/lib/instrumentTopology/remapDivisiStructureAnchors";
+import {
+  applyCueDirectiveAnchorRemaps,
+  planCueDirectiveRemapsOnJoin,
+} from "@/lib/instrumentTopology/remapCueDirectiveAnchors";
 import { cloneScoreTopologySnapshot } from "@/lib/instrumentTopology/scoreTopologySnapshot";
 import { normalizeRational } from "@/lib/orchestralScore/position/rational";
 
@@ -173,7 +177,11 @@ export function applyJoinMeasuresPlan(
   );
 
   let scoreTopology = state.scoreTopology;
-  if (scoreTopology?.instrumentChanges?.length || scoreTopology?.divisiStructures?.length) {
+  if (
+    scoreTopology?.instrumentChanges?.length ||
+    scoreTopology?.divisiStructures?.length ||
+    scoreTopology?.cueDirectives?.length
+  ) {
     const cloned = cloneScoreTopologySnapshot(scoreTopology);
     if (cloned.instrumentChanges?.length) {
       const remaps = planInstrumentChangeRemapsOnJoin({
@@ -196,6 +204,18 @@ export function applyJoinMeasuresPlan(
       });
       cloned.divisiStructures = applyDivisiStructureAnchorRemaps(
         cloned.divisiStructures,
+        remaps
+      );
+    }
+    if (cloned.cueDirectives?.length) {
+      const remaps = planCueDirectiveRemapsOnJoin({
+        cues: cloned.cueDirectives,
+        leftMeasureId: details.firstMeasureId,
+        rightMeasureId: details.removedMeasureId,
+        leftDuration: normalizeRational(details.firstDuration),
+      });
+      cloned.cueDirectives = applyCueDirectiveAnchorRemaps(
+        cloned.cueDirectives,
         remaps
       );
     }

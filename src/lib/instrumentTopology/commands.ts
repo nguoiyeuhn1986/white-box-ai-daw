@@ -9,6 +9,7 @@ import type {
   InstrumentId,
   MeasureId,
   StaffId,
+  VoiceId,
 } from "@/types/orchestralScore";
 import type {
   CanonicalInstrumentId,
@@ -28,6 +29,12 @@ import type {
   SectionPlayingMode,
 } from "./divisiTypes";
 import type { InstrumentChangeEventId } from "./doublingChangeTypes";
+import type {
+  CueLabelPolicy,
+  CueRange,
+  CueStemPolicy,
+} from "./cueDirectiveTypes";
+import type { CueDirectiveId, PartDefinitionId } from "@/lib/orchestralSemantics/types";
 import type {
   InstrumentTranspositionPolicy,
   StaffClefPolicy,
@@ -64,6 +71,10 @@ export const UPDATE_SECTION_MODE_SPAN_V1 =
 export const REMOVE_SECTION_MODE_SPAN_V1 =
   "REMOVE_SECTION_MODE_SPAN_V1" as const;
 export const SET_DIVISI_ASSIGNMENT_V1 = "SET_DIVISI_ASSIGNMENT_V1" as const;
+/** Phase 4.5 — canonical cue source directives (references only). */
+export const CREATE_CUE_DIRECTIVE_V1 = "CREATE_CUE_DIRECTIVE_V1" as const;
+export const UPDATE_CUE_DIRECTIVE_V1 = "UPDATE_CUE_DIRECTIVE_V1" as const;
+export const REMOVE_CUE_DIRECTIVE_V1 = "REMOVE_CUE_DIRECTIVE_V1" as const;
 
 export const TOPOLOGY_COMMAND_TYPES = Object.freeze([
   ADD_INSTRUMENT_V1,
@@ -88,6 +99,9 @@ export const TOPOLOGY_COMMAND_TYPES = Object.freeze([
   UPDATE_SECTION_MODE_SPAN_V1,
   REMOVE_SECTION_MODE_SPAN_V1,
   SET_DIVISI_ASSIGNMENT_V1,
+  CREATE_CUE_DIRECTIVE_V1,
+  UPDATE_CUE_DIRECTIVE_V1,
+  REMOVE_CUE_DIRECTIVE_V1,
 ] as const);
 
 export type TopologyCommandType = (typeof TOPOLOGY_COMMAND_TYPES)[number];
@@ -250,6 +264,49 @@ export type SetDivisiAssignmentPayloadV1 = {
   assignment: DivisiAssignment | null;
 };
 
+export type CreateCueDirectivePayloadV1 = {
+  destinationPartId?: PartDefinitionId;
+  destinationInstrumentId: InstrumentId;
+  destinationStaffId: StaffId;
+  destinationRange: CueRange;
+  source: {
+    instrumentId: InstrumentId;
+    staffId?: StaffId;
+    voiceId?: VoiceId;
+    sourceRange: CueRange;
+  };
+  display: {
+    labelPolicy: CueLabelPolicy;
+    customLabel?: string;
+    stemPolicy?: CueStemPolicy;
+    transposeToDestinationWrittenPitch?: boolean;
+  };
+  sourceDeletionPolicy?: "invalidate" | "remove";
+};
+
+export type UpdateCueDirectivePayloadV1 = {
+  cueDirectiveId: CueDirectiveId;
+  destinationPartId?: PartDefinitionId | null;
+  destinationStaffId?: StaffId;
+  destinationRange?: CueRange;
+  source?: {
+    instrumentId?: InstrumentId;
+    staffId?: StaffId | null;
+    voiceId?: VoiceId | null;
+    sourceRange?: CueRange;
+  };
+  display?: {
+    labelPolicy?: CueLabelPolicy;
+    customLabel?: string | null;
+    stemPolicy?: CueStemPolicy;
+    transposeToDestinationWrittenPitch?: boolean;
+  };
+};
+
+export type RemoveCueDirectivePayloadV1 = {
+  cueDirectiveId: CueDirectiveId;
+};
+
 export type SetInstrumentDoublingPayloadV1 = {
   instrumentId: InstrumentId;
   /**
@@ -333,6 +390,9 @@ export type TopologyCommandPayloadV1 =
   | UpdateSectionModeSpanPayloadV1
   | RemoveSectionModeSpanPayloadV1
   | SetDivisiAssignmentPayloadV1
+  | CreateCueDirectivePayloadV1
+  | UpdateCueDirectivePayloadV1
+  | RemoveCueDirectivePayloadV1
   | SetInstrumentDoublingPayloadV1
   | AddInstrumentChangePayloadV1
   | UpdateInstrumentChangePayloadV1

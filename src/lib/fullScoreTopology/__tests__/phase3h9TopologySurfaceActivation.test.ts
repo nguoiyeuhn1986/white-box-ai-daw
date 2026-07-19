@@ -462,8 +462,8 @@ describe("Phase 3H.9 — topology surface activation", () => {
   });
 
   it("10. Exact allowlist activation", () => {
-    expect(FULL_SCORE_TOPOLOGY_SURFACE_ALLOWLIST).toHaveLength(22);
-    expect(TOPOLOGY_COMMAND_TYPES).toHaveLength(22);
+    expect(FULL_SCORE_TOPOLOGY_SURFACE_ALLOWLIST).toHaveLength(25);
+    expect(TOPOLOGY_COMMAND_TYPES).toHaveLength(25);
     for (const cmd of FULL_SCORE_TOPOLOGY_SURFACE_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }

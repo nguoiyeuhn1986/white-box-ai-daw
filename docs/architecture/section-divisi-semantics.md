@@ -76,6 +76,6 @@ same pattern as instrument-change anchors.
 ## Explicit exclusions (not Phase 4.4)
 
 - Automatic note redistribution  
-- Cue notes / Phase 4.5  
-- MIDI / sample switching  
-- Pitch-based lane inference  
+- Cue notes / Phase 4.5 → see [canonical-cue-directives.md](./canonical-cue-directives.md)
+- MIDI / sample switching
+- Pitch-based lane inference

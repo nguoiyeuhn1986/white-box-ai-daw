@@ -58,6 +58,7 @@ export type FullScoreTopologyDocumentSlice = Pick<
   divisiStructures?: OrchestralScoreDocument["divisiStructures"];
   instrumentDoublings?: OrchestralScoreDocument["instrumentDoublings"];
   instrumentChanges?: OrchestralScoreDocument["instrumentChanges"];
+  cueDirectives?: OrchestralScoreDocument["cueDirectives"];
   instrumentTranspositionPolicies?: OrchestralScoreDocument["instrumentTranspositionPolicies"];
   staffClefPolicies?: OrchestralScoreDocument["staffClefPolicies"];
   staffTypePolicies?: OrchestralScoreDocument["staffTypePolicies"];

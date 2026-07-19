@@ -162,6 +162,11 @@ export type OrchestralScoreDocument = {
    */
   instrumentChanges?: import("@/lib/instrumentTopology/doublingChangeTypes").InstrumentChangeEvent[];
   /**
+   * Phase 4.5 — cue directives (source references only).
+   * Absent on legacy documents — treat as empty. Never stores copied notes.
+   */
+  cueDirectives?: import("@/lib/instrumentTopology/cueDirectiveTypes").CueDirective[];
+  /**
    * Phase 3H.7 — per-instrument transposition display policies.
    * Absent on legacy documents — treat as empty / registry defaults.
    */
