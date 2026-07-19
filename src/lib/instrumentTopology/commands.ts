@@ -54,6 +54,13 @@ import type {
   CondensingPolicy,
 } from "./condensingTypes";
 import type {
+  PercussionMapId,
+  PercussionNoteheadKind,
+  PercussionSoundDefinition,
+  PercussionSoundId,
+  PercussionSoundRemovalPolicy,
+} from "./percussionMapTypes";
+import type {
   InstrumentTranspositionPolicy,
   StaffClefPolicy,
 } from "./staffPolicyTypes";
@@ -101,6 +108,12 @@ export const REMOVE_PART_DEFINITION_V1 = "REMOVE_PART_DEFINITION_V1" as const;
 export const CREATE_CONDENSING_GROUP_V1 = "CREATE_CONDENSING_GROUP_V1" as const;
 export const UPDATE_CONDENSING_GROUP_V1 = "UPDATE_CONDENSING_GROUP_V1" as const;
 export const REMOVE_CONDENSING_GROUP_V1 = "REMOVE_CONDENSING_GROUP_V1" as const;
+/** Phase 4.8 — pitched / unpitched percussion mapping (notation only; no MIDI). */
+export const CREATE_PERCUSSION_MAP_V1 = "CREATE_PERCUSSION_MAP_V1" as const;
+export const UPDATE_PERCUSSION_MAP_V1 = "UPDATE_PERCUSSION_MAP_V1" as const;
+export const REMOVE_PERCUSSION_MAP_V1 = "REMOVE_PERCUSSION_MAP_V1" as const;
+export const SET_PERCUSSION_SOUND_V1 = "SET_PERCUSSION_SOUND_V1" as const;
+export const SET_PERCUSSION_NOTEHEAD_V1 = "SET_PERCUSSION_NOTEHEAD_V1" as const;
 
 export const TOPOLOGY_COMMAND_TYPES = Object.freeze([
   ADD_INSTRUMENT_V1,
@@ -134,6 +147,11 @@ export const TOPOLOGY_COMMAND_TYPES = Object.freeze([
   CREATE_CONDENSING_GROUP_V1,
   UPDATE_CONDENSING_GROUP_V1,
   REMOVE_CONDENSING_GROUP_V1,
+  CREATE_PERCUSSION_MAP_V1,
+  UPDATE_PERCUSSION_MAP_V1,
+  REMOVE_PERCUSSION_MAP_V1,
+  SET_PERCUSSION_SOUND_V1,
+  SET_PERCUSSION_NOTEHEAD_V1,
 ] as const);
 
 export type TopologyCommandType = (typeof TOPOLOGY_COMMAND_TYPES)[number];
@@ -395,6 +413,42 @@ export type RemoveCondensingGroupPayloadV1 = {
   condensingGroupId: CondensingGroupId;
 };
 
+export type CreatePercussionMapPayloadV1 = {
+  /** Optional stable id; defaults from idFactory / instrument. */
+  id?: PercussionMapId;
+  instrumentId: InstrumentId;
+  staffLineCount: number;
+  sounds: PercussionSoundDefinition[];
+};
+
+export type UpdatePercussionMapPayloadV1 = {
+  percussionMapId: PercussionMapId;
+  staffLineCount?: number;
+  sounds?: PercussionSoundDefinition[];
+  /** Defaults to clearReferences when sounds are removed. */
+  soundRemovalPolicy?: PercussionSoundRemovalPolicy;
+};
+
+export type RemovePercussionMapPayloadV1 = {
+  percussionMapId: PercussionMapId;
+  /** Defaults to clearReferences. */
+  soundRemovalPolicy?: PercussionSoundRemovalPolicy;
+};
+
+export type SetPercussionSoundPayloadV1 = {
+  noteIds: string[];
+  percussionSoundId: PercussionSoundId;
+  /** Prefer map id; else resolve map from instrumentId. */
+  percussionMapId?: PercussionMapId;
+  instrumentId?: InstrumentId;
+};
+
+export type SetPercussionNoteheadPayloadV1 = {
+  noteIds: string[];
+  /** Pass null to clear note-level override (fall back to map sound). */
+  notehead: PercussionNoteheadKind | null;
+};
+
 export type SetInstrumentDoublingPayloadV1 = {
   instrumentId: InstrumentId;
   /**
@@ -487,6 +541,11 @@ export type TopologyCommandPayloadV1 =
   | CreateCondensingGroupPayloadV1
   | UpdateCondensingGroupPayloadV1
   | RemoveCondensingGroupPayloadV1
+  | CreatePercussionMapPayloadV1
+  | UpdatePercussionMapPayloadV1
+  | RemovePercussionMapPayloadV1
+  | SetPercussionSoundPayloadV1
+  | SetPercussionNoteheadPayloadV1
   | SetInstrumentDoublingPayloadV1
   | AddInstrumentChangePayloadV1
   | UpdateInstrumentChangePayloadV1

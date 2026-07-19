@@ -61,6 +61,7 @@ export type FullScoreTopologyDocumentSlice = Pick<
   cueDirectives?: OrchestralScoreDocument["cueDirectives"];
   partDefinitions?: OrchestralScoreDocument["partDefinitions"];
   condensingGroups?: OrchestralScoreDocument["condensingGroups"];
+  percussionMaps?: OrchestralScoreDocument["percussionMaps"];
   instrumentTranspositionPolicies?: OrchestralScoreDocument["instrumentTranspositionPolicies"];
   staffClefPolicies?: OrchestralScoreDocument["staffClefPolicies"];
   staffTypePolicies?: OrchestralScoreDocument["staffTypePolicies"];

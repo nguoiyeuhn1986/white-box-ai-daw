@@ -37,6 +37,9 @@ import {
 } from "./scoreTopologySnapshot";
 import { cleanupPartDefinitionsForRemovedInstruments } from "./resolvePartDefinition";
 import { cleanupCondensingGroupsForRemovedInstruments } from "./planCondensingGroup";
+import {
+  cleanupPercussionMapsForRemovedInstrument,
+} from "./resolvePercussionMap";
 
 export type RemoveInstrumentPlanDetails = {
   removedInstrumentId: InstrumentId;
@@ -287,6 +290,12 @@ export function planRemoveInstrument(input: {
     removedInstrumentIds: [instrumentIdKey],
   });
   nextTopology.condensingGroups = condensingCleanup.nextGroups;
+
+  const mapCleanup = cleanupPercussionMapsForRemovedInstrument({
+    maps: nextTopology.percussionMaps ?? [],
+    removedInstrumentId: instrumentIdKey,
+  });
+  nextTopology.percussionMaps = mapCleanup.nextMaps;
 
   if (nextTopology.instrumentDoublings?.length) {
     nextTopology.instrumentDoublings = nextTopology.instrumentDoublings.filter(

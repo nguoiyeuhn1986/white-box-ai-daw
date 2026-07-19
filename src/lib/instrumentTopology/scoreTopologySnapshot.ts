@@ -32,6 +32,10 @@ import {
   type CondensingGroup,
 } from "./condensingTypes";
 import {
+  clonePercussionMap,
+  type PercussionMap,
+} from "./percussionMapTypes";
+import {
   cloneInstrumentTranspositionPolicyRecord,
   cloneStaffClefPolicyRecord,
   cloneStaffTypePolicyRecord,
@@ -57,6 +61,8 @@ export type ScoreTopologySnapshot = {
   partDefinitions?: PartDefinition[];
   /** Phase 4.7 — condensing groups (definitions only; optional on older snapshots). */
   condensingGroups?: CondensingGroup[];
+  /** Phase 4.8 — percussion notation maps (optional on older snapshots). */
+  percussionMaps?: PercussionMap[];
   /** Phase 3H.7 — transposition display policies. */
   instrumentTranspositionPolicies?: InstrumentTranspositionPolicyRecord[];
   /** Phase 3H.7 — staff default clef policies. */
@@ -91,6 +97,9 @@ export function cloneScoreTopologySnapshot(
   if (topology.condensingGroups) {
     cloned.condensingGroups = topology.condensingGroups.map(cloneCondensingGroup);
   }
+  if (topology.percussionMaps) {
+    cloned.percussionMaps = topology.percussionMaps.map(clonePercussionMap);
+  }
   if (topology.instrumentTranspositionPolicies) {
     cloned.instrumentTranspositionPolicies =
       topology.instrumentTranspositionPolicies.map(
@@ -122,6 +131,7 @@ export function emptyScoreTopologySnapshot(): ScoreTopologySnapshot {
     cueDirectives: [],
     partDefinitions: [],
     condensingGroups: [],
+    percussionMaps: [],
     instrumentTranspositionPolicies: [],
     staffClefPolicies: [],
     staffTypePolicies: [],
@@ -180,6 +190,12 @@ export function listCondensingGroups(
   topology: Readonly<ScoreTopologySnapshot>
 ): CondensingGroup[] {
   return [...(topology.condensingGroups ?? [])].map(cloneCondensingGroup);
+}
+
+export function listPercussionMapsFromSnapshot(
+  topology: Readonly<ScoreTopologySnapshot>
+): PercussionMap[] {
+  return [...(topology.percussionMaps ?? [])].map(clonePercussionMap);
 }
 
 export function listInstrumentTranspositionPolicies(

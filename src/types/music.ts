@@ -34,6 +34,16 @@ export interface Note {
   dynamic?: string;
   /** Marcato / accent mark on the note */
   accent?: boolean;
+  /**
+   * Phase 4.8 — Canonical percussion sound reference.
+   * Semantic identity for pitched/unpitched percussion; not a MIDI note number.
+   */
+  percussionSoundId?: import("@/lib/orchestralSemantics/types").PercussionSoundId;
+  /**
+   * Phase 4.8 — Optional notehead override for a percussion note.
+   * When absent, the map sound display.notehead is used.
+   */
+  percussionNotehead?: import("@/lib/instrumentTopology/percussionMapTypes").PercussionNoteheadKind;
 }
 
 export interface Tracks {
@@ -118,6 +128,8 @@ export function createNote(
     dotted: partial.dotted,
     dynamic: partial.dynamic,
     accent: partial.accent,
+    percussionSoundId: partial.percussionSoundId,
+    percussionNotehead: partial.percussionNotehead,
   };
 }
 

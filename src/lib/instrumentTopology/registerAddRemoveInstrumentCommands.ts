@@ -18,6 +18,7 @@ import { registerSectionModeSpanHandlers } from "./sectionModeSpanCommands";
 import { registerCueDirectiveHandlers } from "./cueDirectiveCommands";
 import { registerPartDefinitionHandlers } from "./partDefinitionCommands";
 import { registerCondensingGroupHandlers } from "./condensingGroupCommands";
+import { registerPercussionMapHandlers } from "./percussionMapCommands";
 import { registerDoublingChangeHandlers } from "./doublingChangeCommands";
 import { registerStaffPolicyHandlers } from "./staffPolicyCommands";
 import { registerInstrumentVisibilityHandlers } from "./instrumentVisibilityCommand";
@@ -36,6 +37,7 @@ export function registerAddRemoveInstrumentHandlers(
   registerCueDirectiveHandlers(registry);
   registerPartDefinitionHandlers(registry);
   registerCondensingGroupHandlers(registry);
+  registerPercussionMapHandlers(registry);
   registerDoublingChangeHandlers(registry);
   registerStaffPolicyHandlers(registry);
   registerInstrumentVisibilityHandlers(registry);

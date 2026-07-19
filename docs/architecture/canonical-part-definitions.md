@@ -58,4 +58,5 @@ Topology allowlist length: **28** (was 25 after Phase 4.5).
 - Copied part score documents
 - PDF / MusicXML export
 - Condensing eligibility → **Phase 4.7** (complete)
-- Phase 4.8+
+- Percussion mapping → **Phase 4.8** (complete)
+- Phase 4.9+

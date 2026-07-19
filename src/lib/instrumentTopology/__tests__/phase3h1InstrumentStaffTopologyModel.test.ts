@@ -340,7 +340,7 @@ describe("Phase 3H.1 instrument/staff topology command model", () => {
 
   it("15. Serializable command contracts", () => {
     expect(TOPOLOGY_COMMAND_TYPES).toContain(ADD_INSTRUMENT_V1);
-    expect(TOPOLOGY_COMMAND_TYPES).toHaveLength(31);
+    expect(TOPOLOGY_COMMAND_TYPES).toHaveLength(36);
     const command: TopologyCommandContractV1 = {
       type: ADD_INSTRUMENT_V1,
       version: TOPOLOGY_COMMAND_VERSION,

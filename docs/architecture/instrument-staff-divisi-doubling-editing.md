@@ -75,7 +75,7 @@ See also: [instrument-staff-topology-editing.md](./instrument-staff-topology-edi
 - Undo/Redo restores exact instrument/staff/divisi/change IDs (no remint on redo).
 - Invalidation: `invalidateTopology` + `invalidateAllSystems` (Page and Continuous).
 - Load path: idempotent `migrateOrchestralTopologyFields`.
-- Full Score surface: exact 31-command topology allowlist; UI via `useMusicStore` → ViaStore → command bus.
+- Full Score surface: exact 36-command topology allowlist; UI via `useMusicStore` → ViaStore → command bus.
 
 ---
 

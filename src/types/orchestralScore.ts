@@ -177,6 +177,11 @@ export type OrchestralScoreDocument = {
    */
   condensingGroups?: import("@/lib/instrumentTopology/condensingTypes").CondensingGroup[];
   /**
+   * Phase 4.8 — percussion notation maps (pitched / unpitched).
+   * Absent on legacy documents — treat as empty. Never stores y / MIDI / samples.
+   */
+  percussionMaps?: import("@/lib/instrumentTopology/percussionMapTypes").PercussionMap[];
+  /**
    * Phase 3H.7 — per-instrument transposition display policies.
    * Absent on legacy documents — treat as empty / registry defaults.
    */

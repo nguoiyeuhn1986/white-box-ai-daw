@@ -39,6 +39,8 @@ export interface NotationHistorySnapshot {
     partDefinitions?: import("@/lib/instrumentTopology/partDefinitionTypes").PartDefinition[];
     /** Phase 4.7 — condensing groups (definitions only). */
     condensingGroups?: import("@/lib/instrumentTopology/condensingTypes").CondensingGroup[];
+    /** Phase 4.8 — percussion notation maps (no MIDI / y / samples). */
+    percussionMaps?: import("@/lib/instrumentTopology/percussionMapTypes").PercussionMap[];
     /** Phase 3H.7 — transposition / clef / staff-type policies. */
     instrumentTranspositionPolicies?: import("@/lib/instrumentTopology/staffPolicyTypes").InstrumentTranspositionPolicyRecord[];
     staffClefPolicies?: import("@/lib/instrumentTopology/staffPolicyTypes").StaffClefPolicyRecord[];

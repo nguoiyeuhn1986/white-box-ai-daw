@@ -85,7 +85,7 @@ deterministically by registry id then project id.
 - Cue staff editing / cue extraction → **Phase 4.5** (complete)
 - Canonical part definitions / projection → **Phase 4.6** (complete)
 - Condensing eligibility / planning model → **Phase 4.7** (complete)
+- Pitched / unpitched percussion mapping → **Phase 4.8** (complete)
 - Part extraction / export
 - Condensing graphical implementation
-- Percussion map editing
-- Phase 4.8+
+- Phase 4.9+

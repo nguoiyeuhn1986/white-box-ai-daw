@@ -69,6 +69,11 @@ export {
   CREATE_CONDENSING_GROUP_V1,
   UPDATE_CONDENSING_GROUP_V1,
   REMOVE_CONDENSING_GROUP_V1,
+  CREATE_PERCUSSION_MAP_V1,
+  UPDATE_PERCUSSION_MAP_V1,
+  REMOVE_PERCUSSION_MAP_V1,
+  SET_PERCUSSION_SOUND_V1,
+  SET_PERCUSSION_NOTEHEAD_V1,
   type TopologyCommandType,
   type TopologyCommandContractV1,
   type TopologyCommandPayloadV1,
@@ -102,6 +107,11 @@ export {
   type CreateCondensingGroupPayloadV1,
   type UpdateCondensingGroupPayloadV1,
   type RemoveCondensingGroupPayloadV1,
+  type CreatePercussionMapPayloadV1,
+  type UpdatePercussionMapPayloadV1,
+  type RemovePercussionMapPayloadV1,
+  type SetPercussionSoundPayloadV1,
+  type SetPercussionNoteheadPayloadV1,
   type SetInstrumentDoublingPayloadV1,
   type AddInstrumentChangePayloadV1,
   type UpdateInstrumentChangePayloadV1,
@@ -148,6 +158,7 @@ export {
   listCueDirectives,
   listPartDefinitions,
   listCondensingGroups,
+  listPercussionMapsFromSnapshot,
   listInstrumentTranspositionPolicies,
   listStaffClefPolicies,
   listStaffTypePolicies,
@@ -572,6 +583,83 @@ export {
   type UpdateCondensingGroupCommandV1,
   type RemoveCondensingGroupCommandV1,
 } from "./condensingGroupCommands";
+
+export {
+  type PercussionMap,
+  type PercussionSoundDefinition,
+  type PercussionSoundDisplay,
+  type PercussionNoteheadKind,
+  type PercussionStemDirection,
+  type PercussionNotationProjection,
+  type PercussionSoundRemovalPolicy,
+  PERCUSSION_NOTEHEAD_KINDS,
+  asPercussionMapId,
+  asPercussionSoundId,
+  clonePercussionMap,
+  clonePercussionSoundDefinition,
+  isPercussionNoteheadKind,
+} from "./percussionMapTypes";
+
+export {
+  listPercussionMaps,
+  findPercussionMapForInstrument,
+  findPercussionSound,
+  resolvePercussionNotationProjection,
+  resolvePercussionInstrumentChangeText,
+  buildDefaultUnpitchedPercussionMap,
+  buildDefaultPitchedPercussionMap,
+  buildMultiLinePercussionMap,
+  cleanupNotesForRemovedPercussionSounds,
+  cleanupPercussionMapsForRemovedInstrument,
+  type PercussionMapDocument,
+} from "./resolvePercussionMap";
+
+export {
+  validatePercussionMap,
+  validatePercussionSoundDefinition,
+  validateNotePercussionAssociation,
+  assertNoForbiddenPercussionPersistence,
+} from "./validatePercussionMap";
+
+export {
+  planCreatePercussionMap,
+  planUpdatePercussionMap,
+  planRemovePercussionMap,
+  planSetPercussionSound,
+  planSetPercussionNotehead,
+  type CreatePercussionMapPlanDetails,
+  type PlanCreatePercussionMapResult,
+  type UpdatePercussionMapPlanDetails,
+  type PlanUpdatePercussionMapResult,
+  type RemovePercussionMapPlanDetails,
+  type PlanRemovePercussionMapResult,
+  type SetPercussionSoundPlanDetails,
+  type PlanSetPercussionSoundResult,
+  type SetPercussionNoteheadPlanDetails,
+  type PlanSetPercussionNoteheadResult,
+} from "./planPercussionMap";
+
+export {
+  applyCreatePercussionMapPlan,
+  applyUpdatePercussionMapPlan,
+  applyRemovePercussionMapPlan,
+  applySetPercussionSoundPlan,
+  applySetPercussionNoteheadPlan,
+} from "./applyPercussionMapPlans";
+
+export {
+  createPercussionMapV1Handler,
+  updatePercussionMapV1Handler,
+  removePercussionMapV1Handler,
+  setPercussionSoundV1Handler,
+  setPercussionNoteheadV1Handler,
+  registerPercussionMapHandlers,
+  type CreatePercussionMapCommandV1,
+  type UpdatePercussionMapCommandV1,
+  type RemovePercussionMapCommandV1,
+  type SetPercussionSoundCommandV1,
+  type SetPercussionNoteheadCommandV1,
+} from "./percussionMapCommands";
 
 export {
   planCreateDivisiStructure,

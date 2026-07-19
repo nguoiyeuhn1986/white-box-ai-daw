@@ -21,6 +21,7 @@ export function migrateOrchestralTopologyFields(
     cueDirectives: document.cueDirectives ?? [],
     partDefinitions: document.partDefinitions ?? [],
     condensingGroups: document.condensingGroups ?? [],
+    percussionMaps: document.percussionMaps ?? [],
     instrumentTranspositionPolicies:
       document.instrumentTranspositionPolicies ?? [],
     staffClefPolicies: document.staffClefPolicies ?? [],
@@ -44,6 +45,7 @@ export function isTopologyMigrationIdempotent(
       cueDirectives: once.cueDirectives,
       partDefinitions: once.partDefinitions,
       condensingGroups: once.condensingGroups,
+      percussionMaps: once.percussionMaps,
       instrumentTranspositionPolicies: once.instrumentTranspositionPolicies,
       staffClefPolicies: once.staffClefPolicies,
       staffTypePolicies: once.staffTypePolicies,
@@ -57,6 +59,7 @@ export function isTopologyMigrationIdempotent(
       cueDirectives: twice.cueDirectives,
       partDefinitions: twice.partDefinitions,
       condensingGroups: twice.condensingGroups,
+      percussionMaps: twice.percussionMaps,
       instrumentTranspositionPolicies: twice.instrumentTranspositionPolicies,
       staffClefPolicies: twice.staffClefPolicies,
       staffTypePolicies: twice.staffTypePolicies,
