@@ -139,6 +139,7 @@ function snapshotFrom(
       instrumentDoublings: document.instrumentDoublings ?? [],
       instrumentChanges: document.instrumentChanges ?? [],
       cueDirectives: document.cueDirectives ?? [],
+      partDefinitions: document.partDefinitions ?? [],
       instrumentTranspositionPolicies:
         document.instrumentTranspositionPolicies ?? [],
       staffClefPolicies: document.staffClefPolicies ?? [],
@@ -176,6 +177,8 @@ function documentFromState(
     instrumentChanges:
       topology?.instrumentChanges ?? document.instrumentChanges ?? [],
     cueDirectives: topology?.cueDirectives ?? document.cueDirectives ?? [],
+    partDefinitions:
+      topology?.partDefinitions ?? document.partDefinitions ?? [],
     instrumentTranspositionPolicies:
       topology?.instrumentTranspositionPolicies ??
       document.instrumentTranspositionPolicies ??
@@ -350,6 +353,7 @@ function runTopologyCommand(input: {
       instrumentDoublings: document.instrumentDoublings ?? [],
       instrumentChanges: document.instrumentChanges ?? [],
       cueDirectives: document.cueDirectives ?? [],
+      partDefinitions: document.partDefinitions ?? [],
       instrumentTranspositionPolicies:
         document.instrumentTranspositionPolicies ?? [],
       staffClefPolicies: document.staffClefPolicies ?? [],

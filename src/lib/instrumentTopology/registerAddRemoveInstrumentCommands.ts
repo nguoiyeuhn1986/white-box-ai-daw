@@ -16,6 +16,7 @@ import { registerRemoveAuxiliaryStaffHandlers } from "./removeAuxiliaryStaffComm
 import { registerDivisiStructureHandlers } from "./divisiStructureCommands";
 import { registerSectionModeSpanHandlers } from "./sectionModeSpanCommands";
 import { registerCueDirectiveHandlers } from "./cueDirectiveCommands";
+import { registerPartDefinitionHandlers } from "./partDefinitionCommands";
 import { registerDoublingChangeHandlers } from "./doublingChangeCommands";
 import { registerStaffPolicyHandlers } from "./staffPolicyCommands";
 import { registerInstrumentVisibilityHandlers } from "./instrumentVisibilityCommand";
@@ -32,6 +33,7 @@ export function registerAddRemoveInstrumentHandlers(
   registerDivisiStructureHandlers(registry);
   registerSectionModeSpanHandlers(registry);
   registerCueDirectiveHandlers(registry);
+  registerPartDefinitionHandlers(registry);
   registerDoublingChangeHandlers(registry);
   registerStaffPolicyHandlers(registry);
   registerInstrumentVisibilityHandlers(registry);

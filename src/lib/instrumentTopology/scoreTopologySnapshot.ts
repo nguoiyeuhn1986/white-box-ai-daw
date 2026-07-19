@@ -24,6 +24,10 @@ import {
   type CueDirective,
 } from "./cueDirectiveTypes";
 import {
+  clonePartDefinition,
+  type PartDefinition,
+} from "./partDefinitionTypes";
+import {
   cloneInstrumentTranspositionPolicyRecord,
   cloneStaffClefPolicyRecord,
   cloneStaffTypePolicyRecord,
@@ -45,6 +49,8 @@ export type ScoreTopologySnapshot = {
   instrumentChanges?: InstrumentChangeEvent[];
   /** Phase 4.5 — cue directives (references only; optional on older snapshots). */
   cueDirectives?: CueDirective[];
+  /** Phase 4.6 — part definitions (projections only; optional on older snapshots). */
+  partDefinitions?: PartDefinition[];
   /** Phase 3H.7 — transposition display policies. */
   instrumentTranspositionPolicies?: InstrumentTranspositionPolicyRecord[];
   /** Phase 3H.7 — staff default clef policies. */
@@ -72,6 +78,9 @@ export function cloneScoreTopologySnapshot(
   }
   if (topology.cueDirectives) {
     cloned.cueDirectives = topology.cueDirectives.map(cloneCueDirective);
+  }
+  if (topology.partDefinitions) {
+    cloned.partDefinitions = topology.partDefinitions.map(clonePartDefinition);
   }
   if (topology.instrumentTranspositionPolicies) {
     cloned.instrumentTranspositionPolicies =
@@ -102,6 +111,7 @@ export function emptyScoreTopologySnapshot(): ScoreTopologySnapshot {
     instrumentDoublings: [],
     instrumentChanges: [],
     cueDirectives: [],
+    partDefinitions: [],
     instrumentTranspositionPolicies: [],
     staffClefPolicies: [],
     staffTypePolicies: [],
@@ -148,6 +158,12 @@ export function listCueDirectives(
   topology: Readonly<ScoreTopologySnapshot>
 ): CueDirective[] {
   return [...(topology.cueDirectives ?? [])];
+}
+
+export function listPartDefinitions(
+  topology: Readonly<ScoreTopologySnapshot>
+): PartDefinition[] {
+  return [...(topology.partDefinitions ?? [])].map(clonePartDefinition);
 }
 
 export function listInstrumentTranspositionPolicies(

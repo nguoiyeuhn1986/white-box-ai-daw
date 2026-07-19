@@ -57,7 +57,8 @@ Cue range anchors remap through measure split / join / delete (Phase 3F policies
 
 ## Explicit exclusions (not Phase 4.5)
 
-- Copying source notes into destination tracks  
-- PDF / export  
-- Phase 4.6+  
-- MIDI / playback from cue projections  
+- Copying source notes into destination tracks
+- PDF / export
+- Canonical part definitions → **Phase 4.6** (complete)
+- Phase 4.7+
+- MIDI / playback from cue projections

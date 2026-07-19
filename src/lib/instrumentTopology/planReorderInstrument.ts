@@ -300,17 +300,16 @@ export function planReorderInstrument(input: {
     };
   }
 
-  const nextTopology: ScoreTopologySnapshot = {
+  const nextTopology = cloneScoreTopologySnapshot(topology);
+  nextTopology.instruments = reindexed;
+  nextTopology.staves = [...topology.staves];
+  nextTopology.staffTrackMappings = [...topology.staffTrackMappings];
+  nextTopology.groups = rebuildTopologyGroups({
+    projectId: String(input.context.projectId ?? "project-topology"),
     instruments: reindexed,
-    staves: [...topology.staves],
-    staffTrackMappings: [...topology.staffTrackMappings],
-    groups: rebuildTopologyGroups({
-      projectId: String(input.context.projectId ?? "project-topology"),
-      instruments: reindexed,
-      staves: topology.staves,
-      previousGroups: topology.groups,
-    }),
-  };
+    staves: topology.staves,
+    previousGroups: topology.groups,
+  });
 
   const changeSet = normalizeTopologyChangeSet({
     reorderedInstrumentIds: [payload.instrumentId],

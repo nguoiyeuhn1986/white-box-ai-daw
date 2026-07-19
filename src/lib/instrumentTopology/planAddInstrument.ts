@@ -45,6 +45,7 @@ import {
   type ScoreTopologySnapshot,
 } from "./scoreTopologySnapshot";
 import { createTopologyIdFactory } from "./topologyIdentity";
+import { ensureDefaultPartForInstrument } from "./planPartDefinition";
 
 export type AddInstrumentPlanDetails = {
   createdInstrumentId: InstrumentId;
@@ -307,12 +308,16 @@ export function planAddInstrument(input: {
     nextStaves
   );
 
-  const nextTopology: ScoreTopologySnapshot = {
-    instruments: nextInstruments,
-    staves: nextStaves,
-    groups: [...nextBraceGroups, ...familyGroups, ...customGroups],
-    staffTrackMappings: nextMappings,
-  };
+  const nextTopology = cloneScoreTopologySnapshot(topology);
+  nextTopology.instruments = nextInstruments;
+  nextTopology.staves = nextStaves;
+  nextTopology.groups = [...nextBraceGroups, ...familyGroups, ...customGroups];
+  nextTopology.staffTrackMappings = nextMappings;
+  // Seed default part definition for the new instrument (stable id).
+  const withPart = ensureDefaultPartForInstrument({
+    topology: nextTopology,
+    instrumentId: String(instrumentId),
+  });
 
   const changeSet = normalizeTopologyChangeSet({
     createdInstrumentIds: [instrumentId],
@@ -326,7 +331,7 @@ export function planAddInstrument(input: {
     details: {
       createdInstrumentId: instrumentId,
       createdStaffIds,
-      nextTopology,
+      nextTopology: withPart,
       changeSet,
     },
     changeSet,

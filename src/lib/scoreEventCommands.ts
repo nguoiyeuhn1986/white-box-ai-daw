@@ -35,6 +35,8 @@ export interface NotationHistorySnapshot {
     instrumentChanges?: import("@/lib/instrumentTopology/doublingChangeTypes").InstrumentChangeEvent[];
     /** Phase 4.5 — cue directives (references only). */
     cueDirectives?: import("@/lib/instrumentTopology/cueDirectiveTypes").CueDirective[];
+    /** Phase 4.6 — part definitions (projections only). */
+    partDefinitions?: import("@/lib/instrumentTopology/partDefinitionTypes").PartDefinition[];
     /** Phase 3H.7 — transposition / clef / staff-type policies. */
     instrumentTranspositionPolicies?: import("@/lib/instrumentTopology/staffPolicyTypes").InstrumentTranspositionPolicyRecord[];
     staffClefPolicies?: import("@/lib/instrumentTopology/staffPolicyTypes").StaffClefPolicyRecord[];

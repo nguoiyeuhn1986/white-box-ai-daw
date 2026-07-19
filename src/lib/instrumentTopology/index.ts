@@ -63,6 +63,9 @@ export {
   CREATE_CUE_DIRECTIVE_V1,
   UPDATE_CUE_DIRECTIVE_V1,
   REMOVE_CUE_DIRECTIVE_V1,
+  CREATE_PART_DEFINITION_V1,
+  UPDATE_PART_DEFINITION_V1,
+  REMOVE_PART_DEFINITION_V1,
   type TopologyCommandType,
   type TopologyCommandContractV1,
   type TopologyCommandPayloadV1,
@@ -90,6 +93,9 @@ export {
   type CreateCueDirectivePayloadV1,
   type UpdateCueDirectivePayloadV1,
   type RemoveCueDirectivePayloadV1,
+  type CreatePartDefinitionPayloadV1,
+  type UpdatePartDefinitionPayloadV1,
+  type RemovePartDefinitionPayloadV1,
   type SetInstrumentDoublingPayloadV1,
   type AddInstrumentChangePayloadV1,
   type UpdateInstrumentChangePayloadV1,
@@ -134,6 +140,7 @@ export {
   listInstrumentDoublings,
   listInstrumentChanges,
   listCueDirectives,
+  listPartDefinitions,
   listInstrumentTranspositionPolicies,
   listStaffClefPolicies,
   listStaffTypePolicies,
@@ -438,6 +445,71 @@ export {
   type UpdateCueDirectiveCommandV1,
   type RemoveCueDirectiveCommandV1,
 } from "./cueDirectiveCommands";
+
+export {
+  type PartDefinition,
+  type PartPitchMode,
+  type PartStaffSelection,
+  type PartCuePolicy,
+  type PartMultimeasureRestPolicy,
+  type PartInstrumentChangePolicy,
+  type PartLayoutProfileOwnership,
+  clonePartDefinition,
+  defaultLayoutProfileIdForPart,
+  asPartDefinitionId,
+  asPartDefinitionIdFromString,
+  DEFAULT_PART_LAYOUT_PROFILE_OWNERSHIP,
+} from "./partDefinitionTypes";
+
+export {
+  validatePartDefinition,
+} from "./validatePartDefinition";
+
+export {
+  buildDefaultPartDefinitions,
+  resolvePartProjection,
+  resolvePartInstrumentSequence,
+  resolvePartStaffSet,
+  resolvePartLayoutProfile,
+  resolvePartDisplayName,
+  normalizePartCatalog,
+  cleanupPartDefinitionsForRemovedInstruments,
+  resolveCurrentPartDefinition,
+  resolvePartDefinitionIdForInstrument,
+  isPairedStaffPartInstrument,
+  type PartCatalogDocument,
+  type PartProjectionResult,
+  type CurrentPartResolution,
+} from "./resolvePartDefinition";
+
+export {
+  planCreatePartDefinition,
+  planUpdatePartDefinition,
+  planRemovePartDefinition,
+  ensureDefaultPartForInstrument,
+  type CreatePartDefinitionPlanDetails,
+  type PlanCreatePartDefinitionResult,
+  type UpdatePartDefinitionPlanDetails,
+  type PlanUpdatePartDefinitionResult,
+  type RemovePartDefinitionPlanDetails,
+  type PlanRemovePartDefinitionResult,
+} from "./planPartDefinition";
+
+export {
+  applyCreatePartDefinitionPlan,
+  applyUpdatePartDefinitionPlan,
+  applyRemovePartDefinitionPlan,
+} from "./applyPartDefinitionPlans";
+
+export {
+  createPartDefinitionV1Handler,
+  updatePartDefinitionV1Handler,
+  removePartDefinitionV1Handler,
+  registerPartDefinitionHandlers,
+  type CreatePartDefinitionCommandV1,
+  type UpdatePartDefinitionCommandV1,
+  type RemovePartDefinitionCommandV1,
+} from "./partDefinitionCommands";
 
 export {
   planCreateDivisiStructure,

@@ -35,6 +35,7 @@ import {
   reindexInstrumentScoreOrders,
   type ScoreTopologySnapshot,
 } from "./scoreTopologySnapshot";
+import { cleanupPartDefinitionsForRemovedInstruments } from "./resolvePartDefinition";
 
 export type RemoveInstrumentPlanDetails = {
   removedInstrumentId: InstrumentId;
@@ -268,12 +269,56 @@ export function planRemoveInstrument(input: {
     nextStaves
   );
 
-  const nextTopology: ScoreTopologySnapshot = {
-    instruments: ordered,
-    staves: nextStaves,
-    groups: [...retainedBraces, ...familyGroups, ...customGroups],
-    staffTrackMappings: nextMappings,
-  };
+  const nextTopology = cloneScoreTopologySnapshot(topology);
+  nextTopology.instruments = ordered;
+  nextTopology.staves = nextStaves;
+  nextTopology.groups = [...retainedBraces, ...familyGroups, ...customGroups];
+  nextTopology.staffTrackMappings = nextMappings;
+
+  const partCleanup = cleanupPartDefinitionsForRemovedInstruments({
+    parts: nextTopology.partDefinitions ?? [],
+    removedInstrumentIds: [payload.instrumentId],
+  });
+  nextTopology.partDefinitions = partCleanup.nextParts;
+
+  if (nextTopology.instrumentDoublings?.length) {
+    nextTopology.instrumentDoublings = nextTopology.instrumentDoublings.filter(
+      (d) => String(d.projectInstrumentId) !== instrumentIdKey
+    );
+  }
+  if (nextTopology.instrumentChanges?.length) {
+    nextTopology.instrumentChanges = nextTopology.instrumentChanges.filter(
+      (c) => String(c.projectInstrumentId) !== instrumentIdKey
+    );
+  }
+  if (nextTopology.cueDirectives?.length) {
+    nextTopology.cueDirectives = nextTopology.cueDirectives.filter(
+      (c) =>
+        String(c.destinationInstrumentId) !== instrumentIdKey &&
+        String(c.source.instrumentId) !== instrumentIdKey
+    );
+  }
+  if (nextTopology.divisiStructures?.length) {
+    nextTopology.divisiStructures = nextTopology.divisiStructures.filter(
+      (d) => String(d.instrumentId) !== instrumentIdKey
+    );
+  }
+  if (nextTopology.instrumentTranspositionPolicies?.length) {
+    nextTopology.instrumentTranspositionPolicies =
+      nextTopology.instrumentTranspositionPolicies.filter(
+        (p) => String(p.instrumentId) !== instrumentIdKey
+      );
+  }
+  if (nextTopology.staffClefPolicies?.length) {
+    nextTopology.staffClefPolicies = nextTopology.staffClefPolicies.filter(
+      (p) => !staffIdSet.has(String(p.staffId))
+    );
+  }
+  if (nextTopology.staffTypePolicies?.length) {
+    nextTopology.staffTypePolicies = nextTopology.staffTypePolicies.filter(
+      (p) => !staffIdSet.has(String(p.staffId))
+    );
+  }
 
   const fallbackDoc = documentForFallback(nextTopology);
   const fallbackActiveInstrumentKey = analysis.isActiveCurrentPart

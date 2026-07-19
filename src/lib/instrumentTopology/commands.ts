@@ -7,6 +7,7 @@
 import type {
   ClefType,
   InstrumentId,
+  LayoutProfileId,
   MeasureId,
   StaffId,
   VoiceId,
@@ -34,7 +35,14 @@ import type {
   CueRange,
   CueStemPolicy,
 } from "./cueDirectiveTypes";
-import type { CueDirectiveId, PartDefinitionId } from "@/lib/orchestralSemantics/types";
+import type { CueDirectiveId, PartDefinitionId, PlayerId } from "@/lib/orchestralSemantics/types";
+import type {
+  PartCuePolicy,
+  PartInstrumentChangePolicy,
+  PartMultimeasureRestPolicy,
+  PartPitchMode,
+  PartStaffSelection,
+} from "./partDefinitionTypes";
 import type {
   InstrumentTranspositionPolicy,
   StaffClefPolicy,
@@ -75,6 +83,10 @@ export const SET_DIVISI_ASSIGNMENT_V1 = "SET_DIVISI_ASSIGNMENT_V1" as const;
 export const CREATE_CUE_DIRECTIVE_V1 = "CREATE_CUE_DIRECTIVE_V1" as const;
 export const UPDATE_CUE_DIRECTIVE_V1 = "UPDATE_CUE_DIRECTIVE_V1" as const;
 export const REMOVE_CUE_DIRECTIVE_V1 = "REMOVE_CUE_DIRECTIVE_V1" as const;
+/** Phase 4.6 — canonical part definitions (projections; no copied music). */
+export const CREATE_PART_DEFINITION_V1 = "CREATE_PART_DEFINITION_V1" as const;
+export const UPDATE_PART_DEFINITION_V1 = "UPDATE_PART_DEFINITION_V1" as const;
+export const REMOVE_PART_DEFINITION_V1 = "REMOVE_PART_DEFINITION_V1" as const;
 
 export const TOPOLOGY_COMMAND_TYPES = Object.freeze([
   ADD_INSTRUMENT_V1,
@@ -102,6 +114,9 @@ export const TOPOLOGY_COMMAND_TYPES = Object.freeze([
   CREATE_CUE_DIRECTIVE_V1,
   UPDATE_CUE_DIRECTIVE_V1,
   REMOVE_CUE_DIRECTIVE_V1,
+  CREATE_PART_DEFINITION_V1,
+  UPDATE_PART_DEFINITION_V1,
+  REMOVE_PART_DEFINITION_V1,
 ] as const);
 
 export type TopologyCommandType = (typeof TOPOLOGY_COMMAND_TYPES)[number];
@@ -307,6 +322,42 @@ export type RemoveCueDirectivePayloadV1 = {
   cueDirectiveId: CueDirectiveId;
 };
 
+export type CreatePartDefinitionPayloadV1 = {
+  /** Optional stable id; defaults to `part:${primaryInstrumentId}`. */
+  id?: PartDefinitionId;
+  name: string;
+  shortName?: string;
+  playerId?: PlayerId;
+  instrumentIds: InstrumentId[];
+  staffSelection?: PartStaffSelection;
+  pitchMode?: PartPitchMode;
+  layoutProfileId?: LayoutProfileId;
+  cuePolicy?: PartCuePolicy;
+  multimeasureRestPolicy?: PartMultimeasureRestPolicy;
+  instrumentChangePolicy?: PartInstrumentChangePolicy;
+  ordering?: number;
+};
+
+export type UpdatePartDefinitionPayloadV1 = {
+  partDefinitionId: PartDefinitionId;
+  name?: string;
+  /** Pass null to clear. */
+  shortName?: string | null;
+  playerId?: PlayerId | null;
+  instrumentIds?: InstrumentId[];
+  staffSelection?: PartStaffSelection;
+  pitchMode?: PartPitchMode;
+  layoutProfileId?: LayoutProfileId;
+  cuePolicy?: Partial<PartCuePolicy>;
+  multimeasureRestPolicy?: Partial<PartMultimeasureRestPolicy>;
+  instrumentChangePolicy?: Partial<PartInstrumentChangePolicy>;
+  ordering?: number;
+};
+
+export type RemovePartDefinitionPayloadV1 = {
+  partDefinitionId: PartDefinitionId;
+};
+
 export type SetInstrumentDoublingPayloadV1 = {
   instrumentId: InstrumentId;
   /**
@@ -393,6 +444,9 @@ export type TopologyCommandPayloadV1 =
   | CreateCueDirectivePayloadV1
   | UpdateCueDirectivePayloadV1
   | RemoveCueDirectivePayloadV1
+  | CreatePartDefinitionPayloadV1
+  | UpdatePartDefinitionPayloadV1
+  | RemovePartDefinitionPayloadV1
   | SetInstrumentDoublingPayloadV1
   | AddInstrumentChangePayloadV1
   | UpdateInstrumentChangePayloadV1

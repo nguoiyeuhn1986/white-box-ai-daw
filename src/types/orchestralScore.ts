@@ -167,6 +167,11 @@ export type OrchestralScoreDocument = {
    */
   cueDirectives?: import("@/lib/instrumentTopology/cueDirectiveTypes").CueDirective[];
   /**
+   * Phase 4.6 — part definitions (projections over canonical score content).
+   * Absent on legacy documents — treat as empty. Never stores copied notes.
+   */
+  partDefinitions?: import("@/lib/instrumentTopology/partDefinitionTypes").PartDefinition[];
+  /**
    * Phase 3H.7 — per-instrument transposition display policies.
    * Absent on legacy documents — treat as empty / registry defaults.
    */

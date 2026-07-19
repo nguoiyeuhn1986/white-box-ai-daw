@@ -83,7 +83,8 @@ deterministically by registry id then project id.
 - Instrument changes / player doubling → **Phase 4.3** (complete)
 - Divisi / unison / solo / a2 / tutti editing → **Phase 4.4** (complete)
 - Cue staff editing / cue extraction → **Phase 4.5** (complete)
-- Part extraction
+- Canonical part definitions / projection → **Phase 4.6** (complete)
+- Part extraction / export
 - Condensing implementation
 - Percussion map editing
-- Phase 4.6+
+- Phase 4.7+

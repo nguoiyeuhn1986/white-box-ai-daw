@@ -32,6 +32,7 @@ export type EditCommandScoreDocumentSlice = Pick<
   instrumentDoublings?: OrchestralScoreDocument["instrumentDoublings"];
   instrumentChanges?: OrchestralScoreDocument["instrumentChanges"];
   cueDirectives?: OrchestralScoreDocument["cueDirectives"];
+  partDefinitions?: OrchestralScoreDocument["partDefinitions"];
   /** Optional transposition / clef / staff-type policies for Phase 3H.7. */
   instrumentTranspositionPolicies?: OrchestralScoreDocument["instrumentTranspositionPolicies"];
   staffClefPolicies?: OrchestralScoreDocument["staffClefPolicies"];
