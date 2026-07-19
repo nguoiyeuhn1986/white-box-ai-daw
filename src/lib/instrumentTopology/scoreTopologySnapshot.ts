@@ -28,6 +28,10 @@ import {
   type PartDefinition,
 } from "./partDefinitionTypes";
 import {
+  cloneCondensingGroup,
+  type CondensingGroup,
+} from "./condensingTypes";
+import {
   cloneInstrumentTranspositionPolicyRecord,
   cloneStaffClefPolicyRecord,
   cloneStaffTypePolicyRecord,
@@ -51,6 +55,8 @@ export type ScoreTopologySnapshot = {
   cueDirectives?: CueDirective[];
   /** Phase 4.6 — part definitions (projections only; optional on older snapshots). */
   partDefinitions?: PartDefinition[];
+  /** Phase 4.7 — condensing groups (definitions only; optional on older snapshots). */
+  condensingGroups?: CondensingGroup[];
   /** Phase 3H.7 — transposition display policies. */
   instrumentTranspositionPolicies?: InstrumentTranspositionPolicyRecord[];
   /** Phase 3H.7 — staff default clef policies. */
@@ -82,6 +88,9 @@ export function cloneScoreTopologySnapshot(
   if (topology.partDefinitions) {
     cloned.partDefinitions = topology.partDefinitions.map(clonePartDefinition);
   }
+  if (topology.condensingGroups) {
+    cloned.condensingGroups = topology.condensingGroups.map(cloneCondensingGroup);
+  }
   if (topology.instrumentTranspositionPolicies) {
     cloned.instrumentTranspositionPolicies =
       topology.instrumentTranspositionPolicies.map(
@@ -112,6 +121,7 @@ export function emptyScoreTopologySnapshot(): ScoreTopologySnapshot {
     instrumentChanges: [],
     cueDirectives: [],
     partDefinitions: [],
+    condensingGroups: [],
     instrumentTranspositionPolicies: [],
     staffClefPolicies: [],
     staffTypePolicies: [],
@@ -164,6 +174,12 @@ export function listPartDefinitions(
   topology: Readonly<ScoreTopologySnapshot>
 ): PartDefinition[] {
   return [...(topology.partDefinitions ?? [])].map(clonePartDefinition);
+}
+
+export function listCondensingGroups(
+  topology: Readonly<ScoreTopologySnapshot>
+): CondensingGroup[] {
+  return [...(topology.condensingGroups ?? [])].map(cloneCondensingGroup);
 }
 
 export function listInstrumentTranspositionPolicies(

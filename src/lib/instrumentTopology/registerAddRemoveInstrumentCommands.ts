@@ -17,6 +17,7 @@ import { registerDivisiStructureHandlers } from "./divisiStructureCommands";
 import { registerSectionModeSpanHandlers } from "./sectionModeSpanCommands";
 import { registerCueDirectiveHandlers } from "./cueDirectiveCommands";
 import { registerPartDefinitionHandlers } from "./partDefinitionCommands";
+import { registerCondensingGroupHandlers } from "./condensingGroupCommands";
 import { registerDoublingChangeHandlers } from "./doublingChangeCommands";
 import { registerStaffPolicyHandlers } from "./staffPolicyCommands";
 import { registerInstrumentVisibilityHandlers } from "./instrumentVisibilityCommand";
@@ -34,6 +35,7 @@ export function registerAddRemoveInstrumentHandlers(
   registerSectionModeSpanHandlers(registry);
   registerCueDirectiveHandlers(registry);
   registerPartDefinitionHandlers(registry);
+  registerCondensingGroupHandlers(registry);
   registerDoublingChangeHandlers(registry);
   registerStaffPolicyHandlers(registry);
   registerInstrumentVisibilityHandlers(registry);

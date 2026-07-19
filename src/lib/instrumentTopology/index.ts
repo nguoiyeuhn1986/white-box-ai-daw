@@ -66,6 +66,9 @@ export {
   CREATE_PART_DEFINITION_V1,
   UPDATE_PART_DEFINITION_V1,
   REMOVE_PART_DEFINITION_V1,
+  CREATE_CONDENSING_GROUP_V1,
+  UPDATE_CONDENSING_GROUP_V1,
+  REMOVE_CONDENSING_GROUP_V1,
   type TopologyCommandType,
   type TopologyCommandContractV1,
   type TopologyCommandPayloadV1,
@@ -96,6 +99,9 @@ export {
   type CreatePartDefinitionPayloadV1,
   type UpdatePartDefinitionPayloadV1,
   type RemovePartDefinitionPayloadV1,
+  type CreateCondensingGroupPayloadV1,
+  type UpdateCondensingGroupPayloadV1,
+  type RemoveCondensingGroupPayloadV1,
   type SetInstrumentDoublingPayloadV1,
   type AddInstrumentChangePayloadV1,
   type UpdateInstrumentChangePayloadV1,
@@ -141,6 +147,7 @@ export {
   listInstrumentChanges,
   listCueDirectives,
   listPartDefinitions,
+  listCondensingGroups,
   listInstrumentTranspositionPolicies,
   listStaffClefPolicies,
   listStaffTypePolicies,
@@ -510,6 +517,61 @@ export {
   type UpdatePartDefinitionCommandV1,
   type RemovePartDefinitionCommandV1,
 } from "./partDefinitionCommands";
+
+export {
+  type CondensingGroup,
+  type CondensingPolicy,
+  type CondensingLabelPolicy,
+  type CondensingDecision,
+  type CondensingPlan,
+  type CondensingBlocker,
+  type CondensingBlockerCode,
+  type CondensedLanePlan,
+  type CondensingDerivedLabel,
+  type CondensedLaneKind,
+  type CondensingPolicyMode,
+  asCondensingGroupId,
+  cloneCondensingGroup,
+  cloneCondensingDecision,
+  cloneCondensingPlan,
+} from "./condensingTypes";
+
+export {
+  planCondensingEligibility,
+  validateCondensingGroup,
+  condensingDecisionFingerprint,
+  type CondensingPlanningDocument,
+  type PlanCondensingEligibilityInput,
+} from "./planCondensingEligibility";
+
+export {
+  planCreateCondensingGroup,
+  planUpdateCondensingGroup,
+  planRemoveCondensingGroup,
+  cleanupCondensingGroupsForRemovedInstruments,
+  type CreateCondensingGroupPlanDetails,
+  type PlanCreateCondensingGroupResult,
+  type UpdateCondensingGroupPlanDetails,
+  type PlanUpdateCondensingGroupResult,
+  type RemoveCondensingGroupPlanDetails,
+  type PlanRemoveCondensingGroupResult,
+} from "./planCondensingGroup";
+
+export {
+  applyCreateCondensingGroupPlan,
+  applyUpdateCondensingGroupPlan,
+  applyRemoveCondensingGroupPlan,
+} from "./applyCondensingGroupPlans";
+
+export {
+  createCondensingGroupV1Handler,
+  updateCondensingGroupV1Handler,
+  removeCondensingGroupV1Handler,
+  registerCondensingGroupHandlers,
+  type CreateCondensingGroupCommandV1,
+  type UpdateCondensingGroupCommandV1,
+  type RemoveCondensingGroupCommandV1,
+} from "./condensingGroupCommands";
 
 export {
   planCreateDivisiStructure,

@@ -55,6 +55,7 @@ Topology allowlist length: **28** (was 25 after Phase 4.5).
 
 ## Explicit exclusions (not Phase 4.6)
 
-- Copied part score documents  
-- PDF / MusicXML export  
-- Phase 4.7+  
+- Copied part score documents
+- PDF / MusicXML export
+- Condensing eligibility → **Phase 4.7** (complete)
+- Phase 4.8+

@@ -6,6 +6,7 @@
 
 import type {
   ClefType,
+  InstrumentFamily,
   InstrumentId,
   LayoutProfileId,
   MeasureId,
@@ -35,7 +36,12 @@ import type {
   CueRange,
   CueStemPolicy,
 } from "./cueDirectiveTypes";
-import type { CueDirectiveId, PartDefinitionId, PlayerId } from "@/lib/orchestralSemantics/types";
+import type {
+  CondensingGroupId,
+  CueDirectiveId,
+  PartDefinitionId,
+  PlayerId,
+} from "@/lib/orchestralSemantics/types";
 import type {
   PartCuePolicy,
   PartInstrumentChangePolicy,
@@ -43,6 +49,10 @@ import type {
   PartPitchMode,
   PartStaffSelection,
 } from "./partDefinitionTypes";
+import type {
+  CondensingLabelPolicy,
+  CondensingPolicy,
+} from "./condensingTypes";
 import type {
   InstrumentTranspositionPolicy,
   StaffClefPolicy,
@@ -87,6 +97,10 @@ export const REMOVE_CUE_DIRECTIVE_V1 = "REMOVE_CUE_DIRECTIVE_V1" as const;
 export const CREATE_PART_DEFINITION_V1 = "CREATE_PART_DEFINITION_V1" as const;
 export const UPDATE_PART_DEFINITION_V1 = "UPDATE_PART_DEFINITION_V1" as const;
 export const REMOVE_PART_DEFINITION_V1 = "REMOVE_PART_DEFINITION_V1" as const;
+/** Phase 4.7 — condensing group definitions (planning only; no condensed notes). */
+export const CREATE_CONDENSING_GROUP_V1 = "CREATE_CONDENSING_GROUP_V1" as const;
+export const UPDATE_CONDENSING_GROUP_V1 = "UPDATE_CONDENSING_GROUP_V1" as const;
+export const REMOVE_CONDENSING_GROUP_V1 = "REMOVE_CONDENSING_GROUP_V1" as const;
 
 export const TOPOLOGY_COMMAND_TYPES = Object.freeze([
   ADD_INSTRUMENT_V1,
@@ -117,6 +131,9 @@ export const TOPOLOGY_COMMAND_TYPES = Object.freeze([
   CREATE_PART_DEFINITION_V1,
   UPDATE_PART_DEFINITION_V1,
   REMOVE_PART_DEFINITION_V1,
+  CREATE_CONDENSING_GROUP_V1,
+  UPDATE_CONDENSING_GROUP_V1,
+  REMOVE_CONDENSING_GROUP_V1,
 ] as const);
 
 export type TopologyCommandType = (typeof TOPOLOGY_COMMAND_TYPES)[number];
@@ -358,6 +375,26 @@ export type RemovePartDefinitionPayloadV1 = {
   partDefinitionId: PartDefinitionId;
 };
 
+export type CreateCondensingGroupPayloadV1 = {
+  id?: CondensingGroupId;
+  instrumentIds: InstrumentId[];
+  family: InstrumentFamily;
+  policy?: CondensingPolicy;
+  labelPolicy?: CondensingLabelPolicy;
+};
+
+export type UpdateCondensingGroupPayloadV1 = {
+  condensingGroupId: CondensingGroupId;
+  instrumentIds?: InstrumentId[];
+  family?: InstrumentFamily;
+  policy?: CondensingPolicy;
+  labelPolicy?: CondensingLabelPolicy;
+};
+
+export type RemoveCondensingGroupPayloadV1 = {
+  condensingGroupId: CondensingGroupId;
+};
+
 export type SetInstrumentDoublingPayloadV1 = {
   instrumentId: InstrumentId;
   /**
@@ -447,6 +484,9 @@ export type TopologyCommandPayloadV1 =
   | CreatePartDefinitionPayloadV1
   | UpdatePartDefinitionPayloadV1
   | RemovePartDefinitionPayloadV1
+  | CreateCondensingGroupPayloadV1
+  | UpdateCondensingGroupPayloadV1
+  | RemoveCondensingGroupPayloadV1
   | SetInstrumentDoublingPayloadV1
   | AddInstrumentChangePayloadV1
   | UpdateInstrumentChangePayloadV1

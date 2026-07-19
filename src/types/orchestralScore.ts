@@ -172,6 +172,11 @@ export type OrchestralScoreDocument = {
    */
   partDefinitions?: import("@/lib/instrumentTopology/partDefinitionTypes").PartDefinition[];
   /**
+   * Phase 4.7 — condensing groups (definitions / planning only).
+   * Absent on legacy documents — treat as empty. Never stores condensed notes.
+   */
+  condensingGroups?: import("@/lib/instrumentTopology/condensingTypes").CondensingGroup[];
+  /**
    * Phase 3H.7 — per-instrument transposition display policies.
    * Absent on legacy documents — treat as empty / registry defaults.
    */

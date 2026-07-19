@@ -36,6 +36,7 @@ import {
   type ScoreTopologySnapshot,
 } from "./scoreTopologySnapshot";
 import { cleanupPartDefinitionsForRemovedInstruments } from "./resolvePartDefinition";
+import { cleanupCondensingGroupsForRemovedInstruments } from "./planCondensingGroup";
 
 export type RemoveInstrumentPlanDetails = {
   removedInstrumentId: InstrumentId;
@@ -280,6 +281,12 @@ export function planRemoveInstrument(input: {
     removedInstrumentIds: [payload.instrumentId],
   });
   nextTopology.partDefinitions = partCleanup.nextParts;
+
+  const condensingCleanup = cleanupCondensingGroupsForRemovedInstruments({
+    groups: nextTopology.condensingGroups ?? [],
+    removedInstrumentIds: [instrumentIdKey],
+  });
+  nextTopology.condensingGroups = condensingCleanup.nextGroups;
 
   if (nextTopology.instrumentDoublings?.length) {
     nextTopology.instrumentDoublings = nextTopology.instrumentDoublings.filter(

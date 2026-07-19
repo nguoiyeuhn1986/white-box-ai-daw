@@ -1900,8 +1900,8 @@ describe("Phase 3H.10 — instrument staff divisi doubling integration gate", ()
   });
 
   it("62. Exact Phase 3H allowlist", () => {
-    expect(FULL_SCORE_TOPOLOGY_SURFACE_ALLOWLIST).toHaveLength(28);
-    expect(TOPOLOGY_COMMAND_TYPES).toHaveLength(28);
+    expect(FULL_SCORE_TOPOLOGY_SURFACE_ALLOWLIST).toHaveLength(31);
+    expect(TOPOLOGY_COMMAND_TYPES).toHaveLength(31);
     for (const cmd of FULL_SCORE_TOPOLOGY_SURFACE_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }
