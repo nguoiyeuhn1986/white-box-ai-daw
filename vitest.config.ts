@@ -32,6 +32,7 @@ export default defineConfig({
       "src/lib/engravingLayoutEditing/**/*.test.ts",
       "src/lib/fullScoreLayout/**/*.test.ts",
       "src/lib/orchestralSemantics/**/*.test.ts",
+      "src/lib/fullScoreGeneration/**/*.test.ts",
     ],
     coverage: {
       provider: "v8",

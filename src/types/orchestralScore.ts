@@ -284,6 +284,10 @@ export function asStaffId(id: string): StaffId {
   return id as StaffId;
 }
 
+export function asTrackId(id: string): TrackId {
+  return id as TrackId;
+}
+
 export function asScoreEventId(id: string): ScoreEventId {
   return id as ScoreEventId;
 }

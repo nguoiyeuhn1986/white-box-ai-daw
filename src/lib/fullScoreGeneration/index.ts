@@ -1,0 +1,84 @@
+/**
+ * Phase 5.1 — Canonical Full Score generation request / plan / result model.
+ *
+ * Pure contracts and helpers only. No analysis, note generation, UI, network,
+ * React, Zustand, DOM, SVG, VexFlow, cache, or history mutation.
+ */
+
+export type {
+  GenerationRequestId,
+  GenerationPlanId,
+  GenerationLocalId,
+  GenerationAnalysisId,
+  CanonicalPitch,
+  OrchestralGenerationRole,
+  GenerationSourceScope,
+  GenerationDestinationScope,
+  GenerationObjective,
+  GenerationTextureProfile,
+  GenerationStrategy,
+  GenerationRegisterPolicy,
+  GenerationConstraintSet,
+  GenerationOptions,
+  FullScoreGenerationRequest,
+  GenerationSourceReference,
+  ProposedGenerationDestination,
+  ProposedGenerationEvent,
+  ProposedGenerationMark,
+  GenerationPlanSegment,
+  GenerationTraceEntry,
+  FullScoreGenerationPlan,
+  GenerationRepairProposal,
+  GenerationPlanningResult,
+  GenerationValidationResult,
+  GenerationApplyResult,
+  SerializableGenerationContext,
+  GenerationProviderProposal,
+  NormalizeRequestResult,
+  ValidateRequestResult,
+  NormalizeConstraintsResult,
+  NormalizePlanResult,
+  ValidatePlanResult,
+} from "./types";
+
+export {
+  asGenerationRequestId,
+  asGenerationPlanId,
+  asGenerationLocalId,
+  asGenerationAnalysisId,
+  createGenerationIdFactory,
+  type GenerationIdFactory,
+} from "./identity";
+
+export {
+  GENERATION_DIAGNOSTIC_CODES,
+  generationDiagnostic,
+  sortGenerationDiagnostics,
+  type GenerationDiagnosticCode,
+  type GenerationDiagnosticSeverity,
+  type GenerationDiagnostic,
+} from "./diagnostics";
+
+export {
+  sortKeysDeep,
+  serializeCanonical,
+  serializeRational,
+  serializeGlobalPosition,
+  serializeGenerationRequest,
+  serializeGenerationPlan,
+  stableFingerprint,
+} from "./serialize";
+
+export { normalizeGenerationConstraints } from "./normalizeConstraints";
+export { normalizeGenerationRequest } from "./normalizeRequest";
+export { validateGenerationRequest } from "./validateRequest";
+export { validateGenerationDestination } from "./validateDestination";
+export {
+  normalizeGenerationPlan,
+  validateGenerationPlanShape,
+} from "./normalizePlan";
+export { computeGenerationSourceFingerprint } from "./fingerprint";
+export {
+  type GenerationProposalProvider,
+  normalizeUntrustedProviderProposal,
+} from "./provider";
