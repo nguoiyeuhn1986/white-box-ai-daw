@@ -54,6 +54,8 @@ export {
   GENERATION_DIAGNOSTIC_CODES,
   generationDiagnostic,
   sortGenerationDiagnostics,
+  isFatalGenerationSeverity,
+  isBlockingApprovalSeverity,
   type GenerationDiagnosticCode,
   type GenerationDiagnosticSeverity,
   type GenerationDiagnostic,
@@ -293,3 +295,61 @@ export {
   applyFullScoreGenerationPlan,
   type ApplyFullScoreGenerationPlanInput,
 } from "./applyFullScoreGenerationPlan";
+
+export type {
+  GenerationRepairId,
+  RegisterShiftRepair,
+  OctaveDisplacementRepair,
+  RemoveOptionalDoublingRepair,
+  ReassignInstrumentRepair,
+  ReduceDensityRepair,
+  RevoiceChordRepair,
+  ShortenUnsupportedSpanRepair,
+  RemoveUnsupportedOptionalMarkRepair,
+  GenerationPlanVersion,
+  GenerationPreviewAddition,
+  GenerationPreview,
+  GenerationWarningApplyPolicy,
+  SerializableGenerationDocumentSnapshot,
+  GenerationValidationReport,
+  GenerationWorkflowSession,
+} from "./workflowTypes";
+export { asGenerationRepairId } from "./workflowTypes";
+
+export {
+  validateFullScoreGenerationPlan,
+  type ValidateFullScoreGenerationPlanInput,
+} from "./validateFullScoreGenerationPlan";
+
+export { proposeRepairsFromDiagnostics } from "./proposeGenerationRepairs";
+
+export {
+  applyGenerationRepairs,
+  type ApplyGenerationRepairsInput,
+  type ApplyGenerationRepairsResult,
+} from "./applyGenerationRepairs";
+
+export {
+  buildGenerationPreview,
+  type BuildGenerationPreviewInput,
+} from "./buildGenerationPreview";
+
+export {
+  projectPreviewForView,
+  type GenerationPreviewViewContext,
+  type GenerationPreviewViewProjection,
+} from "./previewOverlay";
+
+export {
+  createGenerationWorkflowSession,
+  inspectDiagnostics,
+  selectRepair,
+  rejectRepair,
+  regenerateRepairedPlan,
+  approvePlan,
+  cancelPreview,
+  markWorkflowStale,
+  applyApprovedPlan,
+  type CreateGenerationWorkflowSessionInput,
+  type ApplyApprovedPlanInput,
+} from "./generationWorkflow";

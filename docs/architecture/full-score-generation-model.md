@@ -1,6 +1,6 @@
 # Full Score Generation Model
 
-**Status:** Phase 5.1–5.8 complete
+**Status:** Phase 5.1–5.9 complete
 **Module:** `src/lib/fullScoreGeneration/`
 **Gates:**
 - `src/lib/fullScoreGeneration/__tests__/phase51CanonicalFullScoreGenerationModel.test.ts`
@@ -11,6 +11,7 @@
 - `src/lib/fullScoreGeneration/__tests__/phase56TextureDensitySectionOrchestrationPlanner.test.ts`
 - `src/lib/fullScoreGeneration/__tests__/phase57RhythmArticulationDynamicProjection.test.ts`
 - `src/lib/fullScoreGeneration/__tests__/phase58FullScoreGenerationApplyTransaction.test.ts`
+- `src/lib/fullScoreGeneration/__tests__/phase59ValidationRepairPreviewWorkflow.test.ts`
 
 ---
 
@@ -30,11 +31,11 @@ request → analysis → role assignment → register/playability → voicing �
 | Texture / density | `planOrchestrationTexture` (Phase 5.6) | No |
 | Notation projection | `planNotationProjection` (Phase 5.7) | No |
 | Plan | Generator / provider proposal (normalized) | No |
-| Validation | Pure helpers | No |
-| Preview | Surface (later) | No |
-| Apply | `applyFullScoreGenerationPlan` / `APPLY_FULL_SCORE_GENERATION_PLAN_V1` (Phase 5.8) | Yes |
+| Validation | `validateFullScoreGenerationPlan` (Phase 5.9) | No |
+| Preview / repair | Workflow session + overlay projection (Phase 5.9) | No |
+| Apply | `applyFullScoreGenerationPlan` / `APPLY_FULL_SCORE_GENERATION_PLAN_V1` (Phase 5.8), only via `applyApprovedPlan` in 5.9 | Yes |
 
-Phase 5.1–5.7 define contracts and pure planners only. Phase 5.8 applies one validated plan through a single atomic `EditTransaction`.
+Phase 5.1–5.7 define contracts and pure planners only. Phase 5.8 applies one validated plan through a single atomic `EditTransaction`. Phase 5.9 adds validation, explicit repairs, and a mutation-free preview workflow before apply.
 
 ---
 
@@ -376,13 +377,56 @@ Any child failure rolls back to the pre-apply state reference (no history commit
 
 ---
 
-## Explicit Phase 5 exclusions (not 5.1–5.8)
+## Validation, repair, and preview workflow (Phase 5.9)
 
-- Preview UI / diff UI (Phase 5.9+)
+Safe workflow before apply:
+
+```
+plan → validation report → explicit repairs → repaired preview → user approval → apply
+```
+
+### Severity
+
+`GenerationDiagnosticSeverity`: `info` | `warning` | `repairRequired` | `fatal` | `error`
+
+- `error` is legacy and treated as fatal for blocking (`isFatalGenerationSeverity`)
+- Blocking approval: fatal | error | repairRequired (`isBlockingApprovalSeverity`)
+- Sort ranks: fatal/error = 0, repairRequired = 1, warning = 2, info = 3
+- `requireClean` warning policy blocks `applyEnabled` while warnings remain; `allowWarnings` permits apply with warnings only
+
+### Validation
+
+`validateFullScoreGenerationPlan` composes existing helpers (request, destination, range catalog, rational durations, projection diagnostics, synthetic apply feasibility). It never mutates the plan, never mints canonical IDs, and never reimplements voicing/register/texture planners.
+
+Returns `GenerationValidationReport` with `status`, frozen `plan`, sorted `diagnostics`, explicit `repairs`, and `applyEnabled`.
+
+### Explicit repairs
+
+`proposeRepairsFromDiagnostics` / `applyGenerationRepairs` produce user-selected immutable plan versions (`GenerationPlanVersion`). Allowed kinds: register shift, octave displacement, remove optional doubling, reassign instrument, reduce density, revoice chord, shorten unsupported span, remove unsupported optional mark.
+
+Never proposed: source-note deletion, destination overwrite (those emit fatal `GENERATION_REPAIR_SOURCE_DELETE_FORBIDDEN` / `GENERATION_REPAIR_DESTINATION_OVERWRITE_FORBIDDEN`).
+
+### Preview
+
+`GenerationPreview` additions are plan-local only (`GenerationLocalId`). No DOM/SVG/VexFlow/xy geometry and no pre-minted canonical `NoteId`. `projectPreviewForView` is view-invariant under zoom and Page/Continuous layout.
+
+### Workflow session
+
+`generationWorkflow` session API: create → inspect diagnostics → select/reject repairs → regenerate repaired plan → approve → `applyApprovedPlan` (sole 5.9 call site for apply). Cancel clears preview; canonical edit marks stale and disables apply while preserving the old plan for inspection. Approve does not mutate the score.
+
+### Phase 5.9 diagnostic codes
+
+`GENERATION_VALIDATION_FAILED`, `GENERATION_REPAIR_REQUIRED`, `GENERATION_REPAIR_UNSUPPORTED`, `GENERATION_REPAIR_SOURCE_DELETE_FORBIDDEN`, `GENERATION_REPAIR_DESTINATION_OVERWRITE_FORBIDDEN`, `GENERATION_PREVIEW_STALE`, `GENERATION_PREVIEW_APPLY_DISABLED`, `GENERATION_WORKFLOW_NOT_APPROVED`, `GENERATION_WARNING_POLICY_BLOCKED`.
+
+---
+
+## Explicit Phase 5 exclusions (not 5.1–5.9)
+
+- Interactive preview chrome / diff UI polish (Phase 5.10+)
 - Overwrite destination policies
 - Network providers / API keys
 - MIDI / playback / export / collaboration
 - Second score document or copied `Tracks` in results
-- Automatic repairs
+- Automatic (non-user-selected) repairs
 
 Legacy `AiSuggestion` / `AiComposerResult` track clones are **not** this model and must not be extended as Full Score generation owners.

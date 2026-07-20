@@ -81,7 +81,12 @@ function toEditDiagnostics(
 ): EditCommandDiagnostic[] {
   return generationDiags.map((d) => ({
     code: d.code,
-    severity: d.severity,
+    // EditCommandDiagnostic only supports info|warning|error; map Phase 5.9
+    // fatal/repairRequired onto error for the command-bus boundary.
+    severity:
+      d.severity === "warning" || d.severity === "info"
+        ? d.severity
+        : ("error" as const),
     commandId: asEditCommandId(commandId),
     message: d.message,
     entityIds: [...d.entityIds],

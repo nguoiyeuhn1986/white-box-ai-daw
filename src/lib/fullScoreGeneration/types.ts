@@ -210,11 +210,9 @@ export type FullScoreGenerationPlan = {
   status: "planned" | "invalid" | "repairRequired";
 };
 
-export type GenerationRepairProposal = {
-  code: string;
-  message: string;
-  entityIds: readonly string[];
-};
+/** Phase 5.9 rich repair union — re-exported from workflowTypes. */
+export type { GenerationRepairProposal } from "./workflowTypes";
+import type { GenerationRepairProposal as GenerationRepairProposalImport } from "./workflowTypes";
 
 export type GenerationPlanningResult =
   | {
@@ -234,7 +232,7 @@ export type GenerationValidationResult =
   | {
       status: "repairRequired";
       plan: FullScoreGenerationPlan;
-      repairs: readonly GenerationRepairProposal[];
+      repairs: readonly GenerationRepairProposalImport[];
     }
   | {
       status: "rejected";

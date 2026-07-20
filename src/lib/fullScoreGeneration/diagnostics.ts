@@ -1,5 +1,5 @@
 /**
- * Phase 5.1 — Full Score generation diagnostic codes (stable strings).
+ * Phase 5.1 / 5.9 — Full Score generation diagnostic codes (stable strings).
  */
 
 export const GENERATION_DIAGNOSTIC_CODES = {
@@ -114,12 +114,33 @@ export const GENERATION_DIAGNOSTIC_CODES = {
   GENERATION_APPLY_COMMAND_REJECTED: "GENERATION_APPLY_COMMAND_REJECTED",
   GENERATION_APPLY_ATOMIC_ROLLBACK: "GENERATION_APPLY_ATOMIC_ROLLBACK",
   GENERATION_APPLY_PROVENANCE_INVALID: "GENERATION_APPLY_PROVENANCE_INVALID",
+  /** Phase 5.9 — validation / repair / preview workflow */
+  GENERATION_VALIDATION_FAILED: "GENERATION_VALIDATION_FAILED",
+  GENERATION_REPAIR_REQUIRED: "GENERATION_REPAIR_REQUIRED",
+  GENERATION_REPAIR_UNSUPPORTED: "GENERATION_REPAIR_UNSUPPORTED",
+  GENERATION_REPAIR_SOURCE_DELETE_FORBIDDEN:
+    "GENERATION_REPAIR_SOURCE_DELETE_FORBIDDEN",
+  GENERATION_REPAIR_DESTINATION_OVERWRITE_FORBIDDEN:
+    "GENERATION_REPAIR_DESTINATION_OVERWRITE_FORBIDDEN",
+  GENERATION_PREVIEW_STALE: "GENERATION_PREVIEW_STALE",
+  GENERATION_PREVIEW_APPLY_DISABLED: "GENERATION_PREVIEW_APPLY_DISABLED",
+  GENERATION_WORKFLOW_NOT_APPROVED: "GENERATION_WORKFLOW_NOT_APPROVED",
+  GENERATION_WARNING_POLICY_BLOCKED: "GENERATION_WARNING_POLICY_BLOCKED",
 } as const;
 
 export type GenerationDiagnosticCode =
   (typeof GENERATION_DIAGNOSTIC_CODES)[keyof typeof GENERATION_DIAGNOSTIC_CODES];
 
-export type GenerationDiagnosticSeverity = "error" | "warning" | "info";
+/**
+ * Phase 5.9 — extended severity. Legacy `"error"` remains and is treated as
+ * fatal for blocking / approval gates.
+ */
+export type GenerationDiagnosticSeverity =
+  | "info"
+  | "warning"
+  | "repairRequired"
+  | "fatal"
+  | "error";
 
 export type GenerationDiagnostic = {
   code: GenerationDiagnosticCode;
@@ -142,14 +163,34 @@ export function generationDiagnostic(
   });
 }
 
+/** Fatal for apply/approval: explicit fatal or legacy error. */
+export function isFatalGenerationSeverity(
+  severity: GenerationDiagnosticSeverity
+): boolean {
+  return severity === "fatal" || severity === "error";
+}
+
+/** Blocks approval until repaired or cleared: fatal, error, or repairRequired. */
+export function isBlockingApprovalSeverity(
+  severity: GenerationDiagnosticSeverity
+): boolean {
+  return (
+    severity === "fatal" ||
+    severity === "error" ||
+    severity === "repairRequired"
+  );
+}
+
 /** Deterministic diagnostic ordering: code → severity → message → entityIds. */
 export function sortGenerationDiagnostics(
   diagnostics: readonly GenerationDiagnostic[]
 ): readonly GenerationDiagnostic[] {
   const severityRank: Record<GenerationDiagnosticSeverity, number> = {
+    fatal: 0,
     error: 0,
-    warning: 1,
-    info: 2,
+    repairRequired: 1,
+    warning: 2,
+    info: 3,
   };
   return Object.freeze(
     [...diagnostics].sort((a, b) => {
