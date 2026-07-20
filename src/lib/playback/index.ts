@@ -158,6 +158,44 @@ export {
   type MonotonicPlaybackClock,
 } from "./clock";
 
+export { createGuardedMonotonicClock } from "./monotonicClockGuard";
+
+export {
+  PLAYBACK_RATE_MIN,
+  PLAYBACK_RATE_MAX,
+  validatePlaybackRate,
+} from "./playbackRatePolicy";
+
+export {
+  validatePlaybackLoopRange,
+  nextLoopEpoch,
+} from "./loopPolicy";
+
+export {
+  resolveControlStateAtOffset,
+  resolveControlStateAtPosition,
+  type PlaybackControlStateSnapshot,
+} from "./controlStateAtPosition";
+
+export {
+  resolvePlaybackPlayhead,
+  playheadSemanticIdentity,
+  type PlaybackPlayhead,
+} from "./playheadModel";
+
+export {
+  PLAYBACK_RUNTIME_COMMAND_TYPES,
+  dispatchPlaybackRuntimeCommand,
+  createPlaybackRuntimeSession,
+  isPlaybackRuntimeCommandType,
+  playbackRuntimeCommandExcludedFromEditAllowlist,
+  runtimeCommandResultIsSessionOnly,
+  type PlaybackRuntimeCommand,
+  type PlaybackRuntimeCommandType,
+  type PlaybackRuntimeCommandContext,
+  type PlaybackRuntimeCommandResult,
+} from "./runtimeCommands";
+
 export {
   applyTransportAction,
   createTransportSession,

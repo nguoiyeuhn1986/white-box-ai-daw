@@ -14,6 +14,7 @@ import {
 import type { MonotonicPlaybackClock } from "./clock";
 import type { PlaybackTempoMap } from "./tempoMapTypes";
 import type {
+  PlaybackControlEvent,
   PlaybackLoopRange,
   PlaybackTransportState,
   ResolvedPlaybackRange,
@@ -24,6 +25,17 @@ import {
   scorePositionToSeconds,
   secondsToScorePosition,
 } from "./timeConversion";
+import { validatePlaybackLoopRange, nextLoopEpoch } from "./loopPolicy";
+import { validatePlaybackRate } from "./playbackRatePolicy";
+import {
+  resolveControlStateAtOffset,
+  type PlaybackControlStateSnapshot,
+} from "./controlStateAtPosition";
+import {
+  playheadSemanticIdentity,
+  resolvePlaybackPlayhead,
+  type PlaybackPlayhead,
+} from "./playheadModel";
 
 export type TransportStableStatus = "stopped" | "playing" | "paused";
 
@@ -40,12 +52,15 @@ export type TransportAction =
 
 export type TransportSession = {
   transport: PlaybackTransportState;
-  /** Monotonic clock seconds when the anchor was captured. */
   anchorClockSeconds: number;
-  /** Score-time seconds at anchor position. */
   anchorScoreSeconds: number;
-  /** Status to restore after seek completes. */
   resumeStatus: TransportStableStatus;
+  /** Invalidates pending voice schedules after seek/stop (Phase 6.3). */
+  schedulingEpoch: number;
+  /** Increments on loop wrap to suppress duplicate note attacks. */
+  loopEpoch: number;
+  controlState?: PlaybackControlStateSnapshot;
+  cancelledScheduledEventIds: readonly string[];
 };
 
 export function createTransportSession(input?: {
@@ -69,6 +84,9 @@ export function createTransportSession(input?: {
     anchorClockSeconds: 0,
     anchorScoreSeconds: 0,
     resumeStatus: "stopped" as const,
+    schedulingEpoch: 0,
+    loopEpoch: 0,
+    cancelledScheduledEventIds: Object.freeze([]),
   });
 }
 
@@ -98,6 +116,29 @@ function isActiveStatus(status: PlaybackTransportState["status"]): boolean {
   );
 }
 
+function attachControlState(
+  session: TransportSession,
+  context: {
+    topology: TimelineDurationTopology;
+    controlEvents?: readonly PlaybackControlEvent[];
+  }
+): TransportSession {
+  if (!context.controlEvents?.length) {
+    return session;
+  }
+  const offset = offsetFromGlobalPosition(
+    session.transport.position,
+    context.topology
+  );
+  if (!offset) {
+    return session;
+  }
+  return Object.freeze({
+    ...session,
+    controlState: resolveControlStateAtOffset(context.controlEvents, offset),
+  });
+}
+
 export function applyTransportAction(
   session: TransportSession,
   action: TransportAction,
@@ -107,6 +148,7 @@ export function applyTransportAction(
     topology: TimelineDurationTopology;
     range?: ResolvedPlaybackRange;
     measureOrder?: readonly MeasureId[];
+    controlEvents?: readonly PlaybackControlEvent[];
   }
 ): {
   session: TransportSession;
@@ -119,7 +161,17 @@ export function applyTransportAction(
 
   const syncScoreSeconds = (position: GlobalRationalPosition): number => {
     const offset = offsetFromGlobalPosition(position, context.topology);
-    if (!offset) return 0;
+    if (!offset) {
+      diagnostics.push(
+        playbackDiagnostic(
+          PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_TIME_CONVERSION_FAILED,
+          "error",
+          "Could not resolve score offset for position",
+          [String(position.measureId)]
+        )
+      );
+      return 0;
+    }
     return scorePositionToSeconds(context.tempoMap, offset);
   };
 
@@ -131,7 +183,7 @@ export function applyTransportAction(
       if (transport.status === "error") {
         diagnostics.push(
           playbackDiagnostic(
-            PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_TRANSPORT_INVALID_TRANSITION,
+            PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_TRANSPORT_TRANSITION_INVALID,
             "error",
             "Cannot play from error state — reset first",
             []
@@ -159,7 +211,7 @@ export function applyTransportAction(
       if (transport.status !== "playing") {
         diagnostics.push(
           playbackDiagnostic(
-            PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_TRANSPORT_INVALID_TRANSITION,
+            PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_TRANSPORT_TRANSITION_INVALID,
             "warning",
             `Pause invalid from status "${transport.status}"`,
             []
@@ -200,6 +252,9 @@ export function applyTransportAction(
           ? scorePositionToSeconds(context.tempoMap, context.range.startOffset)
           : 0,
         resumeStatus: "stopped",
+        schedulingEpoch: session.schedulingEpoch + 1,
+        loopEpoch: session.loopEpoch,
+        cancelledScheduledEventIds: Object.freeze(["*"]),
       });
       break;
     }
@@ -212,7 +267,7 @@ export function applyTransportAction(
       ) {
         diagnostics.push(
           playbackDiagnostic(
-            PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_TRANSPORT_INVALID_TRANSITION,
+            PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_TRANSPORT_TRANSITION_INVALID,
             "warning",
             `Seek invalid from status "${transport.status}"`,
             []
@@ -222,6 +277,19 @@ export function applyTransportAction(
       }
 
       let target = action.position;
+      const rawOffset = offsetFromGlobalPosition(target, context.topology);
+      if (!rawOffset) {
+        diagnostics.push(
+          playbackDiagnostic(
+            PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_SEEK_POSITION_INVALID,
+            "error",
+            "Seek target could not be mapped to timeline",
+            [String(target.measureId)]
+          )
+        );
+        return { session, diagnostics };
+      }
+
       if (context.range && measureOrder.length > 0) {
         target = clampPositionToPlaybackRange(
           target,
@@ -233,7 +301,11 @@ export function applyTransportAction(
 
       const scoreSeconds = syncScoreSeconds(target);
       const resumeStatus: TransportStableStatus =
-        transport.status === "playing" ? "playing" : transport.status === "paused" ? "paused" : "stopped";
+        transport.status === "playing"
+          ? "playing"
+          : transport.status === "paused"
+            ? "paused"
+            : "stopped";
 
       next = Object.freeze({
         ...session,
@@ -245,11 +317,36 @@ export function applyTransportAction(
         anchorClockSeconds: context.clock.nowSeconds(),
         anchorScoreSeconds: scoreSeconds,
         resumeStatus,
+        schedulingEpoch: session.schedulingEpoch + 1,
+        cancelledScheduledEventIds: Object.freeze(["*"]),
       });
       break;
     }
 
     case "SET_LOOP": {
+      if (action.loop) {
+        if (!context.measureOrder?.length) {
+          diagnostics.push(
+            playbackDiagnostic(
+              PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_LOOP_RANGE_INVALID,
+              "error",
+              "Loop validation requires measure order",
+              []
+            )
+          );
+          return { session, diagnostics };
+        }
+        const validated = validatePlaybackLoopRange({
+          loop: action.loop,
+          topology: context.topology,
+          tempoMap: context.tempoMap,
+          measureOrder: context.measureOrder,
+        });
+        diagnostics.push(...validated.diagnostics);
+        if (!validated.ok) {
+          return { session, diagnostics };
+        }
+      }
       next = Object.freeze({
         ...session,
         transport: cloneTransport(transport, { loop: action.loop }),
@@ -258,12 +355,16 @@ export function applyTransportAction(
     }
 
     case "SET_PLAYBACK_RATE": {
+      const validated = validatePlaybackRate(action.rate);
+      diagnostics.push(...validated.diagnostics);
+      if (!validated.ok) {
+        return { session, diagnostics };
+      }
       const ticked = tickTransportPosition(session, context);
-      const rate = action.rate > 0 ? action.rate : 1;
       next = Object.freeze({
         ...ticked.session,
         transport: cloneTransport(ticked.session.transport, {
-          playbackRate: rate,
+          playbackRate: validated.rate,
         }),
         anchorClockSeconds: context.clock.nowSeconds(),
         anchorScoreSeconds:
@@ -311,6 +412,7 @@ export function applyTransportAction(
     diagnostics.push(...tickResult.diagnostics);
   }
 
+  next = attachControlState(next, context);
   return { session: next, diagnostics };
 }
 
@@ -319,11 +421,16 @@ function applyLoop(
   loop: PlaybackLoopRange | undefined,
   tempoMap: PlaybackTempoMap,
   topology: TimelineDurationTopology
-): { scoreSeconds: number; position: GlobalRationalPosition | null } {
+): {
+  scoreSeconds: number;
+  position: GlobalRationalPosition | null;
+  wrapped: boolean;
+} {
   if (!loop) {
     return {
       scoreSeconds,
       position: secondsToScorePosition(tempoMap, scoreSeconds, topology),
+      wrapped: false,
     };
   }
 
@@ -333,6 +440,7 @@ function applyLoop(
     return {
       scoreSeconds,
       position: secondsToScorePosition(tempoMap, scoreSeconds, topology),
+      wrapped: false,
     };
   }
 
@@ -342,13 +450,16 @@ function applyLoop(
     return {
       scoreSeconds,
       position: secondsToScorePosition(tempoMap, scoreSeconds, topology),
+      wrapped: false,
     };
   }
 
   const span = endSec - startSec;
   let wrapped = scoreSeconds;
+  let didWrap = false;
   if (wrapped >= endSec) {
     wrapped = startSec + ((wrapped - startSec) % span);
+    didWrap = true;
   }
   if (wrapped < startSec) {
     wrapped = startSec;
@@ -357,6 +468,7 @@ function applyLoop(
   return {
     scoreSeconds: wrapped,
     position: secondsToScorePosition(tempoMap, wrapped, topology),
+    wrapped: didWrap,
   };
 }
 
@@ -368,6 +480,7 @@ export function tickTransportPosition(
     topology: TimelineDurationTopology;
     range?: ResolvedPlaybackRange;
     measureOrder?: readonly MeasureId[];
+    controlEvents?: readonly PlaybackControlEvent[];
   }
 ): {
   session: TransportSession;
@@ -378,11 +491,14 @@ export function tickTransportPosition(
 
   if (transport.status === "starting") {
     return {
-      session: Object.freeze({
-        ...session,
-        transport: cloneTransport(transport, { status: "playing" }),
-        resumeStatus: "playing",
-      }),
+      session: attachControlState(
+        Object.freeze({
+          ...session,
+          transport: cloneTransport(transport, { status: "playing" }),
+          resumeStatus: "playing",
+        }),
+        context
+      ),
       diagnostics,
     };
   }
@@ -390,21 +506,29 @@ export function tickTransportPosition(
   if (transport.status === "stopping") {
     const startPosition = context.range?.start ?? transport.position;
     return {
-      session: Object.freeze({
-        ...createTransportSession({ position: startPosition }),
-      }),
+      session: attachControlState(
+        Object.freeze({
+          ...createTransportSession({ position: startPosition }),
+        }),
+        context
+      ),
       diagnostics,
     };
   }
 
   if (transport.status === "seeking") {
+    const stableStatus =
+      session.resumeStatus === "playing" ? "playing" : session.resumeStatus;
     return {
-      session: Object.freeze({
-        ...session,
-        transport: cloneTransport(transport, {
-          status: session.resumeStatus === "playing" ? "playing" : session.resumeStatus,
+      session: attachControlState(
+        Object.freeze({
+          ...session,
+          transport: cloneTransport(transport, { status: stableStatus }),
+          anchorClockSeconds: context.clock.nowSeconds(),
+          anchorScoreSeconds: transport.scoreSeconds ?? session.anchorScoreSeconds,
         }),
-      }),
+        context
+      ),
       diagnostics,
     };
   }
@@ -431,13 +555,20 @@ export function tickTransportPosition(
   if (!position) {
     diagnostics.push(
       playbackDiagnostic(
-        PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_TIMELINE_INVALID,
+        PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_TIME_CONVERSION_FAILED,
         "error",
         "Could not resolve transport position from clock",
         []
       )
     );
     return { session, diagnostics };
+  }
+
+  let loopEpoch = session.loopEpoch;
+  let schedulingEpoch = session.schedulingEpoch;
+  if (looped.wrapped) {
+    loopEpoch = nextLoopEpoch(loopEpoch, true);
+    schedulingEpoch += 1;
   }
 
   if (context.range && context.measureOrder?.length) {
@@ -458,50 +589,49 @@ export function tickTransportPosition(
     scoreSeconds >= scorePositionToSeconds(context.tempoMap, context.range.endOffset)
   ) {
     return {
-      session: Object.freeze({
-        ...session,
-        transport: cloneTransport(transport, {
-          status: "stopped",
-          position: context.range.end,
-          scoreSeconds: scorePositionToSeconds(
-            context.tempoMap,
-            context.range.endOffset
-          ),
+      session: attachControlState(
+        Object.freeze({
+          ...session,
+          transport: cloneTransport(transport, {
+            status: "stopped",
+            position: context.range.end,
+            scoreSeconds: scorePositionToSeconds(
+              context.tempoMap,
+              context.range.endOffset
+            ),
+          }),
+          resumeStatus: "stopped",
         }),
-        resumeStatus: "stopped",
-      }),
+        context
+      ),
       diagnostics,
     };
   }
 
   return {
-    session: Object.freeze({
-      ...session,
-      transport: cloneTransport(transport, {
-        position,
-        scoreSeconds,
+    session: attachControlState(
+      Object.freeze({
+        ...session,
+        transport: cloneTransport(transport, {
+          position,
+          scoreSeconds,
+        }),
+        loopEpoch,
+        schedulingEpoch,
       }),
-    }),
+      context
+    ),
     diagnostics,
   };
 }
 
-export type PlaybackPlayheadSnapshot = {
-  position: GlobalRationalPosition;
-  scoreSeconds: number;
-  viewMode: "page" | "continuous";
-};
+export type PlaybackPlayheadSnapshot = PlaybackPlayhead;
 
 export function resolvePlayheadSnapshot(
   session: TransportSession,
   viewMode: "page" | "continuous"
 ): PlaybackPlayheadSnapshot {
-  return Object.freeze({
-    position: Object.freeze({
-      measureId: session.transport.position.measureId,
-      position: normalizeRational(session.transport.position.position),
-    }),
-    scoreSeconds: session.transport.scoreSeconds ?? 0,
-    viewMode,
-  });
+  return resolvePlaybackPlayhead(session, { viewMode });
 }
+
+export { playheadSemanticIdentity, resolvePlaybackPlayhead };

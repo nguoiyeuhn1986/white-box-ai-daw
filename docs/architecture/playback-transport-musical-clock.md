@@ -48,18 +48,6 @@ Pure helpers in `timeConversion.ts`:
 
 Rational arithmetic is used until the final seconds boundary.
 
-## Musical clock
-
-```typescript
-interface MonotonicPlaybackClock {
-  nowSeconds(): number;
-}
-```
-
-- `FakeMonotonicPlaybackClock` — deterministic tests (`advance`, `setSeconds`)
-- `createMonotonicPlaybackClock()` — browser adapter via `performance.now()`
-- No `Date.now()` or wall-clock dependency in core logic
-
 ## Transport state machine
 
 Explicit transitions:
@@ -78,9 +66,91 @@ Session fields (`TransportSession`):
 
 - `anchorClockSeconds` / `anchorScoreSeconds` — monotonic ↔ musical anchor pair
 - `resumeStatus` — stable status restored after seek
+- `schedulingEpoch` / `loopEpoch` — invalidate scheduled events and loop wraps
+- `controlState` — resolved pedal/dynamic/hairpin state at playhead
+- `cancelledScheduledEventIds` — seek cancels invalid scheduled events
 - `transport.scoreSeconds` — derived playhead time for Page / Continuous views
 
 `resolvePlayheadSnapshot()` exposes playhead position for engraving surfaces.
+
+## Runtime command boundary
+
+Transport commands are **runtime-only** and must not enter the musical mutation
+allowlist, score history, `EditRevision`, or canonical `EditTransaction`:
+
+| Command | Action |
+| --- | --- |
+| `PLAYBACK_PLAY` | Start/resume playback |
+| `PLAYBACK_PAUSE` | Pause at current position |
+| `PLAYBACK_STOP` | Stop and reset to range start |
+| `PLAYBACK_SEEK` | Jump playhead; cancel invalid schedules |
+| `PLAYBACK_SET_LOOP` | Enable rational loop range |
+| `PLAYBACK_CLEAR_LOOP` | Disable loop |
+| `PLAYBACK_SET_RATE` | Set runtime playback rate |
+
+`dispatchPlaybackRuntimeCommand()` is the sole entry point. Results are
+session-only (`runtimeCommandResultIsSessionOnly`).
+
+## Seek and loop
+
+**Seek** must:
+
+- Cancel invalid scheduled events (`schedulingEpoch` bump, `cancelledScheduledEventIds`)
+- Update playhead immediately
+- Preserve score data (no mutation)
+- Resolve pedal/control state at destination
+- Work while stopped, paused, or playing
+
+**Loop** must:
+
+- Use rational musical boundaries
+- Reject reversed or zero-length ranges (`PLAYBACK_LOOP_RANGE_INVALID`)
+- Prevent duplicate note attacks at wrap (`loopEpoch` increment)
+- Restore control state deterministically
+- Support mixed tempo within loop
+
+## Playback rate
+
+- Changes runtime time scaling only (does not mutate score tempo events)
+- Does not create notation history
+- Validated conservative range: **0.25× – 4×**
+- Applies consistently to transport tick and scheduling conversion
+
+## Playhead model
+
+`PlaybackPlayhead` is canonical musical position plus derived `scoreSeconds`:
+
+- Independent from rendered x-coordinate
+- Mapped to Page/Continuous geometry only by the view layer
+- May follow active measure without mutating selection
+- `playheadSemanticIdentity()` — same position across view modes
+
+## Diagnostics
+
+| Code | Meaning |
+| --- | --- |
+| `PLAYBACK_TEMPO_EVENT_INVALID` | Malformed tempo mark |
+| `PLAYBACK_TEMPO_MAP_GAP` | Discontinuity in tempo map |
+| `PLAYBACK_TEMPO_MAP_OVERLAP` | Overlapping tempo segments |
+| `PLAYBACK_TIME_CONVERSION_FAILED` | Rational ↔ seconds conversion error |
+| `PLAYBACK_TRANSPORT_TRANSITION_INVALID` | Illegal transport state change |
+| `PLAYBACK_SEEK_POSITION_INVALID` | Seek target out of range |
+| `PLAYBACK_LOOP_RANGE_INVALID` | Reversed or zero-length loop |
+| `PLAYBACK_RATE_INVALID` | Rate outside validated bounds |
+| `PLAYBACK_CLOCK_NON_MONOTONIC` | Clock moved backward |
+
+## Musical clock (guarded)
+
+```typescript
+interface MonotonicPlaybackClock {
+  nowSeconds(): number;
+}
+```
+
+- `FakeMonotonicPlaybackClock` — deterministic tests (`advance`, `setSeconds`)
+- `createMonotonicPlaybackClock()` — browser adapter via `performance.now()`
+- `createGuardedMonotonicClock()` — detects backward clock steps
+- No `Date.now()` or wall-clock dependency in core logic
 
 ## Phase 6.2 exclusions
 

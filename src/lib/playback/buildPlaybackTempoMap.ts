@@ -210,7 +210,7 @@ export function buildPlaybackTempoMap(input: {
     if (!startOff || !endOff || compareOffsets(endOff, startOff) <= 0) {
       diagnostics.push(
         playbackDiagnostic(
-          PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_TEMPO_MAP_INVALID,
+          PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_TEMPO_EVENT_INVALID,
           "warning",
           `Tempo transition "${transition.id}" span invalid`,
           [String(transition.id)]

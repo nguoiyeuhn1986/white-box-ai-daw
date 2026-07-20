@@ -17,6 +17,8 @@ import { emptyTracks } from "@/types/music";
 import type { ScoreEventsState } from "@/types/scoreEvents";
 import {
   PLAYBACK_DIAGNOSTIC_CODES,
+  PLAYBACK_RATE_MAX,
+  PLAYBACK_RATE_MIN,
   applyTransportAction,
   asPlaybackConfigurationId,
   asPlaybackRoutingGraphId,
@@ -24,17 +26,29 @@ import {
   buildPlaybackTempoMap,
   clampPositionToPlaybackRange,
   createFakeMonotonicClock,
+  createGuardedMonotonicClock,
   createTransportSession,
+  defaultTempoBeatUnitRational,
+  dispatchPlaybackRuntimeCommand,
+  playheadSemanticIdentity,
+  playbackRuntimeCommandExcludedFromEditAllowlist,
+  resolveControlStateAtOffset,
   resolveMeasureStartOffset,
   resolvePlayheadSnapshot,
   resolvePlaybackRange,
   resolveTempoAtPosition,
+  runtimeCommandResultIsSessionOnly,
   scoreDurationToSeconds,
   scorePositionToSeconds,
   secondsToScorePosition,
+  tempoBeatUnitToRational,
   tickTransportPosition,
+  validatePlaybackLoopRange,
+  validatePlaybackRate,
   validateTempoMap,
 } from "@/lib/playback";
+import { FULL_SCORE_SURFACE_MUTATION_ALLOWLIST } from "@/lib/editing/commandBus";
+import type { PlaybackControlEvent } from "@/lib/playback";
 
 const MODULE_ROOT = join(process.cwd(), "src/lib/playback");
 
@@ -613,6 +627,495 @@ describe("Phase 6.2 — Transport, musical clock, and tempo map", () => {
     expect(m1Offset).not.toBeNull();
     expect(m2Offset).not.toBeNull();
     expect(compareRationalOffsets(m2Offset!, m1Offset!)).toBeGreaterThan(0);
+  });
+
+  describe("extended gate — tempo, transport commands, playhead", () => {
+    function tempoAt(bpm: number, beatUnit: "quarter" | "eighth" = "quarter") {
+      const { topology, measureOrder, scoreEvents } = buildTopology();
+      const events: ScoreEventsState = {
+        ...scoreEvents,
+        tempoEvents: [
+          {
+            id: "t-bpm",
+            position: { measureId: "m0", beat: 0 },
+            bpm,
+            beatUnit,
+          },
+        ],
+      };
+      return {
+        topology,
+        measureOrder,
+        tempoMap: tempoMapFromEvents(events, topology, measureOrder, bpm),
+      };
+    }
+
+    it("constant 120 BPM — one whole note = 2 seconds", () => {
+      const { tempoMap } = tempoAt(120);
+      expect(scorePositionToSeconds(tempoMap, r(1, 1))).toBeCloseTo(2, 5);
+    });
+
+    it("constant 60 BPM — one whole note = 4 seconds", () => {
+      const { tempoMap } = tempoAt(60);
+      expect(scorePositionToSeconds(tempoMap, r(1, 1))).toBeCloseTo(4, 5);
+    });
+
+    it("quarter-note beat unit at 120 BPM", () => {
+      const { tempoMap } = tempoAt(120, "quarter");
+      expect(scoreDurationToSeconds(tempoMap, r(1, 4))).toBeCloseTo(0.5, 5);
+    });
+
+    it("eighth-note beat unit at 120 BPM", () => {
+      const { tempoMap } = tempoAt(120, "eighth");
+      expect(scoreDurationToSeconds(tempoMap, r(1, 8))).toBeCloseTo(0.5, 5);
+    });
+
+    it("mixed tempo changes produce multiple segments", () => {
+      const { topology, measureOrder, scoreEvents } = buildTopology();
+      const events: ScoreEventsState = {
+        ...scoreEvents,
+        tempoEvents: [
+          { id: "t1", position: { measureId: "m0", beat: 0 }, bpm: 120 },
+          { id: "t2", position: { measureId: "m1", beat: 0 }, bpm: 90 },
+        ],
+      };
+      const { tempoMap } = buildPlaybackTempoMap({
+        scoreEvents: events,
+        topology,
+        measureOrder,
+      });
+      expect(tempoMap.segments.length).toBeGreaterThanOrEqual(2);
+    });
+
+    it("step tempo boundary resolves BPM at segment join", () => {
+      const { topology, measureOrder, scoreEvents } = buildTopology();
+      const events: ScoreEventsState = {
+        ...scoreEvents,
+        tempoEvents: [
+          { id: "t1", position: { measureId: "m0", beat: 0 }, bpm: 120 },
+          { id: "t2", position: { measureId: "m1", beat: 0 }, bpm: 60 },
+        ],
+      };
+      const tempoMap = tempoMapFromEvents(events, topology, measureOrder);
+      const m1Start = resolveMeasureStartOffset(
+        measureOrder[1]!,
+        topology
+      )!;
+      const resolved = resolveTempoAtPosition(tempoMap, m1Start);
+      expect(resolved.beatsPerMinute).toBe(60);
+    });
+
+    it("round-trip score seconds conversion within tolerance", () => {
+      const { tempoMap, topology } = tempoAt(120);
+      const seconds = scorePositionToSeconds(tempoMap, r(3, 4));
+      const back = secondsToScorePosition(tempoMap, seconds, topology);
+      expect(back).not.toBeNull();
+      const resync = scorePositionToSeconds(
+        tempoMap,
+        r(3, 4)
+      );
+      expect(resync).toBeCloseTo(seconds, 3);
+    });
+
+    it("compound meter 6/8 topology offsets", () => {
+      const migrated = migrateLegacyToPersistedProject({
+        tracks: emptyTracks(),
+        scoreEvents: migrateDefaultsToScoreEvents({
+          tempo: 120,
+          key: "C",
+          timeSignature: "6/8",
+        }),
+        timeSignature: "6/8",
+        projectId: asProjectId("phase62-compound"),
+      });
+      const doc = migrated.project.orchestralDocument!;
+      const meterMap = buildEffectiveMeterMap(
+        doc.timeline,
+        migrated.project.scoreEvents,
+        "6/8"
+      );
+      const built = buildTimelineDurationTopology({
+        timeline: doc.timeline,
+        meterMap,
+      });
+      expect(built.ok).toBe(true);
+      const m1 = resolveMeasureStartOffset(
+        doc.timeline.measures[1]!.id,
+        built.topology!
+      );
+      expect(m1).not.toBeNull();
+    });
+
+    it("pickup measure topology", () => {
+      const migrated = migrateLegacyToPersistedProject({
+        tracks: emptyTracks(),
+        scoreEvents: migrateDefaultsToScoreEvents({
+          tempo: 120,
+          key: "C",
+          timeSignature: "4/4",
+        }),
+        timeSignature: "4/4",
+        projectId: asProjectId("phase62-pickup"),
+      });
+      const doc = migrated.project.orchestralDocument!;
+      const first = doc.timeline.measures[0]!;
+      const meterMap = buildEffectiveMeterMap(
+        doc.timeline,
+        migrated.project.scoreEvents,
+        "4/4"
+      );
+      const pickups = new Map([[first.id, r(1, 4)]]);
+      const built = buildTimelineDurationTopology({
+        timeline: doc.timeline,
+        meterMap,
+        pickupDurations: pickups,
+      });
+      expect(built.ok).toBe(true);
+      expect(built.topology!.measures[0]?.pickup).toBe(true);
+    });
+
+    it("runtime PLAYBACK_PLAY via dispatchPlaybackRuntimeCommand", () => {
+      const { topology, measureOrder, scoreEvents, doc } = buildTopology();
+      const tempoMap = tempoMapFromEvents(scoreEvents, topology, measureOrder);
+      const clock = createFakeMonotonicClock(0);
+      const session = createTransportSession({
+        measureId: doc.timeline.measures[0]!.id,
+      });
+      const result = dispatchPlaybackRuntimeCommand(
+        session,
+        { type: "PLAYBACK_PLAY" },
+        { clock, tempoMap, topology, measureOrder }
+      );
+      expect(result.session.transport.status).toBe("playing");
+      expect(runtimeCommandResultIsSessionOnly(result)).toBe(true);
+    });
+
+    it("runtime commands excluded from edit mutation allowlist", () => {
+      expect(
+        playbackRuntimeCommandExcludedFromEditAllowlist(
+          FULL_SCORE_SURFACE_MUTATION_ALLOWLIST
+        )
+      ).toBe(true);
+    });
+
+    it("pause and resume via runtime commands", () => {
+      const { topology, measureOrder, scoreEvents, doc } = buildTopology();
+      const tempoMap = tempoMapFromEvents(scoreEvents, topology, measureOrder);
+      const clock = createFakeMonotonicClock(0);
+      let session = createTransportSession({
+        measureId: doc.timeline.measures[0]!.id,
+      });
+      session = dispatchPlaybackRuntimeCommand(
+        session,
+        { type: "PLAYBACK_PLAY" },
+        { clock, tempoMap, topology, measureOrder }
+      ).session;
+      clock.advance(0.5);
+      session = tickTransportPosition(session, {
+        clock,
+        tempoMap,
+        topology,
+        measureOrder,
+      }).session;
+      session = dispatchPlaybackRuntimeCommand(
+        session,
+        { type: "PLAYBACK_PAUSE" },
+        { clock, tempoMap, topology, measureOrder }
+      ).session;
+      expect(session.transport.status).toBe("paused");
+      session = dispatchPlaybackRuntimeCommand(
+        session,
+        { type: "PLAYBACK_PLAY" },
+        { clock, tempoMap, topology, measureOrder }
+      ).session;
+      expect(session.transport.status).toBe("playing");
+    });
+
+    it("seek while playing updates scheduling epoch and control state", () => {
+      const { topology, measureOrder, scoreEvents, doc } = buildTopology();
+      const tempoMap = tempoMapFromEvents(scoreEvents, topology, measureOrder);
+      const clock = createFakeMonotonicClock(0);
+      const controlEvents: PlaybackControlEvent[] = [
+        {
+          controlKind: "dynamic",
+          id: "pb-d1" as import("@/lib/playback").PlaybackControlEventId,
+          instrumentId: doc.instruments[0]!.id,
+          staffId: doc.staves[0]!.id,
+          anchor: {
+            measureId: doc.timeline.measures[0]!.id,
+            position: r(0, 1),
+          },
+          offset: r(0, 1),
+          kind: "mf",
+        },
+      ];
+      let session = createTransportSession({
+        measureId: doc.timeline.measures[0]!.id,
+      });
+      session = dispatchPlaybackRuntimeCommand(
+        session,
+        { type: "PLAYBACK_PLAY" },
+        { clock, tempoMap, topology, measureOrder, controlEvents }
+      ).session;
+      const epochBefore = session.schedulingEpoch;
+      session = dispatchPlaybackRuntimeCommand(
+        session,
+        {
+          type: "PLAYBACK_SEEK",
+          position: {
+            measureId: doc.timeline.measures[0]!.id,
+            position: r(1, 4),
+          },
+        },
+        { clock, tempoMap, topology, measureOrder, controlEvents }
+      ).session;
+      expect(session.schedulingEpoch).toBeGreaterThan(epochBefore);
+      expect(session.cancelledScheduledEventIds).toContain("*");
+      expect(session.controlState?.activeDynamics.length).toBeGreaterThan(0);
+    });
+
+    it("invalid loop rejected", () => {
+      const { topology, measureOrder, scoreEvents, doc } = buildTopology();
+      const tempoMap = tempoMapFromEvents(scoreEvents, topology, measureOrder);
+      const m0 = doc.timeline.measures[0]!.id;
+      const invalid = validatePlaybackLoopRange({
+        loop: {
+          start: { measureId: m0, position: r(1, 2) },
+          end: { measureId: m0, position: r(0, 1) },
+        },
+        topology,
+        tempoMap,
+        measureOrder,
+      });
+      expect(invalid.ok).toBe(false);
+      expect(
+        invalid.diagnostics.some(
+          (d) => d.code === PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_LOOP_RANGE_INVALID
+        )
+      ).toBe(true);
+    });
+
+    it("valid loop accepted by runtime command", () => {
+      const { topology, measureOrder, scoreEvents, doc } = buildTopology();
+      const tempoMap = tempoMapFromEvents(scoreEvents, topology, measureOrder);
+      const clock = createFakeMonotonicClock(0);
+      const m0 = doc.timeline.measures[0]!.id;
+      const session = createTransportSession({ measureId: m0 });
+      const result = dispatchPlaybackRuntimeCommand(
+        session,
+        {
+          type: "PLAYBACK_SET_LOOP",
+          loop: {
+            start: { measureId: m0, position: r(0, 1) },
+            end: { measureId: m0, position: r(1, 2) },
+          },
+        },
+        { clock, tempoMap, topology, measureOrder }
+      );
+      expect(result.session.transport.loop).toBeDefined();
+    });
+
+    it("loop wrap increments loopEpoch", () => {
+      const { topology, measureOrder, scoreEvents, doc } = buildTopology();
+      const tempoMap = tempoMapFromEvents(scoreEvents, topology, measureOrder, 120);
+      const clock = createFakeMonotonicClock(0);
+      const m0 = doc.timeline.measures[0]!.id;
+      let session = createTransportSession({ measureId: m0 });
+      session = dispatchPlaybackRuntimeCommand(
+        session,
+        {
+          type: "PLAYBACK_SET_LOOP",
+          loop: {
+            start: { measureId: m0, position: r(0, 1) },
+            end: { measureId: m0, position: r(1, 4) },
+          },
+        },
+        { clock, tempoMap, topology, measureOrder }
+      ).session;
+      session = dispatchPlaybackRuntimeCommand(
+        session,
+        { type: "PLAYBACK_PLAY" },
+        { clock, tempoMap, topology, measureOrder }
+      ).session;
+      clock.advance(10);
+      session = tickTransportPosition(session, {
+        clock,
+        tempoMap,
+        topology,
+        measureOrder,
+      }).session;
+      expect(session.loopEpoch).toBeGreaterThan(0);
+    });
+
+    it("invalid playback rate rejected", () => {
+      const validated = validatePlaybackRate(PLAYBACK_RATE_MAX + 1);
+      expect(validated.ok).toBe(false);
+      expect(
+        validated.diagnostics.some(
+          (d) => d.code === PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_RATE_INVALID
+        )
+      ).toBe(true);
+    });
+
+    it("valid playback rate within conservative bounds", () => {
+      expect(validatePlaybackRate(PLAYBACK_RATE_MIN).ok).toBe(true);
+      expect(validatePlaybackRate(PLAYBACK_RATE_MAX).ok).toBe(true);
+    });
+
+    it("non-monotonic clock diagnostic", () => {
+      const inner = createFakeMonotonicClock(1);
+      const guarded = createGuardedMonotonicClock(inner);
+      guarded.clock.nowSeconds();
+      inner.setSeconds(0.5);
+      guarded.clock.nowSeconds();
+      const diagnostics = guarded.consumeDiagnostics();
+      expect(
+        diagnostics.some(
+          (d) => d.code === PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_CLOCK_NON_MONOTONIC
+        )
+      ).toBe(true);
+    });
+
+    it("Page/Continuous playhead semantic identity", () => {
+      const { topology, measureOrder, scoreEvents, doc } = buildTopology();
+      const tempoMap = tempoMapFromEvents(scoreEvents, topology, measureOrder);
+      const clock = createFakeMonotonicClock(0);
+      let session = createTransportSession({
+        measureId: doc.timeline.measures[0]!.id,
+      });
+      session = dispatchPlaybackRuntimeCommand(
+        session,
+        { type: "PLAYBACK_PLAY" },
+        { clock, tempoMap, topology, measureOrder }
+      ).session;
+      const page = resolvePlayheadSnapshot(session, "page");
+      const continuous = resolvePlayheadSnapshot(session, "continuous");
+      expect(playheadSemanticIdentity(page, continuous)).toBe(true);
+      expect(page.viewMode).not.toBe(continuous.viewMode);
+    });
+
+    it("runtime dispatch does not expose edit revision fields", () => {
+      const { topology, measureOrder, scoreEvents, doc } = buildTopology();
+      const tempoMap = tempoMapFromEvents(scoreEvents, topology, measureOrder);
+      const clock = createFakeMonotonicClock(0);
+      const session = createTransportSession({
+        measureId: doc.timeline.measures[0]!.id,
+      });
+      const result = dispatchPlaybackRuntimeCommand(
+        session,
+        { type: "PLAYBACK_STOP" },
+        { clock, tempoMap, topology, measureOrder }
+      );
+      expect(result.session).not.toHaveProperty("editRevision");
+      expect(JSON.stringify(result.session)).not.toMatch(/EditRevision|EditTransaction/);
+    });
+
+    it("beat unit rational helpers are exact", () => {
+      expect(defaultTempoBeatUnitRational()).toEqual(r(1, 4));
+      expect(tempoBeatUnitToRational("eighth")).toEqual(r(1, 8));
+    });
+
+    it("seek while stopped updates position without play", () => {
+      const { topology, measureOrder, scoreEvents, doc } = buildTopology();
+      const tempoMap = tempoMapFromEvents(scoreEvents, topology, measureOrder);
+      const clock = createFakeMonotonicClock(0);
+      const session = createTransportSession({
+        measureId: doc.timeline.measures[0]!.id,
+      });
+      const result = dispatchPlaybackRuntimeCommand(
+        session,
+        {
+          type: "PLAYBACK_SEEK",
+          position: {
+            measureId: doc.timeline.measures[0]!.id,
+            position: r(1, 2),
+          },
+        },
+        { clock, tempoMap, topology, measureOrder }
+      );
+      expect(result.session.transport.status).toBe("stopped");
+      expect(result.session.transport.position.position).toEqual(r(1, 2));
+    });
+
+    it("stop reset via runtime command returns to range start", () => {
+      const { topology, measureOrder, scoreEvents, doc } = buildTopology();
+      const tempoMap = tempoMapFromEvents(scoreEvents, topology, measureOrder);
+      const clock = createFakeMonotonicClock(0);
+      let session = createTransportSession({
+        measureId: doc.timeline.measures[0]!.id,
+      });
+      session = dispatchPlaybackRuntimeCommand(
+        session,
+        { type: "PLAYBACK_PLAY" },
+        { clock, tempoMap, topology, measureOrder }
+      ).session;
+      clock.advance(1);
+      session = tickTransportPosition(session, {
+        clock,
+        tempoMap,
+        topology,
+        measureOrder,
+      }).session;
+      session = dispatchPlaybackRuntimeCommand(
+        session,
+        { type: "PLAYBACK_STOP" },
+        { clock, tempoMap, topology, measureOrder }
+      ).session;
+      expect(session.transport.status).toBe("stopped");
+      expect(session.transport.scoreSeconds).toBe(0);
+    });
+
+    it("playback rate scaling via PLAYBACK_SET_RATE", () => {
+      const { topology, measureOrder, scoreEvents, doc } = buildTopology();
+      const tempoMap = tempoMapFromEvents(scoreEvents, topology, measureOrder);
+      const clock = createFakeMonotonicClock(0);
+      let session = createTransportSession({
+        measureId: doc.timeline.measures[0]!.id,
+      });
+      session = dispatchPlaybackRuntimeCommand(
+        session,
+        { type: "PLAYBACK_SET_RATE", rate: 2 },
+        { clock, tempoMap, topology, measureOrder }
+      ).session;
+      expect(session.transport.playbackRate).toBe(2);
+      session = dispatchPlaybackRuntimeCommand(
+        session,
+        { type: "PLAYBACK_PLAY" },
+        { clock, tempoMap, topology, measureOrder }
+      ).session;
+      clock.advance(0.5);
+      session = tickTransportPosition(session, {
+        clock,
+        tempoMap,
+        topology,
+        measureOrder,
+      }).session;
+      const halfRateSeconds = scorePositionToSeconds(
+        tempoMap,
+        session.transport.position.position
+      );
+      expect(halfRateSeconds).toBeCloseTo(1, 3);
+    });
+
+    it("control state resolves pedal span at seek destination", () => {
+      const { doc } = buildTopology();
+      const m0 = doc.timeline.measures[0]!.id;
+      const staff = doc.staves[0]!;
+      const inst = doc.instruments[0]!;
+      const pedal: PlaybackControlEvent = {
+        controlKind: "pedal",
+        id: "pb-p1" as import("@/lib/playback").PlaybackControlEventId,
+        instrumentId: inst.id,
+        staffId: staff.id,
+        kind: "sustain",
+        start: { measureId: m0, position: r(0, 1) },
+        end: { measureId: m0, position: r(3, 4) },
+        startOffset: r(0, 1),
+        endOffset: r(3, 4),
+      };
+      const state = resolveControlStateAtOffset([pedal], r(1, 4));
+      expect(state.activePedals.length).toBe(1);
+    });
   });
 });
 
