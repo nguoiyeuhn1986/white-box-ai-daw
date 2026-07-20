@@ -193,3 +193,30 @@ export {
   planOrchestralVoicing,
   serializeVoicingPlan,
 } from "./planOrchestralVoicing";
+
+export type {
+  OrchestrationTextureType,
+  FamilyBalanceTarget,
+  TextureBoundaryKind,
+  TextureBoundaryHint,
+  TextureTransitionKind,
+  TextureTransitionPlan,
+  ProposedSectionDirective,
+  OrchestrationTextureBlock,
+  OrchestrationTexturePlan,
+  TextureAssignmentSeed,
+  SerializableTexturePlannerInput,
+  PlanOrchestrationTextureResult,
+} from "./textureTypes";
+
+export {
+  resolveTextureDensityPolicy,
+  mapSourceKindToTextureType,
+  familyBalanceKey,
+} from "./textureDensityPolicy";
+
+export {
+  planOrchestrationTexture,
+  serializeOrchestrationTexturePlan,
+  compareTexturePositions,
+} from "./planOrchestrationTexture";

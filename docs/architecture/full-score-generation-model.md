@@ -1,6 +1,6 @@
 # Full Score Generation Model
 
-**Status:** Phase 5.1–5.5 complete
+**Status:** Phase 5.1–5.6 complete
 **Module:** `src/lib/fullScoreGeneration/`
 **Gates:**
 - `src/lib/fullScoreGeneration/__tests__/phase51CanonicalFullScoreGenerationModel.test.ts`
@@ -8,13 +8,14 @@
 - `src/lib/fullScoreGeneration/__tests__/phase53OrchestralRoleInstrumentAssignmentPlanner.test.ts`
 - `src/lib/fullScoreGeneration/__tests__/phase54RegisterRangePlayabilityPlanning.test.ts`
 - `src/lib/fullScoreGeneration/__tests__/phase55VoiceLeadingDoublingPlanner.test.ts`
+- `src/lib/fullScoreGeneration/__tests__/phase56TextureDensitySectionOrchestrationPlanner.test.ts`
 
 ---
 
 ## Lifecycle
 
 ```
-request → analysis → role assignment → register/playability → voicing → plan → validation → preview → apply
+request → analysis → role assignment → register/playability → voicing → texture → plan → validation → preview → apply
 ```
 
 | Stage | Owner | Mutates score? |
@@ -24,6 +25,7 @@ request → analysis → role assignment → register/playability → voicing �
 | Role assignment | `planInstrumentAssignments` (Phase 5.3) | No |
 | Register / playability | `planRegisterPlacement` (Phase 5.4) | No |
 | Voicing / doubling | `planOrchestralVoicing` (Phase 5.5) | No |
+| Texture / density | `planOrchestrationTexture` (Phase 5.6) | No |
 | Plan | Generator / provider proposal (normalized) | No |
 | Validation | Pure helpers | No |
 | Preview | Surface (later) | No |
@@ -247,9 +249,39 @@ Bounded deterministic cartesian search over octave displacements: explicit `maxC
 
 ---
 
-## Explicit Phase 5 exclusions (not 5.1–5.5)
+## Texture, density, and section orchestration (Phase 5.6)
 
-- Texture scheduling (Phase 5.6+)
+`planOrchestrationTexture` schedules when role assignments are active over Rational time without changing source music.
+
+### Block boundaries
+
+Derived from phrase segments, rests, meter/tempo changes, harmonic rhythm, density changes, and explicit user range boundaries — never rendered systems/pages.
+
+### Density
+
+Density targets count proposed independent musical lines (not raw note count). Caps respect texture-profile budgets, `maximumSimultaneousParts`, source peak lines, required roles, and melody audibility. Instruments are not activated solely because they exist.
+
+### Family balance
+
+Deterministic preferred shares across woodwinds, brass, percussion, keyboards, harp, strings, and choir (choir only when the registry explicitly supports it). Preference only — never invents unsafe material.
+
+### Entrances / releases
+
+Transitions record entering/releasing assignments with kinds: immediate, gradual, antiphonal exchange, tutti arrival, release, reinforcement. Continuity is preferred to limit instrument churn.
+
+### Section semantics
+
+May propose Phase 4 `divisi` / `a2` / `solo` / `tutti` / `unison` directives when capability + `allowDivisi` + explicit lanes allow. Canonical directives are created only during apply.
+
+### Outputs
+
+`OrchestrationTexturePlan` with blocks, transitions, optional proposed section directives, and diagnostics. No articulations/dynamics projection and no canonical events.
+
+---
+
+## Explicit Phase 5 exclusions (not 5.1–5.6)
+
+- Articulation / dynamics projection (Phase 5.7+)
 - Note generation algorithms
 - Preview UI / diff UI
 - Apply / command registration for generation
