@@ -1,7 +1,7 @@
 /**
- * Phase 6.1 — Canonical playback projection and runtime model.
+ * Phase 6.1–6.2 — Canonical playback projection, tempo map, transport.
  *
- * Pure projection only — no audio device, Web Audio, timers, or score mutation.
+ * Pure projection and musical clock only — no audio device or voice scheduling.
  */
 
 export {
@@ -52,13 +52,13 @@ export type {
   PlaybackProjection,
   PlaybackProjectionInput,
   PlaybackProjectionRequest,
+  PlaybackProjectionTempoIndex,
+  PlaybackProjectionTempoIndexEntry,
   PlaybackRange,
   PlaybackRoutingProjection,
   PlaybackRuntimeSnapshot,
   PlaybackSectionStateEvent,
   PlaybackTechniqueEvent,
-  PlaybackTempoMap,
-  PlaybackTempoMapEntry,
   PlaybackTransportState,
   RationalScoreOffset,
   ResolvedPlaybackRange,
@@ -69,6 +69,14 @@ export {
   createDefaultPlaybackTransportState,
   DEFAULT_PLAYBACK_VOICE_ID,
 } from "./types";
+
+export type {
+  PlaybackTempoCurve,
+  PlaybackTempoMap,
+  PlaybackTempoSegment,
+} from "./tempoMapTypes";
+
+export { emptyPlaybackTempoMap } from "./tempoMapTypes";
 
 export {
   parseSerializedPlaybackProjection,
@@ -121,3 +129,42 @@ export {
 } from "./validatePlaybackProjection";
 
 export { buildPlaybackProjection } from "./buildPlaybackProjection";
+
+export {
+  defaultTempoBeatUnitRational,
+  tempoBeatUnitToRational,
+} from "./tempoBeatUnit";
+
+export { buildPlaybackTempoMap } from "./buildPlaybackTempoMap";
+
+export { validateTempoMap } from "./validateTempoMap";
+
+export {
+  globalPositionFromOffset,
+  offsetFromGlobalPosition,
+  resolveMeasureStartOffset,
+  resolveTempoAtPosition,
+  scoreDurationToSeconds,
+  scorePositionToSeconds,
+  secondsToScorePosition,
+  secondsPerWholeAtTempo,
+  clampPositionToPlaybackRange,
+} from "./timeConversion";
+
+export {
+  createFakeMonotonicClock,
+  createMonotonicPlaybackClock,
+  FakeMonotonicPlaybackClock,
+  type MonotonicPlaybackClock,
+} from "./clock";
+
+export {
+  applyTransportAction,
+  createTransportSession,
+  resolvePlayheadSnapshot,
+  tickTransportPosition,
+  type PlaybackPlayheadSnapshot,
+  type TransportAction,
+  type TransportSession,
+  type TransportStableStatus,
+} from "./transportStateMachine";

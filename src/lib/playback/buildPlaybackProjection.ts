@@ -117,7 +117,7 @@ export function buildPlaybackProjection(
           startOffset: Object.freeze({ numerator: 0, denominator: 1 }),
           endOffset: Object.freeze({ numerator: 0, denominator: 1 }),
         }),
-        tempoMap: Object.freeze([]),
+        tempoIndex: Object.freeze([]),
         events: Object.freeze([]),
         controlEvents: Object.freeze([]),
         routing: Object.freeze({
@@ -158,7 +158,7 @@ export function buildPlaybackProjection(
       endOffset: Object.freeze({ numerator: 1, denominator: 1 }),
     });
 
-  const tempoMap = projectPlaybackTempoMap({
+  const tempoIndex = projectPlaybackTempoMap({
     scoreEvents: input.scoreEvents,
     topology,
     measureOrder,
@@ -206,7 +206,7 @@ export function buildPlaybackProjection(
     sourceRevision: request.scoreRevision,
     sourceFingerprint: fingerprint,
     range: resolvedRange,
-    tempoMap,
+    tempoIndex,
     events: noteProjection.events,
     controlEvents: controlProjection.controlEvents,
     routing: routingResult.routing,

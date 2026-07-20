@@ -105,8 +105,8 @@ export function normalizePlaybackProjection(
       startOffset: normalizeRational(projection.range.startOffset),
       endOffset: normalizeRational(projection.range.endOffset),
     }),
-    tempoMap: Object.freeze(
-      [...projection.tempoMap].map((entry) =>
+    tempoIndex: Object.freeze(
+      [...projection.tempoIndex].map((entry) =>
         Object.freeze({
           ...entry,
           offset: normalizeRational(entry.offset),

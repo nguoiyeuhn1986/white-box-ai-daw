@@ -80,7 +80,8 @@ export type PlaybackProjectionRequest = {
   playbackConfigurationId: PlaybackConfigurationId;
 };
 
-export type PlaybackTempoMapEntry = {
+/** Phase 6.1 semantic tempo index on projections (no clock conversion). */
+export type PlaybackProjectionTempoIndexEntry = {
   position: GlobalRationalPosition;
   offset: RationalScoreOffset;
   bpm?: number;
@@ -88,7 +89,7 @@ export type PlaybackTempoMapEntry = {
   beatUnit?: import("@/types/scoreEvents").TempoBeatUnit;
 };
 
-export type PlaybackTempoMap = readonly PlaybackTempoMapEntry[];
+export type PlaybackProjectionTempoIndex = readonly PlaybackProjectionTempoIndexEntry[];
 
 export type PlaybackArticulationState = {
   kinds: readonly ArticulationKind[];
@@ -252,7 +253,7 @@ export type PlaybackProjection = {
   sourceRevision: number;
   sourceFingerprint: string;
   range: ResolvedPlaybackRange;
-  tempoMap: PlaybackTempoMap;
+  tempoIndex: PlaybackProjectionTempoIndex;
   events: readonly PlaybackPerformanceEvent[];
   controlEvents: readonly PlaybackControlEvent[];
   routing: PlaybackRoutingProjection;
@@ -313,6 +314,9 @@ export type PlaybackTransportState = {
   loop?: PlaybackLoopRange;
   playbackRate: number;
   projectionId?: PlaybackProjectionId;
+  /** Runtime score-time seconds at `position` (Phase 6.2). */
+  scoreSeconds?: number;
+  errorMessage?: string;
 };
 
 export type PlaybackEngineStatus =

@@ -12,7 +12,7 @@ import {
 import type { GlobalRationalPosition } from "@/lib/structuralEditing/timelineTypes";
 import type { MeasureId } from "@/types/orchestralScore";
 import { measureIndexFromId } from "@/lib/scoreEvents";
-import type { PlaybackTempoMap, PlaybackTempoMapEntry } from "./types";
+import type { PlaybackProjectionTempoIndex, PlaybackProjectionTempoIndexEntry } from "./types";
 
 function scorePositionToGlobal(
   measureId: string,
@@ -36,8 +36,8 @@ export function projectPlaybackTempoMap(input: {
   topology: TimelineDurationTopology;
   measureOrder: readonly MeasureId[];
   fallbackTempo?: number;
-}): PlaybackTempoMap {
-  const entries: PlaybackTempoMapEntry[] = [];
+}): PlaybackProjectionTempoIndex {
+  const entries: PlaybackProjectionTempoIndexEntry[] = [];
   const sorted = [...input.scoreEvents.tempoEvents].sort((a, b) => {
     const ma = measureIndexFromId(a.position.measureId);
     const mb = measureIndexFromId(b.position.measureId);
