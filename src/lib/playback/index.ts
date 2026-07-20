@@ -1,7 +1,8 @@
 /**
- * Phase 6.1–6.4 — Canonical playback projection, tempo map, transport, interpretation, routing graph.
+ * Phase 6.1–6.5 — Canonical playback projection, transport, interpretation, routing, sample adapters.
  *
- * Pure projection, musical clock, and serializable routing — no audio device loading.
+ * Pure projection, musical clock, serializable routing, and data-driven sample mapping —
+ * no audio device loading or VST hosting.
  */
 
 export {
@@ -387,3 +388,62 @@ export {
   type PlaybackConfigCommandResult,
   type PlaybackConfigCommandType,
 } from "./playbackConfigCommands";
+
+export {
+  asSampleLibraryId,
+  asSampleLibraryInstrumentId,
+  asSampleArticulationMapId,
+  asSampleArticulationMapEntryId,
+  BUILTIN_MOCK_SAMPLE_LIBRARY_ID,
+  type SampleLibraryId,
+  type SampleLibraryInstrumentId,
+  type SampleArticulationMapId,
+  type SampleArticulationMapEntryId,
+} from "./sampleLibraryIdentity";
+
+export type {
+  PlaybackArticulationStateSelector,
+  ResolveSampleArticulationResult,
+  ResolvedSampleArticulation,
+  ResolvedSampleDynamicIntent,
+  SampleArticulationActivation,
+  SampleArticulationCapability,
+  SampleArticulationFallbackPolicy,
+  SampleArticulationMap,
+  SampleArticulationMapEntry,
+  SampleArticulationRelease,
+  SampleDynamicControlMapping,
+  SampleExpressionControlMapping,
+  SampleLegatoCapability,
+  SampleLibraryDescriptor,
+  SampleLibraryEngineType,
+  SampleLibraryInstrumentAssignment,
+  SampleLibraryInstrumentDescriptor,
+  SampleLibraryRegistry,
+  SamplePresetReference,
+} from "./sampleLibraryTypes";
+
+export {
+  BUILTIN_MOCK_FLUTE_MAP_ID,
+  BUILTIN_MOCK_FLUTE_INSTRUMENT_ID,
+  BUILTIN_MOCK_TIMPANI_MAP_ID,
+  BUILTIN_MOCK_TIMPANI_INSTRUMENT_ID,
+  BUILTIN_MOCK_TRUMPET_MAP_ID,
+  BUILTIN_MOCK_TRUMPET_INSTRUMENT_ID,
+  BUILTIN_MOCK_VIOLIN_MAP_ID,
+  BUILTIN_MOCK_VIOLIN_INSTRUMENT_ID,
+  createBuiltinMockSampleLibraryDescriptor,
+  createBuiltinMockSampleLibraryRegistry,
+  findLibraryInstrumentForCanonicalId,
+} from "./builtinMockSampleLibrary";
+
+export {
+  validateSampleLibraryRegistry,
+  sampleLibraryRegistryIsValid,
+  resolveSampleLibraryAssignment,
+} from "./validateSampleLibrary";
+
+export {
+  resolveSampleArticulation,
+  sampleResolutionIsDeterministic,
+} from "./resolveSampleArticulation";
