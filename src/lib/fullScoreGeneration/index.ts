@@ -220,3 +220,38 @@ export {
   serializeOrchestrationTexturePlan,
   compareTexturePositions,
 } from "./planOrchestrationTexture";
+
+export type {
+  ProposedGeneratedNote,
+  MarkProvenance,
+  ProposedArticulation,
+  ProposedDynamic,
+  ProposedHairpin,
+  ProposedExpressionText,
+  ProposedSectionModeSpan,
+  ProposedGeneratedMark,
+  NotationProjectionPlan,
+  ProjectionSourceNote,
+  ProjectionVoiceSeed,
+  ProjectionSourceDynamic,
+  ProjectionSourceHairpin,
+  ProjectionDensityCue,
+  DestinationInventory,
+  SerializableNotationProjectionInput,
+  PlanNotationProjectionResult,
+} from "./projectionTypes";
+
+export {
+  APPROVED_EXPRESSION_TEXTS,
+  isApprovedExpressionText,
+  sectionModeToExpressionText,
+  roleArticulationPolicy,
+  articulationSupportedForFamily,
+  densityToDynamic,
+} from "./expressionProjectionPolicy";
+
+export {
+  planNotationProjection,
+  serializeNotationProjectionPlan,
+  projectedNotesToGenerationEvents,
+} from "./planNotationProjection";

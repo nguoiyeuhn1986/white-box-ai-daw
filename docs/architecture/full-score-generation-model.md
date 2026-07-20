@@ -1,6 +1,6 @@
 # Full Score Generation Model
 
-**Status:** Phase 5.1–5.6 complete
+**Status:** Phase 5.1–5.7 complete
 **Module:** `src/lib/fullScoreGeneration/`
 **Gates:**
 - `src/lib/fullScoreGeneration/__tests__/phase51CanonicalFullScoreGenerationModel.test.ts`
@@ -9,13 +9,14 @@
 - `src/lib/fullScoreGeneration/__tests__/phase54RegisterRangePlayabilityPlanning.test.ts`
 - `src/lib/fullScoreGeneration/__tests__/phase55VoiceLeadingDoublingPlanner.test.ts`
 - `src/lib/fullScoreGeneration/__tests__/phase56TextureDensitySectionOrchestrationPlanner.test.ts`
+- `src/lib/fullScoreGeneration/__tests__/phase57RhythmArticulationDynamicProjection.test.ts`
 
 ---
 
 ## Lifecycle
 
 ```
-request → analysis → role assignment → register/playability → voicing → texture → plan → validation → preview → apply
+request → analysis → role assignment → register/playability → voicing → texture → notation projection → plan → validation → preview → apply
 ```
 
 | Stage | Owner | Mutates score? |
@@ -26,6 +27,7 @@ request → analysis → role assignment → register/playability → voicing �
 | Register / playability | `planRegisterPlacement` (Phase 5.4) | No |
 | Voicing / doubling | `planOrchestralVoicing` (Phase 5.5) | No |
 | Texture / density | `planOrchestrationTexture` (Phase 5.6) | No |
+| Notation projection | `planNotationProjection` (Phase 5.7) | No |
 | Plan | Generator / provider proposal (normalized) | No |
 | Validation | Pure helpers | No |
 | Preview | Surface (later) | No |
@@ -279,10 +281,40 @@ May propose Phase 4 `divisi` / `a2` / `solo` / `tutti` / `unison` directives whe
 
 ---
 
-## Explicit Phase 5 exclusions (not 5.1–5.6)
+## Rhythm, articulation, and dynamic projection (Phase 5.7)
 
-- Articulation / dynamics projection (Phase 5.7+)
-- Note generation algorithms
+`planNotationProjection` converts approved voicing/texture/source material into a complete **non-canonical** notation plan.
+
+### Proposed events / marks
+
+- `ProposedGeneratedNote` — plan-local note with assignment, routing, Rational onset/duration, concert pitch, role, source refs
+- `ProposedGeneratedMark` — articulation | dynamic | hairpin | expression text | section-mode span
+
+Marks reference plan-local note IDs or staff/time Rational anchors. Provenance is `preserved` | `adapted` | `newlyProposed`.
+
+### Rhythm
+
+When `preserveSourceRhythm` is true: onset/duration copy source exactly (no quantization, shortening, or deletion repair). Rhythm adaptation beyond identity is rejected in this phase. Exact Rational arithmetic; measure overflow is an error; no automatic measure creation.
+
+### Articulations / dynamics / expression
+
+- Source articulations preserved when compatible; role policy may propose named kinds only
+- Dynamics/hairpins are notation-only (no velocity/playback); one dynamic per exact staff/time lane; hairpin start precedes end; overlaps rejected
+- Expression text limited to approved plain strings (`solo`, `a2`, `div.`, `unis.`, `tutti`, `arco`, `pizz.`); arco/pizz. only when strategy permits
+
+### Validation
+
+Destination measures/tracks/staves/voices must exist; notes fit measures; no destination collisions; unique local IDs; no dangling mark targets; pitches in range.
+
+### Outputs
+
+`NotationProjectionPlan` — not applied to the score. Canonical IDs are minted only in Phase 5.8 apply.
+
+---
+
+## Explicit Phase 5 exclusions (not 5.1–5.7)
+
+- Apply to canonical score state (Phase 5.8+)
 - Preview UI / diff UI
 - Apply / command registration for generation
 - Overwrite destination policies
