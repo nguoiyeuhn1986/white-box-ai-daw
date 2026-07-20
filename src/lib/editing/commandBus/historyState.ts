@@ -80,6 +80,9 @@ export function toNotationHistorySnapshot(
   if (state.pageTemplates !== undefined) {
     snapshot.pageTemplates = state.pageTemplates;
   }
+  if (state.appliedGenerationProvenance !== undefined) {
+    snapshot.appliedGenerationProvenance = state.appliedGenerationProvenance;
+  }
   return snapshot;
 }
 

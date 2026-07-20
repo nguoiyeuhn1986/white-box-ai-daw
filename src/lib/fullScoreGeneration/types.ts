@@ -242,7 +242,7 @@ export type GenerationValidationResult =
     };
 
 /**
- * Apply result contract only — Phase 5.1 does not implement apply.
+ * Apply result — Phase 5.8 implements apply via APPLY_FULL_SCORE_GENERATION_PLAN_V1.
  * Canonical IDs are minted exclusively by EditingIdFactory at apply time.
  */
 export type GenerationApplyResult =
@@ -252,6 +252,10 @@ export type GenerationApplyResult =
       canonicalIdMap: Readonly<Record<GenerationLocalId, string>>;
       changeSet: EditChangeSet;
       revision: number;
+      historyEntryCreated: true;
+      revisionIncremented: true;
+      /** Post-apply command-bus state (for callers / undo tests). */
+      state: import("@/lib/editing/commandBus").CommandBusHistoryState;
     }
   | {
       status: "rejected";

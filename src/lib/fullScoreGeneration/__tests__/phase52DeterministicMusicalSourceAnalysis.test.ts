@@ -550,7 +550,13 @@ describe("Phase 5.2 — Deterministic musical source analysis", () => {
   it("27. No score mutation", () => {
     const forbidden =
       /\b(dispatchEditTransaction|executeEditTransactionWithHistory|setScoreState|createNote\s*\(|applyAiSuggestion)\b/;
+    // Phase 5.8 apply entrypoints are the sole mutation path (command bus).
+    const applyAllowlist = new Set([
+      "applyFullScoreGenerationPlan.ts",
+      "applyFullScoreGenerationPlanCommand.ts",
+    ]);
     for (const file of readModuleSources()) {
+      if (applyAllowlist.has(file.split(/[/\\]/).pop()!)) continue;
       const src = stripComments(readFileSync(file, "utf8"));
       expect(src, file).not.toMatch(forbidden);
     }

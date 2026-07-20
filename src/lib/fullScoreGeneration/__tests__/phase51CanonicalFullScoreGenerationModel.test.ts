@@ -660,7 +660,13 @@ describe("Phase 5.1 — Canonical Full Score generation model", () => {
   it("24. No direct mutation APIs", () => {
     const forbidden =
       /\b(dispatchEditTransaction|executeEditTransactionWithHistory|setScoreState|applyAiSuggestion|createNote\s*\()\b/;
+    // Phase 5.8 apply entrypoints are the sole mutation path (command bus).
+    const applyAllowlist = new Set([
+      "applyFullScoreGenerationPlan.ts",
+      "applyFullScoreGenerationPlanCommand.ts",
+    ]);
     for (const file of readModuleSources()) {
+      if (applyAllowlist.has(file.split(/[/\\]/).pop()!)) continue;
       const src = stripComments(readFileSync(file, "utf8"));
       expect(src, file).not.toMatch(forbidden);
     }

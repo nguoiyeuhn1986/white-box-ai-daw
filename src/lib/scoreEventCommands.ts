@@ -82,6 +82,16 @@ export interface NotationHistorySnapshot {
   expressiveMarks?: import("@/types/expressiveMarks").ExpressiveMarkState;
   /** Phase 2F.6A — performance marks (optional on older snapshots). */
   performanceMarks?: import("@/types/performanceMarks").PerformanceMarkState;
+  /**
+   * Phase 5.8 — Narrow applied-generation provenance keyed by canonical NoteId.
+   * Never stores full analysis / provider payloads.
+   */
+  appliedGenerationProvenance?: Readonly<
+    Record<
+      string,
+      import("@/lib/fullScoreGeneration/applyTypes").AppliedGenerationProvenance
+    >
+  >;
 }
 
 export type AddScoreEventPayload =

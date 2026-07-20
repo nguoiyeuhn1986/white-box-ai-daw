@@ -255,3 +255,41 @@ export {
   serializeNotationProjectionPlan,
   projectedNotesToGenerationEvents,
 } from "./planNotationProjection";
+
+export type {
+  GenerationApplyPolicy,
+  AppliedGenerationProvenance,
+  GenerationSourceNoteSnapshot,
+  ApplyableFullScoreGenerationPlan,
+  ApplyFullScoreGenerationPlanPayloadV1,
+} from "./applyTypes";
+export { FULL_SCORE_GENERATION_GENERATOR_VERSION } from "./applyTypes";
+
+export {
+  rationalToFullScoreInputDuration,
+  canonicalPitchToFullScorePitchInput,
+} from "./rationalToInputDuration";
+
+export {
+  preflightGenerationApply,
+  type GenerationApplyPreflightContext,
+  type GenerationApplyPreflightResult,
+} from "./preflightGenerationApply";
+
+export {
+  compileGenerationApplyCommands,
+  type CompileGenerationApplyResult,
+} from "./compileGenerationApplyCommands";
+
+export {
+  APPLY_FULL_SCORE_GENERATION_PLAN_V1,
+  FULL_SCORE_GENERATION_APPLY_COMMAND_VERSION,
+  FULL_SCORE_GENERATION_APPLY_HANDLER_CAPABILITIES,
+  applyFullScoreGenerationPlanV1Handler,
+  registerFullScoreGenerationApplyHandlers,
+} from "./applyFullScoreGenerationPlanCommand";
+
+export {
+  applyFullScoreGenerationPlan,
+  type ApplyFullScoreGenerationPlanInput,
+} from "./applyFullScoreGenerationPlan";

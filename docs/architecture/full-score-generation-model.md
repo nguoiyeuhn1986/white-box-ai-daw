@@ -1,6 +1,6 @@
 # Full Score Generation Model
 
-**Status:** Phase 5.1–5.7 complete
+**Status:** Phase 5.1–5.8 complete
 **Module:** `src/lib/fullScoreGeneration/`
 **Gates:**
 - `src/lib/fullScoreGeneration/__tests__/phase51CanonicalFullScoreGenerationModel.test.ts`
@@ -10,6 +10,7 @@
 - `src/lib/fullScoreGeneration/__tests__/phase55VoiceLeadingDoublingPlanner.test.ts`
 - `src/lib/fullScoreGeneration/__tests__/phase56TextureDensitySectionOrchestrationPlanner.test.ts`
 - `src/lib/fullScoreGeneration/__tests__/phase57RhythmArticulationDynamicProjection.test.ts`
+- `src/lib/fullScoreGeneration/__tests__/phase58FullScoreGenerationApplyTransaction.test.ts`
 
 ---
 
@@ -31,9 +32,9 @@ request → analysis → role assignment → register/playability → voicing �
 | Plan | Generator / provider proposal (normalized) | No |
 | Validation | Pure helpers | No |
 | Preview | Surface (later) | No |
-| Apply | Canonical command bus + `EditTransaction` | Yes |
+| Apply | `applyFullScoreGenerationPlan` / `APPLY_FULL_SCORE_GENERATION_PLAN_V1` (Phase 5.8) | Yes |
 
-Phase 5.1 defines contracts and pure helpers only. Apply is typed (`GenerationApplyResult`) but not implemented.
+Phase 5.1–5.7 define contracts and pure planners only. Phase 5.8 applies one validated plan through a single atomic `EditTransaction`.
 
 ---
 
@@ -312,14 +313,76 @@ Destination measures/tracks/staves/voices must exist; notes fit measures; no des
 
 ---
 
-## Explicit Phase 5 exclusions (not 5.1–5.7)
+## Apply transaction (Phase 5.8)
 
-- Apply to canonical score state (Phase 5.8+)
-- Preview UI / diff UI
-- Apply / command registration for generation
+`applyFullScoreGenerationPlan` converts one validated `ApplyableFullScoreGenerationPlan` into canonical score mutations.
+
+### Command
+
+- `APPLY_FULL_SCORE_GENERATION_PLAN_V1` (also listed in `policy.ts` / `FULL_SCORE_GENERATION_SURFACE_ALLOWLIST`)
+- Payload: `plan`, `expectedRevision`, `sourceFingerprint`, `applyPolicy: "requireEmptyDestination"`
+- Surfaces: `headless`, `fullScore`, `currentPart`
+- Generator version stamped into provenance: `FULL_SCORE_GENERATION_GENERATOR_VERSION` (`"5.8.0"`)
+
+No overwrite or merge-with-existing-content policies.
+
+### Preflight (reject entire apply on any failure)
+
+Revalidates request/plan IDs, expected revision, source fingerprint, source note existence/unchanged snapshots, destination emptiness under `requireEmptyDestination`, unique local IDs, mark references, unsupported durations, and plan status (`planned` | `valid`).
+
+Key apply diagnostic codes:
+
+| Code | When |
+|------|------|
+| `GENERATION_APPLY_REVISION_CONFLICT` | `expectedRevision` ≠ live revision |
+| `GENERATION_SOURCE_FINGERPRINT_MISMATCH` | request/plan/live fingerprint disagree |
+| `GENERATION_SOURCE_NOT_FOUND` | source note missing from live fingerprints |
+| `GENERATION_APPLY_SOURCE_CHANGED` | source note content fingerprint changed |
+| `GENERATION_APPLY_DESTINATION_CHANGED` | destination not empty under `requireEmptyDestination` |
+| `GENERATION_APPLY_DURATION_UNSUPPORTED` | rational duration cannot map to Full Score input duration |
+| `GENERATION_APPLY_ATOMIC_ROLLBACK` / `GENERATION_APPLY_COMMAND_REJECTED` | child command failure after mint/compile |
+
+### ID minting
+
+Only after successful preflight, via `EditingIdFactory`:
+
+- Canonical `NoteId` values (deterministic sorted localId order)
+- Relation / mark / section-span IDs as compiled child commands require
+- `localId → canonicalId` map returned on success
+- Plan-local IDs never enter tracks / routing
+
+Rejected preflight paths mint nothing. Undo/Redo restore exact IDs from history snapshots; Redo does not rerun generation or remint.
+
+### Provenance and immutability
+
+On successful apply, narrow `AppliedGenerationProvenance` is stored on `CommandBusHistoryState.appliedGenerationProvenance` keyed by canonical `NoteId`:
+
+- `planId`, `requestId`, `sourceFingerprint`, `sourceRefs`, `generatorVersion`
+- Never stores full analysis, provider payloads, or MIDI/playback data
+
+Source notes and unrelated destination notes are guarded (`applyImmutability.ts`). Note-only apply does not mutate `scoreTopology`. The applied `GenerationApplyResult` includes post-apply `state: CommandBusHistoryState` for callers and undo tests.
+
+### Compilation
+
+Plan compiles into existing canonical child commands (`INSERT_FULL_SCORE_NOTE/CHORD`, articulations, dynamics, hairpins, expression text, section-mode spans). Child validators are not bypassed. The generator never mutates the store directly. Apply modules stay free of React / Zustand / MIDI / playback.
+
+### Atomicity and ChangeSet
+
+Successful apply yields exactly:
+
+1 generation command · 1 `EditTransaction` · 1 history entry · 1 `EditRevision` increment · 1 merged `ChangeSet` · 1 canonical ID map
+
+Any child failure rolls back to the pre-apply state reference (no history commit). Merged ChangeSet sets `structuralChange: false` for note/mark applies and includes orchestral semantics `partProjectionChanged` + `scoreGeometryChanged` so `deriveEditInvalidationPlan` can invalidate precisely without forcing topology rebuild when system mapping is reliable.
+
+---
+
+## Explicit Phase 5 exclusions (not 5.1–5.8)
+
+- Preview UI / diff UI (Phase 5.9+)
 - Overwrite destination policies
 - Network providers / API keys
 - MIDI / playback / export / collaboration
 - Second score document or copied `Tracks` in results
+- Automatic repairs
 
 Legacy `AiSuggestion` / `AiComposerResult` track clones are **not** this model and must not be extended as Full Score generation owners.
