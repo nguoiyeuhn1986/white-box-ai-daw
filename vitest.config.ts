@@ -33,6 +33,7 @@ export default defineConfig({
       "src/lib/fullScoreLayout/**/*.test.ts",
       "src/lib/orchestralSemantics/**/*.test.ts",
       "src/lib/fullScoreGeneration/**/*.test.ts",
+      "src/lib/playback/**/*.test.ts",
     ],
     coverage: {
       provider: "v8",
