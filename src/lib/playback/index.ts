@@ -216,10 +216,13 @@ export {
 } from "./interpretationIdentity";
 
 export type {
+  ArticulationCategory,
   ArticulationInterpretationMap,
   ArticulationPerformanceParams,
+  ArticulationReleaseBehavior,
   DynamicResponseCurve,
   DynamicResponseCurveKind,
+  HairpinEndpointPolicy,
   InterpretedArpeggioParams,
   InterpretedGlissandoParams,
   InterpretedNoteParameters,
@@ -238,6 +241,7 @@ export type {
 
 export {
   DEFAULT_DYNAMIC_LEVELS,
+  clampBoundedExpression,
   createDefaultDynamicResponseCurve,
   expressionToVelocity,
   resolveDynamicLevel,
@@ -245,6 +249,7 @@ export {
 } from "./dynamicInterpretation";
 
 export {
+  DEFAULT_HAIRPIN_ENDPOINT_POLICY,
   DEFAULT_LEGATO_POLICY,
   DEFAULT_ORNAMENT_POLICY,
   DEFAULT_TIMING_POLICY,
@@ -253,14 +258,19 @@ export {
 } from "./defaultInterpretationProfile";
 
 export {
+  resolveHairpinEndpointExpressions,
+  resolveHairpinExpressionAtOffset,
+  resolveStaffDynamicAtOffset,
+} from "./hairpinInterpretation";
+
+export {
   buildNoteRelationIndex,
+  addDuration,
   scaleDurationByArticulation,
   type NoteRelationState,
 } from "./interpretRelations";
 
 export {
-  applyOttavaToPitch,
-  ottavaSemitoneShift,
   resolveArpeggioForNote,
   resolveGlissandoForNote,
   resolveOttavaAtGlobalPosition,
@@ -269,6 +279,18 @@ export {
   resolvePedalAtOffset,
   resolveTremoloForNote,
 } from "./interpretPerformanceMarks";
+
+export {
+  assertOttavaNoDoubleTranspose,
+  createOttavaSemanticMarker,
+} from "./ottavaInterpretation";
+
+export {
+  filterApprovedTechniqueTags,
+  interpretApprovedTechniqueText,
+  isApprovedExpressionText,
+  APPROVED_EXPRESSION_TEXTS,
+} from "./techniqueInterpretation";
 
 export {
   resolveExpressionTextTags,
@@ -280,4 +302,7 @@ export {
   validateInterpretationProfile,
 } from "./validateInterpretationProfile";
 
-export { buildPlaybackInterpretation } from "./buildPlaybackInterpretation";
+export {
+  buildPlaybackInterpretation,
+  interpretationIsDeterministic,
+} from "./buildPlaybackInterpretation";

@@ -4,7 +4,7 @@
  * Pure derived layer — never mutates score notation or edit history.
  */
 
-import type { NoteId } from "@/types/orchestralScore";
+import type { NoteId, StaffId } from "@/types/orchestralScore";
 import type { ArticulationKind } from "@/types/expressiveMarks";
 import { normalizeRational } from "@/lib/orchestralScore/position/rational";
 import {
@@ -13,27 +13,25 @@ import {
   sortPlaybackDiagnostics,
   type PlaybackDiagnostic,
 } from "./diagnostics";
-import {
-  applyArticulationMappings,
-} from "./defaultInterpretationProfile";
+import { applyArticulationMappings } from "./defaultInterpretationProfile";
 import {
   expressionToVelocity,
   resolveExpressionAtOffset,
 } from "./dynamicInterpretation";
 import {
-  applyOttavaToPitch,
+  addDuration,
+  buildNoteRelationIndex,
+  scaleDurationByArticulation,
+} from "./interpretRelations";
+import {
   resolveArpeggioForNote,
   resolveGlissandoForNote,
   resolveOttavaAtGlobalPosition,
   resolveOttavaAtOffset,
-  resolvePedalFromControlEvents,
   resolvePedalAtOffset,
+  resolvePedalFromControlEvents,
   resolveTremoloForNote,
 } from "./interpretPerformanceMarks";
-import {
-  buildNoteRelationIndex,
-  scaleDurationByArticulation,
-} from "./interpretRelations";
 import {
   resolveExpressionTextTags,
   resolveSectionModeAtPosition,
@@ -44,44 +42,22 @@ import type {
   PlaybackInterpretation,
   PlaybackInterpretationInput,
 } from "./interpretationTypes";
+import { assertOttavaNoDoubleTranspose } from "./ottavaInterpretation";
+import {
+  filterApprovedTechniqueTags,
+  interpretApprovedTechniqueText,
+} from "./techniqueInterpretation";
 import type {
   PlaybackNoteEvent,
   PlaybackPerformanceEvent,
 } from "./types";
 import { validateInterpretationProfile } from "./validateInterpretationProfile";
 
-function compareOffsets(
-  a: import("@/types/scorePosition").Rational,
-  b: import("@/types/scorePosition").Rational
-): number {
-  const an = normalizeRational(a);
-  const bn = normalizeRational(b);
-  const cmp = an.numerator * bn.denominator - bn.numerator * an.denominator;
-  if (cmp < 0) return -1;
-  if (cmp > 0) return 1;
-  return 0;
-}
-
-function mergeTechniqueTags(input: {
-  controlEvents: readonly import("./types").PlaybackControlEvent[];
-  instrumentId: string;
-  offset: import("@/types/scorePosition").Rational;
-  fromText: readonly string[];
-}): string[] {
-  const tags = new Set(input.fromText);
-  for (const event of input.controlEvents) {
-    if (event.controlKind !== "technique") continue;
-    if (String(event.instrumentId) !== String(input.instrumentId)) continue;
-    if (compareOffsets(event.offset, input.offset) !== 0) continue;
-    tags.add(event.text);
-  }
-  return [...tags].sort();
-}
-
 type NoteInterpretSource = {
   eventId: InterpretedNoteParameters["eventId"];
   sourceNoteId: NoteId;
   instrumentId: string;
+  staffId: StaffId;
   startOffset: InterpretedNoteParameters["startOffset"];
   duration: import("@/types/scorePosition").Rational;
   globalStart: import("@/lib/structuralEditing/timelineTypes").GlobalRationalPosition;
@@ -104,6 +80,7 @@ function flattenPerformanceEvents(
           eventId: event.id,
           sourceNoteId: note.sourceNoteId,
           instrumentId: String(event.instrumentId),
+          staffId: event.staffId,
           startOffset: event.start,
           duration: event.duration,
           globalStart: event.globalStart,
@@ -138,6 +115,7 @@ function noteFromSingle(
     eventId: event.id,
     sourceNoteId: event.sourceNoteId,
     instrumentId: String(event.instrumentId),
+    staffId: event.staffId,
     startOffset: event.start,
     duration: event.duration,
     globalStart: event.globalStart,
@@ -160,34 +138,35 @@ export function buildPlaybackInterpretation(
   diagnostics.push(...validateInterpretationProfile(profile));
 
   const noteSources = flattenPerformanceEvents(projection.events);
-  const noteIds = noteSources.map((n) => n.sourceNoteId);
+  const pitchById = new Map<string, InterpretedNoteParameters["soundingPitch"]>();
+  const durationById = new Map<
+    string,
+    import("@/types/scorePosition").Rational
+  >();
+  for (const note of noteSources) {
+    pitchById.set(String(note.sourceNoteId), note.soundingPitch);
+    durationById.set(String(note.sourceNoteId), note.duration);
+  }
+
   const relationIndex = buildNoteRelationIndex({
-    noteIds,
+    noteIds: noteSources.map((n) => n.sourceNoteId),
     tieState: input.tieState,
     slurState: input.slurState,
     tupletState: input.tupletState,
+    pitchByNoteId: pitchById,
+    durationByNoteId: durationById,
     diagnostics,
   });
-
-  const pitchById = new Map<string, InterpretedNoteParameters["soundingPitch"]>();
-  for (const note of noteSources) {
-    pitchById.set(String(note.sourceNoteId), note.soundingPitch);
-  }
 
   const interpreted: InterpretedNoteParameters[] = [];
 
   for (const note of noteSources) {
-    const relations =
-      relationIndex.get(String(note.sourceNoteId)) ?? {
-        tiedFromPrevious: false,
-        tiedToNext: false,
-        legatoFromPrevious: false,
-        legatoToNext: false,
-      };
-
-    if (relations.tiedFromPrevious && profile.legatoPolicy.tieSustain) {
-      // Suppress re-attack; still emit interpreted parameters for scheduling.
-    }
+    const relations = relationIndex.get(String(note.sourceNoteId)) ?? {
+      tiedFromPrevious: false,
+      tiedToNext: false,
+      legatoFromPrevious: false,
+      legatoToNext: false,
+    };
 
     const articulationParams = applyArticulationMappings(
       note.articulations,
@@ -196,10 +175,15 @@ export function buildPlaybackInterpretation(
     );
 
     for (const kind of note.articulations) {
-      if (!profile.articulationMappings[kind] && kind !== "staccato" && kind !== "staccatissimo" && kind !== "fermata") {
+      if (
+        !profile.articulationMappings[kind] &&
+        kind !== "staccato" &&
+        kind !== "staccatissimo" &&
+        kind !== "fermata"
+      ) {
         diagnostics.push(
           playbackDiagnostic(
-            PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_INTERPRETATION_ARTICULATION_UNSUPPORTED,
+            PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_ARTICULATION_UNSUPPORTED,
             "info",
             `Articulation "${kind}" uses timing-policy fallback`,
             [String(kind), String(note.sourceNoteId)]
@@ -210,8 +194,10 @@ export function buildPlaybackInterpretation(
 
     let expression = resolveExpressionAtOffset({
       offset: note.startOffset,
+      staffId: String(note.staffId),
       controlEvents: projection.controlEvents,
       curve: profile.dynamicCurve,
+      hairpinEndpointPolicy: profile.hairpinEndpointPolicy,
       fallbackExpression:
         note.perNoteExpression !== undefined
           ? note.perNoteExpression / 127
@@ -227,6 +213,12 @@ export function buildPlaybackInterpretation(
       note.duration,
       articulationParams.durationScale
     );
+    if (relations.tieExtensionDuration) {
+      performedDuration = addDuration(
+        performedDuration,
+        relations.tieExtensionDuration
+      );
+    }
 
     if (relations.tuplet && profile.timingPolicy.tupletStrict) {
       performedDuration = normalizeRational(performedDuration);
@@ -243,10 +235,14 @@ export function buildPlaybackInterpretation(
         note.startOffset,
         input.topology
       );
-    let soundingPitch = note.soundingPitch;
-    if (ottava) {
-      soundingPitch = applyOttavaToPitch(soundingPitch, ottava);
-    }
+
+    const soundingPitch = assertOttavaNoDoubleTranspose({
+      concertPitch: note.soundingPitch,
+      interpretedPitch: note.soundingPitch,
+      ottava,
+      diagnostics,
+      noteId: String(note.sourceNoteId),
+    });
 
     const pedal =
       resolvePedalFromControlEvents(projection.controlEvents, note.startOffset) ??
@@ -255,6 +251,21 @@ export function buildPlaybackInterpretation(
         note.startOffset,
         input.topology
       );
+    if (
+      input.performanceMarks &&
+      Object.keys(input.performanceMarks.pedals).length > 0 &&
+      !pedal
+    ) {
+      diagnostics.push(
+        playbackDiagnostic(
+          PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_PEDAL_STATE_INVALID,
+          "info",
+          `Pedal state unresolved at note "${String(note.sourceNoteId)}"`,
+          [String(note.sourceNoteId)]
+        )
+      );
+    }
+
     const tremolo = resolveTremoloForNote(
       input.performanceMarks,
       note.sourceNoteId,
@@ -263,13 +274,15 @@ export function buildPlaybackInterpretation(
     const arpeggio = resolveArpeggioForNote(
       input.performanceMarks,
       note.sourceNoteId,
-      profile.ornamentPolicy
+      profile.ornamentPolicy,
+      diagnostics
     );
     const glissando = resolveGlissandoForNote(
       input.performanceMarks,
       note.sourceNoteId,
       pitchById,
-      profile.ornamentPolicy
+      profile.ornamentPolicy,
+      diagnostics
     );
 
     const textTags = resolveExpressionTextTags({
@@ -277,12 +290,28 @@ export function buildPlaybackInterpretation(
       instrumentId: note.instrumentId as import("@/types/orchestralScore").InstrumentId,
       globalStart: note.globalStart,
     });
-    const techniqueTags = mergeTechniqueTags({
-      controlEvents: projection.controlEvents,
-      instrumentId: note.instrumentId,
-      offset: note.startOffset,
-      fromText: textTags.techniqueTags,
-    });
+
+    const rawTechnique = [
+      ...textTags.techniqueTags,
+      ...projection.controlEvents
+        .filter(
+          (e) =>
+            e.controlKind === "technique" &&
+            String(e.instrumentId) === note.instrumentId &&
+            e.offset.numerator * note.startOffset.denominator ===
+              note.startOffset.numerator * e.offset.denominator &&
+            e.offset.denominator === note.startOffset.denominator
+        )
+        .map((e) => (e.controlKind === "technique" ? e.text : "")),
+    ];
+    const techniqueTags = filterApprovedTechniqueTags(
+      rawTechnique,
+      diagnostics,
+      String(note.sourceNoteId)
+    );
+    for (const text of textTags.expressionTextTags) {
+      interpretApprovedTechniqueText(text, diagnostics, String(note.sourceNoteId));
+    }
 
     const sectionMode = resolveSectionModeAtPosition({
       instrumentId: note.instrumentId as import("@/types/orchestralScore").InstrumentId,
@@ -291,6 +320,20 @@ export function buildPlaybackInterpretation(
       measureOrder: input.measureOrder,
       diagnostics,
     });
+
+    if (
+      relations.legatoFromPrevious &&
+      profile.legatoPolicy.slurOverlapRatio <= 0
+    ) {
+      diagnostics.push(
+        playbackDiagnostic(
+          PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_LEGATO_MAPPING_UNSUPPORTED,
+          "info",
+          `Slur legato overlap disabled for note "${String(note.sourceNoteId)}"`,
+          [String(note.sourceNoteId)]
+        )
+      );
+    }
 
     const releaseTrimRatio =
       profile.legatoPolicy.slurOverlapRatio *
@@ -306,6 +349,9 @@ export function buildPlaybackInterpretation(
         soundingPitch,
         expression,
         velocity: expressionToVelocity(expression),
+        gateRatio: articulationParams.gateRatio,
+        attackEmphasis: articulationParams.attackEmphasis,
+        releaseBehavior: articulationParams.releaseBehavior,
         attackDelayRatio: relations.tiedFromPrevious
           ? 1
           : articulationParams.attackDelayRatio,
@@ -342,4 +388,11 @@ export function buildPlaybackInterpretation(
     events: Object.freeze(interpreted),
     diagnostics: sortPlaybackDiagnostics(diagnostics),
   });
+}
+
+export function interpretationIsDeterministic(
+  a: PlaybackInterpretation,
+  b: PlaybackInterpretation
+): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }

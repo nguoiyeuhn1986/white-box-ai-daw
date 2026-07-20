@@ -59,8 +59,12 @@ import {
   createDefaultInterpretationProfile,
   createDefaultPlaybackConfiguration,
   expressionToVelocity,
+  interpretationIsDeterministic,
   interpretationProfileIsProviderNeutral,
+  interpretApprovedTechniqueText,
+  isApprovedExpressionText,
   resolveDynamicLevel,
+  resolveHairpinEndpointExpressions,
   resolvePedalFromControlEvents,
   resolveExpressionAtOffset,
 } from "@/lib/playback";
@@ -90,7 +94,7 @@ function buildFixture() {
   });
   const note2 = createNote({
     id: "n-vn-2",
-    pitch: "A4",
+    pitch: "G4",
     time: 1,
     duration: 1,
     velocity: 80,
@@ -461,6 +465,15 @@ describe("Phase 6.3 — Notation-to-performance interpretation", () => {
         kind: "p" as const,
       }),
       Object.freeze({
+        controlKind: "dynamic" as const,
+        id: "pb-d-end" as import("@/lib/playback").PlaybackControlEventId,
+        instrumentId: "inst" as import("@/types/orchestralScore").InstrumentId,
+        staffId: "staff" as import("@/types/orchestralScore").StaffId,
+        anchor: { measureId: "m0" as import("@/types/orchestralScore").MeasureId, position: r(1, 1) },
+        offset: r(1, 1),
+        kind: "f" as const,
+      }),
+      Object.freeze({
         controlKind: "hairpin" as const,
         id: "pb-h" as import("@/lib/playback").PlaybackControlEventId,
         instrumentId: "inst" as import("@/types/orchestralScore").InstrumentId,
@@ -474,14 +487,18 @@ describe("Phase 6.3 — Notation-to-performance interpretation", () => {
     ];
     const startExpr = resolveExpressionAtOffset({
       offset: r(0, 1),
+      staffId: "staff",
       controlEvents,
       curve: profile.dynamicCurve,
+      hairpinEndpointPolicy: profile.hairpinEndpointPolicy,
       diagnostics,
     });
     const endExpr = resolveExpressionAtOffset({
       offset: r(1, 1),
+      staffId: "staff",
       controlEvents,
       curve: profile.dynamicCurve,
+      hairpinEndpointPolicy: profile.hairpinEndpointPolicy,
       diagnostics,
     });
     expect(endExpr).toBeGreaterThan(startExpr);
@@ -535,7 +552,7 @@ describe("Phase 6.3 — Notation-to-performance interpretation", () => {
     expect(note1?.tuplet?.normalNotes).toBe(2);
   });
 
-  it("8. ottava transposes sounding pitch upward", () => {
+  it("8. ottava does not double-transpose concert pitch", () => {
     const fx = buildFixture();
     const interpretation = buildPlaybackInterpretation({
       projection: fx.projection,
@@ -548,14 +565,21 @@ describe("Phase 6.3 — Notation-to-performance interpretation", () => {
       (e) => String(e.sourceNoteId) === "n-vn-1"
     );
     expect(note1?.ottava?.kind).toBe("8va");
+    expect(note1?.ottava?.notationOnly).toBe(true);
     const projectionNote = fx.projection.events.find(
       (e) => e.kind === "note" && String(e.sourceNoteId) === "n-vn-1"
     );
     if (projectionNote?.kind === "note") {
       const baseMidi = canonicalPitchToMidi(projectionNote.soundingPitch);
       const interpretedMidi = canonicalPitchToMidi(note1!.soundingPitch);
-      expect(interpretedMidi - baseMidi).toBe(12);
+      expect(interpretedMidi).toBe(baseMidi);
     }
+    expect(
+      interpretation.diagnostics.some(
+        (d) =>
+          d.code === PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_OTTAVA_DOUBLE_TRANSPOSE_BLOCKED
+      )
+    ).toBe(false);
   });
 
   it("9. sustain pedal engaged within span", () => {
@@ -687,6 +711,235 @@ describe("Phase 6.3 — Notation-to-performance interpretation", () => {
     );
     expect(note1?.techniqueTags).toContain("arco");
     expect(note1?.expressionTextTags).toContain("espressivo");
+    expect(note1?.gateRatio).toBeLessThanOrEqual(1);
+  });
+
+  it("19. pp through ff dynamic mapping", () => {
+    const profile = createDefaultInterpretationProfile();
+    const diagnostics: import("@/lib/playback").PlaybackDiagnostic[] = [];
+    expect(resolveDynamicLevel("pp", profile.dynamicCurve, diagnostics)).toBeCloseTo(0.2, 5);
+    expect(resolveDynamicLevel("ff", profile.dynamicCurve, diagnostics)).toBeCloseTo(0.85, 5);
+  });
+
+  it("20. extreme dynamics pppp and ffff bounded", () => {
+    const profile = createDefaultInterpretationProfile();
+    const diagnostics: import("@/lib/playback").PlaybackDiagnostic[] = [];
+    expect(resolveDynamicLevel("pppp", profile.dynamicCurve, diagnostics)).toBeGreaterThanOrEqual(0);
+    expect(resolveDynamicLevel("ffff", profile.dynamicCurve, diagnostics)).toBeLessThanOrEqual(1);
+  });
+
+  it("21. diminuendo automation decreases expression", () => {
+    const profile = createDefaultInterpretationProfile();
+    const diagnostics: import("@/lib/playback").PlaybackDiagnostic[] = [];
+    const controlEvents = [
+      Object.freeze({
+        controlKind: "dynamic" as const,
+        id: "pb-d1" as import("@/lib/playback").PlaybackControlEventId,
+        instrumentId: "inst" as import("@/types/orchestralScore").InstrumentId,
+        staffId: "staff" as import("@/types/orchestralScore").StaffId,
+        anchor: { measureId: "m0" as import("@/types/orchestralScore").MeasureId, position: r(0, 1) },
+        offset: r(0, 1),
+        kind: "f" as const,
+      }),
+      Object.freeze({
+        controlKind: "dynamic" as const,
+        id: "pb-d2" as import("@/lib/playback").PlaybackControlEventId,
+        instrumentId: "inst" as import("@/types/orchestralScore").InstrumentId,
+        staffId: "staff" as import("@/types/orchestralScore").StaffId,
+        anchor: { measureId: "m0" as import("@/types/orchestralScore").MeasureId, position: r(1, 1) },
+        offset: r(1, 1),
+        kind: "p" as const,
+      }),
+      Object.freeze({
+        controlKind: "hairpin" as const,
+        id: "pb-hd" as import("@/lib/playback").PlaybackControlEventId,
+        instrumentId: "inst" as import("@/types/orchestralScore").InstrumentId,
+        staffId: "staff" as import("@/types/orchestralScore").StaffId,
+        kind: "diminuendo" as const,
+        start: { measureId: "m0" as import("@/types/orchestralScore").MeasureId, position: r(0, 1) },
+        end: { measureId: "m0" as import("@/types/orchestralScore").MeasureId, position: r(1, 1) },
+        startOffset: r(0, 1),
+        endOffset: r(1, 1),
+      }),
+    ];
+    const start = resolveExpressionAtOffset({
+      offset: r(0, 1),
+      staffId: "staff",
+      controlEvents,
+      curve: profile.dynamicCurve,
+      hairpinEndpointPolicy: profile.hairpinEndpointPolicy,
+      diagnostics,
+    });
+    const end = resolveExpressionAtOffset({
+      offset: r(1, 1),
+      staffId: "staff",
+      controlEvents,
+      curve: profile.dynamicCurve,
+      hairpinEndpointPolicy: profile.hairpinEndpointPolicy,
+      diagnostics,
+    });
+    expect(end).toBeLessThan(start);
+  });
+
+  it("22. hairpin without endpoint dynamic uses profile policy", () => {
+    const profile = createDefaultInterpretationProfile();
+    const diagnostics: import("@/lib/playback").PlaybackDiagnostic[] = [];
+    const hairpin = Object.freeze({
+      controlKind: "hairpin" as const,
+      id: "pb-h2" as import("@/lib/playback").PlaybackControlEventId,
+      instrumentId: "inst" as import("@/types/orchestralScore").InstrumentId,
+      staffId: "staff" as import("@/types/orchestralScore").StaffId,
+      kind: "crescendo" as const,
+      start: { measureId: "m0" as import("@/types/orchestralScore").MeasureId, position: r(0, 1) },
+      end: { measureId: "m0" as import("@/types/orchestralScore").MeasureId, position: r(1, 1) },
+      startOffset: r(0, 1),
+      endOffset: r(1, 1),
+    });
+    const endpoints = resolveHairpinEndpointExpressions({
+      hairpin,
+      controlEvents: [hairpin],
+      curve: profile.dynamicCurve,
+      endpointPolicy: profile.hairpinEndpointPolicy,
+      diagnostics,
+    });
+    expect(endpoints.start).toBe(profile.hairpinEndpointPolicy.missingStartExpression);
+    expect(endpoints.end).toBe(profile.hairpinEndpointPolicy.missingEndExpression);
+    expect(
+      diagnostics.some(
+        (d) => d.code === PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_HAIRPIN_ENDPOINT_UNRESOLVED
+      )
+    ).toBe(true);
+  });
+
+  it("23. tenuto gate ratio from profile mapping", () => {
+    const profile = createDefaultInterpretationProfile();
+    const params = profile.articulationMappings.tenuto;
+    expect(params?.gateRatio).toBeGreaterThan(0.9);
+  });
+
+  it("24. accent emphasis increases attackEmphasis", () => {
+    const profile = createDefaultInterpretationProfile();
+    const params = profile.articulationMappings.accent;
+    expect(params?.attackEmphasis).toBeGreaterThan(1);
+  });
+
+  it("25. tie chain combines duration on head note", () => {
+    const fx = buildFixture();
+    const interpretation = buildPlaybackInterpretation({
+      projection: fx.projection,
+      profile: fx.profile,
+      topology: fx.topology,
+      measureOrder: fx.measureOrder,
+      tieState: fx.tieState,
+    });
+    const head = interpretation.events.find((e) => String(e.sourceNoteId) === "n-vn-1");
+    const tail = interpretation.events.find((e) => String(e.sourceNoteId) === "n-vn-2");
+    expect(head?.tiedToNext).toBe(true);
+    expect(tail?.tiedFromPrevious).toBe(true);
+    expect(head!.performedDuration.numerator).toBeGreaterThan(0);
+  });
+
+  it("26. between-note tremolo mode", () => {
+    const fx = buildFixture();
+    const interpretation = buildPlaybackInterpretation({
+      projection: fx.projection,
+      profile: fx.profile,
+      topology: fx.topology,
+      measureOrder: fx.measureOrder,
+      performanceMarks: {
+        ...fx.performanceMarks,
+        tremolos: {
+          ...fx.performanceMarks.tremolos,
+          t2: {
+            mark: "betweenTremolo" as const,
+            id: asTremoloId("t2"),
+            instrumentId: fx.doc.instruments[0]!.id,
+            voiceId: asVoiceId("v1"),
+            firstTarget: { type: "note" as const, noteId: asNoteId("n-vn-1") },
+            secondTarget: { type: "note" as const, noteId: asNoteId("n-vn-2") },
+            strokes: 2 as const,
+            origin: "explicit" as const,
+          },
+        },
+      },
+    });
+    const note1 = interpretation.events.find((e) => String(e.sourceNoteId) === "n-vn-1");
+    expect(note1?.tremolo?.mode).toBe("between");
+  });
+
+  it("27. arpeggio attack offset plan bounded", () => {
+    const fx = buildFixture();
+    const interpretation = buildPlaybackInterpretation({
+      projection: fx.projection,
+      profile: fx.profile,
+      topology: fx.topology,
+      measureOrder: fx.measureOrder,
+      performanceMarks: fx.performanceMarks,
+    });
+    const note1 = interpretation.events.find((e) => String(e.sourceNoteId) === "n-vn-1");
+    expect(note1?.arpeggio?.attackOffsetsMs.length).toBeGreaterThan(0);
+    expect(note1?.arpeggio?.spreadMs).toBeLessThanOrEqual(
+      fx.profile.ornamentPolicy.arpeggioMaxSpreadMs
+    );
+  });
+
+  it("28. portamento glissando intent", () => {
+    const fx = buildFixture();
+    const interpretation = buildPlaybackInterpretation({
+      projection: fx.projection,
+      profile: fx.profile,
+      topology: fx.topology,
+      measureOrder: fx.measureOrder,
+      performanceMarks: fx.performanceMarks,
+    });
+    const note1 = interpretation.events.find((e) => String(e.sourceNoteId) === "n-vn-1");
+    expect(note1?.glissando?.kind).toBe("portamento");
+    expect(note1?.glissando?.transitionIntent).toBe("continuous");
+  });
+
+  it("29. known technique arco approved", () => {
+    const diagnostics: import("@/lib/playback").PlaybackDiagnostic[] = [];
+    expect(isApprovedExpressionText("arco")).toBe(true);
+    expect(interpretApprovedTechniqueText("arco", diagnostics, "t1")).toBe("arco");
+  });
+
+  it("30. unknown technique text ignored safely", () => {
+    const diagnostics: import("@/lib/playback").PlaybackDiagnostic[] = [];
+    expect(interpretApprovedTechniqueText("molto espressivo", diagnostics, "t2")).toBeUndefined();
+    expect(
+      diagnostics.some((d) => d.code === PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_TECHNIQUE_UNKNOWN)
+    ).toBe(true);
+  });
+
+  it("31. no MIDI CC or VST numbers in profile", () => {
+    const profile = createDefaultInterpretationProfile();
+    const serialized = JSON.stringify(profile);
+    expect(serialized).not.toMatch(/\bcc\d+\b|midi\s*cc|vst/i);
+  });
+
+  it("32. deterministic interpretation for same input", () => {
+    const fx = buildFixture();
+    const a = buildPlaybackInterpretation({
+      projection: fx.projection,
+      profile: fx.profile,
+      topology: fx.topology,
+      measureOrder: fx.measureOrder,
+      expressiveMarks: fx.expressiveMarks,
+      performanceMarks: fx.performanceMarks,
+      tieState: fx.tieState,
+      slurState: fx.slurState,
+    });
+    const b = buildPlaybackInterpretation({
+      projection: fx.projection,
+      profile: fx.profile,
+      topology: fx.topology,
+      measureOrder: fx.measureOrder,
+      expressiveMarks: fx.expressiveMarks,
+      performanceMarks: fx.performanceMarks,
+      tieState: fx.tieState,
+      slurState: fx.slurState,
+    });
+    expect(interpretationIsDeterministic(a, b)).toBe(true);
   });
 
   it("15. interpretation does not mutate projection", () => {
@@ -731,10 +984,14 @@ describe("Phase 6.3 — Notation-to-performance interpretation", () => {
     expect(combined).not.toMatch(/navigator\.|require\s*\(\s*['"]fs['"]\)/i);
   });
 
-  it("18. unknown dynamic emits diagnostic", () => {
+  it("18. dynamic mapping diagnostic uses canonical code", () => {
     const profile = createDefaultInterpretationProfile();
     const diagnostics: import("@/lib/playback").PlaybackDiagnostic[] = [];
     resolveDynamicLevel("mf", profile.dynamicCurve, diagnostics);
-    expect(diagnostics.some((d) => d.code === PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_INTERPRETATION_DYNAMIC_UNKNOWN)).toBe(false);
+    expect(
+      diagnostics.some(
+        (d) => d.code === PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_DYNAMIC_MAPPING_MISSING
+      )
+    ).toBe(false);
   });
 });

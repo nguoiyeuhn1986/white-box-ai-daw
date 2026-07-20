@@ -4,10 +4,9 @@
 
 import type { NoteId } from "@/types/orchestralScore";
 import type { CanonicalPitch } from "@/lib/fullScoreGeneration/types";
-import { displaceCanonicalPitchOctave } from "@/lib/fullScoreGeneration/registerPitchMath";
 import type { PerformanceMarkState } from "@/types/performanceMarks";
 import type {
-  OttavaKind,
+  ArpeggioDirection,
   PedalKind,
   TremoloMark,
 } from "@/types/performanceMarks";
@@ -19,6 +18,12 @@ import type {
 import { comparePositionsCanonical } from "@/lib/fullScoreGeneration/fingerprint";
 import { normalizeRational, compareRational } from "@/lib/orchestralScore/position/rational";
 import { convertGlobalPositionToAbsoluteRational } from "@/lib/structuralEditing/timelineRemap";
+import {
+  PLAYBACK_DIAGNOSTIC_CODES,
+  playbackDiagnostic,
+  type PlaybackDiagnostic,
+} from "./diagnostics";
+import { createOttavaSemanticMarker } from "./ottavaInterpretation";
 import type {
   PlaybackControlEvent,
   PlaybackPedalEvent,
@@ -32,32 +37,6 @@ import type {
   InterpretedTremoloParams,
   PlaybackOrnamentPolicy,
 } from "./interpretationTypes";
-
-export function ottavaOctaveDisplacement(kind: OttavaKind): number {
-  switch (kind) {
-    case "8va":
-      return 1;
-    case "8vb":
-      return -1;
-    case "15ma":
-      return 2;
-    case "15mb":
-      return -2;
-  }
-}
-
-export function ottavaSemitoneShift(kind: OttavaKind): number {
-  return ottavaOctaveDisplacement(kind) * 12;
-}
-
-export function applyOttavaToPitch(
-  pitch: CanonicalPitch,
-  ottava: InterpretedOttavaParams
-): CanonicalPitch {
-  const displacement = ottavaOctaveDisplacement(ottava.kind);
-  if (displacement === 0) return pitch;
-  return displaceCanonicalPitchOctave(pitch, displacement);
-}
 
 function compareOffsets(a: RationalScoreOffset, b: RationalScoreOffset): number {
   return compareRational(normalizeRational(a), normalizeRational(b));
@@ -133,10 +112,7 @@ export function resolveOttavaAtGlobalPosition(
     const startCmp = comparePositionsCanonical(position, start, order);
     const endCmp = comparePositionsCanonical(position, end, order);
     if (startCmp >= 0 && endCmp <= 0) {
-      return Object.freeze({
-        kind: ottava.kind,
-        semitoneShift: ottavaSemitoneShift(ottava.kind),
-      });
+      return createOttavaSemanticMarker(ottava.kind);
     }
   }
   return undefined;
@@ -153,10 +129,7 @@ export function resolveOttavaAtOffset(
     const endOff = spanOffset(ottava.end, topology);
     if (!startOff || !endOff) continue;
     if (compareOffsets(offset, startOff) >= 0 && compareOffsets(offset, endOff) <= 0) {
-      return Object.freeze({
-        kind: ottava.kind,
-        semitoneShift: ottavaSemitoneShift(ottava.kind),
-      });
+      return createOttavaSemanticMarker(ottava.kind);
     }
   }
   return undefined;
@@ -176,13 +149,9 @@ export function resolveTremoloForNote(
   policy: PlaybackOrnamentPolicy
 ): InterpretedTremoloParams | undefined {
   if (!performanceMarks) return undefined;
-  for (const mark of Object.values(performanceMarks.tremolos) as TremoloMark[]) {
-    if (mark.mark === "singleTremolo" && noteInTarget(noteId, mark.target)) {
-      return Object.freeze({
-        strokes: mark.strokes,
-        rateHz: policy.tremoloRateHz,
-      });
-    }
+  const marks = Object.values(performanceMarks.tremolos) as TremoloMark[];
+
+  for (const mark of marks) {
     if (
       mark.mark === "betweenTremolo" &&
       (noteInTarget(noteId, mark.firstTarget) ||
@@ -191,25 +160,83 @@ export function resolveTremoloForNote(
       return Object.freeze({
         strokes: mark.strokes,
         rateHz: policy.tremoloRateHz,
+        mode: "between" as const,
+        measured: true,
       });
     }
   }
+
+  for (const mark of marks) {
+    if (mark.mark === "singleTremolo" && noteInTarget(noteId, mark.target)) {
+      return Object.freeze({
+        strokes: mark.strokes,
+        rateHz: policy.tremoloRateHz,
+        mode: "single" as const,
+        measured: mark.strokes >= 2,
+      });
+    }
+  }
+
   return undefined;
+}
+
+function buildArpeggioAttackOffsets(
+  noteCount: number,
+  spreadMs: number,
+  direction: ArpeggioDirection
+): readonly number[] {
+  if (noteCount <= 1) return Object.freeze([0]);
+  const offsets: number[] = [];
+  for (let i = 0; i < noteCount; i += 1) {
+    const t = noteCount === 1 ? 0 : i / (noteCount - 1);
+    const ms =
+      direction === "down"
+        ? spreadMs * (1 - t)
+        : direction === "up"
+          ? spreadMs * t
+          : spreadMs * t;
+    offsets.push(Math.round(ms));
+  }
+  return Object.freeze(offsets);
 }
 
 export function resolveArpeggioForNote(
   performanceMarks: PerformanceMarkState | undefined,
   noteId: NoteId,
-  policy: PlaybackOrnamentPolicy
+  policy: PlaybackOrnamentPolicy,
+  diagnostics: PlaybackDiagnostic[]
 ): InterpretedArpeggioParams | undefined {
   if (!performanceMarks) return undefined;
   for (const arp of Object.values(performanceMarks.arpeggios)) {
-    if (arp.targetNoteIds.some((id) => String(id) === String(noteId))) {
-      return Object.freeze({
-        direction: arp.direction,
-        spreadMs: policy.arpeggioSpreadMs,
-      });
+    if (!arp.targetNoteIds.some((id) => String(id) === String(noteId))) {
+      continue;
     }
+    const spreadMs = Math.min(policy.arpeggioSpreadMs, policy.arpeggioMaxSpreadMs);
+    if (spreadMs <= 0 || spreadMs > policy.arpeggioMaxSpreadMs) {
+      diagnostics.push(
+        playbackDiagnostic(
+          PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_ARPEGGIO_SPREAD_INVALID,
+          "warning",
+          `Arpeggio "${String(arp.id)}" spread invalid`,
+          [String(arp.id)]
+        )
+      );
+      return undefined;
+    }
+    const index = arp.targetNoteIds.findIndex(
+      (id) => String(id) === String(noteId)
+    );
+    const attackOffsetsMs = buildArpeggioAttackOffsets(
+      arp.targetNoteIds.length,
+      spreadMs,
+      arp.direction
+    );
+    return Object.freeze({
+      direction: arp.direction,
+      spreadMs,
+      attackOffsetsMs,
+      ...(index >= 0 ? {} : {}),
+    });
   }
   return undefined;
 }
@@ -218,7 +245,8 @@ export function resolveGlissandoForNote(
   performanceMarks: PerformanceMarkState | undefined,
   noteId: NoteId,
   notePitchById: ReadonlyMap<string, CanonicalPitch>,
-  policy: PlaybackOrnamentPolicy
+  policy: PlaybackOrnamentPolicy,
+  diagnostics: PlaybackDiagnostic[]
 ): InterpretedGlissandoParams | undefined {
   if (!performanceMarks) return undefined;
   for (const gliss of Object.values(performanceMarks.glissandos)) {
@@ -228,10 +256,30 @@ export function resolveGlissandoForNote(
     const targetId = from === String(noteId) ? to : from;
     const targetPitch = notePitchById.get(targetId);
     if (!targetPitch) continue;
+
+    if (!policy.glissandoSupported) {
+      diagnostics.push(
+        playbackDiagnostic(
+          PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_GLISSANDO_UNSUPPORTED,
+          "info",
+          `Glissando "${String(gliss.id)}" unsupported by profile`,
+          [String(gliss.id)]
+        )
+      );
+      return Object.freeze({
+        kind: gliss.kind,
+        targetPitch,
+        curve: policy.glissandoCurve,
+        transitionIntent: "unsupported" as const,
+      });
+    }
+
     return Object.freeze({
       kind: gliss.kind,
       targetPitch,
       curve: policy.glissandoCurve,
+      transitionIntent:
+        gliss.kind === "portamento" ? ("continuous" as const) : ("stepped" as const),
     });
   }
   return undefined;

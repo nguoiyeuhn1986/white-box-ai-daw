@@ -37,15 +37,39 @@ export type DynamicResponseCurveKind = "linear" | "logarithmic";
 
 export type DynamicResponseCurve = {
   kind: DynamicResponseCurveKind;
-  /** Static level per notation dynamic mark. */
+  /** Static level per notation dynamic mark. Bounded [0, 1]. */
   levels: Readonly<Partial<Record<DynamicKind, NormalizedExpression>>>;
+  /** Hard bounds for derived expression (mixer gain remains separate). */
+  minExpression: NormalizedExpression;
+  maxExpression: NormalizedExpression;
 };
 
+export type HairpinEndpointPolicy = {
+  missingStartExpression: NormalizedExpression;
+  missingEndExpression: NormalizedExpression;
+};
+
+export type ArticulationCategory =
+  | "normal"
+  | "staccato"
+  | "staccatissimo"
+  | "tenuto"
+  | "accent"
+  | "marcato"
+  | "fermata";
+
+export type ArticulationReleaseBehavior = "normal" | "cut" | "sustain";
+
 export type ArticulationPerformanceParams = {
+  category: ArticulationCategory;
+  gateRatio: number;
+  attackEmphasis: number;
+  releaseBehavior: ArticulationReleaseBehavior;
   durationScale: number;
   attackDelayRatio: number;
   sustainHold: number;
   accentGain: number;
+  preferredCapability?: string;
 };
 
 export type ArticulationInterpretationMap = Readonly<
@@ -72,13 +96,16 @@ export type PlaybackLegatoPolicy = {
 export type PlaybackOrnamentPolicy = {
   tremoloRateHz: number;
   arpeggioSpreadMs: number;
+  arpeggioMaxSpreadMs: number;
   glissandoCurve: "linear" | "exponential";
+  glissandoSupported: boolean;
 };
 
 export type PlaybackInterpretationProfile = {
   id: PlaybackInterpretationProfileId;
   name: string;
   dynamicCurve: DynamicResponseCurve;
+  hairpinEndpointPolicy: HairpinEndpointPolicy;
   articulationMappings: ArticulationInterpretationMap;
   timingPolicy: PlaybackTimingPolicy;
   legatoPolicy: PlaybackLegatoPolicy;
@@ -88,23 +115,28 @@ export type PlaybackInterpretationProfile = {
 export type InterpretedTremoloParams = {
   strokes: TremoloStrokes;
   rateHz: number;
+  mode: "single" | "between";
+  measured: boolean;
 };
 
 export type InterpretedArpeggioParams = {
   direction: ArpeggioDirection;
   spreadMs: number;
+  /** Playback-only attack offsets relative to chord onset (ms). */
+  attackOffsetsMs: readonly number[];
 };
 
 export type InterpretedGlissandoParams = {
   kind: GlissandoKind;
   targetPitch: CanonicalPitch;
   curve: "linear" | "exponential";
+  transitionIntent: "continuous" | "stepped" | "unsupported";
 };
 
 export type InterpretedOttavaParams = {
   kind: OttavaKind;
-  /** Semitone shift applied to sounding pitch (+12, -12, +24, -24). */
-  semitoneShift: number;
+  /** Semantic marker only — concert pitch is never re-transposed. */
+  notationOnly: true;
 };
 
 export type InterpretedPedalParams = {
@@ -127,6 +159,10 @@ export type InterpretedNoteParameters = {
   soundingPitch: CanonicalPitch;
   expression: NormalizedExpression;
   velocity: number;
+  /** Musical expression (0–1). Separate from mixer/master gain. */
+  gateRatio: number;
+  attackEmphasis: number;
+  releaseBehavior: ArticulationReleaseBehavior;
   attackDelayRatio: number;
   releaseTrimRatio: number;
   tiedFromPrevious: boolean;

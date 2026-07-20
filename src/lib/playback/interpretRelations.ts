@@ -3,9 +3,12 @@
  */
 
 import type { NoteId } from "@/types/orchestralScore";
+import type { CanonicalPitch } from "@/lib/fullScoreGeneration/types";
+import { canonicalPitchToMidi } from "@/lib/fullScoreGeneration/registerPitchMath";
 import type { SlurRelationState } from "@/types/notationSlur";
 import type { TieRelationState } from "@/types/notationTie";
 import type { TupletGroupState } from "@/types/notationTuplet";
+import { normalizeRational } from "@/lib/orchestralScore/position/rational";
 import {
   PLAYBACK_DIAGNOSTIC_CODES,
   playbackDiagnostic,
@@ -19,6 +22,8 @@ export type NoteRelationState = {
   legatoFromPrevious: boolean;
   legatoToNext: boolean;
   tuplet?: InterpretedTupletParams;
+  /** Additional whole-note duration absorbed from tie successors. */
+  tieExtensionDuration?: import("@/types/scorePosition").Rational;
 };
 
 export function buildNoteRelationIndex(input: {
@@ -26,6 +31,11 @@ export function buildNoteRelationIndex(input: {
   tieState?: TieRelationState;
   slurState?: SlurRelationState;
   tupletState?: TupletGroupState;
+  pitchByNoteId?: ReadonlyMap<string, CanonicalPitch>;
+  durationByNoteId?: ReadonlyMap<
+    string,
+    import("@/types/scorePosition").Rational
+  >;
   diagnostics: PlaybackDiagnostic[];
 }): ReadonlyMap<string, NoteRelationState> {
   const index = new Map<string, NoteRelationState>();
@@ -45,11 +55,41 @@ export function buildNoteRelationIndex(input: {
       const from = String(tie.fromNoteId);
       const to = String(tie.toNoteId);
       if (!noteSet.has(from) || !noteSet.has(to)) continue;
+
+      if (input.pitchByNoteId) {
+        const fromPitch = input.pitchByNoteId.get(from);
+        const toPitch = input.pitchByNoteId.get(to);
+        if (
+          fromPitch &&
+          toPitch &&
+          canonicalPitchToMidi(fromPitch) !== canonicalPitchToMidi(toPitch)
+        ) {
+          input.diagnostics.push(
+            playbackDiagnostic(
+              PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_TIE_CHAIN_INVALID,
+              "warning",
+              `Tie "${String(tie.id)}" pitch mismatch`,
+              [String(tie.id), from, to]
+            )
+          );
+          continue;
+        }
+      }
+
       const fromState = index.get(from);
       const toState = index.get(to);
       if (!fromState || !toState) continue;
       fromState.tiedToNext = true;
       toState.tiedFromPrevious = true;
+
+      const successorDuration = input.durationByNoteId?.get(to);
+      if (successorDuration) {
+        const existing = fromState.tieExtensionDuration ?? {
+          numerator: 0,
+          denominator: 1,
+        };
+        fromState.tieExtensionDuration = addRational(existing, successorDuration);
+      }
     }
   }
 
@@ -94,6 +134,18 @@ export function buildNoteRelationIndex(input: {
   return index;
 }
 
+function addRational(
+  a: import("@/types/scorePosition").Rational,
+  b: import("@/types/scorePosition").Rational
+): import("@/types/scorePosition").Rational {
+  const an = normalizeRational(a);
+  const bn = normalizeRational(b);
+  return normalizeRational({
+    numerator: an.numerator * bn.denominator + bn.numerator * an.denominator,
+    denominator: an.denominator * bn.denominator,
+  });
+}
+
 export function scaleDurationByArticulation(
   duration: import("@/types/scorePosition").Rational,
   durationScale: number
@@ -103,4 +155,11 @@ export function scaleDurationByArticulation(
     numerator: Math.round(duration.numerator * scale * 1000),
     denominator: duration.denominator * 1000,
   });
+}
+
+export function addDuration(
+  a: import("@/types/scorePosition").Rational,
+  b: import("@/types/scorePosition").Rational
+): import("@/types/scorePosition").Rational {
+  return addRational(a, b);
 }

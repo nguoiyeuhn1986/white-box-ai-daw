@@ -1,26 +1,26 @@
 /**
  * Phase 6.3 — Map notation dynamics and hairpins to normalized expression.
+ *
+ * Deterministic, bounded curve. Does not mutate notation dynamic marks.
+ * Mixer/master gain remains separate from musical expression.
  */
 
 import type { DynamicKind } from "@/types/expressiveMarks";
-import {
-  compareRational,
-  normalizeRational,
-} from "@/lib/orchestralScore/position/rational";
 import {
   PLAYBACK_DIAGNOSTIC_CODES,
   playbackDiagnostic,
   type PlaybackDiagnostic,
 } from "./diagnostics";
+import {
+  resolveHairpinExpressionAtOffset,
+  resolveStaffDynamicAtOffset,
+} from "./hairpinInterpretation";
 import type {
   DynamicResponseCurve,
+  HairpinEndpointPolicy,
   NormalizedExpression,
 } from "./interpretationTypes";
-import type {
-  PlaybackControlEvent,
-  PlaybackHairpinEvent,
-  RationalScoreOffset,
-} from "./types";
+import type { PlaybackControlEvent, RationalScoreOffset } from "./types";
 
 export const DEFAULT_DYNAMIC_LEVELS: Readonly<
   Record<DynamicKind, NormalizedExpression>
@@ -47,7 +47,18 @@ export function createDefaultDynamicResponseCurve(): DynamicResponseCurve {
   return Object.freeze({
     kind: "linear",
     levels: DEFAULT_DYNAMIC_LEVELS,
+    minExpression: 0,
+    maxExpression: 1,
   });
+}
+
+export function clampBoundedExpression(
+  value: NormalizedExpression,
+  curve: DynamicResponseCurve
+): NormalizedExpression {
+  const min = curve.minExpression;
+  const max = curve.maxExpression;
+  return Math.max(min, Math.min(max, value));
 }
 
 export function resolveDynamicLevel(
@@ -59,18 +70,19 @@ export function resolveDynamicLevel(
   if (level === undefined) {
     diagnostics.push(
       playbackDiagnostic(
-        PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_INTERPRETATION_DYNAMIC_UNKNOWN,
+        PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_DYNAMIC_MAPPING_MISSING,
         "warning",
         `Unknown dynamic kind "${kind}"`,
         [kind]
       )
     );
-    return 0.55;
+    return clampBoundedExpression(0.55, curve);
   }
+  let mapped = level;
   if (curve.kind === "logarithmic" && level > 0) {
-    return Math.log10(1 + level * 9) / Math.log10(10);
+    mapped = Math.log10(1 + level * 9) / Math.log10(10);
   }
-  return level;
+  return clampBoundedExpression(mapped, curve);
 }
 
 export function expressionToVelocity(expression: NormalizedExpression): number {
@@ -78,62 +90,50 @@ export function expressionToVelocity(expression: NormalizedExpression): number {
   return Math.round(1 + clamped * 126);
 }
 
-function compareOffsets(a: RationalScoreOffset, b: RationalScoreOffset): number {
-  return compareRational(normalizeRational(a), normalizeRational(b));
-}
-
-function activeDynamicAtOffset(
-  controlEvents: readonly PlaybackControlEvent[],
-  offset: RationalScoreOffset
-): DynamicKind | undefined {
-  let latest: { offset: RationalScoreOffset; kind: DynamicKind } | undefined;
-  for (const event of controlEvents) {
-    if (event.controlKind !== "dynamic") continue;
-    if (compareOffsets(event.offset, offset) > 0) continue;
-    if (!latest || compareOffsets(event.offset, latest.offset) >= 0) {
-      latest = { offset: event.offset, kind: event.kind };
-    }
-  }
-  return latest?.kind;
-}
-
-function hairpinInterpolationAtOffset(
-  hairpin: PlaybackHairpinEvent,
-  offset: RationalScoreOffset
-): number {
-  const start = normalizeRational(hairpin.startOffset);
-  const end = normalizeRational(hairpin.endOffset);
-  const pos = normalizeRational(offset);
-  const span =
-    end.numerator * start.denominator - start.numerator * end.denominator;
-  if (span === 0) return 0;
-  const tNum =
-    pos.numerator * start.denominator - start.numerator * pos.denominator;
-  const t = Math.max(0, Math.min(1, tNum / span));
-  return hairpin.kind === "crescendo" ? t : 1 - t;
-}
-
 export function resolveExpressionAtOffset(input: {
   offset: RationalScoreOffset;
+  staffId: string;
   controlEvents: readonly PlaybackControlEvent[];
   curve: DynamicResponseCurve;
+  hairpinEndpointPolicy: HairpinEndpointPolicy;
   fallbackExpression?: NormalizedExpression;
   diagnostics: PlaybackDiagnostic[];
 }): NormalizedExpression {
-  const dynamicKind = activeDynamicAtOffset(input.controlEvents, input.offset);
-  let base =
-    dynamicKind !== undefined
-      ? resolveDynamicLevel(dynamicKind, input.curve, input.diagnostics)
-      : (input.fallbackExpression ?? 0.55);
+  const dynamicEvent = resolveStaffDynamicAtOffset({
+    offset: input.offset,
+    staffId: input.staffId,
+    controlEvents: input.controlEvents,
+  });
 
-  for (const event of input.controlEvents) {
-    if (event.controlKind !== "hairpin") continue;
-    const startCmp = compareOffsets(input.offset, event.startOffset);
-    const endCmp = compareOffsets(input.offset, event.endOffset);
-    if (startCmp < 0 || endCmp > 0) continue;
-    const delta = hairpinInterpolationAtOffset(event, input.offset) * 0.25;
-    base = Math.max(0, Math.min(1, base + delta));
+  let base: NormalizedExpression;
+  if (dynamicEvent && dynamicEvent.controlKind === "dynamic") {
+    base = resolveDynamicLevel(dynamicEvent.kind, input.curve, input.diagnostics);
+  } else if (input.fallbackExpression !== undefined) {
+    base = clampBoundedExpression(input.fallbackExpression, input.curve);
+  } else {
+    input.diagnostics.push(
+      playbackDiagnostic(
+        PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_DYNAMIC_MAPPING_MISSING,
+        "info",
+        "No dynamic mark at offset — using profile midpoint",
+        [input.staffId]
+      )
+    );
+    base = clampBoundedExpression(0.55, input.curve);
   }
 
-  return base;
+  const hairpinExpr = resolveHairpinExpressionAtOffset({
+    offset: input.offset,
+    staffId: input.staffId,
+    controlEvents: input.controlEvents,
+    curve: input.curve,
+    endpointPolicy: input.hairpinEndpointPolicy,
+    diagnostics: input.diagnostics,
+  });
+
+  if (hairpinExpr !== undefined) {
+    base = hairpinExpr;
+  }
+
+  return clampBoundedExpression(base, input.curve);
 }

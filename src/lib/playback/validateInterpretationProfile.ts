@@ -46,7 +46,45 @@ export function validateInterpretationProfile(
     }
   }
 
-  const { timingPolicy, legatoPolicy, ornamentPolicy } = profile;
+  const {
+    timingPolicy,
+    legatoPolicy,
+    ornamentPolicy,
+    hairpinEndpointPolicy,
+    dynamicCurve,
+  } = profile;
+
+  if (
+    dynamicCurve.minExpression < 0 ||
+    dynamicCurve.maxExpression > 1 ||
+    dynamicCurve.minExpression >= dynamicCurve.maxExpression
+  ) {
+    diagnostics.push(
+      playbackDiagnostic(
+        PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_INTERPRETATION_PROFILE_INVALID,
+        "error",
+        "Dynamic curve bounds must satisfy 0 <= min < max <= 1",
+        [String(profile.id)]
+      )
+    );
+  }
+
+  if (
+    hairpinEndpointPolicy.missingStartExpression < 0 ||
+    hairpinEndpointPolicy.missingStartExpression > 1 ||
+    hairpinEndpointPolicy.missingEndExpression < 0 ||
+    hairpinEndpointPolicy.missingEndExpression > 1
+  ) {
+    diagnostics.push(
+      playbackDiagnostic(
+        PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_INTERPRETATION_PROFILE_INVALID,
+        "error",
+        "Hairpin endpoint policy expressions must be in [0, 1]",
+        [String(profile.id)]
+      )
+    );
+  }
+
   if (
     timingPolicy.staccatoDurationRatio <= 0 ||
     timingPolicy.staccatoDurationRatio > 1 ||
@@ -77,7 +115,11 @@ export function validateInterpretationProfile(
     );
   }
 
-  if (ornamentPolicy.tremoloRateHz <= 0 || ornamentPolicy.arpeggioSpreadMs < 0) {
+  if (
+    ornamentPolicy.tremoloRateHz <= 0 ||
+    ornamentPolicy.arpeggioSpreadMs < 0 ||
+    ornamentPolicy.arpeggioMaxSpreadMs <= 0
+  ) {
     diagnostics.push(
       playbackDiagnostic(
         PLAYBACK_DIAGNOSTIC_CODES.PLAYBACK_INTERPRETATION_PROFILE_INVALID,
