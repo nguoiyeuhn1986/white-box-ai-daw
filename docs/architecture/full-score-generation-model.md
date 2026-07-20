@@ -1,7 +1,8 @@
 # Full Score Generation Model
 
-**Status:** Phase 5.1–5.9 complete
+**Status:** Phase 5.1–5.10 complete
 **Module:** `src/lib/fullScoreGeneration/`
+**Architecture summary:** [automatic-full-score-generator.md](./automatic-full-score-generator.md)
 **Gates:**
 - `src/lib/fullScoreGeneration/__tests__/phase51CanonicalFullScoreGenerationModel.test.ts`
 - `src/lib/fullScoreGeneration/__tests__/phase52DeterministicMusicalSourceAnalysis.test.ts`
@@ -12,6 +13,8 @@
 - `src/lib/fullScoreGeneration/__tests__/phase57RhythmArticulationDynamicProjection.test.ts`
 - `src/lib/fullScoreGeneration/__tests__/phase58FullScoreGenerationApplyTransaction.test.ts`
 - `src/lib/fullScoreGeneration/__tests__/phase59ValidationRepairPreviewWorkflow.test.ts`
+- `src/lib/fullScoreGeneration/__tests__/phase510GenerationSurfaceActivation.test.ts`
+- `src/lib/fullScoreGeneration/__tests__/phase510AutomaticFullScoreGeneratorIntegrationGate.test.ts`
 
 ---
 
@@ -420,13 +423,15 @@ Never proposed: source-note deletion, destination overwrite (those emit fatal `G
 
 ---
 
-## Explicit Phase 5 exclusions (not 5.1–5.9)
+## Explicit Phase 5 exclusions (deferred beyond 5.10)
 
-- Interactive preview chrome / diff UI polish (Phase 5.10+)
+- Rich Inspector / diff chrome polish beyond compact surface activation
 - Overwrite destination policies
 - Network providers / API keys
 - MIDI / playback / export / collaboration
 - Second score document or copied `Tracks` in results
 - Automatic (non-user-selected) repairs
+
+Phase 5.10 activates the compact Full Score generation surface, persistence boundary for narrow provenance, and the integration architecture gate. See [automatic-full-score-generator.md](./automatic-full-score-generator.md).
 
 Legacy `AiSuggestion` / `AiComposerResult` track clones are **not** this model and must not be extended as Full Score generation owners.

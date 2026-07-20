@@ -100,6 +100,10 @@ import {
   FullScoreMarkMenuSection,
   resolveFullScoreMarkMenuAvailability,
 } from "@/components/notation/FullScoreMarkMenuSection";
+import {
+  FullScoreGenerationMenuSection,
+  resolveFullScoreGenerationMenuAvailability,
+} from "@/components/notation/FullScoreGenerationMenuSection";
 import { getFullScoreInteractionSnapshot } from "@/lib/fullScoreInteraction";
 
 type MenuState = { x: number; y: number } | null;
@@ -530,9 +534,11 @@ export function ScoreVoiceContextMenuHost({
           aria-label="Full Score notation commands"
           data-full-score-structural-context-menu="true"
           data-full-score-mark-context-menu="true"
+          data-full-score-generation-context-menu="true"
           data-score-structural-command-palette="true"
           data-score-mark-command-palette="true"
           data-score-topology-command-palette="true"
+          data-score-generation-command-palette="true"
           data-full-score-topology-context-menu="true"
           className="fixed z-[60] min-w-[220px] rounded border border-[#333] bg-[#1a1a1a] py-1 shadow-xl"
           style={{ left: menu.x, top: menu.y }}
@@ -607,6 +613,16 @@ export function ScoreVoiceContextMenuHost({
               tracks,
               orchestralDocument,
               scoreEditorFocused: true,
+            })}
+            onAfterAction={() => setMenu(null)}
+          />
+          <FullScoreGenerationMenuSection
+            availability={resolveFullScoreGenerationMenuAvailability({
+              layoutMode: "full",
+              scoreEditorFocused: true,
+              hasValidSource: selectedNoteIds.length > 0,
+              hasValidDestination: true,
+              revisionCurrent: true,
             })}
             onAfterAction={() => setMenu(null)}
           />

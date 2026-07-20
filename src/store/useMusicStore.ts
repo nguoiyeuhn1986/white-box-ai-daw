@@ -22,7 +22,6 @@ import {
 import { resolveLegacyPartStaffLayout } from "@/lib/notation/legacyPartStaffLayout";
 import {
   resolvePartInputStaff,
-  type StaffAwareChordNoteInput,
 } from "@/lib/notation/partStaffAwareInput";
 import {
   resolvePartStaffMoveCommands,
@@ -476,11 +475,8 @@ import {
 } from "@/types/noteRouting";
 import {
   cloneScoreEvents,
-  ensureScoreEventsMigrated,
-  formatTimeSignatureParts,
   legacyGlobalsFromScoreEvents,
   migrateDefaultsToScoreEvents,
-  parseTimeSignatureParts,
 } from "@/lib/scoreEvents";
 import {
   advanceCaretAfterEntry,
@@ -490,7 +486,6 @@ import {
 import {
   allowsNoteEntry,
   allowsRestEntry,
-  createDefaultCaret,
   syncNotationToolForMode,
 } from "@/lib/scoreEditMode";
 import {
@@ -1211,7 +1206,16 @@ function snapshotNotationHistory(state: {
   tracks: Tracks;
   scoreEvents: ScoreEventsState;
   orchestralDocument: OrchestralScoreDocument | null;
+  /** Phase 5.10 — narrow applied-generation provenance when present on callers. */
+  appliedGenerationProvenance?: NotationHistorySnapshot["appliedGenerationProvenance"];
 }): NotationHistorySnapshot {
+  const provenance =
+    state.appliedGenerationProvenance ??
+    (
+      state as {
+        appliedGenerationProvenance?: NotationHistorySnapshot["appliedGenerationProvenance"];
+      }
+    ).appliedGenerationProvenance;
   return {
     tracks: cloneTracksForHistory(state.tracks),
     scoreEvents: cloneScoreEvents(state.scoreEvents),
@@ -1254,6 +1258,13 @@ function snapshotNotationHistory(state: {
       : {}),
     ...(state.orchestralDocument?.pageTemplates
       ? { pageTemplates: state.orchestralDocument.pageTemplates }
+      : {}),
+    ...(provenance
+      ? {
+          appliedGenerationProvenance: JSON.parse(
+            JSON.stringify(provenance)
+          ) as NotationHistorySnapshot["appliedGenerationProvenance"],
+        }
       : {}),
   };
 }

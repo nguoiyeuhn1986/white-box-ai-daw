@@ -353,3 +353,51 @@ export {
   type CreateGenerationWorkflowSessionInput,
   type ApplyApprovedPlanInput,
 } from "./generationWorkflow";
+
+export type {
+  GenerationUiActionId,
+  GenerationUiCommandDescriptor,
+} from "./generationUiCatalog";
+export { listFullScoreGenerationUiCommands } from "./generationUiCatalog";
+
+export type {
+  FullScoreGenerationCommandState,
+  FullScoreGenerationCommandAvailability,
+} from "./generationSurfacePolicy";
+export { resolveFullScoreGenerationCommands } from "./generationSurfacePolicy";
+
+export type {
+  FullScoreGenerationShortcutAction,
+  ShouldRouteFullScoreGenerationShortcutInput,
+} from "./generationKeyboardPolicy";
+export {
+  isGenerationTextEntryFocused,
+  isFullScoreGenerationAllowedShortcut,
+  shouldRouteFullScoreGenerationShortcut,
+  shouldHandleFullScoreGenerationShortcut,
+} from "./generationKeyboardPolicy";
+
+export {
+  CANONICAL_GENERATION_PERSISTED_FIELDS,
+  FORBIDDEN_GENERATION_PERSISTENCE,
+  isCanonicalGenerationPersistedField,
+  isForbiddenGenerationPersistenceKey,
+  assertNoForbiddenGenerationPersistence,
+  type CanonicalGenerationPersistedField,
+  type ForbiddenGenerationPersistenceKey,
+} from "./generationPersistencePolicy";
+
+export {
+  resetGenerationSessionForTests,
+  getGenerationHistoryPushCountForTests,
+  getActiveGenerationSession,
+  startGenerationWorkflowSession,
+  inspectActiveGenerationDiagnostics,
+  selectActiveGenerationRepair,
+  rejectActiveGenerationRepair,
+  regenerateActiveRepairedPlan,
+  approveActiveGenerationPlan,
+  cancelActiveGenerationPreview,
+  markActiveGenerationWorkflowStale,
+  applyActiveApprovedPlan,
+} from "./generationSessionAdapter";
