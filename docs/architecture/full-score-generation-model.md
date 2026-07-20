@@ -1,26 +1,59 @@
 # Full Score Generation Model
 
-**Status:** Phase 5.1 complete
+**Status:** Phase 5.1–5.2 complete
 **Module:** `src/lib/fullScoreGeneration/`
-**Gate:** `src/lib/fullScoreGeneration/__tests__/phase51CanonicalFullScoreGenerationModel.test.ts`
+**Gates:**
+- `src/lib/fullScoreGeneration/__tests__/phase51CanonicalFullScoreGenerationModel.test.ts`
+- `src/lib/fullScoreGeneration/__tests__/phase52DeterministicMusicalSourceAnalysis.test.ts`
 
 ---
 
 ## Lifecycle
 
 ```
-request → plan → validation → preview → apply
+request → analysis → plan → validation → preview → apply
 ```
 
 | Stage | Owner | Mutates score? |
 |-------|-------|----------------|
 | Request | Caller / UI (later) | No |
+| Analysis | `analyzeGenerationSource` (Phase 5.2) | No |
 | Plan | Generator / provider proposal (normalized) | No |
 | Validation | Pure helpers | No |
 | Preview | Surface (later) | No |
 | Apply | Canonical command bus + `EditTransaction` | Yes |
 
 Phase 5.1 defines contracts and pure helpers only. Apply is typed (`GenerationApplyResult`) but not implemented.
+
+---
+
+## Musical source analysis (Phase 5.2)
+
+`analyzeGenerationSource` converts immutable serializable projections into `GenerationSourceAnalysis`.
+
+Input (`SerializableGenerationAnalysisInput`) includes:
+
+- selected / ranged canonical notes (IDs, Rational onset/duration, spelling)
+- voice/staff routing per note
+- measure order + timeline topology (Phase 3F meter-aware utilities)
+- normalized constraints + source fingerprint + seed
+- optional score key and cadence markers
+
+Output describes:
+
+- note inventory, onset/harmonic slices, melodic lines, phrase segments
+- bass/melody/inner-voice **candidates** (multiple when ambiguous — never silent single pick)
+- rhythmic/density/register/texture profiles
+- pitch-class inventory
+- resolved constraints and diagnostics
+
+Rules:
+
+- No store, DOM, VexFlow, pixels, MIDI ticks, or float quantization
+- No instrument assignment, note generation, or score mutation
+- Every analyzed object carries `sourceNoteIds` provenance
+- Ambiguous melody/bass/harmony retains multiple candidates + confidence
+- Stale `sourceFingerprint` → `GENERATION_ANALYSIS_SOURCE_STALE`
 
 ---
 
@@ -88,9 +121,9 @@ Destination instruments must be allowed; required instruments must appear on the
 
 ---
 
-## Explicit Phase 5 exclusions (not 5.1)
+## Explicit Phase 5 exclusions (not 5.1–5.2)
 
-- Musical analysis / style engines
+- Instrument assignment / orchestration planning (Phase 5.3+)
 - Note generation algorithms
 - Preview UI / diff UI
 - Apply / command registration for generation

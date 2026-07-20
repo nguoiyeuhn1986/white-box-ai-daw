@@ -82,3 +82,31 @@ export {
   type GenerationProposalProvider,
   normalizeUntrustedProviderProposal,
 } from "./provider";
+
+export type {
+  AnalysisConfidence,
+  NormalizedGenerationConstraintSet,
+  GenerationAnalyzedRange,
+  AnalyzedNote,
+  PhraseSegment,
+  MelodicLineAnalysis,
+  HarmonicSliceAnalysis,
+  RhythmicProfile,
+  SourceRoleCandidate,
+  SourceTextureAnalysis,
+  SourceDensityAnalysis,
+  GenerationSourceAnalysis,
+  GenerationSourceNoteProjection,
+  GenerationCadenceMarker,
+  SerializableGenerationAnalysisInput,
+  AnalyzeGenerationSourceResult,
+} from "./analysisTypes";
+
+export {
+  analyzeGenerationSource,
+  serializeGenerationAnalysis,
+} from "./analyzeMusicalSource";
+
+export { resolveAnalysisConstraints } from "./resolveAnalysisConstraints";
+export { buildAnalysisTopology } from "./analysisTimeline";
+export { canonicalPitchFromSpelling } from "./pitchProjection";
