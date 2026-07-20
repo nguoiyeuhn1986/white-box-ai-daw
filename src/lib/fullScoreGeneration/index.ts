@@ -110,3 +110,30 @@ export {
 export { resolveAnalysisConstraints } from "./resolveAnalysisConstraints";
 export { buildAnalysisTopology } from "./analysisTimeline";
 export { canonicalPitchFromSpelling } from "./pitchProjection";
+
+export type {
+  GenerationRationaleCode,
+  InstrumentRoleAssignment,
+  UnassignedRoleDiagnostic,
+  InstrumentAssignmentPlan,
+  RoleAssignmentRequest,
+  DestinationInstrumentProjection,
+  SerializableAssignmentPlannerInput,
+  PlanInstrumentAssignmentsResult,
+} from "./assignmentTypes";
+
+export {
+  planInstrumentAssignments,
+  serializeInstrumentAssignmentPlan,
+  roleRequestsFromAnalysisCandidates,
+} from "./planInstrumentAssignments";
+
+export {
+  evaluateInstrumentRoleEligibility,
+  instrumentRegisterAffinityMidi,
+} from "./roleEligibility";
+
+export {
+  textureAssignmentBudget,
+  isOptionalColorRole,
+} from "./textureAssignmentPolicy";

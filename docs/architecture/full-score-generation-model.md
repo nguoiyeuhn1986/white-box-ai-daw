@@ -1,23 +1,25 @@
 # Full Score Generation Model
 
-**Status:** Phase 5.1–5.2 complete
+**Status:** Phase 5.1–5.3 complete
 **Module:** `src/lib/fullScoreGeneration/`
 **Gates:**
 - `src/lib/fullScoreGeneration/__tests__/phase51CanonicalFullScoreGenerationModel.test.ts`
 - `src/lib/fullScoreGeneration/__tests__/phase52DeterministicMusicalSourceAnalysis.test.ts`
+- `src/lib/fullScoreGeneration/__tests__/phase53OrchestralRoleInstrumentAssignmentPlanner.test.ts`
 
 ---
 
 ## Lifecycle
 
 ```
-request → analysis → plan → validation → preview → apply
+request → analysis → role assignment → plan → validation → preview → apply
 ```
 
 | Stage | Owner | Mutates score? |
 |-------|-------|----------------|
 | Request | Caller / UI (later) | No |
 | Analysis | `analyzeGenerationSource` (Phase 5.2) | No |
+| Role assignment | `planInstrumentAssignments` (Phase 5.3) | No |
 | Plan | Generator / provider proposal (normalized) | No |
 | Validation | Pure helpers | No |
 | Preview | Surface (later) | No |
@@ -121,9 +123,9 @@ Destination instruments must be allowed; required instruments must appear on the
 
 ---
 
-## Explicit Phase 5 exclusions (not 5.1–5.2)
+## Explicit Phase 5 exclusions (not 5.1–5.3)
 
-- Instrument assignment / orchestration planning (Phase 5.3+)
+- Pitch/register finalization and voicing (Phase 5.4+)
 - Note generation algorithms
 - Preview UI / diff UI
 - Apply / command registration for generation
@@ -133,3 +135,53 @@ Destination instruments must be allowed; required instruments must appear on the
 - Second score document or copied `Tracks` in results
 
 Legacy `AiSuggestion` / `AiComposerResult` track clones are **not** this model and must not be extended as Full Score generation owners.
+
+---
+
+## Instrument role assignment (Phase 5.3)
+
+`planInstrumentAssignments` maps analyzed roles onto eligible destination instruments.
+
+### Roles
+
+`primaryMelody`, `secondaryMelody`, `countermelody`, `bass`, `harmonicSupport`,
+`sustainedPad`, `rhythmicAccompaniment`, `ostinato`, `punctuation`,
+`percussionPulse`, `colorDoubling`.
+
+### Deterministic precedence
+
+Candidates are scored and sorted by:
+
+1. required instruments
+2. strategy-preferred instruments
+3. role compatibility
+4. capability compatibility
+5. family balance (under-represented families favored)
+6. source register affinity
+7. destination availability (not already assigned)
+8. canonical `scoreOrder` (lower first)
+9. stable `InstrumentId` lexicographic tie-break
+
+Object iteration order is never used.
+
+### Texture budgets
+
+| Profile | maxInstruments | maxDoublingPerRole | color | secondary lines |
+|---------|----------------|--------------------|-------|-----------------|
+| transparent | 3 | 1 | no | no |
+| chamber | 5 | 1 | no | yes |
+| balanced | 8 | 2 | yes | yes |
+| symphonic | 14 | 3 | yes | yes |
+| tutti | 24 | 4 | yes | yes |
+
+Texture never overrides capability / constraint / playability gates.
+
+### Doubling
+
+Multiple instruments may share a role via `doublingGroupId`. Exact octave/voicing/note generation is deferred to Phase 5.4+.
+
+### Failure policy
+
+- Required roles that cannot be filled → `rejected` + `GENERATION_REQUIRED_ROLE_UNASSIGNED`
+- Optional color roles may remain unassigned with `GENERATION_ROLE_UNASSIGNED`
+- No silent omission of required roles

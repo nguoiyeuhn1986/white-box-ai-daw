@@ -41,15 +41,22 @@ export type CanonicalPitch = {
   alter: number;
 };
 
+/**
+ * Planning / proposed-event roles (Phase 5.3).
+ * Source analysis may map onto multiple of these; the planner records the chosen role.
+ */
 export type OrchestralGenerationRole =
-  | "melody"
+  | "primaryMelody"
+  | "secondaryMelody"
   | "countermelody"
-  | "harmony"
   | "bass"
-  | "accompaniment"
-  | "doubling"
-  | "filler"
-  | "percussionColor";
+  | "harmonicSupport"
+  | "sustainedPad"
+  | "rhythmicAccompaniment"
+  | "ostinato"
+  | "punctuation"
+  | "percussionPulse"
+  | "colorDoubling";
 
 export type GenerationSourceScope =
   | {

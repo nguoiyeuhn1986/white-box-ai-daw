@@ -174,7 +174,7 @@ function samplePlan(
         },
         pitch: { domain: "concert", step: "C", octave: 5, alter: 0 },
         duration: { numerator: 1, denominator: 4 },
-        role: "melody",
+        role: "primaryMelody",
       },
     ],
     proposedMarks: [],
@@ -445,7 +445,7 @@ describe("Phase 5.1 — Canonical Full Score generation model", () => {
           {
             ...samplePlan().proposedEvents[0]!,
             localId: asGenerationLocalId("gen-local-event-1"),
-            role: "harmony",
+            role: "harmonicSupport",
           },
         ],
       })
