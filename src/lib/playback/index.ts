@@ -1,7 +1,7 @@
 /**
- * Phase 6.1–6.3 — Canonical playback projection, tempo map, transport, interpretation.
+ * Phase 6.1–6.4 — Canonical playback projection, tempo map, transport, interpretation, routing graph.
  *
- * Pure projection and musical clock only — no audio device or voice scheduling.
+ * Pure projection, musical clock, and serializable routing — no audio device loading.
  */
 
 export {
@@ -19,14 +19,22 @@ export {
   asPlaybackEventId,
   asPlaybackProjectionId,
   asPlaybackRoutingGraphId,
+  asPlaybackRoutingNodeId,
+  asPlaybackInstrumentAssignmentId,
   asPlaybackRoutingTargetId,
+  DEFAULT_MASTER_NODE_ID,
+  DEFAULT_REVERB_RETURN_NODE_ID,
+  defaultFamilyBusNodeId,
+  defaultInstrumentNodeId,
   derivedPlaybackEventId,
   derivedPlaybackProjectionId,
   type PlaybackConfigurationId,
   type PlaybackControlEventId,
   type PlaybackEventId,
+  type PlaybackInstrumentAssignmentId,
   type PlaybackProjectionId,
   type PlaybackRoutingGraphId,
+  type PlaybackRoutingNodeId,
   type PlaybackRoutingTargetId,
 } from "./identity";
 
@@ -306,3 +314,76 @@ export {
   buildPlaybackInterpretation,
   interpretationIsDeterministic,
 } from "./buildPlaybackInterpretation";
+
+export type {
+  AudioBusNode,
+  EffectiveRoutingGraphState,
+  EffectiveRoutingNodeState,
+  InstrumentPlaybackNode,
+  MasterBusNode,
+  OrchestralBusKind,
+  PlaybackLatencyDescriptor,
+  PlaybackRoutingEdge,
+  PlaybackRoutingGraph,
+  PlaybackRoutingNode,
+  PlaybackSend,
+  ReturnBusNode,
+} from "./routingGraphTypes";
+
+export type { OrchestralFamilyBusKind } from "./buildDefaultOrchestralGraph";
+
+export {
+  ROUTING_GAIN_DB_MAX,
+  ROUTING_GAIN_DB_MIN,
+  ROUTING_PAN_MAX,
+  ROUTING_PAN_MIN,
+  ROUTING_SEND_LEVEL_DB_MAX,
+  ROUTING_SEND_LEVEL_DB_MIN,
+  isGainDbInRange,
+  isPanInRange,
+  isSendLevelDbInRange,
+} from "./routingGraphBounds";
+
+export {
+  dbToLinearGain,
+  linearGainToDb,
+  roundTripDb,
+} from "./gainStaging";
+
+export {
+  buildDefaultOrchestralRoutingGraph,
+  createDefaultOrchestralGraphId,
+  HARP_INSTRUMENT_ID,
+  resolveOrchestralBusKindForInstrument,
+  routingTargetForInstrumentNode,
+  type BuildDefaultOrchestralGraphOptions,
+} from "./buildDefaultOrchestralGraph";
+
+export {
+  normalizeRoutingGraph,
+  routingGraphsAreDeterministicallyEqual,
+} from "./normalizeRoutingGraph";
+
+export {
+  validateRoutingGraph,
+  routingGraphIsValid,
+} from "./validateRoutingGraph";
+
+export {
+  resolveEffectiveRoutingState,
+  isNodeAudible,
+} from "./resolveEffectiveMuteState";
+
+export {
+  cleanupRoutingGraphForRemovedInstruments,
+} from "./cleanupRoutingGraph";
+
+export {
+  PLAYBACK_CONFIG_COMMAND_TYPES,
+  dispatchPlaybackConfigCommand,
+  isPlaybackConfigCommandType,
+  playbackConfigCommandExcludedFromEditAllowlist,
+  type PlaybackConfigCommand,
+  type PlaybackConfigCommandResult,
+  type PlaybackConfigCommandType,
+} from "./playbackConfigCommands";

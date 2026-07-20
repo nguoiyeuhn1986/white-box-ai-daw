@@ -18,6 +18,12 @@ export type PlaybackRoutingGraphId = string & {
 export type PlaybackRoutingTargetId = string & {
   readonly __brand: "PlaybackRoutingTargetId";
 };
+export type PlaybackRoutingNodeId = string & {
+  readonly __brand: "PlaybackRoutingNodeId";
+};
+export type PlaybackInstrumentAssignmentId = string & {
+  readonly __brand: "PlaybackInstrumentAssignmentId";
+};
 
 export function asPlaybackProjectionId(value: string): PlaybackProjectionId {
   return value as PlaybackProjectionId;
@@ -50,6 +56,37 @@ export function asPlaybackRoutingTargetId(
 ): PlaybackRoutingTargetId {
   return value as PlaybackRoutingTargetId;
 }
+
+export function asPlaybackRoutingNodeId(
+  value: string
+): PlaybackRoutingNodeId {
+  return value as PlaybackRoutingNodeId;
+}
+
+export function asPlaybackInstrumentAssignmentId(
+  value: string
+): PlaybackInstrumentAssignmentId {
+  return value as PlaybackInstrumentAssignmentId;
+}
+
+/** Stable instrument node id for default orchestral graphs. */
+export function defaultInstrumentNodeId(
+  instrumentId: import("@/types/orchestralScore").InstrumentId
+): PlaybackRoutingNodeId {
+  return asPlaybackRoutingNodeId(`rg-node-inst-${String(instrumentId)}`);
+}
+
+/** Stable family bus node id. */
+export function defaultFamilyBusNodeId(
+  busKind: string
+): PlaybackRoutingNodeId {
+  return asPlaybackRoutingNodeId(`rg-node-bus-${busKind}`);
+}
+
+export const DEFAULT_MASTER_NODE_ID = asPlaybackRoutingNodeId("rg-node-master");
+export const DEFAULT_REVERB_RETURN_NODE_ID = asPlaybackRoutingNodeId(
+  "rg-node-return-reverb"
+);
 
 /** Deterministic derived playback event id from canonical source note. */
 export function derivedPlaybackEventId(sourceNoteId: string): PlaybackEventId {
