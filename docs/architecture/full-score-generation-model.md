@@ -1,18 +1,19 @@
 # Full Score Generation Model
 
-**Status:** Phase 5.1–5.3 complete
+**Status:** Phase 5.1–5.4 complete
 **Module:** `src/lib/fullScoreGeneration/`
 **Gates:**
 - `src/lib/fullScoreGeneration/__tests__/phase51CanonicalFullScoreGenerationModel.test.ts`
 - `src/lib/fullScoreGeneration/__tests__/phase52DeterministicMusicalSourceAnalysis.test.ts`
 - `src/lib/fullScoreGeneration/__tests__/phase53OrchestralRoleInstrumentAssignmentPlanner.test.ts`
+- `src/lib/fullScoreGeneration/__tests__/phase54RegisterRangePlayabilityPlanning.test.ts`
 
 ---
 
 ## Lifecycle
 
 ```
-request → analysis → role assignment → plan → validation → preview → apply
+request → analysis → role assignment → register/playability → plan → validation → preview → apply
 ```
 
 | Stage | Owner | Mutates score? |
@@ -20,6 +21,7 @@ request → analysis → role assignment → plan → validation → preview →
 | Request | Caller / UI (later) | No |
 | Analysis | `analyzeGenerationSource` (Phase 5.2) | No |
 | Role assignment | `planInstrumentAssignments` (Phase 5.3) | No |
+| Register / playability | `planRegisterPlacement` (Phase 5.4) | No |
 | Plan | Generator / provider proposal (normalized) | No |
 | Validation | Pure helpers | No |
 | Preview | Surface (later) | No |
@@ -123,21 +125,6 @@ Destination instruments must be allowed; required instruments must appear on the
 
 ---
 
-## Explicit Phase 5 exclusions (not 5.1–5.3)
-
-- Pitch/register finalization and voicing (Phase 5.4+)
-- Note generation algorithms
-- Preview UI / diff UI
-- Apply / command registration for generation
-- Overwrite destination policies
-- Network providers / API keys
-- MIDI / playback / export / collaboration
-- Second score document or copied `Tracks` in results
-
-Legacy `AiSuggestion` / `AiComposerResult` track clones are **not** this model and must not be extended as Full Score generation owners.
-
----
-
 ## Instrument role assignment (Phase 5.3)
 
 `planInstrumentAssignments` maps analyzed roles onto eligible destination instruments.
@@ -178,10 +165,57 @@ Texture never overrides capability / constraint / playability gates.
 
 ### Doubling
 
-Multiple instruments may share a role via `doublingGroupId`. Exact octave/voicing/note generation is deferred to Phase 5.4+.
+Multiple instruments may share a role via `doublingGroupId`. Exact octave/voicing is planned in Phase 5.4; note generation remains later.
 
 ### Failure policy
 
 - Required roles that cannot be filled → `rejected` + `GENERATION_REQUIRED_ROLE_UNASSIGNED`
 - Optional color roles may remain unassigned with `GENERATION_ROLE_UNASSIGNED`
 - No silent omission of required roles
+
+---
+
+## Register, range, and playability (Phase 5.4)
+
+`planRegisterPlacement` resolves sounding/written registers for each role assignment.
+
+### Pitch policy
+
+- Canonical proposed pitches remain **concert/sounding**
+- Written pitch is derived via Phase 4 transposition (`writtenPitchFromConcert`)
+- Octave displacement is explicit; source pitch is never mutated
+- Pitch-class and melody-contour preservation are constraint-driven
+- No semitone-only spelling rewrite
+
+### Range policies
+
+| Policy | Hard ceiling | Soft preference |
+|--------|--------------|-----------------|
+| conservative | preferred | preferred |
+| idiomatic | absolute | preferred |
+| extended | absolute (never beyond) | extended / preferred |
+
+### Playability
+
+Conservative checks: absolute/preferred range, polyphony (chordal only), chord span, melodic leaps, repeated-note density, paired-staff routing, unpitched percussion exclusion.
+
+Unknown capability → conservative rejection. Melodic vs chordal realization is explicit (`realization`).
+
+### Selection
+
+Candidates at octave displacements `{0,±1,±2}` are scored (preferred fit, contour, displacement penalty, affinity, collision, role) and selected deterministically. Unsafe material yields blockers + optional explicit octave repair proposals — never silent clamping.
+
+---
+
+## Explicit Phase 5 exclusions (not 5.1–5.4)
+
+- Final voice-leading / voicing engines (Phase 5.5+)
+- Note generation algorithms
+- Preview UI / diff UI
+- Apply / command registration for generation
+- Overwrite destination policies
+- Network providers / API keys
+- MIDI / playback / export / collaboration
+- Second score document or copied `Tracks` in results
+
+Legacy `AiSuggestion` / `AiComposerResult` track clones are **not** this model and must not be extended as Full Score generation owners.

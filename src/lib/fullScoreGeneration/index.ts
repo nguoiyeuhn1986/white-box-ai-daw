@@ -137,3 +137,36 @@ export {
   textureAssignmentBudget,
   isOptionalColorRole,
 } from "./textureAssignmentPolicy";
+
+export type {
+  PitchRange,
+  ProposedPitchMapping,
+  PlayabilityBlocker,
+  RegisterCandidateScore,
+  RegisterCandidate,
+  RegisterRepairProposal,
+  RegisterPlacementPlan,
+  InstrumentRangeCapabilities,
+  RegisterSourceNote,
+  OccupiedRegisterSlot,
+  SerializableRegisterPlannerInput,
+  PlanRegisterPlacementResult,
+} from "./registerTypes";
+
+export {
+  planRegisterPlacement,
+  serializeRegisterPlacementPlan,
+} from "./planRegisterPlacement";
+
+export {
+  resolveInstrumentRangeCapabilities,
+  midiInRange,
+} from "./instrumentRangeCatalog";
+
+export {
+  canonicalPitchToMidi,
+  displaceCanonicalPitchOctave,
+  writtenCanonicalFromSounding,
+} from "./registerPitchMath";
+
+export { evaluatePlayability } from "./playabilityChecks";
