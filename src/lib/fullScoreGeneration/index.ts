@@ -170,3 +170,26 @@ export {
 } from "./registerPitchMath";
 
 export { evaluatePlayability } from "./playabilityChecks";
+
+export type {
+  VoiceLeadingRuleProfile,
+  GeneratedChordFunction,
+  GeneratedDoublingType,
+  ProposedVoicePitch,
+  VoicingSlicePlan,
+  GeneratedLinePlan,
+  VoicingCandidateScore,
+  VoicingPlan,
+  VoiceLeadingRuleConfig,
+  VoicingSliceInput,
+  VoicingVoiceSeed,
+  SerializableVoicingPlannerInput,
+  PlanOrchestralVoicingResult,
+} from "./voicingTypes";
+
+export { resolveVoiceLeadingRuleConfig } from "./voiceLeadingProfiles";
+export { evaluateSliceVoicing } from "./voicingChecks";
+export {
+  planOrchestralVoicing,
+  serializeVoicingPlan,
+} from "./planOrchestralVoicing";

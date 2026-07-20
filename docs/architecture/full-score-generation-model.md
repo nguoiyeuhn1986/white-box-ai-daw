@@ -1,19 +1,20 @@
 # Full Score Generation Model
 
-**Status:** Phase 5.1–5.4 complete
+**Status:** Phase 5.1–5.5 complete
 **Module:** `src/lib/fullScoreGeneration/`
 **Gates:**
 - `src/lib/fullScoreGeneration/__tests__/phase51CanonicalFullScoreGenerationModel.test.ts`
 - `src/lib/fullScoreGeneration/__tests__/phase52DeterministicMusicalSourceAnalysis.test.ts`
 - `src/lib/fullScoreGeneration/__tests__/phase53OrchestralRoleInstrumentAssignmentPlanner.test.ts`
 - `src/lib/fullScoreGeneration/__tests__/phase54RegisterRangePlayabilityPlanning.test.ts`
+- `src/lib/fullScoreGeneration/__tests__/phase55VoiceLeadingDoublingPlanner.test.ts`
 
 ---
 
 ## Lifecycle
 
 ```
-request → analysis → role assignment → register/playability → plan → validation → preview → apply
+request → analysis → role assignment → register/playability → voicing → plan → validation → preview → apply
 ```
 
 | Stage | Owner | Mutates score? |
@@ -22,6 +23,7 @@ request → analysis → role assignment → register/playability → plan → v
 | Analysis | `analyzeGenerationSource` (Phase 5.2) | No |
 | Role assignment | `planInstrumentAssignments` (Phase 5.3) | No |
 | Register / playability | `planRegisterPlacement` (Phase 5.4) | No |
+| Voicing / doubling | `planOrchestralVoicing` (Phase 5.5) | No |
 | Plan | Generator / provider proposal (normalized) | No |
 | Validation | Pure helpers | No |
 | Preview | Surface (later) | No |
@@ -165,7 +167,7 @@ Texture never overrides capability / constraint / playability gates.
 
 ### Doubling
 
-Multiple instruments may share a role via `doublingGroupId`. Exact octave/voicing is planned in Phase 5.4; note generation remains later.
+Multiple instruments may share a role via `doublingGroupId`. Exact octave/voicing is planned in Phase 5.5; note generation remains later.
 
 ### Failure policy
 
@@ -207,9 +209,47 @@ Candidates at octave displacements `{0,±1,±2}` are scored (preferred fit, cont
 
 ---
 
-## Explicit Phase 5 exclusions (not 5.1–5.4)
+## Voice-leading and doubling (Phase 5.5)
 
-- Final voice-leading / voicing engines (Phase 5.5+)
+`planOrchestralVoicing` resolves exact proposed concert pitches and doubling relationships for assigned roles.
+
+### Inputs
+
+Source analysis slices, role assignments, register candidates / preferred pitches, generation constraints, style/texture strategy references, and score key/meter context. No rendered spacing or playback data.
+
+### Rule profiles
+
+| Profile | Parallel P8 | Parallel P5 | LT doubling | Spacing bias |
+|---------|-------------|-------------|-------------|--------------|
+| `classicalConservative` | forbid | forbid | forbid | close |
+| `cinematicBalanced` | allow | allow | allow | open |
+| `openOrchestral` | allow | forbid | forbid | open |
+
+Profiles are explicit configuration — not a single global harmony style.
+
+### Doubling
+
+Distinguishes unison, octave, harmonic, color, and section reinforcement. Every doubled pitch retains source provenance. Honors max simultaneous parts, instrument capabilities, density/texture, divisi permission, and mono/poly capability.
+
+### Search
+
+Bounded deterministic cartesian search over octave displacements: explicit `maxCandidates`, stable ordering/scoring, no random fallback, timeout-independent. Exhausted budget → `GENERATION_SEARCH_BUDGET_EXHAUSTED`.
+
+### Preservation
+
+- `preserveSourceMelody` — melody pitch class/order fixed; octave displacement only when allowed
+- `preserveSourceRhythm` — rhythm unchanged when true (voicing does not rewrite durations)
+- `preserveSourcePitchClasses` — harmonic fill from authorized pitch classes only
+
+### Outputs
+
+`VoicingPlan` with `VoicingSlicePlan` / `ProposedVoicePitch` / `GeneratedLinePlan` and diagnostics. No canonical note creation.
+
+---
+
+## Explicit Phase 5 exclusions (not 5.1–5.5)
+
+- Texture scheduling (Phase 5.6+)
 - Note generation algorithms
 - Preview UI / diff UI
 - Apply / command registration for generation
