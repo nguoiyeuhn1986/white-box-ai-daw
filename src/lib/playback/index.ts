@@ -1,5 +1,5 @@
 /**
- * Phase 6.1–6.2 — Canonical playback projection, tempo map, transport.
+ * Phase 6.1–6.3 — Canonical playback projection, tempo map, transport, interpretation.
  *
  * Pure projection and musical clock only — no audio device or voice scheduling.
  */
@@ -206,3 +206,78 @@ export {
   type TransportSession,
   type TransportStableStatus,
 } from "./transportStateMachine";
+
+export {
+  asPlaybackInterpretationProfileId,
+  asPlaybackInterpretationId,
+  derivedPlaybackInterpretationId,
+  type PlaybackInterpretationProfileId,
+  type PlaybackInterpretationId,
+} from "./interpretationIdentity";
+
+export type {
+  ArticulationInterpretationMap,
+  ArticulationPerformanceParams,
+  DynamicResponseCurve,
+  DynamicResponseCurveKind,
+  InterpretedArpeggioParams,
+  InterpretedGlissandoParams,
+  InterpretedNoteParameters,
+  InterpretedOttavaParams,
+  InterpretedPedalParams,
+  InterpretedTremoloParams,
+  InterpretedTupletParams,
+  NormalizedExpression,
+  PlaybackInterpretation,
+  PlaybackInterpretationInput,
+  PlaybackInterpretationProfile,
+  PlaybackLegatoPolicy,
+  PlaybackOrnamentPolicy,
+  PlaybackTimingPolicy,
+} from "./interpretationTypes";
+
+export {
+  DEFAULT_DYNAMIC_LEVELS,
+  createDefaultDynamicResponseCurve,
+  expressionToVelocity,
+  resolveDynamicLevel,
+  resolveExpressionAtOffset,
+} from "./dynamicInterpretation";
+
+export {
+  DEFAULT_LEGATO_POLICY,
+  DEFAULT_ORNAMENT_POLICY,
+  DEFAULT_TIMING_POLICY,
+  applyArticulationMappings,
+  createDefaultInterpretationProfile,
+} from "./defaultInterpretationProfile";
+
+export {
+  buildNoteRelationIndex,
+  scaleDurationByArticulation,
+  type NoteRelationState,
+} from "./interpretRelations";
+
+export {
+  applyOttavaToPitch,
+  ottavaSemitoneShift,
+  resolveArpeggioForNote,
+  resolveGlissandoForNote,
+  resolveOttavaAtGlobalPosition,
+  resolveOttavaAtOffset,
+  resolvePedalFromControlEvents,
+  resolvePedalAtOffset,
+  resolveTremoloForNote,
+} from "./interpretPerformanceMarks";
+
+export {
+  resolveExpressionTextTags,
+  resolveSectionModeAtPosition,
+} from "./interpretSectionState";
+
+export {
+  interpretationProfileIsProviderNeutral,
+  validateInterpretationProfile,
+} from "./validateInterpretationProfile";
+
+export { buildPlaybackInterpretation } from "./buildPlaybackInterpretation";
