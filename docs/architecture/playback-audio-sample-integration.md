@@ -214,6 +214,19 @@ Gate test file:
 
 `src/lib/playback/__tests__/phase610PlaybackAudioSampleIntegrationGate.test.ts`
 
+### Stress gate (Phase 6.11 — manual / pre-release)
+
+Heavy virtual-time soak (~50,000 schedule-plan items) is **not** part of default CI:
+
+```bash
+npm run test:playback-stress
+```
+
+File: `src/lib/playback/__tests__/phase611PlaybackStressGate.test.ts`
+
+Validates projection completion, bounded scheduler queue, no duplicate scheduling growth,
+voice cleanup after stop/panic, bounded per-tick diagnostics, and zero wall-clock dependency.
+
 ## Deferred functionality (not Phase 6)
 
 - Live audio device I/O and low-latency driver integration

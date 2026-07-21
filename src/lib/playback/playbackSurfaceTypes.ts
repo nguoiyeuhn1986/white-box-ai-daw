@@ -8,7 +8,7 @@ import type { PlaybackDiagnostic } from "./diagnostics";
 import type { PlaybackRoutingGraph } from "./routingGraphTypes";
 import type { SampleLibraryRegistry } from "./sampleLibraryTypes";
 import type { TransportSession } from "./transportStateMachine";
-import type { PlaybackConfiguration, PlaybackLoopRange } from "./types";
+import type { PlaybackConfiguration } from "./types";
 import type { RealtimeSchedulerState } from "./schedulerTypes";
 import type { OfflineAudioRenderRequest } from "./offlineRenderTypes";
 
