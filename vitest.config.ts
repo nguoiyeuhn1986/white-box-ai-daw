@@ -35,6 +35,7 @@ export default defineConfig({
       "src/lib/fullScoreGeneration/**/*.test.ts",
       "src/lib/playback/**/*.test.ts",
       "src/lib/pluginHost/**/*.test.ts",
+      "src/lib/export/**/*.test.ts",
     ],
     coverage: {
       provider: "v8",

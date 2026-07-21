@@ -1,0 +1,78 @@
+/**
+ * Phase 7.1 — Public export module surface.
+ */
+
+export {
+  EXPORT_DIAGNOSTIC_CODES,
+  exportDiagnostic,
+  sortExportDiagnostics,
+  type ExportDiagnostic,
+  type ExportDiagnosticCode,
+  type ExportDiagnosticSeverity,
+} from "./diagnostics";
+
+export {
+  asExportRequestId,
+  asExportSnapshotId,
+  derivedExportSnapshotId,
+  type ExportRequestId,
+  type ExportSnapshotId,
+} from "./identity";
+
+export {
+  serializeCanonical,
+  serializeCanonicalExportSnapshot,
+  parseSerializedCanonicalExportSnapshot,
+  serializeGlobalPosition,
+  serializeRational,
+  sortKeysDeep,
+  stableExportFingerprint,
+} from "./serialize";
+
+export {
+  computeExportSourceFingerprint,
+  destinationExcludedFromFingerprint,
+  fingerprintMatchesRequest,
+  measureIdsInOrder,
+} from "./computeExportSourceFingerprint";
+
+export { normalizeScoreExportRequest } from "./normalizeScoreExportRequest";
+export { validateScoreExportRequest } from "./validateScoreExportRequest";
+export { resolveExportScope } from "./resolveExportScope";
+export { buildCanonicalExportSnapshot } from "./buildCanonicalExportSnapshot";
+export { validateCanonicalExportSnapshot } from "./validateCanonicalExportSnapshot";
+export { assertExportSourceUnchanged } from "./assertExportSourceUnchanged";
+
+export type {
+  BuildCanonicalExportSnapshotInput,
+  BuildCanonicalExportSnapshotResult,
+  CanonicalExportSnapshot,
+  ExportArtifactDescriptor,
+  ExportDestinationDescriptor,
+  ExportDocumentInput,
+  ExportEngravingDirectiveSnapshot,
+  ExportFileWriter,
+  ExportGenerationProvenanceSnapshot,
+  ExportInstrumentSnapshot,
+  ExportJobResult,
+  ExportManifest,
+  ExportMeasureSnapshot,
+  ExportNotationSnapshot,
+  ExportNoteSnapshot,
+  ExportOrchestralSemanticSnapshot,
+  ExportPartDefinitionSnapshot,
+  ExportProjectionResult,
+  ExportScoreMetadataSnapshot,
+  ExportSerializationContext,
+  ExportSerializedArtifact,
+  ExportTimelineSnapshot,
+  ExportWriteResult,
+  ResolvedExportScope,
+  ScoreExportFormat,
+  ScoreExportOptions,
+  ScoreExportRequest,
+  ScoreExportScope,
+  ScoreExportProjector,
+  ScoreExportSerializer,
+  SUPPORTED_SCORE_EXPORT_FORMATS,
+} from "./types";
