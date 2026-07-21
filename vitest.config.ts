@@ -34,6 +34,7 @@ export default defineConfig({
       "src/lib/orchestralSemantics/**/*.test.ts",
       "src/lib/fullScoreGeneration/**/*.test.ts",
       "src/lib/playback/**/*.test.ts",
+      "src/lib/pluginHost/**/*.test.ts",
     ],
     coverage: {
       provider: "v8",
