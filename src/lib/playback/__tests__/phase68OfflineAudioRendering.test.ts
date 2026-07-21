@@ -51,8 +51,10 @@ import {
   validateOfflineRenderWriteDestination,
   wavFrameCountFromBytes,
   type OfflineAudioRenderRequest,
+  type PlaybackProjection,
   type ResolvedPlaybackRange,
 } from "@/lib/playback";
+import type { PlaybackInterpretation } from "@/lib/playback/interpretationTypes";
 
 const MODULE_ROOT = join(process.cwd(), "src/lib/playback");
 const OFFLINE_FILES = [
@@ -84,8 +86,8 @@ function readOfflineSources(): string {
 }
 
 function renderRangeFromInterpretation(
-  projection: ReturnType<typeof buildFixture>["projection"],
-  interpretation: ReturnType<typeof buildFixture>["interpretation"]
+  projection: PlaybackProjection,
+  interpretation: PlaybackInterpretation
 ): ResolvedPlaybackRange {
   const events = [...interpretation.events].sort((a, b) =>
     compareRational(a.startOffset, b.startOffset)
@@ -186,28 +188,11 @@ function buildFixture() {
   }).tempoMap;
   const routingGraph = buildDefaultOrchestralRoutingGraph({
     id: createDefaultOrchestralGraphId("phase68"),
-    instruments: [
-      {
-        id: "violin1" as const,
-        templateKey: "violin1",
-        displayName: "Violin 1",
-        shortName: "Vln1",
-        family: "strings",
-        scoreOrder: 0,
-        staffTemplates: [],
-        supportsDivisi: false,
-        supportsMultipleVoices: false,
-        visible: true,
-      },
-      ...doc.instruments.filter((inst) => String(inst.id) !== "violin1"),
-    ],
+    instruments: doc.instruments,
     includeReverbSend: false,
   });
-  const routingTargets: Record<string, import("@/lib/playback").PlaybackRoutingTargetId> = {
-    violin1: defaultRoutingTargetForInstrument("violin1" as never),
-  };
+  const routingTargets: Record<string, import("@/lib/playback").PlaybackRoutingTargetId> = {};
   for (const inst of doc.instruments) {
-    if (String(inst.id) === "violin1") continue;
     routingTargets[String(inst.id)] = defaultRoutingTargetForInstrument(inst.id);
   }
   return {
@@ -547,7 +532,11 @@ describe("Phase 6.8 — Offline audio rendering", () => {
       )
     ).toBe(true);
 
-    const emptyRegistry = { libraries: Object.freeze([]), assignments: Object.freeze([]) };
+    const emptyRegistry = {
+      libraries: Object.freeze({}),
+      articulationMaps: Object.freeze({}),
+      assignments: Object.freeze([]),
+    };
     const result = await runOfflineAudioRenderPipeline({
       request: buildRequest(fx),
       projection: fx.projection,

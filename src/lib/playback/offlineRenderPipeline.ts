@@ -276,7 +276,7 @@ function encodeOutputFiles(input: {
       )
     );
     return {
-      files: Object.freeze(files),
+      files: [...files],
       diagnostics,
       normalizationGainLinear,
       clippingCount,
@@ -286,7 +286,7 @@ function encodeOutputFiles(input: {
   pushFile("master", "master", input.mixed.master);
 
   if (output.stemPolicy === "masterOnly") {
-    return { files: Object.freeze(files), diagnostics, normalizationGainLinear, clippingCount };
+    return { files: [...files], diagnostics, normalizationGainLinear, clippingCount };
   }
 
   if (!capabilities.supportsStems) {
@@ -298,7 +298,7 @@ function encodeOutputFiles(input: {
         [output.stemPolicy]
       )
     );
-    return { files: Object.freeze(files), diagnostics, normalizationGainLinear, clippingCount };
+    return { files: [...files], diagnostics, normalizationGainLinear, clippingCount };
   }
 
   if (!capabilities.supportedStemPolicies.includes(output.stemPolicy)) {
@@ -310,7 +310,7 @@ function encodeOutputFiles(input: {
         [output.stemPolicy]
       )
     );
-    return { files: Object.freeze(files), diagnostics, normalizationGainLinear, clippingCount };
+    return { files: [...files], diagnostics, normalizationGainLinear, clippingCount };
   }
 
   if (output.stemPolicy === "familyStems") {
@@ -324,7 +324,7 @@ function encodeOutputFiles(input: {
     }
   }
 
-  return { files: Object.freeze(files), diagnostics, normalizationGainLinear, clippingCount };
+  return { files: [...files], diagnostics, normalizationGainLinear, clippingCount };
 }
 
 function trimUntilSilenceTail(
@@ -696,7 +696,7 @@ export async function runOfflineAudioRenderPipeline(
     normalizationGainLinear: encoded.normalizationGainLinear,
   });
 
-  let files = encoded.files;
+  const files = encoded.files;
   if (input.fileWriter && input.writeRequest) {
     const writeDiagnostics = input.fileWriter.validateDestination(input.writeRequest);
     diagnostics.push(...writeDiagnostics);

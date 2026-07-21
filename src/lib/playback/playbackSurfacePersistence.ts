@@ -6,10 +6,9 @@
  */
 
 import type { InstrumentId } from "@/types/orchestralScore";
-import { buildDefaultOrchestralRoutingGraph, createDefaultOrchestralGraphId } from "./buildDefaultOrchestralGraph";
+import { buildDefaultOrchestralRoutingGraph } from "./buildDefaultOrchestralGraph";
 import {
   asPlaybackConfigurationId,
-  asPlaybackRoutingGraphId,
   type PlaybackRoutingGraphId,
 } from "./identity";
 import { normalizeRoutingGraph } from "./normalizeRoutingGraph";
@@ -81,6 +80,7 @@ export function createDefaultPersistedPlaybackProjectState(input: {
       normalize: "none",
       stemPolicy: "masterOnly",
     }),
+    configRevision: 0,
   });
 }
 

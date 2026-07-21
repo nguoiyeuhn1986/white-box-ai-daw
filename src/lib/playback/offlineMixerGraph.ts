@@ -158,7 +158,7 @@ export function mergeCollectedPeaks(
 export function routingTargetForInstrument(
   instrumentId: InstrumentId
 ): PlaybackRoutingTargetId {
-  return defaultInstrumentNodeId(instrumentId) as PlaybackRoutingTargetId;
+  return defaultInstrumentNodeId(instrumentId) as unknown as PlaybackRoutingTargetId;
 }
 
 export type FamilyStemKey = OrchestralFamilyBusKind;

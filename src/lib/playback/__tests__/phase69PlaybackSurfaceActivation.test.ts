@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createNote, emptyTracks } from "@/types/music";
-import { asInstrumentId, asMeasureId, asProjectId } from "@/types/orchestralScore";
+import { asInstrumentId, asProjectId } from "@/types/orchestralScore";
 import { migrateDefaultsToScoreEvents } from "@/lib/scoreEvents";
 import { migrateLegacyToPersistedProject } from "@/lib/orchestralScore/migration/migrateLegacyToDocument";
 import { buildEffectiveMeterMap } from "@/lib/orchestralScore/migration/effectiveMeterMap";
@@ -20,10 +20,8 @@ import {
   buildPlaybackInterpretation,
   buildPlaybackProjection,
   buildPlaybackTempoMap,
-  createBuiltinMockSampleLibraryRegistry,
   createDefaultInterpretationProfile,
   createDefaultPlaybackConfiguration,
-  createDefaultOrchestralGraphId,
   createMockPlaybackAudioBackend,
   createPlaybackSurfaceAdapter,
   createPlaybackSurfaceStore,
@@ -234,7 +232,7 @@ describe("Phase 6.9 — Playback surface activation", () => {
       key: " ",
       shiftKey: false,
       target: null,
-    } as KeyboardEvent;
+    } as unknown as KeyboardEvent;
     expect(
       shouldHandlePlaybackShortcut(event, {
         shortcutRemappingDialogOpen: false,
@@ -251,7 +249,7 @@ describe("Phase 6.9 — Playback surface activation", () => {
       key: " ",
       shiftKey: false,
       target: input,
-    } as KeyboardEvent;
+    } as unknown as KeyboardEvent;
     expect(
       shouldRoutePlaybackShortcut({
         action: "togglePlayPause",
@@ -464,10 +462,14 @@ describe("Phase 6.9 — Playback surface activation", () => {
       playbackSurfaceExcludedFromEditAllowlist(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST)
     ).toBe(true);
     for (const cmd of listPlaybackSurfaceRuntimeCommands()) {
-      expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST.includes(cmd)).toBe(false);
+      expect(
+        (FULL_SCORE_SURFACE_MUTATION_ALLOWLIST as readonly string[]).includes(cmd)
+      ).toBe(false);
     }
     for (const cmd of listPlaybackSurfaceConfigCommands()) {
-      expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST.includes(cmd)).toBe(false);
+      expect(
+        (FULL_SCORE_SURFACE_MUTATION_ALLOWLIST as readonly string[]).includes(cmd)
+      ).toBe(false);
     }
   });
 

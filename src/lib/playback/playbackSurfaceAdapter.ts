@@ -16,13 +16,12 @@ import {
 } from "./identity";
 import { buildPlaybackProjection } from "./buildPlaybackProjection";
 import { buildPlaybackInterpretation } from "./buildPlaybackInterpretation";
-import { buildPlaybackTempoMap } from "./buildPlaybackTempoMap";
 import { createDefaultInterpretationProfile } from "./defaultInterpretationProfile";
 import { createMockOfflineRenderBackend } from "./mockOfflineRenderBackend";
 import { runOfflineAudioRenderPipeline } from "./offlineRenderPipeline";
 import type { OfflineAudioRenderRequest } from "./offlineRenderTypes";
 import type { PlaybackTempoMap } from "./tempoMapTypes";
-import type { PlaybackConfiguration, PlaybackDocumentSnapshot, PlaybackLoopRange } from "./types";
+import type { PlaybackConfiguration, PlaybackDocumentSnapshot, PlaybackLoopRange, PlaybackRange, ResolvedPlaybackRange } from "./types";
 import {
   createPlaybackSurfaceStore,
   type PlaybackSurfaceStore,
@@ -142,7 +141,7 @@ export function createPlaybackSurfaceAdapter(input: {
         request: {
           documentId: snapshot.documentId,
           scoreRevision: input.hooks.getScoreRevision(),
-          range: request.range,
+          range: toPlaybackRange(request.range),
           playbackConfigurationId: configuration.id,
         },
         configuration,
@@ -169,6 +168,24 @@ export function createPlaybackSurfaceAdapter(input: {
       });
     },
   });
+}
+
+function toPlaybackRange(range: ResolvedPlaybackRange): PlaybackRange {
+  if (range.type === "fullScore") {
+    return { type: "fullScore" };
+  }
+  if (range.type === "measureRange") {
+    return {
+      type: "measureRange",
+      startMeasureId: range.start.measureId,
+      endMeasureId: range.end.measureId,
+    };
+  }
+  return {
+    type: "musicalRange",
+    start: range.start,
+    end: range.end,
+  };
 }
 
 export function buildOfflineRenderRequestFromSurface(input: {

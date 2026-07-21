@@ -93,7 +93,6 @@ export function createMockOfflineRenderBackend(input?: {
 }): MockOfflineRenderBackend {
   let prepared = false;
   let stopped = false;
-  let sampleRate = 44100;
   let blockSize = 4096;
   let deterministicRandomSeed: number | undefined;
   const supportsStems = input?.supportsStems ?? true;
@@ -141,7 +140,6 @@ export function createMockOfflineRenderBackend(input?: {
         prepared = false;
         return;
       }
-      sampleRate = configuration.sampleRate;
       blockSize = configuration.blockSize;
       deterministicRandomSeed = configuration.deterministicRandomSeed;
       prepared = true;
@@ -152,7 +150,7 @@ export function createMockOfflineRenderBackend(input?: {
         supportsStems,
         supportedStemPolicies: Object.freeze([...supportedStemPolicies]),
         maxBlockSize,
-        supportedFormats: Object.freeze(["wav"]),
+        supportedFormats: Object.freeze(["wav"] as const),
       });
     },
     renderBlock(request: OfflineRenderBlockRequest): OfflineRenderBlockResult {
@@ -193,7 +191,6 @@ export function createMockOfflineRenderBackend(input?: {
     reset() {
       prepared = false;
       stopped = false;
-      sampleRate = 44100;
       blockSize = 4096;
     },
   };
