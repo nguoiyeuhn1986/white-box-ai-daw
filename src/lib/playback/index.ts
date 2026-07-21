@@ -1,5 +1,5 @@
 /**
- * Phase 6.1–6.8 — Canonical playback projection, transport, interpretation, routing, samples, scheduler, offline render.
+ * Phase 6.1–6.9 — Canonical playback projection, transport, interpretation, routing, samples, scheduler, offline render, surface.
  *
  * Pure layers and backend-neutral scheduling — no VST hosting or score mutation.
  */
@@ -615,3 +615,80 @@ export {
 } from "./wavEncoder";
 
 export { validateOfflineRenderBuffer } from "./validateOfflineRenderOutput";
+
+// Phase 6.9 — Playback surface, persistence, diagnostics
+export type {
+  PlaybackSurfaceEngineStatus,
+  PlaybackSurfaceScope,
+  PlaybackFollowPlayheadMode,
+  PlaybackSurfaceViewHint,
+  PlaybackSurfaceRuntimeState,
+  PlaybackSurfaceConfigurationState,
+  PlaybackSurfaceState,
+  PlaybackSurfaceSelectionSnapshot,
+  PlaybackSurfaceOfflineRenderIntent,
+} from "./playbackSurfaceTypes";
+
+export {
+  backendPreparedState,
+  resolvePlaybackSurfaceEngineStatus,
+  type ResolvePlaybackSurfaceEngineStatusInput,
+} from "./playbackSurfaceEngineStatus";
+
+export {
+  PLAYBACK_SURFACE_ADAPTER_FILES,
+  PLAYBACK_SURFACE_FORBIDDEN_UI_IMPORTS,
+  PLAYBACK_SURFACE_UI_FILES,
+  listPlaybackSurfaceConfigCommands,
+  listPlaybackSurfaceRuntimeCommands,
+  playbackSurfaceExcludedFromEditAllowlist,
+} from "./playbackSurfaceAllowlist";
+
+export {
+  followPlayheadPreservesSelection,
+  resolveFollowPlayheadViewHint,
+} from "./playbackFollowPlayhead";
+
+export {
+  isPlaybackShortcutAction,
+  playbackShortcutFromKeyboardEvent,
+  shouldHandlePlaybackShortcut,
+  shouldRoutePlaybackShortcut,
+  type PlaybackShortcutAction,
+  type ShouldRoutePlaybackShortcutInput,
+} from "./playbackKeyboardPolicy";
+
+export {
+  aggregatePlaybackSurfaceDiagnostics,
+  isSurfacePlaybackDiagnostic,
+  playbackSurfaceDiagnosticSummary,
+} from "./playbackSurfaceDiagnostics";
+
+export {
+  currentPartPlaybackDoesNotMutateMixerConfig,
+  resolvePlaybackSurfacePolicy,
+  type PlaybackSurfacePolicyInput,
+} from "./playbackSurfacePolicy";
+
+export {
+  createDefaultPersistedPlaybackProjectState,
+  deserializePlaybackProjectConfiguration,
+  persistedPlaybackStateIsPortable,
+  resolveLocalOutputDevicePreference,
+  runtimePlaybackStateMustNotPersist,
+  serializePlaybackProjectConfiguration,
+  type PersistedPlaybackProjectState,
+} from "./playbackSurfacePersistence";
+
+export {
+  createPlaybackSurfaceStore,
+  type PlaybackSurfaceStore,
+  type PlaybackSurfaceStoreContext,
+} from "./playbackSurfaceStore";
+
+export {
+  buildOfflineRenderRequestFromSurface,
+  createPlaybackSurfaceAdapter,
+  type PlaybackSurfaceAdapter,
+  type PlaybackSurfaceAdapterHooks,
+} from "./playbackSurfaceAdapter";

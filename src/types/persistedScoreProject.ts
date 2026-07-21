@@ -20,6 +20,8 @@ export type PersistedScoreProject = {
   timelineMigrationAudit?: TimelineMigrationAudit;
   derivedScorePositions?: Record<string, DerivedScorePosition>;
   integrityFlags?: IntegrityFlags;
+  /** Phase 6.9 — portable playback configuration (no runtime/device handles). */
+  playbackProjectState?: import("@/lib/playback/playbackSurfacePersistence").PersistedPlaybackProjectState;
 };
 
 /** Legacy save format before Phase 1 */
