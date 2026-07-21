@@ -1,5 +1,5 @@
 /**
- * Phase 6.1–6.6 — Canonical playback projection, transport, interpretation, routing, samples, scheduler.
+ * Phase 6.1–6.8 — Canonical playback projection, transport, interpretation, routing, samples, scheduler, offline render.
  *
  * Pure layers and backend-neutral scheduling — no VST hosting or score mutation.
  */
@@ -510,3 +510,108 @@ export {
   createMockPlaybackAudioBackend,
   type MockPlaybackAudioBackend,
 } from "./mockPlaybackAudioBackend";
+
+export {
+  asOfflineRenderRequestId,
+  derivedOfflineRenderRequestId,
+  type OfflineRenderRequestId,
+} from "./offlineRenderIdentity";
+
+export type {
+  OfflineAudioBitDepth,
+  OfflineAudioOutputSpecification,
+  OfflineAudioRenderManifest,
+  OfflineAudioRenderRequest,
+  OfflineAudioSampleRate,
+  OfflineRenderCancellationToken,
+  OfflineRenderOutputFile,
+  OfflineRenderOutputRole,
+  OfflineRenderPeakMonitoring,
+  OfflineRenderPeakSnapshot,
+  OfflineRenderPipelineResult,
+  OfflineRenderPipelineStatus,
+  OfflineRenderPluginReference,
+  OfflineRenderProgress,
+  OfflineRenderProgressState,
+  OfflineRenderTailPolicy,
+} from "./offlineRenderTypes";
+
+export {
+  createOfflineRenderCancellationToken,
+} from "./offlineRenderTypes";
+
+export type {
+  OfflineRenderBackend,
+  OfflineRenderBackendCapabilities,
+  OfflineRenderBackendConfiguration,
+  OfflineRenderBlockRequest,
+  OfflineRenderBlockResult,
+} from "./offlineRenderBackendTypes";
+
+export type { StereoPcmBuffer } from "./pcmBufferTypes";
+
+export {
+  accumulateStereoBuffer,
+  analyzeStereoBuffer,
+  applyPeakNormalization,
+  createSilentStereoBuffer,
+  findSilenceTailFrames,
+  measureStereoPeaks,
+  mergeClippingCounts,
+  mergeStereoPeaks,
+  validateStereoBuffer,
+} from "./pcmBufferTypes";
+
+export {
+  buildOfflineSchedulePlan,
+  commandsForRoutingTarget,
+  instrumentIdsFromCommands,
+  resolveOfflineTailSeconds,
+  uniqueRoutingTargetsFromCommands,
+  type OfflineSchedulePlan,
+} from "./offlineScheduler";
+
+export {
+  collectStemPeaks,
+  mergeCollectedPeaks,
+  mixOfflineTargetBuffers,
+  routingTargetForInstrument,
+  type OfflineMixerStemMap,
+} from "./offlineMixerGraph";
+
+export {
+  createMockOfflineRenderBackend,
+  type MockOfflineRenderBackend,
+} from "./mockOfflineRenderBackend";
+
+export {
+  DEFAULT_OFFLINE_BLOCK_SIZE,
+  runOfflineAudioRenderPipeline,
+  type OfflineRenderPipelineInput,
+} from "./offlineRenderPipeline";
+
+export {
+  DEFAULT_OFFLINE_FLOAT_TOLERANCE,
+  offlineRenderIsDeterministic,
+  offlineRenderWithinTolerance,
+} from "./offlineRenderDeterminism";
+
+export { buildOfflineAudioRenderManifest } from "./offlineRenderManifest";
+
+export {
+  createInMemoryOfflineFileWriter,
+  normalizeOfflineRenderFilename,
+  validateOfflineRenderWriteDestination,
+  type OfflineRenderFileWriter,
+  type OfflineRenderFileWriteRequest,
+  type OfflineRenderOverwritePolicy,
+  type OfflineRenderWriteDestination,
+  type OfflineRenderWrittenFile,
+} from "./offlineFileWriter";
+
+export {
+  encodeStereoBufferToWav,
+  wavFrameCountFromBytes,
+} from "./wavEncoder";
+
+export { validateOfflineRenderBuffer } from "./validateOfflineRenderOutput";
