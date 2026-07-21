@@ -1,8 +1,7 @@
 /**
- * Phase 6.1–6.5 — Canonical playback projection, transport, interpretation, routing, sample adapters.
+ * Phase 6.1–6.6 — Canonical playback projection, transport, interpretation, routing, samples, scheduler.
  *
- * Pure projection, musical clock, serializable routing, and data-driven sample mapping —
- * no audio device loading or VST hosting.
+ * Pure layers and backend-neutral scheduling — no VST hosting or score mutation.
  */
 
 export {
@@ -447,3 +446,67 @@ export {
   resolveSampleArticulation,
   sampleResolutionIsDeterministic,
 } from "./resolveSampleArticulation";
+
+export type {
+  PlaybackAudioBackend,
+  PlaybackBackendLatency,
+  ResolvedPlaybackBackendConfiguration,
+  ScheduledAllNotesOff,
+  ScheduledArticulationChange,
+  ScheduledCommandReference,
+  ScheduledExpressionPoint,
+  ScheduledNoteOff,
+  ScheduledNoteOn,
+  ScheduledPedalChange,
+  ScheduledPitchTransition,
+  ScheduledPlaybackCommand,
+  StopAllPlaybackOptions,
+} from "./playbackBackendTypes";
+
+export type {
+  DerivedVoiceState,
+  PlaybackScheduleItem,
+  RealtimeSchedulerConfiguration,
+  RealtimeSchedulerState,
+  SchedulerTickResult,
+  VoiceLifecyclePhase,
+} from "./schedulerTypes";
+
+export {
+  DEFAULT_REALTIME_SCHEDULER_CONFIGURATION,
+} from "./schedulerTypes";
+
+export {
+  derivedVoiceId,
+  isScheduleCancelled,
+  scheduleCommandKey,
+} from "./playbackVoiceIdentity";
+
+export {
+  buildPlaybackScheduleItems,
+  findSustainingSourceNoteIds,
+  voiceStateFromScheduleItem,
+} from "./buildPlaybackSchedulePlan";
+
+export {
+  MAX_TREMOLO_PULSES,
+  SEEK_RETRIGGER_POLICY,
+} from "./schedulerPolicy";
+
+export {
+  createRealtimeSchedulerState,
+  tickRealtimeScheduler,
+  panicRealtimeScheduler,
+  invalidateSchedulerOnSeek,
+  reconcileSchedulerOnSeek,
+  reconcileSchedulerOnLoopWrap,
+  resolveActiveVoiceSnapshots,
+  resolvePlaybackRuntimeSnapshot,
+} from "./realtimeScheduler";
+
+export { validateSchedulerLatency } from "./schedulerReconciliation";
+
+export {
+  createMockPlaybackAudioBackend,
+  type MockPlaybackAudioBackend,
+} from "./mockPlaybackAudioBackend";
