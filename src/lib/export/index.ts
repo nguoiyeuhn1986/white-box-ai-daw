@@ -43,6 +43,20 @@ export { buildCanonicalExportSnapshot } from "./buildCanonicalExportSnapshot";
 export { validateCanonicalExportSnapshot } from "./validateCanonicalExportSnapshot";
 export { assertExportSourceUnchanged } from "./assertExportSourceUnchanged";
 
+export {
+  exportMusicXmlFromSnapshot,
+  musicXmlExportProjector,
+  musicXmlExportSerializer,
+  projectMusicXmlExport,
+  serializeMusicXml,
+  serializeMusicXmlString,
+  validateMusicXmlProjection,
+  isWellFormedXml,
+  MUSICXML_VERSION,
+  type MusicXmlExportProjection,
+  type MusicXmlExportResult,
+} from "./musicxml";
+
 export type {
   BuildCanonicalExportSnapshotInput,
   BuildCanonicalExportSnapshotResult,
