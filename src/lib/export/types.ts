@@ -70,11 +70,19 @@ export type MidiExportOptions = {
   readonly reservePercussionChannel?: boolean;
 };
 
+export type PdfExportOptions = {
+  readonly layoutProfileId?: string;
+  readonly pageTemplateId?: string;
+  readonly embedFonts?: boolean;
+  readonly deterministicDate?: string;
+};
+
 export type ScoreExportOptions = {
   readonly pitchDisplay?: "concert" | "written";
   readonly includeHiddenStaves?: boolean;
   readonly includeGenerationProvenance?: boolean;
   readonly midi?: MidiExportOptions;
+  readonly pdf?: PdfExportOptions;
 };
 
 export type ScoreExportRequest = {

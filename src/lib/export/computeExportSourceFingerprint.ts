@@ -44,6 +44,10 @@ function optionsFingerprintParts(options: ScoreExportOptions): string[] {
     options.midi?.trackPolicy ?? "partDefinition",
     options.midi?.portableMappingProfileId ?? "",
     String(options.midi?.reservePercussionChannel ?? false),
+    options.pdf?.layoutProfileId ?? "",
+    options.pdf?.pageTemplateId ?? "",
+    String(options.pdf?.embedFonts ?? true),
+    options.pdf?.deterministicDate ?? "",
   ];
 }
 

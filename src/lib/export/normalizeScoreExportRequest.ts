@@ -38,6 +38,12 @@ export function normalizeScoreExportRequest(
         reservePercussionChannel:
           request.options.midi?.reservePercussionChannel ?? false,
       }),
+      pdf: Object.freeze({
+        layoutProfileId: request.options.pdf?.layoutProfileId,
+        pageTemplateId: request.options.pdf?.pageTemplateId,
+        embedFonts: request.options.pdf?.embedFonts ?? true,
+        deterministicDate: request.options.pdf?.deterministicDate,
+      }),
     }),
     destination: Object.freeze({ ...request.destination }),
   });

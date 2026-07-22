@@ -79,6 +79,24 @@ export {
   type MidiExportOptions,
 } from "./midi";
 
+export {
+  exportPdfFromSnapshot,
+  pdfEngravingExportProjector,
+  projectPdfEngravingExport,
+  serializePdf,
+  serializePdfBytes,
+  parsePdf,
+  isValidPdf,
+  validatePdfProjection,
+  APPROVED_NOTATION_FONT,
+  APPROVED_TEXT_FONT,
+  mmToPoints,
+  type PdfEngravingProjection,
+  type PdfExportResult,
+  type PdfExportOptions,
+  type VectorDrawingCommand,
+} from "./pdf";
+
 export type {
   BuildCanonicalExportSnapshotInput,
   BuildCanonicalExportSnapshotResult,
