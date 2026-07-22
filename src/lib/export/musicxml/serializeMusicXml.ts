@@ -429,14 +429,30 @@ function partNode(part: MusicXmlPartProjection): XmlNode {
 
 export function projectionToXmlNode(projection: MusicXmlExportProjection): XmlNode {
   const children: XmlNode[] = [];
+  const workChildren: XmlNode[] = [];
   if (projection.work.workTitle) {
-    children.push(
-      elementNode("work", undefined, [
-        elementNode("work-title", undefined, [
-          textNode(projection.work.workTitle),
-        ]),
+    workChildren.push(
+      elementNode("work-title", undefined, [
+        textNode(projection.work.workTitle),
       ])
     );
+  }
+  if (projection.work.movementTitle) {
+    workChildren.push(
+      elementNode("movement-title", undefined, [
+        textNode(projection.work.movementTitle),
+      ])
+    );
+  }
+  if (projection.work.movementNumber) {
+    workChildren.push(
+      elementNode("movement-number", undefined, [
+        textNode(projection.work.movementNumber),
+      ])
+    );
+  }
+  if (workChildren.length) {
+    children.push(elementNode("work", undefined, workChildren));
   }
   const identificationChildren: XmlNode[] = [];
   if (projection.identification.title) {
@@ -449,6 +465,58 @@ export function projectionToXmlNode(projection: MusicXmlExportProjection): XmlNo
       elementNode("creator", { type: "composer" }, [
         textNode(projection.identification.composer),
       ])
+    );
+  }
+  if (projection.identification.arranger) {
+    identificationChildren.push(
+      elementNode("creator", { type: "arranger" }, [
+        textNode(projection.identification.arranger),
+      ])
+    );
+  }
+  if (projection.identification.lyricist) {
+    identificationChildren.push(
+      elementNode("creator", { type: "lyricist" }, [
+        textNode(projection.identification.lyricist),
+      ])
+    );
+  }
+  if (projection.identification.rights) {
+    identificationChildren.push(
+      elementNode("rights", undefined, [
+        textNode(projection.identification.rights),
+      ])
+    );
+  }
+  if (
+    projection.identification.encodingDescription ||
+    projection.identification.encodingSoftware ||
+    projection.identification.encodingDate
+  ) {
+    const encodingChildren: XmlNode[] = [];
+    if (projection.identification.encodingDescription) {
+      encodingChildren.push(
+        elementNode("encoding-description", undefined, [
+          textNode(projection.identification.encodingDescription),
+        ])
+      );
+    }
+    if (projection.identification.encodingSoftware) {
+      encodingChildren.push(
+        elementNode("software", undefined, [
+          textNode(projection.identification.encodingSoftware),
+        ])
+      );
+    }
+    if (projection.identification.encodingDate) {
+      encodingChildren.push(
+        elementNode("encoding-date", undefined, [
+          textNode(projection.identification.encodingDate),
+        ])
+      );
+    }
+    identificationChildren.push(
+      elementNode("encoding", undefined, encodingChildren)
     );
   }
   if (identificationChildren.length) {

@@ -6,11 +6,19 @@ import type { ExportDiagnostic } from "@/lib/export/diagnostics";
 
 export type MusicXmlWorkProjection = {
   readonly workTitle?: string;
+  readonly movementTitle?: string;
+  readonly movementNumber?: string;
 };
 
 export type MusicXmlIdentificationProjection = {
   readonly title?: string;
   readonly composer?: string;
+  readonly arranger?: string;
+  readonly lyricist?: string;
+  readonly rights?: string;
+  readonly encodingDescription?: string;
+  readonly encodingSoftware?: string;
+  readonly encodingDate?: string;
 };
 
 export type MusicXmlDefaultsProjection = {

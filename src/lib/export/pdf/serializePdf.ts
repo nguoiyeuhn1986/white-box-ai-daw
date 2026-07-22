@@ -166,11 +166,23 @@ export function serializePdfBytes(
   objects.push(
     pdfObject(fontId, `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>`)
   );
+  const infoFields = [
+    `/Title (${escapePdfText(projection.metadata.title)})`,
+    projection.metadata.composer
+      ? `/Author (${escapePdfText(projection.metadata.composer)})`
+      : undefined,
+    projection.metadata.subtitle
+      ? `/Subject (${escapePdfText(projection.metadata.subtitle)})`
+      : undefined,
+    projection.metadata.copyright
+      ? `/Keywords (${escapePdfText(projection.metadata.copyright)})`
+      : undefined,
+    `/Creator (white-box-ai-daw pdf-export)`,
+    `/Producer (Phase 7.4 vector backend)`,
+    `/CreationDate (D:${escapePdfText(context.deterministicDate ?? "20260101000000")})`,
+  ].filter(Boolean);
   objects.push(
-    pdfObject(
-      infoId,
-      `<< /Title (${escapePdfText(projection.metadata.title)}) /Creator (white-box-ai-daw pdf-export) /Producer (Phase 7.4 vector backend) /CreationDate (D:${escapePdfText(context.deterministicDate ?? "20260101000000")}) >>`
-    )
+    pdfObject(infoId, `<< ${infoFields.join(" ")} >>`)
   );
 
   const body = `%PDF-1.4\n${objects.join("\n")}`;
