@@ -215,6 +215,31 @@ export {
   type ValidatedPackagePath,
 } from "./publicationPackage";
 
+export {
+  compareMusicXmlRoundTrip,
+  compareMidiRoundTrip,
+  parseMusicXmlSubset,
+  parseMusicXmlSubsetBytes,
+  runArchivePathPropertyChecks,
+  runFilenamePropertyChecks,
+  runLargeMeasurePropertyCheck,
+  runManyTrackPropertyCheck,
+  runRationalPropertyChecks,
+  runUnicodePropertyChecks,
+  validateCrossFormatConsistency,
+  validateExportArtifact,
+  validateMidiStructural,
+  validateMxlContainer,
+  validateMusicXmlArtifact,
+  validateMusicXmlStructural,
+  validatePdfArtifact,
+  validatePublicationManifest,
+  validatePublicationPackageArtifact,
+  validateSerializedExportArtifact,
+  type CrossFormatValidationReport,
+  type ExportValidationReport,
+} from "./validation";
+
 export type {
   BuildCanonicalExportSnapshotInput,
   BuildCanonicalExportSnapshotResult,

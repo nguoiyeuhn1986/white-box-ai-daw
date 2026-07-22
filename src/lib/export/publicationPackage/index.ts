@@ -60,6 +60,7 @@ export {
   buildDeterministicZipArchive,
   isValidZipArchive,
   readZipEntryNames,
+  readZipEntries,
   type DeterministicZipEntry,
 } from "./deterministicArchive";
 

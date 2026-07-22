@@ -337,7 +337,7 @@ export async function exportPublicationPackage(
   }
 
   const packageFingerprint = stableExportFingerprint(
-    files.map((file) => [file.relativePath, file.checksum.digest])
+    files.flatMap((file) => [file.relativePath, file.checksum.digest])
   );
   const manifestBuilt = buildPublicationPackageManifest({
     snapshot,

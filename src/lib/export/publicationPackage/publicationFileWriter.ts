@@ -54,23 +54,37 @@ export function createPublicationFileWriter(input?: {
 }): PublicationFileWriter {
   const memory = input?.memory ?? createInMemoryPublicationDestination();
 
+  const toExportDestination = (
+    destination: PublicationWriteDestination
+  ): ExportDestinationDescriptor => {
+    if (destination.kind === "memory") return { kind: "memory" };
+    if (destination.kind === "browserDownload") {
+      return {
+        kind: "browserDownload",
+        filenameHint: destination.filenameHint,
+      };
+    }
+    return { kind: "filePath", path: destination.relativePath };
+  };
+
   return {
     async writePackageFile(file, destination) {
       const diagnostics: ExportDiagnostic[] = [];
+      const exportDestination = toExportDestination(destination);
       try {
         if (destination.kind === "memory") {
           memory.files.set(file.relativePath, file.bytes);
-          return { ok: true, diagnostics };
+          return { ok: true, destination: exportDestination, diagnostics };
         }
         if (destination.kind === "browserDownload") {
           return {
             ok: true,
+            destination: exportDestination,
             diagnostics,
-            filenameHint: destination.filenameHint || file.relativePath,
           };
         }
         await destination.writeBytes(file.relativePath, file.bytes);
-        return { ok: true, diagnostics };
+        return { ok: true, destination: exportDestination, diagnostics };
       } catch (error) {
         diagnostics.push(
           exportDiagnostic(
@@ -80,7 +94,7 @@ export function createPublicationFileWriter(input?: {
             [file.relativePath]
           )
         );
-        return { ok: false, diagnostics };
+        return { ok: false, destination: exportDestination, diagnostics };
       }
     },
     async writeArtifact(artifact, destination) {
@@ -91,14 +105,13 @@ export function createPublicationFileWriter(input?: {
             artifact.filenameHint,
             artifact.bytes
           );
-          return { ok: true, diagnostics };
+          return { ok: true, destination, diagnostics };
         }
         if (destination.kind === "browserDownload") {
           return {
             ok: true,
+            destination,
             diagnostics,
-            filenameHint:
-              destination.filenameHint ?? artifact.filenameHint,
           };
         }
         if (destination.kind === "filePath") {
@@ -110,7 +123,7 @@ export function createPublicationFileWriter(input?: {
               [destination.path]
             )
           );
-          return { ok: false, diagnostics };
+          return { ok: false, destination, diagnostics };
         }
         diagnostics.push(
           exportDiagnostic(
@@ -120,7 +133,7 @@ export function createPublicationFileWriter(input?: {
             []
           )
         );
-        return { ok: false, diagnostics };
+        return { ok: false, destination, diagnostics };
       } catch (error) {
         diagnostics.push(
           exportDiagnostic(
@@ -130,7 +143,7 @@ export function createPublicationFileWriter(input?: {
             [artifact.filenameHint]
           )
         );
-        return { ok: false, diagnostics };
+        return { ok: false, destination, diagnostics };
       }
     },
   };

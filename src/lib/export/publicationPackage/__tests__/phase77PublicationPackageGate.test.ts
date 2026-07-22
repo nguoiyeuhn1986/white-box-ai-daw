@@ -156,7 +156,7 @@ describe("Phase 7.7 — Publication metadata and packaging gate", () => {
     expect(pdf).toBeDefined();
     const parsed = parsePdf(pdf!.bytes);
     expect(parsed.title).toContain("PDF Gate Score");
-    expect(parsed.title ?? parsed.raw).toMatch(/Finn Composer|PDF Gate Score/);
+    expect(parsed.title).toMatch(/Finn Composer|PDF Gate Score/);
   });
 
   it("8. MIDI text metadata", () => {

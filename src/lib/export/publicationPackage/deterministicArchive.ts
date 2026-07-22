@@ -178,3 +178,35 @@ export function readZipEntryNames(bytes: Uint8Array): string[] {
   }
   return names.sort();
 }
+
+export function readZipEntries(
+  bytes: Uint8Array
+): ReadonlyMap<string, Uint8Array> {
+  const entries = new Map<string, Uint8Array>();
+  let offset = 0;
+  while (offset + 30 <= bytes.length) {
+    if (
+      bytes[offset] !== 0x50 ||
+      bytes[offset + 1] !== 0x4b ||
+      bytes[offset + 2] !== 0x03 ||
+      bytes[offset + 3] !== 0x04
+    ) {
+      break;
+    }
+    const nameLength = bytes[offset + 26]! | (bytes[offset + 27]! << 8);
+    const extraLength = bytes[offset + 28]! | (bytes[offset + 29]! << 8);
+    const dataLength =
+      bytes[offset + 18]! |
+      (bytes[offset + 19]! << 8) |
+      (bytes[offset + 20]! << 16) |
+      (bytes[offset + 21]! << 24);
+    const nameStart = offset + 30;
+    const name = new TextDecoder().decode(
+      bytes.slice(nameStart, nameStart + nameLength)
+    );
+    const dataStart = nameStart + nameLength + extraLength;
+    entries.set(name, bytes.slice(dataStart, dataStart + dataLength));
+    offset = dataStart + dataLength;
+  }
+  return entries;
+}
