@@ -97,7 +97,7 @@ export function percussionPitchProjection(
       [percussionSoundId, instrumentId]
     )
   );
-  const fallback = unpitchedDisplayFromStaffLine(2, 5);
+  const fallback = unpitchedDisplayFromStaffLine(2);
   return {
     pitch: {
       kind: "unpitched",

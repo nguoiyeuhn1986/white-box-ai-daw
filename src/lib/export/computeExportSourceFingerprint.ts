@@ -40,6 +40,10 @@ function optionsFingerprintParts(options: ScoreExportOptions): string[] {
     options.pitchDisplay ?? "concert",
     String(options.includeHiddenStaves ?? false),
     String(options.includeGenerationProvenance ?? false),
+    options.midi?.interpretationMode ?? "notationAccurate",
+    options.midi?.trackPolicy ?? "partDefinition",
+    options.midi?.portableMappingProfileId ?? "",
+    String(options.midi?.reservePercussionChannel ?? false),
   ];
 }
 

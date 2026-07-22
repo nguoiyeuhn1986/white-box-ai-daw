@@ -54,10 +54,27 @@ export type ExportDestinationDescriptor =
   | { readonly kind: "browserDownload"; readonly filenameHint: string }
   | { readonly kind: "filePath"; readonly path: string };
 
+export type MidiExportInterpretationMode =
+  | "notationAccurate"
+  | "performanceInterpreted";
+
+export type MidiExportTrackPolicy =
+  | "partDefinition"
+  | "instrument"
+  | "canonicalTrack";
+
+export type MidiExportOptions = {
+  readonly interpretationMode?: MidiExportInterpretationMode;
+  readonly trackPolicy?: MidiExportTrackPolicy;
+  readonly portableMappingProfileId?: string;
+  readonly reservePercussionChannel?: boolean;
+};
+
 export type ScoreExportOptions = {
   readonly pitchDisplay?: "concert" | "written";
   readonly includeHiddenStaves?: boolean;
   readonly includeGenerationProvenance?: boolean;
+  readonly midi?: MidiExportOptions;
 };
 
 export type ScoreExportRequest = {

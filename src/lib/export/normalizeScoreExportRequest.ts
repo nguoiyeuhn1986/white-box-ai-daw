@@ -30,6 +30,14 @@ export function normalizeScoreExportRequest(
       pitchDisplay: request.options.pitchDisplay ?? "concert",
       includeHiddenStaves: request.options.includeHiddenStaves ?? false,
       includeGenerationProvenance: request.options.includeGenerationProvenance ?? false,
+      midi: Object.freeze({
+        interpretationMode:
+          request.options.midi?.interpretationMode ?? "notationAccurate",
+        trackPolicy: request.options.midi?.trackPolicy ?? "partDefinition",
+        portableMappingProfileId: request.options.midi?.portableMappingProfileId,
+        reservePercussionChannel:
+          request.options.midi?.reservePercussionChannel ?? false,
+      }),
     }),
     destination: Object.freeze({ ...request.destination }),
   });

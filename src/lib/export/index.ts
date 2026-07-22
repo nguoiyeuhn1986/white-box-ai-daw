@@ -57,6 +57,28 @@ export {
   type MusicXmlExportResult,
 } from "./musicxml";
 
+export {
+  exportStandardMidiFromSnapshot,
+  standardMidiExportProjector,
+  standardMidiExportSerializer,
+  projectStandardMidiExport,
+  serializeStandardMidi,
+  serializeStandardMidiBytes,
+  parseStandardMidi,
+  isValidStandardMidi,
+  validateStandardMidiProjection,
+  encodeVlq,
+  decodeVlq,
+  computePpqFromRationals,
+  DEFAULT_MIDI_PPQ,
+  MAX_MIDI_PPQ,
+  type StandardMidiExportProjection,
+  type StandardMidiExportResult,
+  type MidiExportInterpretationMode,
+  type MidiExportTrackPolicy,
+  type MidiExportOptions,
+} from "./midi";
+
 export type {
   BuildCanonicalExportSnapshotInput,
   BuildCanonicalExportSnapshotResult,
