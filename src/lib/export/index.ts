@@ -97,6 +97,38 @@ export {
   type VectorDrawingCommand,
 } from "./pdf";
 
+export {
+  asPartPublicationRequestId,
+  buildPartFilename,
+  buildPartFilenameStem,
+  buildPartPublicationPlan,
+  buildPartScoreExportRequest,
+  derivePartScopedSnapshot,
+  exportPartPublication,
+  listDeterministicPartExportRequests,
+  normalizePartPublicationRequest,
+  preflightPartPublicationBatch,
+  preflightPartPublicationItem,
+  resolveDuplicateFilenames,
+  resolvePartPublicationProjection,
+  sanitizeFilenameSegment,
+  validatePartFilename,
+  type PartFilenamePolicy,
+  type PartPreflightPolicy,
+  type PartPublicationBatchResult,
+  type PartPublicationCueProjection,
+  type PartPublicationFormat,
+  type PartPublicationFormatArtifact,
+  type PartPublicationInput,
+  type PartPublicationInstrumentChangeLabel,
+  type PartPublicationItemResult,
+  type PartPublicationPlan,
+  type PartPublicationPlannedItem,
+  type PartPublicationProjection,
+  type PartPublicationRequest,
+  type PartPublicationRequestId,
+} from "./partPublication";
+
 export type {
   BuildCanonicalExportSnapshotInput,
   BuildCanonicalExportSnapshotResult,

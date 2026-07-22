@@ -128,14 +128,32 @@ export type ExportInstrumentSnapshot = {
   readonly legacyTrackId?: string;
 };
 
+export type ExportPartCuePolicySnapshot = {
+  readonly enabled: boolean;
+  readonly showLabels?: boolean;
+};
+
+export type ExportPartMultimeasureRestPolicySnapshot = {
+  readonly enabled: boolean;
+};
+
+export type ExportPartInstrumentChangePolicySnapshot = {
+  readonly showLabels: boolean;
+  readonly showCautionary?: boolean;
+};
+
 export type ExportPartDefinitionSnapshot = {
   readonly id: PartDefinitionId;
   readonly name: string;
   readonly shortName?: string;
   readonly instrumentIds: readonly InstrumentId[];
+  readonly staffIds: readonly StaffId[];
   readonly pitchMode: "written" | "concert";
   readonly layoutProfileId: string;
   readonly ordering: number;
+  readonly cuePolicy: ExportPartCuePolicySnapshot;
+  readonly multimeasureRestPolicy: ExportPartMultimeasureRestPolicySnapshot;
+  readonly instrumentChangePolicy: ExportPartInstrumentChangePolicySnapshot;
 };
 
 export type ExportNoteSnapshot = {

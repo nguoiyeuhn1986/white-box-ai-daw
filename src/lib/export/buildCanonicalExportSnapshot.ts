@@ -5,6 +5,7 @@
 import type { PartDefinition } from "@/lib/instrumentTopology/partDefinitionTypes";
 import {
   buildDefaultPartDefinitions,
+  resolvePartStaffSet,
   type PartCatalogDocument,
 } from "@/lib/instrumentTopology/resolvePartDefinition";
 import type {
@@ -84,15 +85,31 @@ function mapInstrument(inst: InstrumentDefinition): ExportInstrumentSnapshot {
   });
 }
 
-function mapPart(part: PartDefinition): ExportPartDefinitionSnapshot {
+function mapPart(
+  part: PartDefinition,
+  staves: OrchestralScoreDocument["staves"]
+): ExportPartDefinitionSnapshot {
+  const staffIds = resolvePartStaffSet({ part, staves });
   return Object.freeze({
     id: part.id,
     name: part.name,
     shortName: part.shortName,
     instrumentIds: Object.freeze([...part.instrumentIds]),
+    staffIds: Object.freeze([...staffIds]),
     pitchMode: part.pitchMode,
     layoutProfileId: String(part.layoutProfileId),
     ordering: part.ordering,
+    cuePolicy: Object.freeze({
+      enabled: part.cuePolicy.enabled,
+      showLabels: part.cuePolicy.showLabels,
+    }),
+    multimeasureRestPolicy: Object.freeze({
+      enabled: part.multimeasureRestPolicy.enabled,
+    }),
+    instrumentChangePolicy: Object.freeze({
+      showLabels: part.instrumentChangePolicy.showLabels,
+      showCautionary: part.instrumentChangePolicy.showCautionary,
+    }),
   });
 }
 
@@ -389,7 +406,7 @@ export function buildCanonicalExportSnapshot(
   const parts = catalogParts(document)
     .filter((part) => scope.partDefinitionIds.some((id) => String(id) === String(part.id)))
     .sort((a, b) => a.ordering - b.ordering || String(a.id).localeCompare(String(b.id)))
-    .map(mapPart);
+    .map((part) => mapPart(part, document.staves));
 
   const notation = buildNotation(input.source, scope, request);
   const orchestralSemantics = buildOrchestralSemantics(document, scope);
