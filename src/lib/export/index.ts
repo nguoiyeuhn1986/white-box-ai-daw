@@ -129,6 +129,32 @@ export {
   type PartPublicationRequestId,
 } from "./partPublication";
 
+export {
+  analyzePageTurns,
+  buildPrintSpecification,
+  buildPreflightLayoutContext,
+  createExportLayoutVariant,
+  derivePreflightStatus,
+  normalizePublicationPreflightPolicy,
+  runPublicationPreflight,
+  runPreflightChecks,
+  sortPublicationPreflightIssues,
+  type ExportLayoutVariant,
+  type PageTurnAnalysis,
+  type PageTurnQuality,
+  type PreflightLayoutContext,
+  type PrintSpecification,
+  type PublicationPagePreflight,
+  type PublicationPreflightInput,
+  type PublicationPreflightIssue,
+  type PublicationPreflightPolicy,
+  type PublicationPreflightReport,
+  type PublicationPreflightSeverity,
+  type PublicationPreflightStatus,
+  type PublicationRepairKind,
+  type PublicationRepairSuggestion,
+} from "./publicationPreflight";
+
 export type {
   BuildCanonicalExportSnapshotInput,
   BuildCanonicalExportSnapshotResult,

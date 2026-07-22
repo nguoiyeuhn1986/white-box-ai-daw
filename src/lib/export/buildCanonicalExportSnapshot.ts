@@ -283,7 +283,13 @@ function buildEngravingDirectives(
     .sort((a, b) => String(a.id).localeCompare(String(b.id)));
 
   const engravingDirectives = (document.engravingDirectives ?? [])
-    .filter((directive) => profileIds.has(String(directive.layoutProfileId)))
+    .filter((directive) => {
+      const profileId = String(directive.layoutProfileId);
+      return (
+        profileIds.has(profileId) ||
+        layoutProfiles.some((profile) => String(profile.id) === profileId)
+      );
+    })
     .sort((a, b) => String(a.id).localeCompare(String(b.id)));
 
   return Object.freeze({
