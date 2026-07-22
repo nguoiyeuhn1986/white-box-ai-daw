@@ -17,6 +17,7 @@ import {
 import { ProjectOverviewDrawer } from "@/components/ProjectOverviewDrawer";
 import { ViewPanelsMenu } from "@/components/workstation/ViewPanelsMenu";
 import { useComposerFocus } from "@/hooks/useComposerFocus";
+import { ExportCenter } from "@/components/ExportCenter";
 import { ACCENT } from "@/lib/designTokens";
 
 export function TopBar() {
@@ -235,7 +236,9 @@ export function TopBar() {
         <Divider />
 
         {/* Export */}
-        <div className="relative" ref={exportMenuRef}>
+        <ExportCenter />
+
+        <div className="relative hidden" ref={exportMenuRef}>
           <button
             type="button"
             disabled={noteCount === 0 || !!exporting}

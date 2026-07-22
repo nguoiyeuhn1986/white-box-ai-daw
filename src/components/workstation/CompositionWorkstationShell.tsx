@@ -18,6 +18,7 @@ import { InstrumentInspectorDrawer } from "@/components/InstrumentInspectorDrawe
 
 import { ModuleProvider } from "@/modules/core";
 import { StatusBar } from "@/modules/statusBar";
+import { ExportCenterPanel } from "@/components/ExportCenterPanel";
 
 import { ComposerFocusHint } from "@/components/ComposerFocusHint";
 
@@ -200,6 +201,7 @@ export function CompositionWorkstationShell() {
       <InstrumentInspectorDrawer />
 
       <StatusBar compact={composerFocus} />
+      <ExportCenterPanel />
 
     </div>
     </ModuleProvider>

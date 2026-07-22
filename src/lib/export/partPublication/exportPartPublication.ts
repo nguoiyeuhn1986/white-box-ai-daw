@@ -196,6 +196,7 @@ export async function exportPartPublication(
     };
   }
 
+  let completedParts = 0;
   const partResults = await mapWithConcurrency(
     plan.items,
     request.preflightPolicy.maxConcurrency ?? 4,
@@ -260,13 +261,16 @@ export async function exportPartPublication(
         };
       }
 
-      return {
+      const result = {
         partDefinitionId: item.partDefinitionId,
-        status: "completed",
+        status: "completed" as const,
         projection: resolved.projection!,
         artifacts: Object.freeze(exported.artifacts),
         diagnostics: sortExportDiagnostics(partDiagnostics),
       };
+      completedParts += 1;
+      input.onPartProgress?.(completedParts, plan.items.length);
+      return result;
     }
   );
 

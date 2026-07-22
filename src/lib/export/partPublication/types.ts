@@ -151,4 +151,5 @@ export type PartPublicationInput = {
   readonly request: PartPublicationRequest;
   readonly tracks?: import("@/types/music").Tracks;
   readonly cancelled?: () => boolean;
+  readonly onPartProgress?: (completed: number, total: number) => void;
 };

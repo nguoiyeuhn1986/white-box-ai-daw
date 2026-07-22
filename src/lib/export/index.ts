@@ -240,6 +240,31 @@ export {
   type ExportValidationReport,
 } from "./validation";
 
+export {
+  asExportJobId,
+  createExportCancellationToken,
+  createExportJobExecutor,
+  createExportJobId,
+  displaySourceRevision,
+  evaluateStaleQueuedJob,
+  exportJobProgress,
+  getDefaultExportJobExecutor,
+  resetDefaultExportJobExecutorForTests,
+  resetExportJobIdSequenceForTests,
+  runExportJobPipeline,
+  DEFAULT_STALE_SOURCE_POLICY,
+  type ExportCancellationToken,
+  type ExportJob,
+  type ExportJobExecutor,
+  type ExportJobId,
+  type ExportJobProgress,
+  type ExportJobRuntimeSnapshot,
+  type ExportJobStatus,
+  type ExportJobSubmitInput,
+  type ExportWarningPolicy,
+  type StaleSourcePolicy,
+} from "./jobs";
+
 export type {
   BuildCanonicalExportSnapshotInput,
   BuildCanonicalExportSnapshotResult,
@@ -271,5 +296,6 @@ export type {
   ScoreExportScope,
   ScoreExportProjector,
   ScoreExportSerializer,
-  SUPPORTED_SCORE_EXPORT_FORMATS,
 } from "./types";
+
+export { SUPPORTED_SCORE_EXPORT_FORMATS } from "./types";
