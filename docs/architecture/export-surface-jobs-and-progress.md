@@ -77,4 +77,4 @@ Not persisted:
 
 `src/lib/export/__tests__/phase79ExportSurfaceGate.test.ts`
 
-Regression: Phase 7.1–7.9 export segment gates.
+Regression: Phase 7.1–7.10 export segment and integration gates.

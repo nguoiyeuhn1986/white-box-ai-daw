@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:playback-stress": "vitest run src/lib/playback/__tests__/phase611PlaybackStressGate.test.ts",
+    "test:export-stress": "vitest run src/lib/export/__tests__/phase711ExportStressGate.test.ts",
     "test:coverage": "vitest run --coverage src/harmony/__tests__/transposition.test.ts"
   },
   "dependencies": {
