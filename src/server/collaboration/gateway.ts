@@ -1,0 +1,600 @@
+/**
+ * Phase 9.6 — Provider-neutral long-lived realtime gateway.
+ *
+ * A concrete Node/WebSocket process adapts sockets to `CollaborationGatewayPeer`.
+ * The core owns authentication, resume, authorization, sequencing, broadcast,
+ * presence TTL, rate limits, and safe close behavior.
+ */
+
+import {
+  COLLABORATION_PROTOCOL_VERSION,
+  deepFreezeCanonical,
+  normalizeCollaborationPresence,
+  parseCollaborationFrame,
+  serializeCollaborationFrame,
+  type CollaborationErrorFrame,
+  type CollaborationFrame,
+  type CollaborationHelloFrame,
+  type CollaborationPresence,
+  type CollaborationProjectId,
+  type CollaborationSessionId,
+} from "@/lib/collaboration";
+import { authorizeCollaborationProjectAccess } from "./access";
+import type {
+  CollaborationAuthenticationProvider,
+  CollaborationCredential,
+} from "./auth";
+import { buildCollaborationRecoveryPlan } from "./checkpoints";
+import type { CollaborationDurableRepository } from "./repository";
+import {
+  createCollaborationFixedWindowRateLimiter,
+  sanitizeCollaborationCloseReason,
+  type CollaborationRateLimiter,
+} from "./security";
+import type { AuthoritativeCollaborationSequencer } from "./sequencer";
+import type {
+  CollaborationAuditEventId,
+  CollaborationServerConnection,
+  CollaborationServerPolicy,
+  CollaborationServerResult,
+  DurableCollaborationAuditEvent,
+} from "./types";
+import { DEFAULT_COLLABORATION_SERVER_POLICY } from "./types";
+
+export interface CollaborationGatewayPeer {
+  readonly id: string;
+  send(serializedFrame: string): Promise<void>;
+  close(code: number, reason: string): Promise<void>;
+  bufferedBytes?(): number;
+}
+
+export type OpenCollaborationGatewayConnectionResult = Readonly<{
+  connection: CollaborationServerConnection;
+  replayedFrames: number;
+}>;
+
+type RuntimeConnection = {
+  connection: CollaborationServerConnection;
+  peer: CollaborationGatewayPeer;
+};
+
+const SERVER_CLOSE_POLICY = 4003;
+const SERVER_CLOSE_CAPACITY = 4008;
+const SERVER_CLOSE_PROTOCOL = 4400;
+const MAX_PEER_BUFFER_BYTES = 4 * 1024 * 1024;
+
+function serverErrorFrame(
+  code: string,
+  message: string,
+  retryable: boolean,
+  operationId?: string
+): CollaborationErrorFrame {
+  return {
+    type: "error",
+    protocolVersion: COLLABORATION_PROTOCOL_VERSION,
+    code,
+    message: message.slice(0, 500),
+    retryable,
+    ...(operationId ? { operationId } : {}),
+  };
+}
+
+function connectionKey(projectId: CollaborationProjectId, sessionId: string) {
+  return `${String(projectId)}\u0000${sessionId}`;
+}
+
+async function safeSend(
+  runtime: RuntimeConnection,
+  frame: CollaborationFrame
+): Promise<boolean> {
+  if (
+    runtime.peer.bufferedBytes &&
+    runtime.peer.bufferedBytes() > MAX_PEER_BUFFER_BYTES
+  ) {
+    await runtime.peer.close(
+      SERVER_CLOSE_CAPACITY,
+      "Collaboration peer is too slow"
+    );
+    return false;
+  }
+  try {
+    await runtime.peer.send(serializeCollaborationFrame(frame));
+    return true;
+  } catch {
+    try {
+      await runtime.peer.close(
+        1011,
+        "Collaboration transport delivery failed"
+      );
+    } catch {
+      // The peer is already unavailable; connection cleanup is caller-owned.
+    }
+    return false;
+  }
+}
+
+export function createCollaborationRealtimeGateway(input: {
+  authentication: CollaborationAuthenticationProvider;
+  repository: CollaborationDurableRepository;
+  sequencer: AuthoritativeCollaborationSequencer;
+  policy?: CollaborationServerPolicy;
+  rateLimiter?: CollaborationRateLimiter;
+}) {
+  const policy = input.policy ?? DEFAULT_COLLABORATION_SERVER_POLICY;
+  const limiter =
+    input.rateLimiter ?? createCollaborationFixedWindowRateLimiter();
+  const connections = new Map<string, RuntimeConnection>();
+  const presence = new Map<string, CollaborationPresence>();
+
+  const broadcast = async (
+    projectId: CollaborationProjectId,
+    frame: CollaborationFrame,
+    exceptPeerId?: string
+  ) => {
+    let sent = 0;
+    for (const runtime of connections.values()) {
+      if (
+        runtime.connection.projectId === projectId &&
+        runtime.peer.id !== exceptPeerId
+      ) {
+        if (await safeSend(runtime, frame)) {
+          sent += 1;
+        } else {
+          const key = connectionKey(
+            runtime.connection.projectId,
+            runtime.connection.sessionId
+          );
+          connections.delete(key);
+          presence.delete(key);
+        }
+      }
+    }
+    return sent;
+  };
+
+  return {
+    async open(request: {
+      peer: CollaborationGatewayPeer;
+      credential: CollaborationCredential;
+      hello: CollaborationHelloFrame;
+      nowUnixMs: number;
+      auditEventId: CollaborationAuditEventId;
+    }): Promise<
+      CollaborationServerResult<OpenCollaborationGatewayConnectionResult>
+    > {
+      if (
+        request.hello.protocolVersion !== COLLABORATION_PROTOCOL_VERSION ||
+        !Number.isSafeInteger(request.hello.lastServerSequence) ||
+        request.hello.lastServerSequence < 0
+      ) {
+        await request.peer.close(
+          SERVER_CLOSE_PROTOCOL,
+          "Invalid collaboration hello"
+        );
+        return {
+          ok: false,
+          error: {
+            code: "OPERATION_INVALID",
+            retryable: false,
+            message: "Collaboration hello frame is invalid",
+          },
+        };
+      }
+      const authenticated = await input.authentication.verify({
+        credential: request.credential,
+        nowUnixMs: request.nowUnixMs,
+      });
+      if (!authenticated.ok) {
+        await request.peer.close(
+          SERVER_CLOSE_POLICY,
+          sanitizeCollaborationCloseReason(authenticated.error.message)
+        );
+        return authenticated;
+      }
+      const access = await authorizeCollaborationProjectAccess({
+        repository: input.repository,
+        principal: authenticated.value,
+        projectId: request.hello.projectId,
+        capability: "read",
+        nowUnixMs: request.nowUnixMs,
+      });
+      if (!access.ok) {
+        await request.peer.close(
+          SERVER_CLOSE_POLICY,
+          sanitizeCollaborationCloseReason(access.error.message)
+        );
+        return access;
+      }
+      const key = connectionKey(
+        request.hello.projectId,
+        request.hello.sessionId
+      );
+      const previous = connections.get(key);
+      const projectConnections = [...connections.values()].filter(
+        (runtime) =>
+          runtime.connection.projectId === request.hello.projectId &&
+          runtime !== previous
+      );
+      const accountConnections = projectConnections.filter(
+        (runtime) =>
+          runtime.connection.principal.accountId ===
+          authenticated.value.accountId
+      );
+      if (
+        projectConnections.length >= policy.maxConnectionsPerProject ||
+        accountConnections.length >= policy.maxConnectionsPerAccount
+      ) {
+        await request.peer.close(
+          SERVER_CLOSE_CAPACITY,
+          "Collaboration connection capacity reached"
+        );
+        return {
+          ok: false,
+          error: {
+            code: "CAPACITY_EXCEEDED",
+            retryable: true,
+            message: "Collaboration connection capacity reached",
+          },
+        };
+      }
+      if (previous) {
+        await previous.peer.close(4001, "Session replaced by reconnect");
+        connections.delete(key);
+      }
+      const connection: CollaborationServerConnection =
+        deepFreezeCanonical({
+          projectId: request.hello.projectId,
+          sessionId: request.hello.sessionId,
+          principal: authenticated.value,
+          connectedAtUnixMs: request.nowUnixMs,
+          lastSeenAtUnixMs: request.nowUnixMs,
+          lastAcknowledgedServerSequence:
+            request.hello.lastServerSequence,
+        });
+      const runtime = { connection, peer: request.peer };
+      connections.set(key, runtime);
+
+      const recovery = await buildCollaborationRecoveryPlan({
+        repository: input.repository,
+        principal: authenticated.value,
+        projectId: request.hello.projectId,
+        afterServerSequence: request.hello.lastServerSequence,
+        nowUnixMs: request.nowUnixMs,
+        policy,
+      });
+      if (!recovery.ok) {
+        connections.delete(key);
+        await request.peer.close(
+          SERVER_CLOSE_PROTOCOL,
+          sanitizeCollaborationCloseReason(recovery.error.message)
+        );
+        return recovery;
+      }
+      let replayedFrames = 0;
+      if (recovery.value.checkpoint) {
+        const delivered = await safeSend(runtime, {
+          type: "snapshot",
+          protocolVersion: COLLABORATION_PROTOCOL_VERSION,
+          snapshot: recovery.value.checkpoint.checkpoint.snapshot,
+          serverSequence: recovery.value.checkpoint.serverSequence,
+          checkpointId: recovery.value.checkpoint.checkpoint.id,
+        });
+        if (!delivered) {
+          connections.delete(key);
+          return {
+            ok: false,
+            error: {
+              code: "INTERNAL_ERROR",
+              retryable: true,
+              message: "Checkpoint replay delivery failed",
+            },
+          };
+        }
+        replayedFrames += 1;
+      }
+      for (const record of recovery.value.operations) {
+        const delivered = await safeSend(runtime, {
+          type: "operation",
+          protocolVersion: COLLABORATION_PROTOCOL_VERSION,
+          operation: record.operation,
+          serverSequence: record.serverSequence,
+        });
+        if (!delivered) {
+          connections.delete(key);
+          return {
+            ok: false,
+            error: {
+              code: "INTERNAL_ERROR",
+              retryable: true,
+              message: "Operation replay delivery failed",
+            },
+          };
+        }
+        replayedFrames += 1;
+      }
+      const audit: DurableCollaborationAuditEvent =
+        deepFreezeCanonical({
+          id: request.auditEventId,
+          projectId: request.hello.projectId,
+          actorAccountId: authenticated.value.accountId,
+          action: "session.connected",
+          occurredAtUnixMs: request.nowUnixMs,
+          targetId: String(request.hello.sessionId),
+          metadata: {
+            resumedAfter: request.hello.lastServerSequence,
+            replayedFrames,
+          },
+        });
+      await input.repository.appendAuditEvent(audit);
+      return {
+        ok: true,
+        value: { connection, replayedFrames },
+      };
+    },
+
+    async receive(request: {
+      projectId: CollaborationProjectId;
+      sessionId: CollaborationSessionId;
+      serializedFrame: string;
+      nowUnixMs: number;
+      auditEventId: CollaborationAuditEventId;
+    }): Promise<CollaborationServerResult<CollaborationFrame | undefined>> {
+      const key = connectionKey(request.projectId, request.sessionId);
+      const runtime = connections.get(key);
+      if (!runtime) {
+        return {
+          ok: false,
+          error: {
+            code: "AUTH_REQUIRED",
+            retryable: false,
+            message: "Realtime collaboration session is not connected",
+          },
+        };
+      }
+      if (
+        runtime.connection.principal.expiresAtUnixMs <= request.nowUnixMs
+      ) {
+        await runtime.peer.close(
+          SERVER_CLOSE_POLICY,
+          "Authentication session expired"
+        );
+        connections.delete(key);
+        return {
+          ok: false,
+          error: {
+            code: "AUTH_EXPIRED",
+            retryable: false,
+            message: "Authentication session has expired",
+          },
+        };
+      }
+      const parsed = parseCollaborationFrame(
+        request.serializedFrame,
+        policy.maxFrameBytes
+      );
+      if (!parsed.ok) {
+        const error = serverErrorFrame(
+          parsed.diagnostics[0]?.code ?? "FRAME_INVALID",
+          parsed.diagnostics[0]?.message ?? "Collaboration frame is invalid",
+          false
+        );
+        await safeSend(runtime, error);
+        return {
+          ok: false,
+          error: {
+            code: "OPERATION_INVALID",
+            retryable: false,
+            message: error.message,
+          },
+        };
+      }
+      const frame = parsed.frame;
+      if ("projectId" in frame && frame.projectId !== request.projectId) {
+        await runtime.peer.close(
+          SERVER_CLOSE_PROTOCOL,
+          "Collaboration project scope mismatch"
+        );
+        connections.delete(key);
+        return {
+          ok: false,
+          error: {
+            code: "PERMISSION_DENIED",
+            retryable: false,
+            message: "Collaboration frame project scope mismatch",
+          },
+        };
+      }
+
+      if (frame.type === "operation") {
+        const rate = limiter.consume({
+          key: `${String(request.projectId)}:${String(
+            runtime.connection.principal.accountId
+          )}`,
+          nowUnixMs: request.nowUnixMs,
+          limit: policy.maxOperationsPerWindow,
+          windowMs: policy.operationRateWindowMs,
+        });
+        if (!rate.allowed) {
+          const error = serverErrorFrame(
+            "RATE_LIMITED",
+            `Operation rate limit exceeded; retry after ${String(
+              rate.retryAfterMs
+            )}ms`,
+            true,
+            String(frame.operation.id)
+          );
+          await safeSend(runtime, error);
+          return {
+            ok: false,
+            error: {
+              code: "RATE_LIMITED",
+              retryable: true,
+              operationId: String(frame.operation.id),
+              message: error.message,
+            },
+          };
+        }
+        if (
+          frame.serverSequence !== undefined ||
+          frame.operation.projectId !== request.projectId ||
+          frame.operation.sessionId !== request.sessionId
+        ) {
+          return {
+            ok: false,
+            error: {
+              code: "OPERATION_INVALID",
+              retryable: false,
+              operationId: String(frame.operation.id),
+              message: "Client operation frame has invalid server/session scope",
+            },
+          };
+        }
+        const sequenced = await input.sequencer.sequence({
+          principal: runtime.connection.principal,
+          operation: frame.operation,
+          nowUnixMs: request.nowUnixMs,
+          auditEventId: request.auditEventId,
+        });
+        if (!sequenced.ok) {
+          await safeSend(
+            runtime,
+            serverErrorFrame(
+              sequenced.error.code,
+              sequenced.error.message,
+              sequenced.error.retryable,
+              sequenced.error.operationId
+            )
+          );
+          return sequenced;
+        }
+        const confirmed: CollaborationFrame = {
+          type: "operation",
+          protocolVersion: COLLABORATION_PROTOCOL_VERSION,
+          operation: sequenced.value.record.operation,
+          serverSequence: sequenced.value.record.serverSequence,
+        };
+        await broadcast(request.projectId, confirmed);
+        const ack: CollaborationFrame = {
+          type: "ack",
+          protocolVersion: COLLABORATION_PROTOCOL_VERSION,
+          operationId: String(frame.operation.id),
+          serverSequence: sequenced.value.record.serverSequence,
+        };
+        await safeSend(runtime, ack);
+        return { ok: true, value: confirmed };
+      }
+
+      if (frame.type === "presence") {
+        if (
+          frame.presence.actorId !== runtime.connection.principal.actorId ||
+          frame.presence.sessionId !== request.sessionId
+        ) {
+          return {
+            ok: false,
+            error: {
+              code: "PERMISSION_DENIED",
+              retryable: false,
+              message: "Presence identity does not match authenticated session",
+            },
+          };
+        }
+        let normalized: CollaborationPresence;
+        try {
+          normalized = normalizeCollaborationPresence(frame.presence);
+        } catch {
+          return {
+            ok: false,
+            error: {
+              code: "OPERATION_INVALID",
+              retryable: false,
+              message: "Presence frame is invalid",
+            },
+          };
+        }
+        presence.set(key, normalized);
+        await broadcast(
+          request.projectId,
+          { ...frame, presence: normalized },
+          runtime.peer.id
+        );
+        return { ok: true, value: { ...frame, presence: normalized } };
+      }
+
+      if (frame.type === "hello") {
+        return {
+          ok: false,
+          error: {
+            code: "OPERATION_INVALID",
+            retryable: false,
+            message: "Hello frames are accepted only during connection open",
+          },
+        };
+      }
+      return {
+        ok: false,
+        error: {
+          code: "OPERATION_INVALID",
+          retryable: false,
+          message: "Client is not allowed to send this frame type",
+        },
+      };
+    },
+
+    async close(request: {
+      projectId: CollaborationProjectId;
+      sessionId: CollaborationSessionId;
+      nowUnixMs: number;
+      auditEventId: CollaborationAuditEventId;
+      reason?: string;
+    }): Promise<boolean> {
+      const key = connectionKey(request.projectId, request.sessionId);
+      const runtime = connections.get(key);
+      if (!runtime) return false;
+      connections.delete(key);
+      presence.delete(key);
+      await runtime.peer.close(
+        1000,
+        sanitizeCollaborationCloseReason(request.reason ?? "Session closed")
+      );
+      await input.repository.appendAuditEvent(
+        deepFreezeCanonical({
+          id: request.auditEventId,
+          projectId: request.projectId,
+          actorAccountId: runtime.connection.principal.accountId,
+          action: "session.disconnected",
+          occurredAtUnixMs: request.nowUnixMs,
+          targetId: String(request.sessionId),
+          metadata: {},
+        })
+      );
+      return true;
+    },
+
+    async sweepExpiredPresence(nowUnixMs: number): Promise<number> {
+      let removed = 0;
+      for (const [key, item] of presence) {
+        if (item.expiresAtUnixMs <= nowUnixMs) {
+          presence.delete(key);
+          removed += 1;
+        }
+      }
+      return removed;
+    },
+
+    connections(): readonly CollaborationServerConnection[] {
+      return [...connections.values()].map((runtime) =>
+        deepFreezeCanonical({ ...runtime.connection })
+      );
+    },
+
+    presence(): readonly CollaborationPresence[] {
+      return [...presence.values()].map((item) =>
+        deepFreezeCanonical({ ...item })
+      );
+    },
+  };
+}
+
+export type CollaborationRealtimeGateway = ReturnType<
+  typeof createCollaborationRealtimeGateway
+>;

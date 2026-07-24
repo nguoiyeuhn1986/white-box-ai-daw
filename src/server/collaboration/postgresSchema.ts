@@ -1,0 +1,163 @@
+/**
+ * Phase 9.4 — PostgreSQL reference schema.
+ *
+ * The repository remains provider-neutral. This migration is the production
+ * reference for transaction, uniqueness, replay, and retention semantics.
+ * Authentication credentials and ephemeral presence are intentionally absent.
+ */
+
+export const COLLABORATION_POSTGRES_SCHEMA_VERSION = 1 as const;
+
+export const COLLABORATION_POSTGRES_UP_MIGRATION = `
+CREATE TABLE collaboration_projects (
+  project_id text PRIMARY KEY,
+  name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 160),
+  owner_account_id text NOT NULL,
+  status text NOT NULL CHECK (status IN ('active', 'archived')),
+  head_revision bigint NOT NULL CHECK (head_revision >= 0),
+  head_fingerprint text NOT NULL,
+  last_server_sequence bigint NOT NULL CHECK (last_server_sequence >= 0),
+  checkpoint_server_sequence bigint NOT NULL CHECK (
+    checkpoint_server_sequence >= 0
+    AND checkpoint_server_sequence <= last_server_sequence
+  ),
+  created_at_ms bigint NOT NULL CHECK (created_at_ms >= 0),
+  updated_at_ms bigint NOT NULL CHECK (updated_at_ms >= created_at_ms),
+  archived_at_ms bigint,
+  version bigint NOT NULL CHECK (version >= 1)
+);
+
+CREATE TABLE collaboration_members (
+  project_id text NOT NULL REFERENCES collaboration_projects(project_id)
+    ON DELETE CASCADE,
+  account_id text NOT NULL,
+  actor_id text NOT NULL,
+  display_name text NOT NULL,
+  role text NOT NULL CHECK (role IN ('owner', 'editor', 'commenter', 'viewer')),
+  joined_at_ms bigint NOT NULL CHECK (joined_at_ms >= 0),
+  updated_at_ms bigint NOT NULL CHECK (updated_at_ms >= joined_at_ms),
+  PRIMARY KEY (project_id, account_id),
+  UNIQUE (project_id, actor_id)
+);
+
+CREATE TABLE collaboration_invites (
+  invite_id text PRIMARY KEY,
+  project_id text NOT NULL REFERENCES collaboration_projects(project_id)
+    ON DELETE CASCADE,
+  invited_by_account_id text NOT NULL,
+  role text NOT NULL CHECK (role IN ('editor', 'commenter', 'viewer')),
+  token_digest text NOT NULL UNIQUE,
+  email_hint text,
+  status text NOT NULL CHECK (
+    status IN ('pending', 'accepted', 'revoked', 'expired')
+  ),
+  created_at_ms bigint NOT NULL CHECK (created_at_ms >= 0),
+  expires_at_ms bigint NOT NULL CHECK (expires_at_ms > created_at_ms),
+  accepted_by_account_id text,
+  accepted_at_ms bigint,
+  revoked_at_ms bigint
+);
+
+CREATE TABLE collaboration_operations (
+  project_id text NOT NULL REFERENCES collaboration_projects(project_id)
+    ON DELETE CASCADE,
+  server_sequence bigint NOT NULL CHECK (server_sequence >= 1),
+  operation_id text NOT NULL,
+  actor_id text NOT NULL,
+  client_sequence bigint NOT NULL CHECK (client_sequence >= 1),
+  content_fingerprint text NOT NULL,
+  operation_json jsonb NOT NULL,
+  disposition text NOT NULL CHECK (
+    disposition IN ('applied', 'noop', 'superseded')
+  ),
+  resulting_revision bigint NOT NULL CHECK (resulting_revision >= 0),
+  resulting_fingerprint text NOT NULL,
+  committed_at_ms bigint NOT NULL CHECK (committed_at_ms >= 0),
+  PRIMARY KEY (project_id, server_sequence),
+  UNIQUE (project_id, operation_id),
+  UNIQUE (project_id, actor_id, client_sequence)
+);
+
+CREATE TABLE collaboration_checkpoints (
+  project_id text NOT NULL REFERENCES collaboration_projects(project_id)
+    ON DELETE CASCADE,
+  checkpoint_id text NOT NULL,
+  server_sequence bigint NOT NULL CHECK (server_sequence >= 0),
+  content_fingerprint text NOT NULL,
+  checkpoint_json jsonb NOT NULL,
+  committed_at_ms bigint NOT NULL CHECK (committed_at_ms >= 0),
+  PRIMARY KEY (project_id, checkpoint_id),
+  UNIQUE (project_id, server_sequence)
+);
+
+CREATE TABLE collaboration_comment_threads (
+  project_id text NOT NULL REFERENCES collaboration_projects(project_id)
+    ON DELETE CASCADE,
+  thread_id text NOT NULL,
+  thread_json jsonb NOT NULL,
+  updated_server_sequence bigint NOT NULL CHECK (updated_server_sequence >= 0),
+  updated_at_ms bigint NOT NULL CHECK (updated_at_ms >= 0),
+  PRIMARY KEY (project_id, thread_id)
+);
+
+CREATE TABLE collaboration_audit_events (
+  audit_event_id text PRIMARY KEY,
+  project_id text NOT NULL REFERENCES collaboration_projects(project_id)
+    ON DELETE CASCADE,
+  actor_account_id text NOT NULL,
+  action text NOT NULL,
+  occurred_at_ms bigint NOT NULL CHECK (occurred_at_ms >= 0),
+  target_id text,
+  metadata_json jsonb NOT NULL DEFAULT '{}'::jsonb
+);
+
+CREATE INDEX collaboration_operations_replay_idx
+  ON collaboration_operations(project_id, server_sequence);
+CREATE INDEX collaboration_invites_project_status_idx
+  ON collaboration_invites(project_id, status);
+CREATE INDEX collaboration_audit_project_time_idx
+  ON collaboration_audit_events(project_id, occurred_at_ms);
+`.trim();
+
+export const COLLABORATION_POSTGRES_DOWN_MIGRATION = `
+DROP TABLE IF EXISTS collaboration_audit_events;
+DROP TABLE IF EXISTS collaboration_comment_threads;
+DROP TABLE IF EXISTS collaboration_checkpoints;
+DROP TABLE IF EXISTS collaboration_operations;
+DROP TABLE IF EXISTS collaboration_invites;
+DROP TABLE IF EXISTS collaboration_members;
+DROP TABLE IF EXISTS collaboration_projects;
+`.trim();
+
+export function validateCollaborationPostgresMigration(): readonly string[] {
+  const diagnostics: string[] = [];
+  const lower = COLLABORATION_POSTGRES_UP_MIGRATION.toLowerCase();
+  const required = [
+    "collaboration_projects",
+    "collaboration_members",
+    "collaboration_invites",
+    "collaboration_operations",
+    "collaboration_checkpoints",
+    "collaboration_comment_threads",
+    "collaboration_audit_events",
+    "unique (project_id, operation_id)",
+    "unique (project_id, actor_id, client_sequence)",
+  ];
+  for (const token of required) {
+    if (!lower.includes(token)) {
+      diagnostics.push(`Missing schema contract: ${token}`);
+    }
+  }
+  for (const forbidden of [
+    "auth_token",
+    "access_token",
+    "refresh_token",
+    "presence_json",
+    "password",
+  ]) {
+    if (lower.includes(forbidden)) {
+      diagnostics.push(`Forbidden durable field: ${forbidden}`);
+    }
+  }
+  return diagnostics;
+}

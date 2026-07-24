@@ -1,0 +1,134 @@
+/**
+ * Phase 9 — Cloud collaboration, identity, and durable sync server core.
+ *
+ * Server-only exports stay outside the browser collaboration barrel so Node
+ * crypto, durable repositories, and authenticated principals cannot leak into
+ * client bundles by accident.
+ */
+
+export {
+  DEFAULT_COLLABORATION_SERVER_POLICY,
+  type CollaborationAccountId,
+  type CollaborationInviteId,
+  type CollaborationAuditEventId,
+  type CollaborationAuthSessionId,
+  type AuthenticatedCollaborationPrincipal,
+  type CollaborationProjectStatus,
+  type DurableCollaborationProject,
+  type DurableCollaborationMember,
+  type CollaborationInviteStatus,
+  type DurableCollaborationInvite,
+  type DurableOperationDisposition,
+  type DurableCollaborationOperation,
+  type DurableCollaborationCheckpoint,
+  type CollaborationAuditAction,
+  type DurableCollaborationAuditEvent,
+  type CollaborationServerConnection,
+  type CollaborationServerPolicy,
+  type CollaborationServerErrorCode,
+  type CollaborationServerError,
+  type CollaborationServerResult,
+} from "./types";
+
+export {
+  asCollaborationAccountId,
+  asCollaborationInviteId,
+  asCollaborationAuditEventId,
+  asCollaborationAuthSessionId,
+} from "./identity";
+
+export {
+  validateAuthenticatedCollaborationPrincipal,
+  createInMemoryCollaborationAuthenticationProvider,
+  type CollaborationCredential,
+  type CollaborationAuthenticationProvider,
+  type InMemoryAuthenticationRecord,
+} from "./auth";
+
+export {
+  authorizeCollaborationProjectAccess,
+  authorizeProjectOwner,
+  type AuthorizedCollaborationProjectAccess,
+} from "./access";
+
+export {
+  createDurableCollaborationProject,
+  renameDurableCollaborationProject,
+  archiveDurableCollaborationProject,
+  restoreDurableCollaborationProject,
+  changeDurableCollaborationMemberRole,
+  removeDurableCollaborationMember,
+  listAuthorizedCollaborationProjects,
+  readAuthorizedCollaborationProject,
+} from "./projects";
+
+export {
+  NODE_COLLABORATION_INVITE_SECRETS,
+  createDurableCollaborationInvite,
+  acceptDurableCollaborationInvite,
+  revokeDurableCollaborationInvite,
+  type CollaborationInviteSecretAdapter,
+  type CreateDurableCollaborationInviteResult,
+} from "./invitations";
+
+export {
+  createInMemoryCollaborationDurableRepository,
+  durableOperationFrom,
+  durableCheckpointFrom,
+  auditEventExists,
+  type CollaborationDurableRepository,
+  type CommitDurableOperationInput,
+  type CommitDurableCheckpointInput,
+  type InMemoryCollaborationRepositoryHarness,
+} from "./repository";
+
+export {
+  COLLABORATION_POSTGRES_SCHEMA_VERSION,
+  COLLABORATION_POSTGRES_UP_MIGRATION,
+  COLLABORATION_POSTGRES_DOWN_MIGRATION,
+  validateCollaborationPostgresMigration,
+} from "./postgresSchema";
+
+export {
+  createHeadlessCommandBusCollaborationProjection,
+  type AuthoritativeProjectionHead,
+  type AuthoritativeProjectionCandidate,
+  type AuthoritativeCollaborationProjection,
+  type HeadlessProjectionProject,
+} from "./projection";
+
+export {
+  createAuthoritativeCollaborationSequencer,
+  type SequenceCollaborationOperationResult,
+  type AuthoritativeCollaborationSequencer,
+} from "./sequencer";
+
+export {
+  createDurableCollaborationCheckpoint,
+  buildCollaborationRecoveryPlan,
+  type CollaborationRecoveryPlan,
+} from "./checkpoints";
+
+export {
+  createCollaborationRealtimeGateway,
+  type CollaborationGatewayPeer,
+  type OpenCollaborationGatewayConnectionResult,
+  type CollaborationRealtimeGateway,
+} from "./gateway";
+
+export {
+  createCollaborationFixedWindowRateLimiter,
+  validateCollaborationRequestOrigin,
+  redactCollaborationOperationalMetadata,
+  sanitizeCollaborationCloseReason,
+  type CollaborationRateLimitDecision,
+  type CollaborationRateLimiter,
+} from "./security";
+
+export {
+  createCollaborationObservability,
+  type CollaborationMetricName,
+  type CollaborationOperationalEvent,
+  type CollaborationObservabilitySnapshot,
+  type CollaborationObservability,
+} from "./observability";

@@ -1,0 +1,205 @@
+/**
+ * Phase 9.1 — Server-owned collaboration identities and durable records.
+ *
+ * These records deliberately separate authenticated accounts from protocol
+ * actors. Clients may present an actor id, but only the server maps that actor
+ * to an authenticated account and project membership.
+ */
+
+import type {
+  CollaborationActorId,
+  CollaborationCheckpoint,
+  CollaborationOperation,
+  CollaborationProjectId,
+  CollaborationRole,
+  CollaborationSessionId,
+} from "@/lib/collaboration";
+
+export type CollaborationAccountId = string & {
+  readonly __brand: "CollaborationAccountId";
+};
+
+export type CollaborationInviteId = string & {
+  readonly __brand: "CollaborationInviteId";
+};
+
+export type CollaborationAuditEventId = string & {
+  readonly __brand: "CollaborationAuditEventId";
+};
+
+export type CollaborationAuthSessionId = string & {
+  readonly __brand: "CollaborationAuthSessionId";
+};
+
+export type AuthenticatedCollaborationPrincipal = Readonly<{
+  accountId: CollaborationAccountId;
+  actorId: CollaborationActorId;
+  authSessionId: CollaborationAuthSessionId;
+  displayName: string;
+  authenticatedAtUnixMs: number;
+  expiresAtUnixMs: number;
+}>;
+
+export type CollaborationProjectStatus = "active" | "archived";
+
+export type DurableCollaborationProject = Readonly<{
+  id: CollaborationProjectId;
+  name: string;
+  ownerAccountId: CollaborationAccountId;
+  status: CollaborationProjectStatus;
+  headRevision: number;
+  headFingerprint: string;
+  lastServerSequence: number;
+  checkpointServerSequence: number;
+  createdAtUnixMs: number;
+  updatedAtUnixMs: number;
+  archivedAtUnixMs?: number;
+  version: number;
+}>;
+
+export type DurableCollaborationMember = Readonly<{
+  projectId: CollaborationProjectId;
+  accountId: CollaborationAccountId;
+  actorId: CollaborationActorId;
+  displayName: string;
+  role: CollaborationRole;
+  joinedAtUnixMs: number;
+  updatedAtUnixMs: number;
+}>;
+
+export type CollaborationInviteStatus =
+  | "pending"
+  | "accepted"
+  | "revoked"
+  | "expired";
+
+export type DurableCollaborationInvite = Readonly<{
+  id: CollaborationInviteId;
+  projectId: CollaborationProjectId;
+  invitedByAccountId: CollaborationAccountId;
+  role: Exclude<CollaborationRole, "owner">;
+  tokenDigest: string;
+  emailHint?: string;
+  status: CollaborationInviteStatus;
+  createdAtUnixMs: number;
+  expiresAtUnixMs: number;
+  acceptedByAccountId?: CollaborationAccountId;
+  acceptedAtUnixMs?: number;
+  revokedAtUnixMs?: number;
+}>;
+
+export type DurableOperationDisposition =
+  | "applied"
+  | "noop"
+  | "superseded";
+
+export type DurableCollaborationOperation = Readonly<{
+  projectId: CollaborationProjectId;
+  serverSequence: number;
+  operation: CollaborationOperation;
+  disposition: DurableOperationDisposition;
+  resultingRevision: number;
+  resultingFingerprint: string;
+  committedAtUnixMs: number;
+}>;
+
+export type DurableCollaborationCheckpoint = Readonly<{
+  projectId: CollaborationProjectId;
+  serverSequence: number;
+  checkpoint: CollaborationCheckpoint;
+  committedAtUnixMs: number;
+}>;
+
+export type CollaborationAuditAction =
+  | "project.created"
+  | "project.renamed"
+  | "project.archived"
+  | "project.restored"
+  | "member.role_changed"
+  | "member.removed"
+  | "invite.created"
+  | "invite.accepted"
+  | "invite.revoked"
+  | "operation.committed"
+  | "operation.rejected"
+  | "checkpoint.committed"
+  | "session.connected"
+  | "session.disconnected";
+
+export type DurableCollaborationAuditEvent = Readonly<{
+  id: CollaborationAuditEventId;
+  projectId: CollaborationProjectId;
+  actorAccountId: CollaborationAccountId;
+  action: CollaborationAuditAction;
+  occurredAtUnixMs: number;
+  targetId?: string;
+  metadata: Readonly<Record<string, string | number | boolean | null>>;
+}>;
+
+export type CollaborationServerConnection = Readonly<{
+  projectId: CollaborationProjectId;
+  sessionId: CollaborationSessionId;
+  principal: AuthenticatedCollaborationPrincipal;
+  connectedAtUnixMs: number;
+  lastSeenAtUnixMs: number;
+  lastAcknowledgedServerSequence: number;
+}>;
+
+export type CollaborationServerPolicy = Readonly<{
+  maxProjectNameLength: number;
+  maxMembersPerProject: number;
+  maxPendingInvitesPerProject: number;
+  inviteTtlMs: number;
+  maxReplayOperations: number;
+  maxConnectionsPerAccount: number;
+  maxConnectionsPerProject: number;
+  maxOperationsPerWindow: number;
+  operationRateWindowMs: number;
+  maxFrameBytes: number;
+}>;
+
+export const DEFAULT_COLLABORATION_SERVER_POLICY: CollaborationServerPolicy =
+  Object.freeze({
+    maxProjectNameLength: 160,
+    maxMembersPerProject: 200,
+    maxPendingInvitesPerProject: 100,
+    inviteTtlMs: 7 * 24 * 60 * 60 * 1_000,
+    maxReplayOperations: 20_000,
+    maxConnectionsPerAccount: 8,
+    maxConnectionsPerProject: 200,
+    maxOperationsPerWindow: 240,
+    operationRateWindowMs: 60_000,
+    maxFrameBytes: 1024 * 1024,
+  });
+
+export type CollaborationServerErrorCode =
+  | "AUTH_REQUIRED"
+  | "AUTH_EXPIRED"
+  | "PROJECT_NOT_FOUND"
+  | "PROJECT_ARCHIVED"
+  | "MEMBERSHIP_REQUIRED"
+  | "PERMISSION_DENIED"
+  | "OWNER_INVARIANT"
+  | "INVITE_INVALID"
+  | "INVITE_EXPIRED"
+  | "INVITE_REVOKED"
+  | "CAPACITY_EXCEEDED"
+  | "RATE_LIMITED"
+  | "OPERATION_INVALID"
+  | "OPERATION_FORK"
+  | "OPERATION_CONFLICT"
+  | "SEQUENCE_CONFLICT"
+  | "CHECKPOINT_INVALID"
+  | "REPLAY_LIMIT_EXCEEDED"
+  | "INTERNAL_ERROR";
+
+export type CollaborationServerError = Readonly<{
+  code: CollaborationServerErrorCode;
+  message: string;
+  retryable: boolean;
+  operationId?: string;
+}>;
+
+export type CollaborationServerResult<T> =
+  | Readonly<{ ok: true; value: T }>
+  | Readonly<{ ok: false; error: CollaborationServerError }>;

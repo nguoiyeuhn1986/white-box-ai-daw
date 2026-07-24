@@ -198,3 +198,29 @@ export {
   type CollaborationSurfaceSnapshot,
   type CollaborationSurfaceController,
 } from "./surface";
+
+export {
+  collaborationReconnectDelay,
+  createWebSocketCollaborationTransport,
+  type CollaborationWebSocketLike,
+  type CollaborationWebSocketFactory,
+  type CollaborationReconnectScheduler,
+  type WebSocketCollaborationTransportOptions,
+} from "./webSocketTransport";
+
+export {
+  collaborationOutboxKey,
+  createDurableCollaborationOutboxRecord,
+  createInMemoryCollaborationDurableOutbox,
+  createIndexedDbCollaborationDurableOutbox,
+  type DurableCollaborationOutboxRecord,
+  type CollaborationDurableOutboxStore,
+} from "./durableOutbox";
+
+export {
+  buildProductionCollaborationSurface,
+  type CollaborationProjectSummary,
+  type CollaborationMemberSurfaceItem,
+  type CollaborationConflictSurfaceItem,
+  type ProductionCollaborationSurface,
+} from "./productionSurface";
