@@ -22,6 +22,11 @@ export type PersistedScoreProject = {
   integrityFlags?: IntegrityFlags;
   /** Phase 6.9 — portable playback configuration (no runtime/device handles). */
   playbackProjectState?: import("@/lib/playback/playbackSurfacePersistence").PersistedPlaybackProjectState;
+  /**
+   * Phase 8.8 — narrow collaboration metadata only.
+   * Presence, auth, transport, clocks, and pending operations never persist.
+   */
+  collaborationProjectState?: import("@/lib/collaboration").PersistedCollaborationProjectState;
 };
 
 /** Legacy save format before Phase 1 */

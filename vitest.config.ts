@@ -36,6 +36,7 @@ export default defineConfig({
       "src/lib/playback/**/*.test.ts",
       "src/lib/pluginHost/**/*.test.ts",
       "src/lib/export/**/*.test.ts",
+      "src/lib/collaboration/**/*.test.ts",
     ],
     coverage: {
       provider: "v8",

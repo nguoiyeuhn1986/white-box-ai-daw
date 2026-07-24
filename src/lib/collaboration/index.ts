@@ -1,0 +1,200 @@
+/**
+ * Phase 8 — Collaboration, Sync, Presence, and Review.
+ */
+
+export {
+  stableJsonStringify,
+  utf8ByteLength,
+  toCanonicalJsonValue,
+  cloneCanonicalJson,
+  deepFreezeCanonical,
+  collaborationFingerprint,
+  type CanonicalJsonPrimitive,
+  type CanonicalJsonValue,
+} from "./canonicalJson";
+
+export {
+  asCollaborationActorId,
+  asCollaborationSessionId,
+  asCollaborationProjectId,
+  asCollaborationOperationId,
+  asCollaborationCommentThreadId,
+  asCollaborationCommentId,
+  asCollaborationCheckpointId,
+  collaborationOperationId,
+} from "./identity";
+
+export {
+  COLLABORATION_PROTOCOL_VERSION,
+  DEFAULT_COLLABORATION_SESSION_POLICY,
+  type CollaborationActorId,
+  type CollaborationSessionId,
+  type CollaborationProjectId,
+  type CollaborationOperationId,
+  type CollaborationCommentThreadId,
+  type CollaborationCommentId,
+  type CollaborationCheckpointId,
+  type CollaborationRole,
+  type CollaborationCapability,
+  type CollaborationOperationKind,
+  type CollaborationScopeKind,
+  type CollaborationMutationClass,
+  type CollaborationScope,
+  type CollaborationVectorClock,
+  type CollaborationOperation,
+  type ConfirmedCollaborationOperation,
+  type CollaborationDiagnosticSeverity,
+  type CollaborationDiagnostic,
+  type CollaborationParticipant,
+  type CollaborationConnectionStatus,
+  type CollaborationPresenceSelection,
+  type CollaborationPresence,
+  type CollaborationAnchor,
+  type CollaborationCommentMessage,
+  type CollaborationCommentThread,
+  type CollaborationSessionPolicy,
+} from "./types";
+
+export {
+  createCollaborationClock,
+  tickCollaborationClock,
+  observeCollaborationClock,
+  normalizeVectorClock,
+  compareVectorClocks,
+  vectorClockDominates,
+  type CollaborationClock,
+  type VectorClockRelation,
+} from "./clock";
+
+export {
+  capabilitiesForRole,
+  roleHasCapability,
+  requiredCapabilityForOperation,
+  authorizeCollaborationOperation,
+  canAssignCollaborationRole,
+} from "./permissions";
+
+export {
+  buildCollaborationBootstrapSnapshot,
+  validateCollaborationBootstrapSnapshot,
+  collaborationSnapshotUnchanged,
+  type CollaborationBootstrapSnapshot,
+} from "./snapshot";
+
+export {
+  createCollaborationOperation,
+  normalizeCollaborationScope,
+  collaborationOperationFingerprintInput,
+  validateCollaborationOperation,
+  type CreateCollaborationOperationInput,
+} from "./operation";
+
+export {
+  serializeCollaborationFrame,
+  parseCollaborationFrame,
+  type CollaborationHelloFrame,
+  type CollaborationOperationFrame,
+  type CollaborationAckFrame,
+  type CollaborationPresenceFrame,
+  type CollaborationSnapshotFrame,
+  type CollaborationErrorFrame,
+  type CollaborationFrame,
+  type ParseCollaborationFrameResult,
+} from "./protocol";
+
+export {
+  collaborationScopesOverlap,
+  compareOperationPriority,
+  resolveCollaborationConflict,
+  type CollaborationConflictResolution,
+} from "./conflictResolution";
+
+export {
+  createCollaborationOperationLog,
+  ingestConfirmedCollaborationOperation,
+  findConfirmedCollaborationOperation,
+  type CollaborationOperationLog,
+  type IngestConfirmedOperationResult,
+} from "./operationLog";
+
+export {
+  rebaseCollaborationTransaction,
+  applyCollaborationEditOperation,
+  type ApplyCollaborationOperationResult,
+} from "./commandBridge";
+
+export {
+  createCollaborationPresenceState,
+  normalizeCollaborationPresence,
+  upsertCollaborationPresence,
+  pruneExpiredCollaborationPresence,
+  removeCollaborationPresence,
+  type CollaborationPresenceState,
+  type PresenceMutationResult,
+} from "./presence";
+
+export {
+  createCollaborationCommentState,
+  createCollaborationCommentThread,
+  replyToCollaborationCommentThread,
+  setCollaborationCommentThreadResolved,
+  editCollaborationComment,
+  type CollaborationCommentState,
+  type CollaborationCommentMutationResult,
+} from "./comments";
+
+export {
+  createCollaborationOfflineQueue,
+  enqueueOfflineCollaborationOperation,
+  markOfflineCollaborationAttempt,
+  acknowledgeOfflineCollaborationOperation,
+  quarantineOfflineCollaborationOperation,
+  quarantineExternalCollaborationOperation,
+  listDueOfflineCollaborationOperations,
+  type PendingCollaborationOperation,
+  type CollaborationOfflineQueue,
+  type OfflineQueueMutationResult,
+} from "./offlineQueue";
+
+export {
+  buildCollaborationCheckpoint,
+  validateCollaborationCheckpoint,
+  checkpointCoversOperationLog,
+  type CollaborationCheckpoint,
+} from "./checkpoint";
+
+export {
+  createPersistedCollaborationProjectState,
+  serializePersistedCollaborationProjectState,
+  parsePersistedCollaborationProjectState,
+  type PersistedCollaborationProjectState,
+  type ParsePersistedCollaborationStateResult,
+} from "./persistence";
+
+export {
+  createInMemoryCollaborationTransport,
+  type CollaborationTransportConnectRequest,
+  type CollaborationTransportEvent,
+  type CollaborationTransportAdapter,
+  type InMemoryCollaborationTransportHarness,
+} from "./transport";
+
+export {
+  createCollaborationSession,
+  localCollaborationParticipant,
+  setCollaborationConnectionStatus,
+  replaceCollaborationParticipants,
+  queueLocalCollaborationEdit,
+  receiveConfirmedCollaborationOperation,
+  completeRemoteCollaborationApplication,
+  type CollaborationSessionState,
+  type QueueLocalCollaborationEditResult,
+  type ReceiveConfirmedCollaborationOperationResult,
+} from "./session";
+
+export {
+  projectCollaborationSurfaceSnapshot,
+  createCollaborationSurfaceController,
+  type CollaborationSurfaceSnapshot,
+  type CollaborationSurfaceController,
+} from "./surface";
