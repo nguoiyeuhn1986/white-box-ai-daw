@@ -132,3 +132,28 @@ export {
   type CollaborationObservabilitySnapshot,
   type CollaborationObservability,
 } from "./observability";
+
+export {
+  COLLABORATION_DEPLOYMENT_ENV_KEYS,
+  COLLABORATION_DEPLOYMENT_DIAGNOSTIC_CODES,
+  runDeploymentPreflight,
+  parseDeploymentConfig,
+  type CollaborationDeploymentEnvironment,
+  type DeploymentDiagnosticSeverity,
+  type DeploymentDiagnostic,
+  type CollaborationTimeoutPolicy,
+  type CollaborationCapacityPolicy,
+  type CollaborationDeploymentConfig,
+  type DeploymentPreflightResult,
+} from "./deploymentConfig";
+
+export {
+  buildDeploymentHealthChecks,
+  createCollaborationHealthController,
+  deriveHealthStateFromChecks,
+  type CollaborationHealthState,
+  type CollaborationHealthCheckStatus,
+  type CollaborationHealthCheck,
+  type CollaborationHealthSnapshot,
+  type CollaborationHealthController,
+} from "./health";
