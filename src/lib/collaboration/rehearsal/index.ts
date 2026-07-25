@@ -35,3 +35,26 @@ export {
   normalizeRehearsalParticipantReadiness,
   type CreateRehearsalSessionInput,
 } from "./session";
+
+export {
+  createFakeRehearsalMonotonicClock,
+  FakeRehearsalMonotonicClock,
+  createRehearsalClockSyncSample,
+  mapClientMonotonicToEstimatedServerMs,
+  validateRehearsalClockSyncSample,
+  type RehearsalMonotonicClock,
+  type RehearsalClockSyncSample,
+  type RehearsalClockSyncMetrics,
+  type RehearsalClockSyncValidationCode,
+  type RehearsalClockSyncValidationResult,
+} from "./clockSync";
+
+export {
+  DEFAULT_REHEARSAL_CLOCK_SYNC_POLICY,
+  createRehearsalLatencyEstimator,
+  rehearsalClockSyncSnapshotIsSerializable,
+  type RehearsalClockSyncPolicy,
+  type RehearsalClockSyncSnapshot,
+  type RehearsalClockSyncIngestResult,
+  type RehearsalLatencyEstimator,
+} from "./latencyEstimator";
