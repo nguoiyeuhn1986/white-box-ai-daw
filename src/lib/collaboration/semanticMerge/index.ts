@@ -93,3 +93,53 @@ export {
   validateSemanticThreeWayMergeResult,
   semanticMergeEngineResultIsImmutable,
 } from "./mergeValidation";
+
+export {
+  STRUCTURAL_MERGE_SCOPES,
+  STRUCTURAL_MERGE_RULE_IDS,
+  createStructuralTopologyDescriptor,
+  evaluateStructuralMerge,
+  type StructuralMergeScope,
+  type StructuralTopologyOperationDescriptor,
+  type StructuralTopologyMergeEvaluation,
+} from "./structuralMerge";
+
+export {
+  TOPOLOGY_MERGE_SCOPES,
+  TOPOLOGY_MERGE_RULE_IDS,
+  evaluateTopologyMerge,
+  evaluateStructuralTopologyMerge,
+  type TopologyMergeScope,
+} from "./topologyMerge";
+
+export {
+  normalizeAnchorLineageGraph,
+  detectAmbiguousAnchorLineage,
+  detectCyclicTopologyDependency,
+  remapAnchorId,
+  anchorLineageGraphFingerprint,
+  type AnchorLineageNode,
+  type AnchorLineageEdge,
+  type AnchorLineageGraph,
+  type AnchorRemapResult,
+} from "./anchorRemap";
+
+export {
+  MANUAL_MERGE_RESOLUTION_KINDS,
+  createManualMergeResolution,
+  validateManualMergeResolution,
+  revalidateManualMergeResolutionBeforeApply,
+  applyManualResolutionsToPlan,
+  planStructuralTopologyThreeWayMerge,
+  structuralTopologyDescriptorFromOperation,
+  structuralTopologyMergeResultIsImmutable,
+  validateStructuralTopologyThreeWayMergeResult,
+  manualMergeResolutionFingerprintInput,
+  type ManualMergeResolutionKind,
+  type ManualMergeResolution,
+  type StructuralTopologyBranchSnapshot,
+  type StructuralTopologyThreeWayMergeStatus,
+  type StructuralTopologyMergeProof,
+  type StructuralTopologyThreeWayMergeResult,
+  type PlanStructuralTopologyThreeWayMergeInput,
+} from "./manualResolution";
