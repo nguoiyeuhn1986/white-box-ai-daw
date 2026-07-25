@@ -692,3 +692,26 @@ export {
   type PlaybackSurfaceAdapter,
   type PlaybackSurfaceAdapterHooks,
 } from "./playbackSurfaceAdapter";
+
+export {
+  DEFAULT_REHEARSAL_SCHEDULING_POLICY,
+  boundRehearsalCorrectionMultiplier,
+  computePlaybackTempoMapFingerprint,
+  createRehearsalPlaybackBridge,
+  mapServerTargetToLocalAudioSeconds,
+  planRehearsalCorrectionCommands,
+  planRehearsalTransportCommand,
+  rehearsalPlaybackBridgeUsesPhase6SchedulerOnly,
+  rehearsalPlaybackPinsMatchStack,
+  validateRehearsalSchedulingPolicy,
+  type RehearsalClockEstimator,
+  type RehearsalPlaybackBridge,
+  type RehearsalPlaybackBridgeSnapshot,
+  type RehearsalPlaybackBridgeTickResult,
+  type RehearsalPlaybackCommand,
+  type RehearsalPlaybackCommandKind,
+  type RehearsalPlaybackEpochPins,
+  type RehearsalPlaybackStack,
+  type RehearsalSchedulingPolicy,
+  type RehearsalTransportDirectiveKind,
+} from "./rehearsal";
