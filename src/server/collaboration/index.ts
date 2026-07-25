@@ -151,6 +151,30 @@ export {
 } from "./redisFanout";
 
 export {
+  createCollaborationRuntimeLifecycle,
+  type CollaborationRuntimeLifecycle,
+} from "./runtimeLifecycle";
+
+export {
+  DEFAULT_COLLABORATION_HELLO_TIMEOUT_MS,
+  DEFAULT_NODE_WEBSOCKET_MAX_PEER_BUFFERED_BYTES,
+  NODE_WEBSOCKET_CLOSE_CAPACITY,
+  NODE_WEBSOCKET_CLOSE_POLICY,
+  NODE_WEBSOCKET_CLOSE_PROTOCOL,
+  NODE_WEBSOCKET_OPEN,
+  adaptWsWebSocket,
+  createCollaborationNodeWebSocketRuntime,
+  createCollaborationNodeWebSocketServerFromWs,
+  createCollaborationRuntimeTimer,
+  extractCollaborationCredentialFromRequest,
+  type CollaborationNodeWebSocket,
+  type CollaborationNodeWebSocketMessage,
+  type CollaborationNodeWebSocketRequest,
+  type CollaborationNodeWebSocketServer,
+  type CollaborationRuntimeTimer,
+} from "./nodeWebSocketRuntime";
+
+export {
   createCollaborationFixedWindowRateLimiter,
   validateCollaborationRequestOrigin,
   redactCollaborationOperationalMetadata,
