@@ -371,7 +371,7 @@ export function createAuthoritativeCollaborationSequencer(input: {
         return {
           ok: true,
           value: {
-            record: committed.value,
+            record: committed.value.operation,
             duplicate: false,
             diagnostics: conflictDiagnostics,
           },

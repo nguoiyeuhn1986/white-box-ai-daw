@@ -354,6 +354,11 @@ describe("Phase 10.3 — PostgreSQL durable repository", () => {
     expect(sqls.some((entry) => entry.includes("collaboration_operations"))).toBe(
       true
     );
+    expect(
+      sqls.some((entry) =>
+        entry.includes("collaboration_operation_integrity_receipts")
+      )
+    ).toBe(true);
     expect(sqls.some((entry) => entry.includes("collaboration_audit_events"))).toBe(
       true
     );
@@ -558,7 +563,7 @@ describe("Phase 10.3 — PostgreSQL durable repository", () => {
   it("14. Applies migrations with schema statements only", async () => {
     const pool = new FakePostgresPool(() => ({ rows: [], rowCount: null }));
     const result = await applyCollaborationPostgresMigrations(pool);
-    expect(result.schemaVersion).toBe(1);
+    expect(result.schemaVersion).toBe(2);
     expect(result.appliedStatements.length).toBeGreaterThan(5);
     expect(
       pool.poolQueries.some((entry) =>

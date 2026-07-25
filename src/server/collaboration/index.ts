@@ -79,14 +79,19 @@ export {
   type CollaborationDurableRepository,
   type CommitDurableOperationInput,
   type CommitDurableCheckpointInput,
+  type CommitDurableOperationResult,
   type InMemoryCollaborationRepositoryHarness,
 } from "./repository";
 
 export {
   COLLABORATION_POSTGRES_SCHEMA_VERSION,
+  COLLABORATION_POSTGRES_BASE_SCHEMA_VERSION,
   COLLABORATION_POSTGRES_UP_MIGRATION,
+  COLLABORATION_POSTGRES_INTEGRITY_UP_MIGRATION,
+  COLLABORATION_POSTGRES_INTEGRITY_DOWN_MIGRATION,
   COLLABORATION_POSTGRES_DOWN_MIGRATION,
   validateCollaborationPostgresMigration,
+  validateCollaborationPostgresIntegrityMigration,
 } from "./postgresSchema";
 
 export {
@@ -186,6 +191,33 @@ export {
   type CollaborationRevocationRecord,
   type CollaborationSessionRevocationStore,
 } from "./sessionRevocation";
+
+export {
+  OPERATION_INTEGRITY_PURPOSE,
+  OPERATION_INTEGRITY_GENESIS_DIGEST,
+  OPERATION_INTEGRITY_SERVER_SIGNATURE_DISCLAIMER,
+  buildOperationIntegritySignedPayload,
+  digestOperationIntegrityPayload,
+  generateOperationIntegrityKeyPair,
+  exportOperationIntegrityPublicKeyJwk,
+  importOperationIntegrityPublicKeyJwk,
+  createOperationIntegrityService,
+  createOperationIntegrityKeyRing,
+  createTestOperationIntegrityService,
+  getDefaultOperationIntegrityService,
+  type OperationIntegrityKeyDescriptor,
+  type OperationIntegrityKeyRing,
+  type OperationIntegrityService,
+} from "./operationIntegrity";
+
+export {
+  type DurableOperationIntegrityReceipt,
+  type DurableOperationIntegritySignedPayload,
+  type OperationIntegrityKeyState,
+  type OperationIntegrityPublicKeyRecord,
+  type OperationIntegrityVerificationResult,
+  type OperationIntegrityViolationCode,
+} from "./types";
 
 export {
   withPostgresTransaction,

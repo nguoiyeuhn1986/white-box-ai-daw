@@ -6,7 +6,9 @@
  * Authentication credentials and ephemeral presence are intentionally absent.
  */
 
-export const COLLABORATION_POSTGRES_SCHEMA_VERSION = 1 as const;
+export const COLLABORATION_POSTGRES_SCHEMA_VERSION = 2 as const;
+
+export const COLLABORATION_POSTGRES_BASE_SCHEMA_VERSION = 1 as const;
 
 export const COLLABORATION_POSTGRES_UP_MIGRATION = `
 CREATE TABLE collaboration_projects (
@@ -119,7 +121,47 @@ CREATE INDEX collaboration_audit_project_time_idx
   ON collaboration_audit_events(project_id, occurred_at_ms);
 `.trim();
 
+export const COLLABORATION_POSTGRES_INTEGRITY_UP_MIGRATION = `
+CREATE TABLE collaboration_operation_integrity_keys (
+  signing_key_id text PRIMARY KEY,
+  state text NOT NULL CHECK (state IN ('active', 'retiring', 'revoked')),
+  public_key_jwk jsonb NOT NULL,
+  created_at_ms bigint NOT NULL CHECK (created_at_ms >= 0)
+);
+
+CREATE TABLE collaboration_operation_integrity_receipts (
+  project_id text NOT NULL REFERENCES collaboration_projects(project_id)
+    ON DELETE CASCADE,
+  server_sequence bigint NOT NULL CHECK (server_sequence >= 1),
+  operation_id text NOT NULL,
+  operation_fingerprint text NOT NULL,
+  disposition text NOT NULL CHECK (
+    disposition IN ('applied', 'noop', 'superseded')
+  ),
+  resulting_revision bigint NOT NULL CHECK (resulting_revision >= 0),
+  resulting_fingerprint text NOT NULL,
+  committed_at_ms bigint NOT NULL CHECK (committed_at_ms >= 0),
+  previous_receipt_digest text NOT NULL,
+  payload_digest text NOT NULL,
+  signing_key_id text NOT NULL REFERENCES collaboration_operation_integrity_keys(signing_key_id),
+  signature text NOT NULL,
+  purpose text NOT NULL DEFAULT 'server-integrity' CHECK (purpose = 'server-integrity'),
+  PRIMARY KEY (project_id, server_sequence),
+  UNIQUE (project_id, operation_id),
+  UNIQUE (project_id, payload_digest)
+);
+
+CREATE INDEX collaboration_integrity_receipts_replay_idx
+  ON collaboration_operation_integrity_receipts(project_id, server_sequence);
+`.trim();
+
+export const COLLABORATION_POSTGRES_INTEGRITY_DOWN_MIGRATION = `
+DROP TABLE IF EXISTS collaboration_operation_integrity_receipts;
+DROP TABLE IF EXISTS collaboration_operation_integrity_keys;
+`.trim();
+
 export const COLLABORATION_POSTGRES_DOWN_MIGRATION = `
+${COLLABORATION_POSTGRES_INTEGRITY_DOWN_MIGRATION};
 DROP TABLE IF EXISTS collaboration_audit_events;
 DROP TABLE IF EXISTS collaboration_comment_threads;
 DROP TABLE IF EXISTS collaboration_checkpoints;
@@ -157,6 +199,29 @@ export function validateCollaborationPostgresMigration(): readonly string[] {
   ]) {
     if (lower.includes(forbidden)) {
       diagnostics.push(`Forbidden durable field: ${forbidden}`);
+    }
+  }
+  return diagnostics;
+}
+
+export function validateCollaborationPostgresIntegrityMigration(): readonly string[] {
+  const diagnostics: string[] = [];
+  const lower = COLLABORATION_POSTGRES_INTEGRITY_UP_MIGRATION.toLowerCase();
+  const required = [
+    "collaboration_operation_integrity_receipts",
+    "collaboration_operation_integrity_keys",
+    "unique (project_id, operation_id)",
+    "unique (project_id, payload_digest)",
+    "purpose = 'server-integrity'",
+  ];
+  for (const token of required) {
+    if (!lower.includes(token)) {
+      diagnostics.push(`Missing integrity schema contract: ${token}`);
+    }
+  }
+  for (const forbidden of ["private_key", "secret", "password"]) {
+    if (lower.includes(forbidden)) {
+      diagnostics.push(`Forbidden integrity durable field: ${forbidden}`);
     }
   }
   return diagnostics;

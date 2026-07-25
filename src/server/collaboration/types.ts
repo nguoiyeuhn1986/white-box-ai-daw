@@ -103,6 +103,67 @@ export type DurableCollaborationOperation = Readonly<{
   committedAtUnixMs: number;
 }>;
 
+export type OperationIntegrityKeyState = "active" | "retiring" | "revoked";
+
+export type DurableOperationIntegritySignedPayload = Readonly<{
+  purpose: "server-integrity";
+  projectId: string;
+  serverSequence: number;
+  operationId: string;
+  operationFingerprint: string;
+  disposition: DurableOperationDisposition;
+  resultingRevision: number;
+  resultingFingerprint: string;
+  committedAtUnixMs: number;
+  previousReceiptDigest: string;
+}>;
+
+export type DurableOperationIntegrityReceipt = Readonly<{
+  projectId: CollaborationProjectId;
+  serverSequence: number;
+  operationId: string;
+  operationFingerprint: string;
+  disposition: DurableOperationDisposition;
+  resultingRevision: number;
+  resultingFingerprint: string;
+  committedAtUnixMs: number;
+  previousReceiptDigest: string;
+  payloadDigest: string;
+  signingKeyId: string;
+  signature: string;
+  purpose: "server-integrity";
+}>;
+
+export type OperationIntegrityPublicKeyRecord = Readonly<{
+  signingKeyId: string;
+  state: OperationIntegrityKeyState;
+  publicKeyJwk: JsonWebKey;
+  createdAtUnixMs: number;
+}>;
+
+export type OperationIntegrityViolationCode =
+  | "INTEGRITY_SIGNATURE_INVALID"
+  | "INTEGRITY_PAYLOAD_TAMPERED"
+  | "INTEGRITY_SEQUENCE_REORDERED"
+  | "INTEGRITY_RECEIPT_MISSING"
+  | "INTEGRITY_CROSS_PROJECT"
+  | "INTEGRITY_BROKEN_PREDECESSOR"
+  | "INTEGRITY_UNKNOWN_KEY"
+  | "INTEGRITY_REVOKED_KEY";
+
+export type OperationIntegrityVerificationResult =
+  | Readonly<{ ok: true }>
+  | Readonly<{
+      ok: false;
+      code: OperationIntegrityViolationCode;
+      message: string;
+    }>;
+
+export type CommitDurableOperationResult = Readonly<{
+  operation: DurableCollaborationOperation;
+  integrityReceipt: DurableOperationIntegrityReceipt;
+}>;
+
 export type DurableCollaborationCheckpoint = Readonly<{
   projectId: CollaborationProjectId;
   serverSequence: number;

@@ -14,18 +14,27 @@ import {
   type CollaborationOperation,
   type CollaborationProjectId,
 } from "@/lib/collaboration";
+import {
+  getDefaultOperationIntegrityService,
+  OPERATION_INTEGRITY_GENESIS_DIGEST,
+  type OperationIntegrityService,
+} from "./operationIntegrity";
 import type {
   CollaborationAccountId,
   CollaborationAuditEventId,
   CollaborationInviteId,
   CollaborationServerResult,
+  CommitDurableOperationResult,
   DurableCollaborationAuditEvent,
   DurableCollaborationCheckpoint,
   DurableCollaborationInvite,
   DurableCollaborationMember,
   DurableCollaborationOperation,
   DurableCollaborationProject,
+  DurableOperationIntegrityReceipt,
 } from "./types";
+
+export type { CommitDurableOperationResult };
 
 export type CommitDurableOperationInput = Readonly<{
   expectedProjectVersion: number;
@@ -128,9 +137,19 @@ export interface CollaborationDurableRepository {
     afterServerSequence: number,
     limit: number
   ): Promise<readonly DurableCollaborationOperation[]>;
+  getIntegrityReceipt(
+    projectId: CollaborationProjectId,
+    serverSequence: number
+  ): Promise<DurableOperationIntegrityReceipt | undefined>;
+  getLatestIntegrityReceipt(
+    projectId: CollaborationProjectId
+  ): Promise<DurableOperationIntegrityReceipt | undefined>;
+  listIntegrityReceipts(
+    projectId: CollaborationProjectId
+  ): Promise<readonly DurableOperationIntegrityReceipt[]>;
   commitOperation(
     input: CommitDurableOperationInput
-  ): Promise<CollaborationServerResult<DurableCollaborationOperation>>;
+  ): Promise<CollaborationServerResult<CommitDurableOperationResult>>;
 
   latestCheckpoint(
     projectId: CollaborationProjectId
@@ -156,6 +175,7 @@ type MutableRepositoryState = {
   operations: Map<string, DurableCollaborationOperation[]>;
   checkpoints: Map<string, DurableCollaborationCheckpoint[]>;
   audits: Map<string, DurableCollaborationAuditEvent[]>;
+  integrityReceipts: Map<string, DurableOperationIntegrityReceipt[]>;
 };
 
 function immutable<T>(value: T): T {
@@ -188,6 +208,33 @@ function sequenceConflict<T>(message: string): CollaborationServerResult<T> {
   };
 }
 
+function sameDurableOperation(
+  left: DurableCollaborationOperation,
+  right: DurableCollaborationOperation
+): boolean {
+  return (
+    left.serverSequence === right.serverSequence &&
+    left.disposition === right.disposition &&
+    left.resultingRevision === right.resultingRevision &&
+    left.resultingFingerprint === right.resultingFingerprint &&
+    left.committedAtUnixMs === right.committedAtUnixMs &&
+    left.operation.id === right.operation.id &&
+    left.operation.contentFingerprint === right.operation.contentFingerprint
+  );
+}
+
+function missingIntegrityReceipt<T>(): CollaborationServerResult<T> {
+  return {
+    ok: false,
+    error: {
+      code: "INTERNAL_ERROR",
+      retryable: true,
+      message:
+        "Durable operation exists but its integrity receipt is unavailable",
+    },
+  };
+}
+
 export type InMemoryCollaborationRepositoryHarness = Readonly<{
   repository: CollaborationDurableRepository;
   snapshot(): Readonly<{
@@ -197,6 +244,7 @@ export type InMemoryCollaborationRepositoryHarness = Readonly<{
     operations: readonly DurableCollaborationOperation[];
     checkpoints: readonly DurableCollaborationCheckpoint[];
     audits: readonly DurableCollaborationAuditEvent[];
+    integrityReceipts: readonly DurableOperationIntegrityReceipt[];
   }>;
 }>;
 
@@ -205,7 +253,13 @@ export type InMemoryCollaborationRepositoryHarness = Readonly<{
  * development. It models SQL uniqueness and compare-and-swap semantics; it is
  * not advertised as process-restart durable storage.
  */
-export function createInMemoryCollaborationDurableRepository(): InMemoryCollaborationRepositoryHarness {
+export function createInMemoryCollaborationDurableRepository(input?: {
+  integrity?: OperationIntegrityService;
+}): InMemoryCollaborationRepositoryHarness {
+  let integrityService = input?.integrity;
+  const resolveIntegrity = async () =>
+    integrityService ?? (integrityService = await getDefaultOperationIntegrityService());
+
   const state: MutableRepositoryState = {
     projects: new Map(),
     members: new Map(),
@@ -213,6 +267,7 @@ export function createInMemoryCollaborationDurableRepository(): InMemoryCollabor
     operations: new Map(),
     checkpoints: new Map(),
     audits: new Map(),
+    integrityReceipts: new Map(),
   };
 
   const appendAudit = (event: DurableCollaborationAuditEvent) => {
@@ -563,17 +618,40 @@ export function createInMemoryCollaborationDurableRepository(): InMemoryCollabor
         .map(immutable);
     },
 
-    async commitOperation(input) {
-      const key = String(input.operation.projectId);
+    async commitOperation(commitInput) {
+      const integrity = await resolveIntegrity();
+      const key = String(commitInput.operation.projectId);
+      const existingById = (state.operations.get(key) ?? []).find(
+        (candidate) =>
+          candidate.operation.id === commitInput.operation.operation.id
+      );
+      if (
+        existingById &&
+        sameDurableOperation(existingById, commitInput.operation)
+      ) {
+        const receipt = (state.integrityReceipts.get(key) ?? []).find(
+          (candidate) =>
+            candidate.serverSequence === existingById.serverSequence
+        );
+        if (!receipt) return missingIntegrityReceipt();
+        return {
+          ok: true,
+          value: {
+            operation: immutable(existingById),
+            integrityReceipt: immutable(receipt),
+          },
+        };
+      }
+
       const current = state.projects.get(key);
       if (!current) return projectNotFound();
       if (
-        current.version !== input.expectedProjectVersion ||
-        current.lastServerSequence !== input.expectedLastServerSequence ||
-        input.operation.serverSequence !== current.lastServerSequence + 1 ||
-        input.nextProject.lastServerSequence !==
-          input.operation.serverSequence ||
-        input.nextProject.version !== current.version + 1
+        current.version !== commitInput.expectedProjectVersion ||
+        current.lastServerSequence !== commitInput.expectedLastServerSequence ||
+        commitInput.operation.serverSequence !== current.lastServerSequence + 1 ||
+        commitInput.nextProject.lastServerSequence !==
+          commitInput.operation.serverSequence ||
+        commitInput.nextProject.version !== current.version + 1
       ) {
         return sequenceConflict("Atomic operation commit compare-and-swap failed");
       }
@@ -581,8 +659,8 @@ export function createInMemoryCollaborationDurableRepository(): InMemoryCollabor
       if (
         operations.some(
           (candidate) =>
-            candidate.serverSequence === input.operation.serverSequence ||
-            candidate.operation.id === input.operation.operation.id
+            candidate.serverSequence === commitInput.operation.serverSequence ||
+            candidate.operation.id === commitInput.operation.operation.id
         )
       ) {
         return {
@@ -591,15 +669,50 @@ export function createInMemoryCollaborationDurableRepository(): InMemoryCollabor
             code: "OPERATION_FORK",
             retryable: false,
             message: "Operation id or server sequence already exists",
-            operationId: String(input.operation.operation.id),
+            operationId: String(commitInput.operation.operation.id),
           },
         };
       }
-      const operation = immutable(input.operation);
+
+      const previousReceipt = (state.integrityReceipts.get(key) ?? []).at(-1);
+      const previousReceiptDigest =
+        previousReceipt?.payloadDigest ?? OPERATION_INTEGRITY_GENESIS_DIGEST;
+      const operation = immutable(commitInput.operation);
+      const integrityReceipt = await integrity.signCommitReceipt({
+        operation,
+        previousReceiptDigest,
+      });
       state.operations.set(key, [...operations, operation]);
-      state.projects.set(key, immutable(input.nextProject));
-      appendAudit(input.auditEvent);
-      return { ok: true, value: operation };
+      const receipts = state.integrityReceipts.get(key) ?? [];
+      state.integrityReceipts.set(key, [...receipts, immutable(integrityReceipt)]);
+      state.projects.set(key, immutable(commitInput.nextProject));
+      appendAudit(commitInput.auditEvent);
+      return {
+        ok: true,
+        value: {
+          operation,
+          integrityReceipt: immutable(integrityReceipt),
+        },
+      };
+    },
+
+    async getIntegrityReceipt(projectId, serverSequence) {
+      const receipt = (state.integrityReceipts.get(String(projectId)) ?? []).find(
+        (candidate) => candidate.serverSequence === serverSequence
+      );
+      return receipt ? immutable(receipt) : undefined;
+    },
+
+    async getLatestIntegrityReceipt(projectId) {
+      const receipts = state.integrityReceipts.get(String(projectId)) ?? [];
+      const receipt = receipts.at(-1);
+      return receipt ? immutable(receipt) : undefined;
+    },
+
+    async listIntegrityReceipts(projectId) {
+      return (state.integrityReceipts.get(String(projectId)) ?? [])
+        .sort((left, right) => left.serverSequence - right.serverSequence)
+        .map(immutable);
     },
 
     async latestCheckpoint(projectId) {
@@ -677,6 +790,7 @@ export function createInMemoryCollaborationDurableRepository(): InMemoryCollabor
         operations: [...state.operations.values()].flat(),
         checkpoints: [...state.checkpoints.values()].flat(),
         audits: [...state.audits.values()].flat(),
+        integrityReceipts: [...state.integrityReceipts.values()].flat(),
       });
     },
   };

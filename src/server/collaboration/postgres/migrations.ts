@@ -1,17 +1,20 @@
 /**
- * Phase 10.3 — PostgreSQL migration runner for collaboration schema.
+ * Phase 10.3 / 10.4 — PostgreSQL migration runner for collaboration schema.
  */
 
 import {
+  COLLABORATION_POSTGRES_BASE_SCHEMA_VERSION,
   COLLABORATION_POSTGRES_DOWN_MIGRATION,
+  COLLABORATION_POSTGRES_INTEGRITY_UP_MIGRATION,
   COLLABORATION_POSTGRES_SCHEMA_VERSION,
   COLLABORATION_POSTGRES_UP_MIGRATION,
+  validateCollaborationPostgresIntegrityMigration,
   validateCollaborationPostgresMigration,
 } from "../postgresSchema";
 import type { PostgresPool } from "./client";
 
 export type CollaborationPostgresMigrationResult = Readonly<{
-  schemaVersion: typeof COLLABORATION_POSTGRES_SCHEMA_VERSION;
+  schemaVersion: number;
   appliedStatements: readonly string[];
 }>;
 
@@ -31,15 +34,31 @@ export async function applyCollaborationPostgresMigrations(
   if (diagnostics.length > 0) {
     throw new Error(diagnostics.join("; "));
   }
+  const integrityDiagnostics = validateCollaborationPostgresIntegrityMigration();
+  if (integrityDiagnostics.length > 0) {
+    throw new Error(integrityDiagnostics.join("; "));
+  }
 
-  const statements = splitMigrationStatements(COLLABORATION_POSTGRES_UP_MIGRATION);
-  for (const statement of statements) {
+  const baseStatements = splitMigrationStatements(
+    COLLABORATION_POSTGRES_UP_MIGRATION
+  );
+  for (const statement of baseStatements) {
+    await pool.query(`${statement};`);
+  }
+
+  const integrityStatements = splitMigrationStatements(
+    COLLABORATION_POSTGRES_INTEGRITY_UP_MIGRATION
+  );
+  for (const statement of integrityStatements) {
     await pool.query(`${statement};`);
   }
 
   return Object.freeze({
     schemaVersion: COLLABORATION_POSTGRES_SCHEMA_VERSION,
-    appliedStatements: statements,
+    appliedStatements: Object.freeze([
+      ...baseStatements,
+      ...integrityStatements,
+    ]),
   });
 }
 
@@ -54,7 +73,7 @@ export async function rollbackCollaborationPostgresMigrations(
   }
 
   return Object.freeze({
-    schemaVersion: COLLABORATION_POSTGRES_SCHEMA_VERSION,
+    schemaVersion: COLLABORATION_POSTGRES_BASE_SCHEMA_VERSION,
     appliedStatements: statements,
   });
 }

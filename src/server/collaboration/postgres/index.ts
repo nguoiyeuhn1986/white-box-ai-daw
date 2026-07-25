@@ -28,6 +28,8 @@ export {
   mapOperationRow,
   mapCheckpointRow,
   mapAuditRow,
+  mapIntegrityReceiptRow,
+  mapIntegrityKeyRow,
 } from "./rowMappers";
 
 export {

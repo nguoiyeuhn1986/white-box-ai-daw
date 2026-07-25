@@ -14,13 +14,20 @@ import type {
   CollaborationInviteId,
   CollaborationServerResult,
   DurableCollaborationAuditEvent,
+  DurableCollaborationOperation,
   DurableCollaborationProject,
+  DurableOperationIntegrityReceipt,
 } from "../types";
 import type {
   CollaborationDurableRepository,
   CommitDurableCheckpointInput,
   CommitDurableOperationInput,
 } from "../repository";
+import {
+  getDefaultOperationIntegrityService,
+  OPERATION_INTEGRITY_GENESIS_DIGEST,
+  type OperationIntegrityService,
+} from "../operationIntegrity";
 import {
   isPostgresUniqueViolation,
   withPostgresTransaction,
@@ -34,9 +41,12 @@ import {
   mapAuditRow,
   mapCheckpointRow,
   mapInviteRow,
+  mapIntegrityReceiptRow,
   mapMemberRow,
   mapOperationRow,
   mapProjectRow,
+  integrityKeyToInsertParams,
+  integrityReceiptToInsertParams,
   memberToInsertParams,
   operationToInsertParams,
   projectIdParam,
@@ -200,6 +210,45 @@ const SQL = {
       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
     )
   `,
+  selectIntegrityReceipt: `
+    SELECT * FROM collaboration_operation_integrity_receipts
+    WHERE project_id = $1 AND server_sequence = $2
+  `,
+  selectLatestIntegrityReceipt: `
+    SELECT * FROM collaboration_operation_integrity_receipts
+    WHERE project_id = $1
+    ORDER BY server_sequence DESC
+    LIMIT 1
+  `,
+  selectLatestIntegrityReceiptForUpdate: `
+    SELECT * FROM collaboration_operation_integrity_receipts
+    WHERE project_id = $1
+    ORDER BY server_sequence DESC
+    LIMIT 1
+    FOR UPDATE
+  `,
+  listIntegrityReceipts: `
+    SELECT * FROM collaboration_operation_integrity_receipts
+    WHERE project_id = $1
+    ORDER BY server_sequence ASC
+  `,
+  upsertIntegrityKey: `
+    INSERT INTO collaboration_operation_integrity_keys (
+      signing_key_id, state, public_key_jwk, created_at_ms
+    ) VALUES ($1, $2, $3, $4)
+    ON CONFLICT (signing_key_id) DO UPDATE SET
+      state = EXCLUDED.state,
+      public_key_jwk = EXCLUDED.public_key_jwk
+  `,
+  insertIntegrityReceipt: `
+    INSERT INTO collaboration_operation_integrity_receipts (
+      project_id, server_sequence, operation_id, operation_fingerprint,
+      disposition, resulting_revision, resulting_fingerprint, committed_at_ms,
+      previous_receipt_digest, payload_digest, signing_key_id, signature, purpose
+    ) VALUES (
+      $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
+    )
+  `,
   selectLatestCheckpoint: `
     SELECT * FROM collaboration_checkpoints
     WHERE project_id = $1
@@ -245,12 +294,59 @@ const SQL = {
 } as const;
 
 /**
- * Phase 10.4 extension point: operation integrity receipts may be inserted in
- * the same transaction immediately after `insertOperation` without changing the
- * repository contract surface.
+ * Phase 10.4 extension point: operation integrity receipts are inserted in
+ * the same transaction immediately after `insertOperation`.
  */
 export const POSTGRES_OPERATION_INTEGRITY_RECEIPT_EXTENSION_POINT =
   "collaboration_operation_integrity_receipts" as const;
+
+function sameDurableOperation(
+  left: DurableCollaborationOperation,
+  right: DurableCollaborationOperation
+): boolean {
+  return (
+    left.serverSequence === right.serverSequence &&
+    left.disposition === right.disposition &&
+    left.resultingRevision === right.resultingRevision &&
+    left.resultingFingerprint === right.resultingFingerprint &&
+    left.committedAtUnixMs === right.committedAtUnixMs &&
+    left.operation.id === right.operation.id &&
+    left.operation.contentFingerprint === right.operation.contentFingerprint
+  );
+}
+
+function missingIntegrityReceipt<T>(): CollaborationServerResult<T> {
+  return {
+    ok: false,
+    error: {
+      code: "INTERNAL_ERROR",
+      retryable: true,
+      message:
+        "Durable operation exists but its integrity receipt is unavailable",
+    },
+  };
+}
+
+async function syncIntegrityPublicKeys(
+  client: PostgresQueryable,
+  integrity: OperationIntegrityService
+): Promise<void> {
+  const records = await integrity.listPublicKeyRecords();
+  for (const record of records) {
+    await client.query(SQL.upsertIntegrityKey, [
+      ...integrityKeyToInsertParams(record),
+    ]);
+  }
+}
+
+async function insertIntegrityReceipt(
+  client: PostgresQueryable,
+  receipt: DurableOperationIntegrityReceipt
+): Promise<void> {
+  await client.query(SQL.insertIntegrityReceipt, [
+    ...integrityReceiptToInsertParams(receipt),
+  ]);
+}
 
 function projectNotFound<T>(): CollaborationServerResult<T> {
   return {
@@ -320,8 +416,14 @@ function projectUpdateParams(project: DurableCollaborationProject) {
 }
 
 export function createPostgresCollaborationDurableRepository(
-  pool: PostgresPool
+  pool: PostgresPool,
+  options?: { integrity?: OperationIntegrityService }
 ): CollaborationDurableRepository {
+  let integrityService = options?.integrity;
+  const resolveIntegrity = async () =>
+    integrityService ??
+    (integrityService = await getDefaultOperationIntegrityService());
+
   return {
     async createProject(input) {
       if (
@@ -673,6 +775,34 @@ export function createPostgresCollaborationDurableRepository(
     },
 
     async commitOperation(input) {
+      const integrity = await resolveIntegrity();
+      let existingById: DurableCollaborationOperation | undefined;
+      try {
+        existingById = await this.findOperationById(
+          input.operation.projectId,
+          String(input.operation.operation.id)
+        );
+      } catch {
+        existingById = undefined;
+      }
+      if (
+        existingById &&
+        sameDurableOperation(existingById, input.operation)
+      ) {
+        const receipt = await this.getIntegrityReceipt(
+          input.operation.projectId,
+          existingById.serverSequence
+        );
+        if (!receipt) return missingIntegrityReceipt();
+        return {
+          ok: true,
+          value: {
+            operation: existingById,
+            integrityReceipt: receipt,
+          },
+        };
+      }
+
       const current = await this.getProject(input.operation.projectId);
       if (!current) return projectNotFound();
 
@@ -703,17 +833,89 @@ export function createPostgresCollaborationDurableRepository(
           await client.query(SQL.insertOperation, [
             ...operationToInsertParams(input.operation),
           ]);
-          // Phase 10.4 may append integrity receipt rows here in the same tx.
+
+          const latestReceiptResult = await client.query(
+            SQL.selectLatestIntegrityReceiptForUpdate,
+            [projectIdParam(input.operation.projectId)]
+          );
+          const latestReceiptRow = latestReceiptResult.rows[0];
+          const previousReceiptDigest = latestReceiptRow
+            ? mapIntegrityReceiptRow(latestReceiptRow).payloadDigest
+            : OPERATION_INTEGRITY_GENESIS_DIGEST;
+          await syncIntegrityPublicKeys(client, integrity);
+          const integrityReceipt = await integrity.signCommitReceipt({
+            operation: input.operation,
+            previousReceiptDigest,
+          });
+          await insertIntegrityReceipt(client, integrityReceipt);
           void POSTGRES_OPERATION_INTEGRITY_RECEIPT_EXTENSION_POINT;
           await insertAuditEvent(client, input.auditEvent);
-          return { ok: true, value: input.operation };
+          return {
+            ok: true,
+            value: {
+              operation: input.operation,
+              integrityReceipt,
+            },
+          };
         });
       } catch (error) {
         if (isPostgresUniqueViolation(error)) {
+          let existing: DurableCollaborationOperation | undefined;
+          try {
+            existing = await this.findOperationById(
+              input.operation.projectId,
+              String(input.operation.operation.id)
+            );
+          } catch {
+            existing = undefined;
+          }
+          if (
+            existing &&
+            sameDurableOperation(existing, input.operation)
+          ) {
+            const receipt = await this.getIntegrityReceipt(
+              input.operation.projectId,
+              existing.serverSequence
+            );
+            if (receipt) {
+              return {
+                ok: true,
+                value: {
+                  operation: existing,
+                  integrityReceipt: receipt,
+                },
+              };
+            }
+            return missingIntegrityReceipt();
+          }
           return operationFork(String(input.operation.operation.id));
         }
         throw error;
       }
+    },
+
+    async getIntegrityReceipt(projectId, serverSequence) {
+      const result = await pool.query(SQL.selectIntegrityReceipt, [
+        projectIdParam(projectId),
+        serverSequence,
+      ]);
+      const row = result.rows[0];
+      return row ? mapIntegrityReceiptRow(row) : undefined;
+    },
+
+    async getLatestIntegrityReceipt(projectId) {
+      const result = await pool.query(SQL.selectLatestIntegrityReceipt, [
+        projectIdParam(projectId),
+      ]);
+      const row = result.rows[0];
+      return row ? mapIntegrityReceiptRow(row) : undefined;
+    },
+
+    async listIntegrityReceipts(projectId) {
+      const result = await pool.query(SQL.listIntegrityReceipts, [
+        projectIdParam(projectId),
+      ]);
+      return result.rows.map((row) => mapIntegrityReceiptRow(row));
     },
 
     async latestCheckpoint(projectId) {

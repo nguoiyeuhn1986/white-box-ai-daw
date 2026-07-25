@@ -28,6 +28,9 @@ import type {
   DurableCollaborationOperation,
   DurableCollaborationProject,
   DurableOperationDisposition,
+  DurableOperationIntegrityReceipt,
+  OperationIntegrityKeyState,
+  OperationIntegrityPublicKeyRecord,
 } from "../types";
 
 export class PostgresRowMappingError extends Error {
@@ -302,6 +305,81 @@ export function mapAuditRow(
       : { targetId: String(targetId) }),
     metadata: Object.freeze(sanitizedMetadata),
   });
+}
+
+export function mapIntegrityReceiptRow(
+  row: Record<string, unknown>
+): DurableOperationIntegrityReceipt {
+  return Object.freeze({
+    projectId: asCollaborationProjectId(String(row.project_id)),
+    serverSequence: parsePostgresBigint(
+      rowValue(row, "server_sequence"),
+      "server_sequence"
+    ),
+    operationId: String(row.operation_id),
+    operationFingerprint: String(row.operation_fingerprint),
+    disposition: String(row.disposition) as DurableOperationDisposition,
+    resultingRevision: parsePostgresBigint(
+      rowValue(row, "resulting_revision"),
+      "resulting_revision"
+    ),
+    resultingFingerprint: String(row.resulting_fingerprint),
+    committedAtUnixMs: parsePostgresBigint(
+      rowValue(row, "committed_at_ms"),
+      "committed_at_ms"
+    ),
+    previousReceiptDigest: String(row.previous_receipt_digest),
+    payloadDigest: String(row.payload_digest),
+    signingKeyId: String(row.signing_key_id),
+    signature: String(row.signature),
+    purpose: "server-integrity",
+  });
+}
+
+export function mapIntegrityKeyRow(
+  row: Record<string, unknown>
+): OperationIntegrityPublicKeyRecord {
+  const publicKeyJwk = parseJsonValue(row.public_key_jwk, "public_key_jwk");
+  return Object.freeze({
+    signingKeyId: String(row.signing_key_id),
+    state: String(row.state) as OperationIntegrityKeyState,
+    publicKeyJwk: publicKeyJwk as JsonWebKey,
+    createdAtUnixMs: parsePostgresBigint(
+      rowValue(row, "created_at_ms"),
+      "created_at_ms"
+    ),
+  });
+}
+
+export function integrityReceiptToInsertParams(
+  receipt: DurableOperationIntegrityReceipt
+) {
+  return [
+    String(receipt.projectId),
+    receipt.serverSequence,
+    receipt.operationId,
+    receipt.operationFingerprint,
+    receipt.disposition,
+    receipt.resultingRevision,
+    receipt.resultingFingerprint,
+    receipt.committedAtUnixMs,
+    receipt.previousReceiptDigest,
+    receipt.payloadDigest,
+    receipt.signingKeyId,
+    receipt.signature,
+    receipt.purpose,
+  ] as const;
+}
+
+export function integrityKeyToInsertParams(
+  record: OperationIntegrityPublicKeyRecord
+) {
+  return [
+    record.signingKeyId,
+    record.state,
+    JSON.stringify(record.publicKeyJwk),
+    record.createdAtUnixMs,
+  ] as const;
 }
 
 export function projectToInsertParams(project: DurableCollaborationProject) {
