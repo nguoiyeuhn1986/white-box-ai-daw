@@ -221,6 +221,8 @@ export {
 
 export {
   createCollaborationObservability,
+  boundCollaborationOperationalEvents,
+  DEFAULT_COLLABORATION_MAX_RECENT_EVENTS,
   type CollaborationMetricName,
   type CollaborationOperationalEvent,
   type CollaborationObservabilitySnapshot,
@@ -245,12 +247,31 @@ export {
   buildDeploymentHealthChecks,
   createCollaborationHealthController,
   deriveHealthStateFromChecks,
+  extractCollaborationDegradedDependencies,
+  projectCollaborationHealthForOperations,
+  sanitizeCollaborationHealthCheckMessage,
   type CollaborationHealthState,
   type CollaborationHealthCheckStatus,
   type CollaborationHealthCheck,
   type CollaborationHealthSnapshot,
   type CollaborationHealthController,
+  type CollaborationOperationsHealthView,
 } from "./health";
+
+export {
+  DEFAULT_COLLABORATION_OPERATIONS_SURFACE_MAX_EVENTS,
+  createCollaborationProductionOperationsCollector,
+  projectCollaborationProductionOperationsSurface,
+  projectCollaborationRejectionCounts,
+  projectCollaborationSchemaCompatibility,
+  scanCollaborationProductionOperationsSurface,
+  type CollaborationProductionConnectionCounts,
+  type CollaborationProductionDegradedDependency,
+  type CollaborationProductionOperationsRuntimeStats,
+  type CollaborationProductionOperationsSurface,
+  type CollaborationProductionRejectionCounts,
+  type CollaborationProductionSchemaCompatibility,
+} from "./productionOperationsSurface";
 
 export {
   OIDC_AUTHENTICATION_ERROR_CODES,

@@ -1,11 +1,16 @@
 /**
- * Phase 9.9 — Content-free collaboration metrics and operational events.
+ * Phase 9.9 / 10.8 — Content-free collaboration metrics and operational events.
  */
 
 import { deepFreezeCanonical } from "@/lib/collaboration";
 import {
   redactCollaborationOperationalMetadata,
 } from "./security";
+
+export const DEFAULT_COLLABORATION_MAX_RECENT_EVENTS = 500 as const;
+
+const FORBIDDEN_OPERATIONAL_VALUE =
+  /(postgresql?:\/\/|redis:\/\/|mongodb:\/\/|bearer\s+|eyj[a-z0-9_-]*\.[a-z0-9._-]+\.[a-z0-9._-]+|-----begin\s+[a-z\s]+key-----)/i;
 
 export type CollaborationMetricName =
   | "connections.opened"
@@ -38,6 +43,30 @@ export type CollaborationObservabilitySnapshot = Readonly<{
   recentEvents: readonly CollaborationOperationalEvent[];
 }>;
 
+function sanitizeOperationalMetadataValues(
+  value: Readonly<Record<string, unknown>>
+): Readonly<Record<string, unknown>> {
+  const sanitized: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (typeof item === "string" && FORBIDDEN_OPERATIONAL_VALUE.test(item)) {
+      sanitized[key] = "[REDACTED]";
+      continue;
+    }
+    sanitized[key] = item;
+  }
+  return sanitized;
+}
+
+export function boundCollaborationOperationalEvents(
+  events: readonly CollaborationOperationalEvent[],
+  maxRecentEvents: number
+): readonly CollaborationOperationalEvent[] {
+  if (!Number.isSafeInteger(maxRecentEvents) || maxRecentEvents < 1) {
+    throw new TypeError("maxRecentEvents must be positive");
+  }
+  return Object.freeze(events.slice(-maxRecentEvents));
+}
+
 const METRIC_NAMES: readonly CollaborationMetricName[] = [
   "connections.opened",
   "connections.closed",
@@ -53,7 +82,8 @@ const METRIC_NAMES: readonly CollaborationMetricName[] = [
 export function createCollaborationObservability(input: {
   maxRecentEvents?: number;
 } = {}) {
-  const maxRecentEvents = input.maxRecentEvents ?? 500;
+  const maxRecentEvents =
+    input.maxRecentEvents ?? DEFAULT_COLLABORATION_MAX_RECENT_EVENTS;
   if (!Number.isSafeInteger(maxRecentEvents) || maxRecentEvents < 1) {
     throw new TypeError("maxRecentEvents must be positive");
   }
@@ -99,7 +129,7 @@ export function createCollaborationObservability(input: {
             ? { accountId: inputEvent.accountId.slice(0, 128) }
             : {}),
           metadata: redactCollaborationOperationalMetadata(
-            inputEvent.metadata ?? {}
+            sanitizeOperationalMetadataValues(inputEvent.metadata ?? {})
           ),
         });
       events = [...events, event].slice(-maxRecentEvents);
@@ -115,7 +145,7 @@ export function createCollaborationObservability(input: {
           max: latencies.length ? Math.max(...latencies) : 0,
           mean: latencies.length ? sum / latencies.length : 0,
         },
-        recentEvents: [...events],
+        recentEvents: boundCollaborationOperationalEvents(events, maxRecentEvents),
       });
     },
   };

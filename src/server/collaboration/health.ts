@@ -1,5 +1,5 @@
 /**
- * Phase 10.1 — Collaboration deployment health states and snapshots.
+ * Phase 10.1 / 10.8 — Collaboration deployment health states and snapshots.
  */
 
 import type { CollaborationDeploymentConfig } from "./deploymentConfig";
@@ -39,6 +39,61 @@ export type CollaborationHealthController = {
   ) => CollaborationHealthSnapshot;
   readonly removeCheck: (id: string) => CollaborationHealthSnapshot;
 };
+
+const HEALTH_MESSAGE_URL =
+  /(postgresql?:\/\/|redis:\/\/|mongodb:\/\/)[^\s]+/gi;
+
+export function sanitizeCollaborationHealthCheckMessage(message: string): string {
+  return message
+    .replace(HEALTH_MESSAGE_URL, "[redacted-url]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 200);
+}
+
+export function extractCollaborationDegradedDependencies(
+  checks: readonly CollaborationHealthCheck[]
+): readonly CollaborationHealthCheck[] {
+  return Object.freeze(
+    checks
+      .filter((check) => check.status === "warn" || check.status === "fail")
+      .map((check) =>
+        Object.freeze({
+          id: check.id,
+          status: check.status,
+          message: sanitizeCollaborationHealthCheckMessage(check.message),
+        })
+      )
+  );
+}
+
+export type CollaborationOperationsHealthView = Readonly<{
+  state: CollaborationHealthState;
+  nodeId: string;
+  environment: CollaborationDeploymentConfig["environment"];
+  updatedAt: string;
+  checks: readonly CollaborationHealthCheck[];
+}>;
+
+export function projectCollaborationHealthForOperations(
+  snapshot: CollaborationHealthSnapshot
+): CollaborationOperationsHealthView {
+  return Object.freeze({
+    state: snapshot.state,
+    nodeId: snapshot.nodeId,
+    environment: snapshot.environment,
+    updatedAt: snapshot.updatedAt,
+    checks: Object.freeze(
+      snapshot.checks.map((check) =>
+        Object.freeze({
+          id: check.id,
+          status: check.status,
+          message: sanitizeCollaborationHealthCheckMessage(check.message),
+        })
+      )
+    ),
+  });
+}
 
 type MutableHealthState = {
   state: CollaborationHealthState;
@@ -135,7 +190,7 @@ export function createCollaborationHealthController(input: {
         Object.freeze({
           id,
           status,
-          message,
+          message: sanitizeCollaborationHealthCheckMessage(message),
         })
       );
       mutable.updatedAt = now();
