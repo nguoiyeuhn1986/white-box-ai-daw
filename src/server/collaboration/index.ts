@@ -122,6 +122,35 @@ export {
 } from "./gateway";
 
 export {
+  COLLABORATION_FANOUT_REDIS_CHANNEL,
+  DEFAULT_FANOUT_EVENT_ID_CACHE_SIZE,
+  assertFanoutSerializedFrame,
+  createBoundedFanoutEventIdCache,
+  createCollaborationFanoutDeliveryCoordinator,
+  createCollaborationFanoutEventId,
+  createInMemoryCollaborationFanoutBus,
+  createInMemoryCollaborationFanoutRegistry,
+  parseCollaborationFanoutEvent,
+  serializeCollaborationFanoutEvent,
+  type CollaborationFanoutBus,
+  type CollaborationFanoutEvent,
+  type CollaborationFanoutEventKind,
+  type CollaborationFanoutHandler,
+  type CollaborationFanoutHealth,
+  type CollaborationFanoutPublishInput,
+  type CollaborationFanoutDeliveryCoordinator,
+  type InMemoryCollaborationFanoutRegistry,
+} from "./fanout";
+
+export {
+  createRedisCollaborationFanoutBus,
+  createRedisFanoutClients,
+  collaborationFanoutRedisChannelForProject,
+  type RedisFanoutPublisherClient,
+  type RedisFanoutSubscriberClient,
+} from "./redisFanout";
+
+export {
   createCollaborationFixedWindowRateLimiter,
   validateCollaborationRequestOrigin,
   redactCollaborationOperationalMetadata,

@@ -25,6 +25,13 @@ import type {
   CollaborationCredential,
 } from "./auth";
 import { buildCollaborationRecoveryPlan } from "./checkpoints";
+import {
+  createCollaborationFanoutDeliveryCoordinator,
+  type CollaborationFanoutBus,
+  type CollaborationFanoutEvent,
+  type CollaborationFanoutHealth,
+} from "./fanout";
+import type { CollaborationHealthController } from "./health";
 import type { CollaborationDurableRepository } from "./repository";
 import {
   createCollaborationFixedWindowRateLimiter,
@@ -119,6 +126,8 @@ export function createCollaborationRealtimeGateway(input: {
   sequencer: AuthoritativeCollaborationSequencer;
   policy?: CollaborationServerPolicy;
   rateLimiter?: CollaborationRateLimiter;
+  fanout?: CollaborationFanoutBus;
+  healthController?: CollaborationHealthController;
 }) {
   const policy = input.policy ?? DEFAULT_COLLABORATION_SERVER_POLICY;
   const limiter =
@@ -126,7 +135,7 @@ export function createCollaborationRealtimeGateway(input: {
   const connections = new Map<string, RuntimeConnection>();
   const presence = new Map<string, CollaborationPresence>();
 
-  const broadcast = async (
+  const broadcastLocal = async (
     projectId: CollaborationProjectId,
     frame: CollaborationFrame,
     exceptPeerId?: string
@@ -152,7 +161,100 @@ export function createCollaborationRealtimeGateway(input: {
     return sent;
   };
 
+  const fanoutCoordinator = input.fanout
+    ? createCollaborationFanoutDeliveryCoordinator({
+        originNodeId: input.fanout.originNodeId,
+        repository: input.repository,
+        maxFrameBytes: policy.maxFrameBytes,
+        deliverSerializedFrame: async (delivery) => {
+          const parsed = parseCollaborationFrame(
+            delivery.serializedFrame,
+            policy.maxFrameBytes
+          );
+          if (!parsed.ok) return;
+          await broadcastLocal(delivery.projectId, parsed.frame);
+        },
+      })
+    : undefined;
+
+  const unsubscribeFanout = input.fanout?.subscribe((event) => {
+    void fanoutCoordinator?.handleRemoteEvent(event);
+  });
+
+  const publishFanout = (publishInput: {
+    projectId: CollaborationProjectId;
+    kind: "operation" | "presence";
+    timestampUnixMs: number;
+    serverSequence?: number;
+    serializedFrame: string;
+  }) => {
+    if (!input.fanout) return;
+    void input.fanout.publish(publishInput).catch(() => {
+      input.healthController?.upsertCheck(
+        "runtime.fanout.redis",
+        "warn",
+        "Collaboration fan-out publish failed"
+      );
+      input.healthController?.setState("degraded");
+    });
+  };
+
   return {
+    async broadcastFrame(request: {
+      projectId: CollaborationProjectId;
+      frame: CollaborationFrame;
+      exceptPeerId?: string;
+      republish?: boolean;
+      timestampUnixMs: number;
+      serverSequence?: number;
+    }): Promise<number> {
+      const sent = await broadcastLocal(
+        request.projectId,
+        request.frame,
+        request.exceptPeerId
+      );
+      if (request.republish === false || !input.fanout) {
+        return sent;
+      }
+      if (request.frame.type === "operation") {
+        const serverSequence =
+          request.serverSequence ?? request.frame.serverSequence;
+        if (
+          typeof serverSequence === "number" &&
+          Number.isSafeInteger(serverSequence)
+        ) {
+          fanoutCoordinator?.notifyLocalOperationDelivered(
+            request.projectId,
+            serverSequence
+          );
+          publishFanout({
+            projectId: request.projectId,
+            kind: "operation",
+            timestampUnixMs: request.timestampUnixMs,
+            serverSequence,
+            serializedFrame: serializeCollaborationFrame(request.frame),
+          });
+        }
+      } else if (request.frame.type === "presence") {
+        publishFanout({
+          projectId: request.projectId,
+          kind: "presence",
+          timestampUnixMs: request.timestampUnixMs,
+          serializedFrame: serializeCollaborationFrame(request.frame),
+        });
+      }
+      return sent;
+    },
+
+    async deliverRemoteFanout(
+      event: CollaborationFanoutEvent
+    ): Promise<void> {
+      await fanoutCoordinator?.handleRemoteEvent(event);
+    },
+
+    fanoutHealth(): CollaborationFanoutHealth | undefined {
+      return input.fanout?.health();
+    },
     async open(request: {
       peer: CollaborationGatewayPeer;
       credential: CollaborationCredential;
@@ -473,7 +575,18 @@ export function createCollaborationRealtimeGateway(input: {
           operation: sequenced.value.record.operation,
           serverSequence: sequenced.value.record.serverSequence,
         };
-        await broadcast(request.projectId, confirmed);
+        await broadcastLocal(request.projectId, confirmed);
+        fanoutCoordinator?.notifyLocalOperationDelivered(
+          request.projectId,
+          sequenced.value.record.serverSequence
+        );
+        publishFanout({
+          projectId: request.projectId,
+          kind: "operation",
+          timestampUnixMs: request.nowUnixMs,
+          serverSequence: sequenced.value.record.serverSequence,
+          serializedFrame: serializeCollaborationFrame(confirmed),
+        });
         const ack: CollaborationFrame = {
           type: "ack",
           protocolVersion: COLLABORATION_PROTOCOL_VERSION,
@@ -512,11 +625,20 @@ export function createCollaborationRealtimeGateway(input: {
           };
         }
         presence.set(key, normalized);
-        await broadcast(
+        await broadcastLocal(
           request.projectId,
           { ...frame, presence: normalized },
           runtime.peer.id
         );
+        publishFanout({
+          projectId: request.projectId,
+          kind: "presence",
+          timestampUnixMs: request.nowUnixMs,
+          serializedFrame: serializeCollaborationFrame({
+            ...frame,
+            presence: normalized,
+          }),
+        });
         return { ok: true, value: { ...frame, presence: normalized } };
       }
 
@@ -591,6 +713,13 @@ export function createCollaborationRealtimeGateway(input: {
       return [...presence.values()].map((item) =>
         deepFreezeCanonical({ ...item })
       );
+    },
+
+    async closeFanout(): Promise<void> {
+      unsubscribeFanout?.();
+      if (input.fanout) {
+        await input.fanout.close();
+      }
     },
   };
 }
