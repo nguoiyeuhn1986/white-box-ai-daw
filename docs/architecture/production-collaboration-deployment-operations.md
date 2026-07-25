@@ -196,6 +196,7 @@ counts only — never command transactions, notation content, or credentials.
 | 10.8 | Production operations surface | `productionOperationsSurface.ts` |
 | 10.9 | Security hardening and rollout | `productionSecurity.ts`, `rollout.ts` |
 | 10.10 | Production deployment integration gate | `phase110ProductionDeploymentIntegrationGate.test.ts` |
+| 10.11 | Optional production deployment stress gate | `phase111ProductionDeploymentStressGate.test.ts` |
 
 ## Gates
 
@@ -204,22 +205,24 @@ counts only — never command transactions, notation content, or credentials.
 | Phase 10.1 deployment configuration | 20 |
 | Phase 10.2 OIDC and session tickets | 20 |
 | Phase 10.3 PostgreSQL repository | 16 |
-| Phase 10.4 operation integrity | 15 |
+| Phase 10.4 operation integrity | 17 |
 | Phase 10.5 multi-instance fan-out | 12 |
 | Phase 10.6 Node WebSocket runtime | 17 |
 | Phase 10.7 backup and maintenance | 12 |
 | Phase 10.8 production operations surface | 8 |
 | Phase 10.9 security and rollout | 12 |
 | Phase 10.10 production deployment integration | 80 |
+| Phase 10.11 optional production deployment stress | 6 |
 | Phase 9.10 cloud collaboration integration (regression) | 70 |
 | Phase 8.10 client collaboration integration (regression) | 70 |
-| Total Phase 10 | 202 |
+| Total Phase 10 | 220 |
 
-Stress commands (optional, not required for Phase 10 completion):
+Stress commands (optional):
 
 ```bash
 npm run test:collaboration-stress
 npm run test:collaboration-provider-stress
+npm run test:collaboration-deployment-stress
 ```
 
 Integration gate command:
@@ -232,7 +235,6 @@ npx vitest run src/server/collaboration/__tests__/phase110ProductionDeploymentIn
 
 The following items are intentionally deferred beyond Phase 10:
 
-- optional Phase 10.11+ production stress gate beyond existing 8.11/9.11 scripts;
 - hosted observability exporter adapters (Datadog, Prometheus scrape endpoints);
 - automatic cross-region failover and active-active write routing;
 - managed secret rotation integrations (Vault, cloud KMS schedulers);

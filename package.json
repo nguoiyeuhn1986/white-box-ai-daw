@@ -14,6 +14,7 @@
     "test:export-stress": "vitest run src/lib/export/__tests__/phase711ExportStressGate.test.ts",
     "test:collaboration-stress": "vitest run src/lib/collaboration/__tests__/phase811CollaborationStressGate.test.ts",
     "test:collaboration-provider-stress": "vitest run src/server/collaboration/__tests__/phase911CloudCollaborationStressGate.test.ts",
+    "test:collaboration-deployment-stress": "vitest run src/server/collaboration/__tests__/phase111ProductionDeploymentStressGate.test.ts",
     "test:coverage": "vitest run --coverage src/harmony/__tests__/transposition.test.ts"
   },
   "dependencies": {
