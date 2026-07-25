@@ -186,3 +186,27 @@ export {
   type CollaborationRevocationRecord,
   type CollaborationSessionRevocationStore,
 } from "./sessionRevocation";
+
+export {
+  withPostgresTransaction,
+  isPostgresUniqueViolation,
+  applyCollaborationPostgresMigrations,
+  rollbackCollaborationPostgresMigrations,
+  createPostgresCollaborationDurableRepository,
+  POSTGRES_OPERATION_INTEGRITY_RECEIPT_EXTENSION_POINT,
+  PostgresRowMappingError,
+  parsePostgresBigint,
+  parseStoredCollaborationOperation,
+  parseStoredCollaborationCheckpoint,
+  mapProjectRow,
+  mapMemberRow,
+  mapInviteRow,
+  mapOperationRow,
+  mapCheckpointRow,
+  mapAuditRow,
+  type PostgresPool,
+  type PostgresPoolClient,
+  type PostgresQueryable,
+  type PostgresQueryResult,
+  type CollaborationPostgresMigrationResult,
+} from "./postgres";
