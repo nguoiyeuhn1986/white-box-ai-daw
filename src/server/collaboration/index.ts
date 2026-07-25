@@ -157,3 +157,32 @@ export {
   type CollaborationHealthSnapshot,
   type CollaborationHealthController,
 } from "./health";
+
+export {
+  OIDC_AUTHENTICATION_ERROR_CODES,
+  createOidcCollaborationAuthenticationProvider,
+  createSessionTicketCollaborationAuthenticationProvider,
+  createTestOidcJwks,
+  verifyOidcBearerToken,
+  type OidcSubjectMapping,
+  type OidcSubjectMapper,
+  type OidcCollaborationAuthenticationConfig,
+} from "./oidcAuthentication";
+
+export {
+  SESSION_TICKET_CLAIMS,
+  createCollaborationSessionTicketKeyRing,
+  generateSessionTicketKeyPair,
+  principalFromSessionTicketClaims,
+  type SessionTicketKeyState,
+  type SessionTicketClaims,
+  type SessionTicketKeyDescriptor,
+  type SessionTicketKeyRing,
+} from "./sessionTickets";
+
+export {
+  createInMemoryCollaborationSessionRevocationStore,
+  type CollaborationRevocationKind,
+  type CollaborationRevocationRecord,
+  type CollaborationSessionRevocationStore,
+} from "./sessionRevocation";
