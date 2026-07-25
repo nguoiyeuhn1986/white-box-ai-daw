@@ -151,7 +151,6 @@ export function planRehearsalDriftCorrection(input: {
   }
 
   if (absDrift < policy.hardDriftThresholdMs) {
-    const currentRate = input.currentRateMultiplier ?? 1;
     const proposed =
       (-driftMs / Math.max(policy.softDriftThresholdMs, 1)) *
       policy.maxSoftRateCorrection;
