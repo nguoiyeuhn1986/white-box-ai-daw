@@ -27,3 +27,31 @@ export {
   type RehearsalMusicalTimingContext,
   type RehearsalResolvedPosition,
 } from "./authoritativeClock";
+
+export {
+  DEFAULT_REHEARSAL_CONDUCTOR_LEASE_TTL_MS,
+  DEFAULT_REHEARSAL_CONDUCTOR_LEASE_POLICY,
+  createInMemoryRehearsalConductorLeaseStore,
+  type RehearsalConductorLease,
+  type RehearsalConductorLeasePolicy,
+  type RehearsalConductorLeaseStore,
+} from "./conductorLease";
+
+export {
+  DEFAULT_REHEARSAL_SESSION_TTL_MS,
+  createInMemoryRehearsalSessionStore,
+  type RehearsalCommandReceipt,
+  type RehearsalLiveSessionRecord,
+  type RehearsalSessionStore,
+} from "./sessionStore";
+
+export {
+  asRehearsalTransportCommandId,
+  createRehearsalSessionService,
+  rehearsalTransportAuditIsContentFree,
+  type RehearsalSessionService,
+  type RehearsalTransportAuditEvent,
+  type RehearsalTransportControlCommand,
+  type RehearsalTransportControlKind,
+  type RehearsalTransportControlResult,
+} from "./sessionService";
