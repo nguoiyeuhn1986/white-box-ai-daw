@@ -6,9 +6,11 @@ import {
   COLLABORATION_POSTGRES_BASE_SCHEMA_VERSION,
   COLLABORATION_POSTGRES_DOWN_MIGRATION,
   COLLABORATION_POSTGRES_INTEGRITY_UP_MIGRATION,
+  COLLABORATION_POSTGRES_MAINTENANCE_UP_MIGRATION,
   COLLABORATION_POSTGRES_SCHEMA_VERSION,
   COLLABORATION_POSTGRES_UP_MIGRATION,
   validateCollaborationPostgresIntegrityMigration,
+  validateCollaborationPostgresMaintenanceMigration,
   validateCollaborationPostgresMigration,
 } from "../postgresSchema";
 import type { PostgresPool } from "./client";
@@ -38,6 +40,11 @@ export async function applyCollaborationPostgresMigrations(
   if (integrityDiagnostics.length > 0) {
     throw new Error(integrityDiagnostics.join("; "));
   }
+  const maintenanceDiagnostics =
+    validateCollaborationPostgresMaintenanceMigration();
+  if (maintenanceDiagnostics.length > 0) {
+    throw new Error(maintenanceDiagnostics.join("; "));
+  }
 
   const baseStatements = splitMigrationStatements(
     COLLABORATION_POSTGRES_UP_MIGRATION
@@ -53,11 +60,19 @@ export async function applyCollaborationPostgresMigrations(
     await pool.query(`${statement};`);
   }
 
+  const maintenanceStatements = splitMigrationStatements(
+    COLLABORATION_POSTGRES_MAINTENANCE_UP_MIGRATION
+  );
+  for (const statement of maintenanceStatements) {
+    await pool.query(`${statement};`);
+  }
+
   return Object.freeze({
     schemaVersion: COLLABORATION_POSTGRES_SCHEMA_VERSION,
     appliedStatements: Object.freeze([
       ...baseStatements,
       ...integrityStatements,
+      ...maintenanceStatements,
     ]),
   });
 }

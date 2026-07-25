@@ -89,9 +89,12 @@ export {
   COLLABORATION_POSTGRES_UP_MIGRATION,
   COLLABORATION_POSTGRES_INTEGRITY_UP_MIGRATION,
   COLLABORATION_POSTGRES_INTEGRITY_DOWN_MIGRATION,
+  COLLABORATION_POSTGRES_MAINTENANCE_UP_MIGRATION,
+  COLLABORATION_POSTGRES_MAINTENANCE_DOWN_MIGRATION,
   COLLABORATION_POSTGRES_DOWN_MIGRATION,
   validateCollaborationPostgresMigration,
   validateCollaborationPostgresIntegrityMigration,
+  validateCollaborationPostgresMaintenanceMigration,
 } from "./postgresSchema";
 
 export {
@@ -173,6 +176,39 @@ export {
   type CollaborationNodeWebSocketServer,
   type CollaborationRuntimeTimer,
 } from "./nodeWebSocketRuntime";
+
+export {
+  COLLABORATION_BACKUP_FORMAT_VERSION,
+  COLLABORATION_BACKUP_FINGERPRINT_NAMESPACE,
+  COLLABORATION_BACKUP_REDACTED_INVITE_TOKEN,
+  assertCollaborationRecoveryDrillReportSanitized,
+  buildCollaborationBackupManifest,
+  collectCollaborationBackupSnapshot,
+  createCollaborationBackupBundle,
+  createCollaborationRecoveryDrillReport,
+  digestCollaborationBackupPayload,
+  sanitizeCollaborationBackupSnapshot,
+  scanCollaborationBackupForbiddenContent,
+  validateCollaborationBackupBundle,
+  validateCollaborationRestoreCollisionPolicy,
+  verifyCompactedBackupOperationCoverage,
+  type CollaborationBackupBundle,
+  type CollaborationBackupManifest,
+  type CollaborationBackupProjectManifest,
+  type CollaborationBackupSnapshot,
+  type CollaborationRecoveryDrillProjectReport,
+  type CollaborationRecoveryDrillReport,
+  type CollaborationRestoreCollisionPolicy,
+} from "./backupRestore";
+
+export {
+  DEFAULT_COLLABORATION_MAINTENANCE_LEASE_TTL_MS,
+  createInMemoryCollaborationMaintenanceLeaseStore,
+  runCollaborationProjectCompactionMaintenance,
+  type CollaborationMaintenanceLease,
+  type CollaborationMaintenanceLeasePurpose,
+  type CollaborationMaintenanceLeaseStore,
+} from "./maintenance";
 
 export {
   createCollaborationFixedWindowRateLimiter,
@@ -278,6 +314,7 @@ export {
   applyCollaborationPostgresMigrations,
   rollbackCollaborationPostgresMigrations,
   createPostgresCollaborationDurableRepository,
+  createPostgresCollaborationMaintenanceLeaseStore,
   POSTGRES_OPERATION_INTEGRITY_RECEIPT_EXTENSION_POINT,
   PostgresRowMappingError,
   parsePostgresBigint,

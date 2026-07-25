@@ -6,7 +6,7 @@
  * Authentication credentials and ephemeral presence are intentionally absent.
  */
 
-export const COLLABORATION_POSTGRES_SCHEMA_VERSION = 2 as const;
+export const COLLABORATION_POSTGRES_SCHEMA_VERSION = 3 as const;
 
 export const COLLABORATION_POSTGRES_BASE_SCHEMA_VERSION = 1 as const;
 
@@ -160,7 +160,23 @@ DROP TABLE IF EXISTS collaboration_operation_integrity_receipts;
 DROP TABLE IF EXISTS collaboration_operation_integrity_keys;
 `.trim();
 
+export const COLLABORATION_POSTGRES_MAINTENANCE_UP_MIGRATION = `
+CREATE TABLE collaboration_maintenance_leases (
+  project_id text PRIMARY KEY REFERENCES collaboration_projects(project_id)
+    ON DELETE CASCADE,
+  holder_node_id text NOT NULL,
+  purpose text NOT NULL CHECK (purpose = 'compaction'),
+  acquired_at_ms bigint NOT NULL CHECK (acquired_at_ms >= 0),
+  expires_at_ms bigint NOT NULL CHECK (expires_at_ms > acquired_at_ms)
+);
+`.trim();
+
+export const COLLABORATION_POSTGRES_MAINTENANCE_DOWN_MIGRATION = `
+DROP TABLE IF EXISTS collaboration_maintenance_leases;
+`.trim();
+
 export const COLLABORATION_POSTGRES_DOWN_MIGRATION = `
+${COLLABORATION_POSTGRES_MAINTENANCE_DOWN_MIGRATION};
 ${COLLABORATION_POSTGRES_INTEGRITY_DOWN_MIGRATION};
 DROP TABLE IF EXISTS collaboration_audit_events;
 DROP TABLE IF EXISTS collaboration_comment_threads;
@@ -222,6 +238,28 @@ export function validateCollaborationPostgresIntegrityMigration(): readonly stri
   for (const forbidden of ["private_key", "secret", "password"]) {
     if (lower.includes(forbidden)) {
       diagnostics.push(`Forbidden integrity durable field: ${forbidden}`);
+    }
+  }
+  return diagnostics;
+}
+
+export function validateCollaborationPostgresMaintenanceMigration(): readonly string[] {
+  const diagnostics: string[] = [];
+  const lower = COLLABORATION_POSTGRES_MAINTENANCE_UP_MIGRATION.toLowerCase();
+  const required = [
+    "collaboration_maintenance_leases",
+    "holder_node_id",
+    "purpose = 'compaction'",
+    "expires_at_ms",
+  ];
+  for (const token of required) {
+    if (!lower.includes(token)) {
+      diagnostics.push(`Missing maintenance schema contract: ${token}`);
+    }
+  }
+  for (const forbidden of ["auth_token", "password", "private_key", "secret"]) {
+    if (lower.includes(forbidden)) {
+      diagnostics.push(`Forbidden maintenance durable field: ${forbidden}`);
     }
   }
   return diagnostics;

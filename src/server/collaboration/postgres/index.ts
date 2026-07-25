@@ -36,3 +36,7 @@ export {
   createPostgresCollaborationDurableRepository,
   POSTGRES_OPERATION_INTEGRITY_RECEIPT_EXTENSION_POINT,
 } from "./repository";
+
+export {
+  createPostgresCollaborationMaintenanceLeaseStore,
+} from "./maintenanceLeases";
