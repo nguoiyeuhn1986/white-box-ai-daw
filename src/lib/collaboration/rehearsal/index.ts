@@ -90,3 +90,23 @@ export {
   type RehearsalSynchronizationErrorFrame,
   type ParseRehearsalProtocolResult,
 } from "./protocol";
+
+export {
+  DEFAULT_REHEARSAL_DRIFT_POLICY,
+  planRehearsalDriftCorrection,
+  rehearsalDriftAnchorKey,
+  validateRehearsalDriftPolicy,
+  type RehearsalDriftCorrectionKind,
+  type RehearsalDriftCorrectionPlan,
+  type RehearsalDriftMeasurement,
+  type RehearsalDriftPolicy,
+} from "./driftCorrection";
+
+export {
+  createRehearsalClientController,
+  estimateRehearsalMappedPositionMs,
+  rehearsalClientControllerSnapshotIsSerializable,
+  rehearsalClientControllerUsesInjectableClockOnly,
+  type RehearsalClientController,
+  type RehearsalClientControllerSnapshot,
+} from "./clientController";
