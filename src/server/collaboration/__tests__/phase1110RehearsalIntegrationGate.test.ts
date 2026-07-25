@@ -1211,11 +1211,11 @@ describe("Phase 11.10 — synchronized rehearsal integration gate", () => {
     expect(doc).toMatch(/## Phase 12 exclusions/);
   });
 
-  it("70. Architecture document test table totals 214 Phase 11 tests", () => {
+  it("70. Architecture document test table totals 220 Phase 11 tests", () => {
     const doc = readFileSync(ARCH_DOC, "utf8");
-    expect(doc).toMatch(/214/);
-    expect(doc).toMatch(/11\.10/);
-    expect(doc).toMatch(/74/);
+    expect(doc).toMatch(/220/);
+    expect(doc).toMatch(/11\.11/);
+    expect(doc).toMatch(/6/);
   });
 
   it("71. Phase 11 rehearsal harness wires authentication, session, and gateway", async () => {

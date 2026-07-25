@@ -207,7 +207,8 @@ Counters and diagnostics remain content-free.
 | 11.8 | `phase118RehearsalSurface.test.ts` | 12 |
 | 11.9 | `phase119RehearsalHardening.test.ts` | 12 |
 | 11.10 | `phase1110RehearsalIntegrationGate.test.ts` | 74 |
-| **Phase 11 total** | | **214** |
+| 11.11 | `phase1111RehearsalStressGate.test.ts` | 6 |
+| **Phase 11 total** | | **220** |
 
 Focused suite before stress:
 
@@ -223,6 +224,12 @@ npx vitest run \
   src/lib/collaboration/__tests__/phase118RehearsalSurface.test.ts \
   src/server/collaboration/__tests__/phase119RehearsalHardening.test.ts \
   src/server/collaboration/__tests__/phase1110RehearsalIntegrationGate.test.ts
+```
+
+Optional rehearsal stress gate:
+
+```bash
+npm run test:collaboration-rehearsal-stress
 ```
 
 ## Phase 12 exclusions
