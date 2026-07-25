@@ -40,6 +40,7 @@ describe("Phase 8.2 — identity and role policy", () => {
       "invite",
       "manageRoles",
       "checkpoint",
+      "manageResolution",
     ]);
   });
 

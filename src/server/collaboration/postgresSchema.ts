@@ -6,7 +6,7 @@
  * Authentication credentials and ephemeral presence are intentionally absent.
  */
 
-export const COLLABORATION_POSTGRES_SCHEMA_VERSION = 3 as const;
+export const COLLABORATION_POSTGRES_SCHEMA_VERSION = 4 as const;
 
 export const COLLABORATION_POSTGRES_BASE_SCHEMA_VERSION = 1 as const;
 
@@ -175,7 +175,95 @@ export const COLLABORATION_POSTGRES_MAINTENANCE_DOWN_MIGRATION = `
 DROP TABLE IF EXISTS collaboration_maintenance_leases;
 `.trim();
 
+export const COLLABORATION_POSTGRES_MERGE_UP_MIGRATION = `
+CREATE TABLE collaboration_merge_sessions (
+  project_id text NOT NULL REFERENCES collaboration_projects(project_id)
+    ON DELETE CASCADE,
+  session_id text NOT NULL,
+  status text NOT NULL CHECK (status IN ('open', 'resolved', 'aborted')),
+  incoming_operation_id text NOT NULL,
+  incoming_operation_fingerprint text NOT NULL,
+  base_revision bigint NOT NULL CHECK (base_revision >= 0),
+  base_fingerprint text NOT NULL,
+  head_revision bigint NOT NULL CHECK (head_revision >= 0),
+  head_fingerprint text NOT NULL,
+  plan_fingerprint text NOT NULL,
+  request_fingerprint text NOT NULL,
+  submitter_account_id text NOT NULL,
+  submitter_actor_id text NOT NULL,
+  classification text NOT NULL CHECK (
+    classification IN ('auto', 'manual', 'topology', 'structural')
+  ),
+  created_at_ms bigint NOT NULL CHECK (created_at_ms >= 0),
+  updated_at_ms bigint NOT NULL CHECK (updated_at_ms >= created_at_ms),
+  resolved_at_ms bigint,
+  version bigint NOT NULL CHECK (version >= 1),
+  PRIMARY KEY (project_id, session_id),
+  UNIQUE (project_id, incoming_operation_id)
+);
+
+CREATE TABLE collaboration_merge_conflicts (
+  project_id text NOT NULL REFERENCES collaboration_projects(project_id)
+    ON DELETE CASCADE,
+  session_id text NOT NULL,
+  conflict_id text NOT NULL,
+  relation text NOT NULL,
+  disposition text NOT NULL,
+  scope_label text NOT NULL,
+  entity_label text NOT NULL,
+  classification text NOT NULL,
+  candidate_dispositions_json jsonb NOT NULL DEFAULT '[]'::jsonb,
+  head_operation_fingerprint text NOT NULL,
+  incoming_operation_fingerprint text NOT NULL,
+  resolution_state text NOT NULL CHECK (
+    resolution_state IN ('pending', 'resolved', 'aborted')
+  ),
+  PRIMARY KEY (project_id, session_id, conflict_id),
+  FOREIGN KEY (project_id, session_id)
+    REFERENCES collaboration_merge_sessions(project_id, session_id)
+    ON DELETE CASCADE
+);
+
+CREATE TABLE collaboration_merge_resolutions (
+  project_id text NOT NULL REFERENCES collaboration_projects(project_id)
+    ON DELETE CASCADE,
+  session_id text NOT NULL,
+  conflict_id text NOT NULL,
+  resolution_kind text NOT NULL,
+  resolution_fingerprint text NOT NULL,
+  resolved_by_account_id text NOT NULL,
+  resolved_by_actor_id text NOT NULL,
+  expected_project_version bigint NOT NULL CHECK (expected_project_version >= 0),
+  expected_head_fingerprint text NOT NULL,
+  resolved_at_ms bigint NOT NULL CHECK (resolved_at_ms >= 0),
+  PRIMARY KEY (project_id, session_id, conflict_id),
+  FOREIGN KEY (project_id, session_id, conflict_id)
+    REFERENCES collaboration_merge_conflicts(project_id, session_id, conflict_id)
+    ON DELETE CASCADE
+);
+
+CREATE TABLE collaboration_operation_lineage (
+  project_id text NOT NULL REFERENCES collaboration_projects(project_id)
+    ON DELETE CASCADE,
+  operation_id text NOT NULL,
+  merge_session_id text,
+  plan_fingerprint text,
+  PRIMARY KEY (project_id, operation_id)
+);
+
+CREATE INDEX collaboration_merge_sessions_status_idx
+  ON collaboration_merge_sessions(project_id, status);
+`.trim();
+
+export const COLLABORATION_POSTGRES_MERGE_DOWN_MIGRATION = `
+DROP TABLE IF EXISTS collaboration_operation_lineage;
+DROP TABLE IF EXISTS collaboration_merge_resolutions;
+DROP TABLE IF EXISTS collaboration_merge_conflicts;
+DROP TABLE IF EXISTS collaboration_merge_sessions;
+`.trim();
+
 export const COLLABORATION_POSTGRES_DOWN_MIGRATION = `
+${COLLABORATION_POSTGRES_MERGE_DOWN_MIGRATION};
 ${COLLABORATION_POSTGRES_MAINTENANCE_DOWN_MIGRATION};
 ${COLLABORATION_POSTGRES_INTEGRITY_DOWN_MIGRATION};
 DROP TABLE IF EXISTS collaboration_audit_events;
@@ -186,6 +274,29 @@ DROP TABLE IF EXISTS collaboration_invites;
 DROP TABLE IF EXISTS collaboration_members;
 DROP TABLE IF EXISTS collaboration_projects;
 `.trim();
+
+export function validateCollaborationPostgresMergeMigration(): readonly string[] {
+  const diagnostics: string[] = [];
+  const lower = COLLABORATION_POSTGRES_MERGE_UP_MIGRATION.toLowerCase();
+  const required = [
+    "collaboration_merge_sessions",
+    "collaboration_merge_conflicts",
+    "collaboration_merge_resolutions",
+    "collaboration_operation_lineage",
+    "unique (project_id, incoming_operation_id)",
+  ];
+  for (const token of required) {
+    if (!lower.includes(token)) {
+      diagnostics.push(`Missing merge schema contract: ${token}`);
+    }
+  }
+  for (const forbidden of ["password", "secret", "private_key", "auth_token"]) {
+    if (lower.includes(forbidden)) {
+      diagnostics.push(`Forbidden merge durable field: ${forbidden}`);
+    }
+  }
+  return diagnostics;
+}
 
 export function validateCollaborationPostgresMigration(): readonly string[] {
   const diagnostics: string[] = [];

@@ -19,6 +19,7 @@ const ROLE_CAPABILITIES = {
     "invite",
     "manageRoles",
     "checkpoint",
+    "manageResolution",
   ],
   editor: [
     "read",

@@ -50,6 +50,11 @@ import type {
   RehearsalGatewayConnectionState,
   RehearsalGatewayExtension,
 } from "./rehearsal/gatewayExtension";
+import type {
+  SemanticMergeGatewayConnectionState,
+  SemanticMergeGatewayExtension,
+} from "./semanticMerge/gatewayExtension";
+import { createCollaborationSemanticMergeWrapperFrame } from "@/lib/collaboration/semanticMerge/protocol";
 
 export interface CollaborationGatewayPeer {
   readonly id: string;
@@ -67,6 +72,7 @@ type RuntimeConnection = {
   connection: CollaborationServerConnection;
   peer: CollaborationGatewayPeer;
   rehearsal: RehearsalGatewayConnectionState;
+  semanticMerge: SemanticMergeGatewayConnectionState;
 };
 
 const SERVER_CLOSE_POLICY = 4003;
@@ -133,6 +139,7 @@ export function createCollaborationRealtimeGateway(input: {
   fanout?: CollaborationFanoutBus;
   healthController?: CollaborationHealthController;
   rehearsalExtension?: RehearsalGatewayExtension;
+  semanticMergeExtension?: SemanticMergeGatewayExtension;
 }) {
   const policy = input.policy ?? DEFAULT_COLLABORATION_SERVER_POLICY;
   const limiter =
@@ -156,6 +163,15 @@ export function createCollaborationRealtimeGateway(input: {
           input.rehearsalExtension &&
           !input.rehearsalExtension.shouldReceiveRehearsalFrames(
             runtime.rehearsal
+          )
+        ) {
+          continue;
+        }
+        if (
+          frame.type === "semanticMerge" &&
+          input.semanticMergeExtension &&
+          !input.semanticMergeExtension.shouldReceiveSemanticMergeFrames(
+            runtime.semanticMerge
           )
         ) {
           continue;
@@ -373,32 +389,44 @@ export function createCollaborationRealtimeGateway(input: {
           joined: false,
           nextServerSequence: 1,
         };
-      const runtime = { connection, peer: request.peer, rehearsal: rehearsalState };
+      const semanticMergeState =
+        input.semanticMergeExtension?.negotiateHello(request.hello) ?? {
+          semanticMergeEnabled: false,
+        };
+      const runtime = {
+        connection,
+        peer: request.peer,
+        rehearsal: rehearsalState,
+        semanticMerge: semanticMergeState,
+      };
       connections.set(key, runtime);
       let replayedFrames = 0;
 
-      if (input.rehearsalExtension) {
-        const acceptedExtensions =
-          input.rehearsalExtension.buildWelcomeExtensions(rehearsalState);
-        if (acceptedExtensions) {
-          const delivered = await safeSend(runtime, {
-            type: "welcome",
-            protocolVersion: COLLABORATION_PROTOCOL_VERSION,
-            acceptedExtensions,
-          });
-          if (!delivered) {
-            connections.delete(key);
-            return {
-              ok: false,
-              error: {
-                code: "INTERNAL_ERROR",
-                retryable: true,
-                message: "Welcome frame delivery failed",
-              },
-            };
-          }
-          replayedFrames += 1;
+      const acceptedExtensions = [
+        ...(input.rehearsalExtension?.buildWelcomeExtensions(rehearsalState) ??
+          []),
+        ...(input.semanticMergeExtension?.buildWelcomeExtensions(
+          semanticMergeState
+        ) ?? []),
+      ];
+      if (acceptedExtensions.length > 0) {
+        const delivered = await safeSend(runtime, {
+          type: "welcome",
+          protocolVersion: COLLABORATION_PROTOCOL_VERSION,
+          acceptedExtensions,
+        });
+        if (!delivered) {
+          connections.delete(key);
+          return {
+            ok: false,
+            error: {
+              code: "INTERNAL_ERROR",
+              retryable: true,
+              message: "Welcome frame delivery failed",
+            },
+          };
         }
+        replayedFrames += 1;
       }
 
       const recovery = await buildCollaborationRecoveryPlan({
@@ -602,6 +630,63 @@ export function createCollaborationRealtimeGateway(input: {
         return { ok: true, value: frame };
       }
 
+      if (frame.type === "semanticMerge") {
+        if (!input.semanticMergeExtension) {
+          return {
+            ok: false,
+            error: {
+              code: "OPERATION_INVALID",
+              retryable: false,
+              message: "Semantic merge extension is not enabled on this gateway",
+            },
+          };
+        }
+        if (
+          frame.projectId !== request.projectId ||
+          frame.sessionId !== request.sessionId
+        ) {
+          await runtime.peer.close(
+            SERVER_CLOSE_PROTOCOL,
+            "Semantic merge wrapper scope mismatch"
+          );
+          connections.delete(key);
+          return {
+            ok: false,
+            error: {
+              code: "PERMISSION_DENIED",
+              retryable: false,
+              message: "Semantic merge wrapper scope mismatch",
+            },
+          };
+        }
+        const handled = await input.semanticMergeExtension.handleReceive({
+          wrapper: frame,
+          projectId: request.projectId,
+          sessionId: request.sessionId,
+          principal: runtime.connection.principal,
+          connectionState: runtime.semanticMerge,
+          nowUnixMs: request.nowUnixMs,
+          auditEventId: request.auditEventId,
+        });
+        if (!handled.ok) {
+          await safeSend(
+            runtime,
+            serverErrorFrame(
+              handled.error.code,
+              handled.error.message,
+              handled.error.retryable,
+              handled.error.operationId
+            )
+          );
+          return handled;
+        }
+        runtime.semanticMerge = handled.value.connectionState;
+        for (const reply of handled.value.directReplies) {
+          await safeSend(runtime, reply);
+        }
+        return { ok: true, value: frame };
+      }
+
       if (frame.type === "operation") {
         const rate = limiter.consume({
           key: `${String(request.projectId)}:${String(
@@ -653,6 +738,23 @@ export function createCollaborationRealtimeGateway(input: {
           auditEventId: request.auditEventId,
         });
         if (!sequenced.ok) {
+          if (
+            sequenced.error.code === "MERGE_REVIEW_REQUIRED" &&
+            runtime.semanticMerge.semanticMergeEnabled &&
+            sequenced.error.mergeSessionId
+          ) {
+            const reviewFrame = createCollaborationSemanticMergeWrapperFrame({
+              projectId: request.projectId,
+              sessionId: request.sessionId,
+              frame: {
+                type: "reviewRequired",
+                mergeSessionId: sequenced.error.mergeSessionId,
+                incomingOperationId: String(frame.operation.id),
+                classification: "manual",
+              },
+            });
+            await safeSend(runtime, reviewFrame);
+          }
           await safeSend(
             runtime,
             serverErrorFrame(

@@ -9,15 +9,32 @@ import {
   type CollaborationProjectId,
 } from "@/lib/collaboration";
 import type {
+  CollaborationMergeSessionId,
+  CommitDurableMergeTransactionInput,
+  CommitDurableMergeTransactionResult,
+  DurableCollaborationMergeConflict,
+  DurableCollaborationMergeSession,
+  OpenDurableMergeSessionInput,
+} from "../semanticMerge/repository";
+import { deepFreezeCanonical } from "@/lib/collaboration";
+import type {
   CollaborationAccountId,
   CollaborationAuditEventId,
   CollaborationInviteId,
   CollaborationServerResult,
+  CommitDurableOperationResult,
   DurableCollaborationAuditEvent,
+  DurableCollaborationCheckpoint,
+  DurableCollaborationInvite,
+  DurableCollaborationMember,
   DurableCollaborationOperation,
   DurableCollaborationProject,
   DurableOperationIntegrityReceipt,
 } from "../types";
+import type {
+  DurableCollaborationMergeResolution,
+  DurableOperationLineageMetadata,
+} from "../semanticMerge/repository";
 import type {
   CollaborationDurableRepository,
   CommitDurableCheckpointInput,
@@ -423,6 +440,19 @@ export function createPostgresCollaborationDurableRepository(
   const resolveIntegrity = async () =>
     integrityService ??
     (integrityService = await getDefaultOperationIntegrityService());
+
+  const mergeSessions = new Map<string, DurableCollaborationMergeSession>();
+  const mergeConflicts = new Map<string, DurableCollaborationMergeConflict[]>();
+  const mergeResolutions = new Map<
+    string,
+    DurableCollaborationMergeResolution[]
+  >();
+  const operationLineage = new Map<string, DurableOperationLineageMetadata>();
+  const mergeSessionKey = (
+    projectId: CollaborationProjectId,
+    sessionId: CollaborationMergeSessionId
+  ) => `${String(projectId)}\u0000${String(sessionId)}`;
+  const freeze = <T,>(value: T): T => deepFreezeCanonical(value) as T;
 
   return {
     async createProject(input) {
@@ -1004,6 +1034,130 @@ export function createPostgresCollaborationDurableRepository(
         projectIdParam(projectId),
       ]);
       return result.rows.map((row) => mapAuditRow(row));
+    },
+
+    async findMergeSessionByIncomingOperationId(projectId, incomingOperationId) {
+      const session = [...mergeSessions.values()].find(
+        (candidate) =>
+          candidate.projectId === projectId &&
+          candidate.incomingOperationId === incomingOperationId
+      );
+      return session ? freeze(session) : undefined;
+    },
+
+    async getMergeSession(projectId, sessionId) {
+      const session = mergeSessions.get(mergeSessionKey(projectId, sessionId));
+      return session ? freeze(session) : undefined;
+    },
+
+    async listMergeConflicts(projectId, sessionId) {
+      return (mergeConflicts.get(mergeSessionKey(projectId, sessionId)) ?? []).map(
+        freeze
+      );
+    },
+
+    async listOpenMergeSessions(projectId) {
+      return [...mergeSessions.values()]
+        .filter(
+          (session) =>
+            session.projectId === projectId && session.status === "open"
+        )
+        .map(freeze);
+    },
+
+    async openMergeSession(input) {
+      const key = mergeSessionKey(input.session.projectId, input.session.id);
+      const duplicate = [...mergeSessions.values()].find(
+        (candidate) =>
+          candidate.projectId === input.session.projectId &&
+          candidate.incomingOperationId === input.session.incomingOperationId
+      );
+      if (duplicate) return { ok: true, value: freeze(duplicate) };
+      if (mergeSessions.has(key)) {
+        return sequenceConflict("Merge session id already exists");
+      }
+      const session = freeze(input.session);
+      mergeSessions.set(key, session);
+      mergeConflicts.set(key, input.conflicts.map((conflict) => freeze(conflict)));
+      await this.appendAuditEvent(input.auditEvent);
+      return { ok: true, value: session };
+    },
+
+    async commitMergeTransaction(commitInput) {
+      const current = await this.getProject(commitInput.session.projectId);
+      if (!current) return projectNotFound();
+      const sessionKey = mergeSessionKey(
+        commitInput.session.projectId,
+        commitInput.session.id
+      );
+      const currentSession = mergeSessions.get(sessionKey);
+      if (!currentSession) {
+        return {
+          ok: false,
+          error: {
+            code: "MERGE_SESSION_NOT_FOUND",
+            retryable: false,
+            message: "Merge session was not found",
+          },
+        };
+      }
+      if (
+        current.version !== commitInput.expectedProjectVersion ||
+        current.lastServerSequence !== commitInput.expectedLastServerSequence ||
+        currentSession.version !== commitInput.expectedMergeSessionVersion
+      ) {
+        return sequenceConflict("Atomic merge commit compare-and-swap failed");
+      }
+
+      let operationResult: CommitDurableOperationResult | undefined;
+      if (commitInput.operation) {
+        const committed = await this.commitOperation({
+          expectedProjectVersion: commitInput.expectedProjectVersion,
+          expectedLastServerSequence: commitInput.expectedLastServerSequence,
+          operation: commitInput.operation,
+          nextProject: commitInput.nextProject,
+          auditEvent: commitInput.auditEvents[0]!,
+        });
+        if (!committed.ok) return committed;
+        operationResult = committed.value;
+      } else {
+        const updated = await this.updateProject({
+          expectedVersion: commitInput.expectedProjectVersion,
+          project: commitInput.nextProject,
+          auditEvent: commitInput.auditEvents[0]!,
+        });
+        if (!updated.ok) return updated;
+      }
+
+      mergeSessions.set(sessionKey, freeze(commitInput.session));
+      mergeConflicts.set(
+        sessionKey,
+        commitInput.conflicts.map((conflict) => freeze(conflict))
+      );
+      if (commitInput.resolution) {
+        const resolutions = mergeResolutions.get(sessionKey) ?? [];
+        mergeResolutions.set(sessionKey, [...resolutions, freeze(commitInput.resolution)]);
+      }
+      if (commitInput.lineage) {
+        operationLineage.set(
+          `${String(commitInput.lineage.projectId)}\u0000${commitInput.lineage.operationId}`,
+          freeze(commitInput.lineage)
+        );
+      }
+      for (
+        let index = commitInput.operation ? 1 : 0;
+        index < commitInput.auditEvents.length;
+        index += 1
+      ) {
+        await this.appendAuditEvent(commitInput.auditEvents[index]!);
+      }
+      return {
+        ok: true,
+        value: {
+          session: freeze(commitInput.session),
+          ...(operationResult ? { operation: operationResult } : {}),
+        },
+      };
     },
   };
 }

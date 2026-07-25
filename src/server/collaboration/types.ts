@@ -184,6 +184,10 @@ export type CollaborationAuditAction =
   | "operation.committed"
   | "operation.rejected"
   | "checkpoint.committed"
+  | "merge.session.opened"
+  | "merge.session.resolved"
+  | "merge.session.aborted"
+  | "merge.resolution.committed"
   | "session.connected"
   | "session.disconnected";
 
@@ -249,6 +253,10 @@ export type CollaborationServerErrorCode =
   | "OPERATION_INVALID"
   | "OPERATION_FORK"
   | "OPERATION_CONFLICT"
+  | "MERGE_REVIEW_REQUIRED"
+  | "MERGE_SESSION_NOT_FOUND"
+  | "MERGE_STALE_HEAD"
+  | "MERGE_PLAN_INVALID"
   | "SEQUENCE_CONFLICT"
   | "CHECKPOINT_INVALID"
   | "REPLAY_LIMIT_EXCEEDED"
@@ -268,6 +276,7 @@ export type CollaborationServerError = Readonly<{
   message: string;
   retryable: boolean;
   operationId?: string;
+  mergeSessionId?: string;
 }>;
 
 export type CollaborationServerResult<T> =

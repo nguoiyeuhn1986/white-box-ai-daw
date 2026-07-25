@@ -95,6 +95,19 @@ export {
 } from "./mergeValidation";
 
 export {
+  SEMANTIC_MERGE_PROTOCOL_EXTENSION_NAME,
+  SEMANTIC_MERGE_PROTOCOL_VERSION,
+  negotiateSemanticMergeProtocolExtension,
+  createCollaborationSemanticMergeWrapperFrame,
+  validateMergeReviewSurfacePayload,
+  validateSemanticMergeProtocolInnerFrame,
+  type CollaborationSemanticMergeWrapperFrame,
+  type MergeReviewSurfacePayload,
+  type MergeReviewConflictSurface,
+  type SemanticMergeProtocolInnerFrame,
+} from "./protocol";
+
+export {
   STRUCTURAL_MERGE_SCOPES,
   STRUCTURAL_MERGE_RULE_IDS,
   createStructuralTopologyDescriptor,

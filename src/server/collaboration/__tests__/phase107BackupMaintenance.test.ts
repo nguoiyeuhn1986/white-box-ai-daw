@@ -427,7 +427,7 @@ describe("Phase 10.7 backup and maintenance", () => {
     const result = await applyCollaborationPostgresMigrations(
       pool as import("@/server/collaboration").PostgresPool
     );
-    expect(result.schemaVersion).toBe(3);
+    expect(result.schemaVersion).toBe(4);
     expect(
       pool.queries.some((entry) =>
         entry.sql.includes("CREATE TABLE collaboration_maintenance_leases")

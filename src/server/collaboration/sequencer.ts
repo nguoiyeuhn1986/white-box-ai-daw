@@ -25,8 +25,15 @@ import type {
   CollaborationServerResult,
   DurableCollaborationAuditEvent,
   DurableCollaborationOperation,
+  DurableCollaborationProject,
 } from "./types";
 import { DEFAULT_COLLABORATION_SERVER_POLICY } from "./types";
+import {
+  evaluateSemanticMergeForSequencer,
+  type SemanticMergeSequencerContext,
+} from "./semanticMerge/sequencerIntegration";
+import type { ServerSemanticMergeService } from "./semanticMerge/service";
+import type { SemanticMergeBranchSnapshot } from "@/lib/collaboration";
 
 export type SequenceCollaborationOperationResult = Readonly<{
   record: DurableCollaborationOperation;
@@ -111,6 +118,17 @@ export function createAuthoritativeCollaborationSequencer(input: {
   repository: CollaborationDurableRepository;
   projection: AuthoritativeCollaborationProjection;
   policy?: CollaborationServerPolicy;
+  mergeService?: ServerSemanticMergeService;
+  buildMergeSnapshots?: (input: {
+    project: DurableCollaborationProject;
+    operation: CollaborationOperation;
+  }) => Promise<
+    CollaborationServerResult<{
+      head: SemanticMergeBranchSnapshot;
+      base: SemanticMergeBranchSnapshot;
+    }>
+  >;
+  semanticMergeEnabled?: boolean;
 }) {
   const policy = input.policy ?? DEFAULT_COLLABORATION_SERVER_POLICY;
   const serialize = createProjectSerialExecutor();
@@ -272,29 +290,98 @@ export function createAuthoritativeCollaborationSequencer(input: {
         const conflictDiagnostics: CollaborationDiagnostic[] = [];
         let disposition: DurableCollaborationOperation["disposition"] =
           "applied";
-        for (const record of recent) {
-          const resolution = resolveCollaborationConflict(
-            record.operation,
-            request.operation
-          );
-          conflictDiagnostics.push(...resolution.diagnostics);
-          if (resolution.relation === "manual") {
+        if (input.mergeService && input.buildMergeSnapshots) {
+          const snapshots = await input.buildMergeSnapshots({
+            project,
+            operation: request.operation,
+          });
+          if (!snapshots.ok) return snapshots;
+          const mergeDecision = await evaluateSemanticMergeForSequencer({
+            service: input.mergeService,
+            repository: input.repository,
+            context: {
+              principal: request.principal,
+              operation: request.operation,
+              project,
+              recent,
+              headSnapshot: snapshots.value.head,
+              baseSnapshot: snapshots.value.base,
+              nowUnixMs: request.nowUnixMs,
+              auditEventId: request.auditEventId,
+              semanticMergeEnabled: input.semanticMergeEnabled ?? false,
+            } satisfies SemanticMergeSequencerContext,
+          });
+          if (!mergeDecision.ok) return mergeDecision;
+          if (mergeDecision.value.action === "conflict") {
             return {
               ok: false,
               error: {
-                code: "OPERATION_CONFLICT",
+                code: mergeDecision.value.code,
                 retryable: false,
                 operationId: String(request.operation.id),
-                message:
-                  "Concurrent structural/topology operation requires review",
+                message: mergeDecision.value.message,
+                ...(mergeDecision.value.mergeSessionId
+                  ? { mergeSessionId: mergeDecision.value.mergeSessionId }
+                  : {}),
               },
             };
           }
-          if (
-            resolution.relation === "winner" &&
-            resolution.loserId === request.operation.id
-          ) {
-            disposition = "superseded";
+          if (mergeDecision.value.action === "duplicate") {
+            const existing = await input.repository.findOperationById(
+              request.operation.projectId,
+              String(request.operation.id)
+            );
+            if (existing) {
+              return {
+                ok: true,
+                value: {
+                  record: existing,
+                  duplicate: true,
+                  diagnostics: [],
+                },
+              };
+            }
+          }
+        } else {
+          for (const record of recent) {
+            const resolution = resolveCollaborationConflict(
+              record.operation,
+              request.operation
+            );
+            conflictDiagnostics.push(...resolution.diagnostics);
+            if (resolution.relation === "manual") {
+              return {
+                ok: false,
+                error: {
+                  code: "OPERATION_CONFLICT",
+                  retryable: false,
+                  operationId: String(request.operation.id),
+                  message:
+                    "Concurrent structural/topology operation requires review",
+                },
+              };
+            }
+            if (
+              resolution.relation === "winner" &&
+              resolution.loserId === request.operation.id
+            ) {
+              disposition = "superseded";
+            }
+          }
+        }
+        if (input.mergeService && input.buildMergeSnapshots) {
+          for (const record of recent) {
+            const resolution = resolveCollaborationConflict(
+              record.operation,
+              request.operation
+            );
+            conflictDiagnostics.push(...resolution.diagnostics);
+            if (
+              resolution.relation === "winner" &&
+              resolution.loserId === request.operation.id
+            ) {
+              disposition = "superseded";
+            }
           }
         }
 

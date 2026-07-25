@@ -91,10 +91,13 @@ export {
   COLLABORATION_POSTGRES_INTEGRITY_DOWN_MIGRATION,
   COLLABORATION_POSTGRES_MAINTENANCE_UP_MIGRATION,
   COLLABORATION_POSTGRES_MAINTENANCE_DOWN_MIGRATION,
+  COLLABORATION_POSTGRES_MERGE_UP_MIGRATION,
+  COLLABORATION_POSTGRES_MERGE_DOWN_MIGRATION,
   COLLABORATION_POSTGRES_DOWN_MIGRATION,
   validateCollaborationPostgresMigration,
   validateCollaborationPostgresIntegrityMigration,
   validateCollaborationPostgresMaintenanceMigration,
+  validateCollaborationPostgresMergeMigration,
 } from "./postgresSchema";
 
 export {
@@ -475,3 +478,36 @@ export {
   type RehearsalObservability,
   type RehearsalObservabilitySnapshot,
 } from "./rehearsal";
+
+export {
+  asCollaborationMergeSessionId,
+  createServerSemanticMergeService,
+  createSemanticMergeGatewayExtension,
+  evaluateSemanticMergeForSequencer,
+  recentOperationsRequireManualReview,
+  buildMergeReviewSurface,
+  mergeReviewSurfaceIsReadOnly,
+  mergeSessionOpenedAudit,
+  mergeResolutionCommittedAudit,
+  mergeSessionResolvedAudit,
+  mergeSessionAbortedAudit,
+  mergeAuditMetadataIsContentFree,
+  DEFAULT_SEMANTIC_MERGE_SERVER_POLICY,
+  type CollaborationMergeSessionId,
+  type DurableCollaborationMergeSession,
+  type DurableCollaborationMergeConflict,
+  type DurableCollaborationMergeResolution,
+  type CollaborationMergeRepository,
+  type ServerSemanticMergeService,
+  type SemanticMergeGatewayExtension,
+  type SemanticMergeServerPolicy,
+} from "./semanticMerge";
+
+export {
+  negotiateSemanticMergeProtocolExtension,
+  validateMergeReviewSurfacePayload,
+  SEMANTIC_MERGE_PROTOCOL_EXTENSION_NAME,
+  SEMANTIC_MERGE_PROTOCOL_VERSION,
+} from "@/lib/collaboration/semanticMerge/protocol";
+
+export { createManualMergeResolution, MANUAL_MERGE_RESOLUTION_KINDS } from "@/lib/collaboration";

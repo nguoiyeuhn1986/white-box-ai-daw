@@ -29,6 +29,11 @@ import {
   type CollaborationProtocolExtension,
   type CollaborationRehearsalWrapperFrame,
 } from "./rehearsal/protocol";
+import {
+  SEMANTIC_MERGE_PROTOCOL_VERSION,
+  validateSemanticMergeProtocolInnerFrame,
+  type CollaborationSemanticMergeWrapperFrame,
+} from "./semanticMerge/protocol";
 
 export type { CollaborationProtocolExtension } from "./rehearsal/protocol";
 
@@ -92,7 +97,8 @@ export type CollaborationFrame =
   | CollaborationPresenceFrame
   | CollaborationSnapshotFrame
   | CollaborationErrorFrame
-  | CollaborationRehearsalWrapperFrame;
+  | CollaborationRehearsalWrapperFrame
+  | CollaborationSemanticMergeWrapperFrame;
 
 export type ParseCollaborationFrameResult =
   | Readonly<{
@@ -198,6 +204,7 @@ export function parseCollaborationFrame(
       "snapshot",
       "error",
       "rehearsal",
+      "semanticMerge",
     ].includes(parsed.type)
   ) {
     return invalidFrame("COLLAB_FRAME_TYPE_UNKNOWN", "Unknown frame type");
@@ -233,6 +240,23 @@ export function parseCollaborationFrame(
         ...frame,
         frame: inner.frame,
       },
+      diagnostics: [],
+    });
+  }
+  if (frame.type === "semanticMerge") {
+    if (frame.protocolVersion !== COLLABORATION_PROTOCOL_VERSION) {
+      return invalidFrame(
+        "SEMANTIC_MERGE_PROTOCOL_VERSION_UNSUPPORTED",
+        "Unsupported collaboration protocol version for semantic merge wrapper"
+      );
+    }
+    const diagnostics = validateSemanticMergeProtocolInnerFrame(frame.frame);
+    if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) {
+      return { ok: false, diagnostics };
+    }
+    return deepFreezeCanonical({
+      ok: true,
+      frame,
       diagnostics: [],
     });
   }

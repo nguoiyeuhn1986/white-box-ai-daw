@@ -33,6 +33,16 @@ import type {
   DurableCollaborationProject,
   DurableOperationIntegrityReceipt,
 } from "./types";
+import type {
+  CollaborationMergeSessionId,
+  CommitDurableMergeTransactionInput,
+  CommitDurableMergeTransactionResult,
+  DurableCollaborationMergeConflict,
+  DurableCollaborationMergeResolution,
+  DurableCollaborationMergeSession,
+  DurableOperationLineageMetadata,
+  OpenDurableMergeSessionInput,
+} from "./semanticMerge/repository";
 
 export type { CommitDurableOperationResult };
 
@@ -166,6 +176,28 @@ export interface CollaborationDurableRepository {
   listAuditEvents(
     projectId: CollaborationProjectId
   ): Promise<readonly DurableCollaborationAuditEvent[]>;
+
+  findMergeSessionByIncomingOperationId(
+    projectId: CollaborationProjectId,
+    incomingOperationId: string
+  ): Promise<DurableCollaborationMergeSession | undefined>;
+  getMergeSession(
+    projectId: CollaborationProjectId,
+    sessionId: CollaborationMergeSessionId
+  ): Promise<DurableCollaborationMergeSession | undefined>;
+  listMergeConflicts(
+    projectId: CollaborationProjectId,
+    sessionId: CollaborationMergeSessionId
+  ): Promise<readonly DurableCollaborationMergeConflict[]>;
+  listOpenMergeSessions(
+    projectId: CollaborationProjectId
+  ): Promise<readonly DurableCollaborationMergeSession[]>;
+  openMergeSession(
+    input: OpenDurableMergeSessionInput
+  ): Promise<CollaborationServerResult<DurableCollaborationMergeSession>>;
+  commitMergeTransaction(
+    input: CommitDurableMergeTransactionInput
+  ): Promise<CollaborationServerResult<CommitDurableMergeTransactionResult>>;
 }
 
 type MutableRepositoryState = {
@@ -176,6 +208,10 @@ type MutableRepositoryState = {
   checkpoints: Map<string, DurableCollaborationCheckpoint[]>;
   audits: Map<string, DurableCollaborationAuditEvent[]>;
   integrityReceipts: Map<string, DurableOperationIntegrityReceipt[]>;
+  mergeSessions: Map<string, DurableCollaborationMergeSession>;
+  mergeConflicts: Map<string, DurableCollaborationMergeConflict[]>;
+  mergeResolutions: Map<string, DurableCollaborationMergeResolution[]>;
+  operationLineage: Map<string, DurableOperationLineageMetadata>;
 };
 
 function immutable<T>(value: T): T {
@@ -268,7 +304,16 @@ export function createInMemoryCollaborationDurableRepository(input?: {
     checkpoints: new Map(),
     audits: new Map(),
     integrityReceipts: new Map(),
+    mergeSessions: new Map(),
+    mergeConflicts: new Map(),
+    mergeResolutions: new Map(),
+    operationLineage: new Map(),
   };
+
+  const mergeSessionKey = (
+    projectId: CollaborationProjectId,
+    sessionId: CollaborationMergeSessionId
+  ) => `${String(projectId)}\u0000${String(sessionId)}`;
 
   const appendAudit = (event: DurableCollaborationAuditEvent) => {
     const key = String(event.projectId);
@@ -777,6 +822,177 @@ export function createInMemoryCollaborationDurableRepository(input?: {
       return (state.audits.get(String(projectId)) ?? [])
         .sort((left, right) => left.occurredAtUnixMs - right.occurredAtUnixMs)
         .map(immutable);
+    },
+
+    async findMergeSessionByIncomingOperationId(projectId, incomingOperationId) {
+      const session = [...state.mergeSessions.values()].find(
+        (candidate) =>
+          candidate.projectId === projectId &&
+          candidate.incomingOperationId === incomingOperationId
+      );
+      return session ? immutable(session) : undefined;
+    },
+
+    async getMergeSession(projectId, sessionId) {
+      const session = state.mergeSessions.get(
+        mergeSessionKey(projectId, sessionId)
+      );
+      return session ? immutable(session) : undefined;
+    },
+
+    async listMergeConflicts(projectId, sessionId) {
+      return (state.mergeConflicts.get(mergeSessionKey(projectId, sessionId)) ?? [])
+        .map(immutable);
+    },
+
+    async listOpenMergeSessions(projectId) {
+      return [...state.mergeSessions.values()]
+        .filter(
+          (session) =>
+            session.projectId === projectId && session.status === "open"
+        )
+        .map(immutable);
+    },
+
+    async openMergeSession(input) {
+      const key = mergeSessionKey(input.session.projectId, input.session.id);
+      const duplicate = [...state.mergeSessions.values()].find(
+        (candidate) =>
+          candidate.projectId === input.session.projectId &&
+          candidate.incomingOperationId === input.session.incomingOperationId
+      );
+      if (duplicate) {
+        return { ok: true, value: immutable(duplicate) };
+      }
+      if (state.mergeSessions.has(key)) {
+        return sequenceConflict("Merge session id already exists");
+      }
+      const session = immutable(input.session);
+      state.mergeSessions.set(key, session);
+      state.mergeConflicts.set(
+        key,
+        input.conflicts.map((conflict) => immutable(conflict))
+      );
+      appendAudit(input.auditEvent);
+      return { ok: true, value: session };
+    },
+
+    async commitMergeTransaction(commitInput) {
+      const projectKey = String(commitInput.session.projectId);
+      const sessionKey = mergeSessionKey(
+        commitInput.session.projectId,
+        commitInput.session.id
+      );
+      const current = state.projects.get(projectKey);
+      if (!current) return projectNotFound();
+      const currentSession = state.mergeSessions.get(sessionKey);
+      if (!currentSession) {
+        return {
+          ok: false,
+          error: {
+            code: "MERGE_SESSION_NOT_FOUND",
+            retryable: false,
+            message: "Merge session was not found",
+          },
+        };
+      }
+      if (
+        current.version !== commitInput.expectedProjectVersion ||
+        current.lastServerSequence !== commitInput.expectedLastServerSequence ||
+        currentSession.version !== commitInput.expectedMergeSessionVersion
+      ) {
+        return sequenceConflict("Atomic merge commit compare-and-swap failed");
+      }
+
+      let operationResult: CommitDurableOperationResult | undefined;
+      if (commitInput.operation) {
+        const operations = state.operations.get(projectKey) ?? [];
+        if (
+          operations.some(
+            (candidate) =>
+              candidate.serverSequence === commitInput.operation!.serverSequence ||
+              candidate.operation.id === commitInput.operation!.operation.id
+          )
+        ) {
+          const existing = operations.find(
+            (candidate) =>
+              candidate.operation.id === commitInput.operation!.operation.id
+          );
+          if (existing && sameDurableOperation(existing, commitInput.operation)) {
+            const receipt = (state.integrityReceipts.get(projectKey) ?? []).find(
+              (candidate) =>
+                candidate.serverSequence === existing.serverSequence
+            );
+            if (!receipt) return missingIntegrityReceipt();
+            operationResult = {
+              operation: immutable(existing),
+              integrityReceipt: immutable(receipt),
+            };
+          } else {
+            return {
+              ok: false,
+              error: {
+                code: "OPERATION_FORK",
+                retryable: false,
+                message: "Operation id or server sequence already exists",
+                operationId: String(commitInput.operation.operation.id),
+              },
+            };
+          }
+        } else {
+          const integrity = await resolveIntegrity();
+          const previousReceipt = (state.integrityReceipts.get(projectKey) ?? []).at(
+            -1
+          );
+          const previousReceiptDigest =
+            previousReceipt?.payloadDigest ?? OPERATION_INTEGRITY_GENESIS_DIGEST;
+          const operation = immutable(commitInput.operation);
+          const integrityReceipt = await integrity.signCommitReceipt({
+            operation,
+            previousReceiptDigest,
+          });
+          state.operations.set(projectKey, [...operations, operation]);
+          const receipts = state.integrityReceipts.get(projectKey) ?? [];
+          state.integrityReceipts.set(projectKey, [
+            ...receipts,
+            immutable(integrityReceipt),
+          ]);
+          operationResult = {
+            operation,
+            integrityReceipt: immutable(integrityReceipt),
+          };
+        }
+      }
+
+      state.projects.set(projectKey, immutable(commitInput.nextProject));
+      state.mergeSessions.set(sessionKey, immutable(commitInput.session));
+      state.mergeConflicts.set(
+        sessionKey,
+        commitInput.conflicts.map((conflict) => immutable(conflict))
+      );
+      if (commitInput.resolution) {
+        const resolutions = state.mergeResolutions.get(sessionKey) ?? [];
+        state.mergeResolutions.set(sessionKey, [
+          ...resolutions,
+          immutable(commitInput.resolution),
+        ]);
+      }
+      if (commitInput.lineage) {
+        state.operationLineage.set(
+          `${projectKey}\u0000${commitInput.lineage.operationId}`,
+          immutable(commitInput.lineage)
+        );
+      }
+      for (const auditEvent of commitInput.auditEvents) {
+        appendAudit(auditEvent);
+      }
+      return {
+        ok: true,
+        value: {
+          session: immutable(commitInput.session),
+          ...(operationResult ? { operation: operationResult } : {}),
+        },
+      };
     },
   };
 

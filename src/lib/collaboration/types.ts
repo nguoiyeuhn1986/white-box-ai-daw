@@ -37,7 +37,8 @@ export type CollaborationCapability =
   | "manageComments"
   | "invite"
   | "manageRoles"
-  | "checkpoint";
+  | "checkpoint"
+  | "manageResolution";
 
 export type CollaborationOperationKind =
   | "edit"
