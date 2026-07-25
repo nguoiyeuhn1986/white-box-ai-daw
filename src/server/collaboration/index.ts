@@ -399,3 +399,26 @@ export {
   type PostgresQueryResult,
   type CollaborationPostgresMigrationResult,
 } from "./postgres";
+
+export {
+  createFakeCollaborationMonotonicClock,
+  FakeCollaborationMonotonicClock,
+  createRehearsalTransportEpoch,
+  nextRehearsalSchedulingGeneration,
+  nextRehearsalTransportGeneration,
+  rehearsalEpochPinsEqual,
+  validateRehearsalEpochPins,
+  createAuthoritativeRehearsalClock,
+  resolveRehearsalMusicalPosition,
+  rehearsalClockUsesMonotonicSchedulingOnly,
+  type CollaborationMonotonicClock,
+  type RehearsalEpochPins,
+  type RehearsalPositionDomain,
+  type RehearsalTransportEpoch,
+  type AuthoritativeRehearsalClock,
+  type RehearsalClockCommand,
+  type RehearsalClockErrorCode,
+  type RehearsalClockResult,
+  type RehearsalMusicalTimingContext,
+  type RehearsalResolvedPosition,
+} from "./rehearsal";
