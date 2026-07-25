@@ -55,3 +55,41 @@ export {
   type CreateSemanticMergeRequestInput,
   type CreateSemanticMergePlanInput,
 } from "./normalization";
+
+export {
+  SEMANTIC_MERGE_RULE_IDS,
+  compareSemanticFootprintsForMerge,
+  evaluateSemanticMergeRule,
+} from "./semanticRules";
+
+export {
+  rationalsEqual,
+  semanticOperationFootprintId,
+  createSemanticOperationFootprint,
+  extractSemanticOperationFootprints,
+  normalizeSemanticMergeBranchSnapshot,
+  semanticFootprintsOverlap,
+  semanticFootprintsDisjointEntities,
+  semanticFootprintsDisjointMeasures,
+  type SemanticEditDomain,
+  type SemanticFootprintRational,
+  type SemanticMergeOperationPayload,
+  type SemanticOperationFootprint,
+  type SemanticMergeBranchSnapshot,
+  type SemanticRuleEvaluation,
+} from "./operationFootprint";
+
+export {
+  planSemanticThreeWayMerge,
+  planSemanticThreeWayMergePermutationInvariant,
+  type SemanticMergeEngineDiagnostic,
+  type SemanticMergeProof,
+  type SemanticThreeWayMergeStatus,
+  type SemanticThreeWayMergeResult,
+  type PlanSemanticThreeWayMergeInput,
+} from "./threeWayMerge";
+
+export {
+  validateSemanticThreeWayMergeResult,
+  semanticMergeEngineResultIsImmutable,
+} from "./mergeValidation";
