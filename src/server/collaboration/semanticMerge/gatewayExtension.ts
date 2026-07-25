@@ -8,7 +8,6 @@ import {
   SEMANTIC_MERGE_PROTOCOL_EXTENSION_NAME,
   SEMANTIC_MERGE_PROTOCOL_VERSION,
   type CollaborationSemanticMergeWrapperFrame,
-  type SemanticMergeProtocolInnerFrame,
   validateSemanticMergeProtocolInnerFrame,
 } from "@/lib/collaboration/semanticMerge/protocol";
 import type {
@@ -22,10 +21,7 @@ import type {
   CollaborationAuditEventId,
   CollaborationServerResult,
 } from "../types";
-import {
-  asCollaborationMergeSessionId,
-  type CollaborationMergeSessionId,
-} from "./repository";
+import { asCollaborationMergeSessionId } from "./repository";
 import type { ServerSemanticMergeService } from "./service";
 
 export type SemanticMergeGatewayConnectionState = Readonly<{

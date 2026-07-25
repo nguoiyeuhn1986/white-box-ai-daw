@@ -16,6 +16,7 @@
     "test:collaboration-provider-stress": "vitest run src/server/collaboration/__tests__/phase911CloudCollaborationStressGate.test.ts",
     "test:collaboration-deployment-stress": "vitest run src/server/collaboration/__tests__/phase111ProductionDeploymentStressGate.test.ts",
     "test:collaboration-rehearsal-stress": "vitest run src/server/collaboration/__tests__/phase1111RehearsalStressGate.test.ts",
+    "test:collaboration-merge-stress": "vitest run src/server/collaboration/__tests__/phase125SemanticMergeStressGate.test.ts",
     "test:coverage": "vitest run --coverage src/harmony/__tests__/transposition.test.ts"
   },
   "dependencies": {
