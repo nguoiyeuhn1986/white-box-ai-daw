@@ -274,6 +274,52 @@ export {
 } from "./productionOperationsSurface";
 
 export {
+  DEFAULT_COLLABORATION_MAX_BOUNDED_CACHE_SIZE,
+  DEFAULT_COLLABORATION_MAX_CLOCK_SKEW_MS,
+  DEFAULT_COLLABORATION_MAX_MESSAGE_QUEUE_SIZE,
+  DEFAULT_COLLABORATION_MAX_PENDING_HANDSHAKES,
+  DEFAULT_COLLABORATION_MAX_REPLAY_CACHE_SIZE,
+  DEFAULT_COLLABORATION_HANDSHAKE_RATE_LIMITS,
+  createBoundedCollaborationCache,
+  createBoundedCollaborationHandshakeRegistry,
+  createBoundedCollaborationMessageQueue,
+  createCollaborationHandshakeRateLimiter,
+  createCollaborationProductionSecurityPolicy,
+  createCollaborationReplayPolicy,
+  enforceCollaborationStrictOriginAllowlist,
+  evaluateCollaborationClockSkew,
+  evaluateCollaborationProductionReadiness,
+  normalizeCollaborationTrustedProxyHeaders,
+  redactCollaborationProductionSecurityRecord,
+  redactCollaborationProductionSecurityValue,
+  rejectMalformedCollaborationFrame,
+  scanCollaborationProductionSecurityProjection,
+  type CollaborationClockSkewResult,
+  type CollaborationHandshakeRateLimitResult,
+  type CollaborationMalformedFrameResult,
+  type CollaborationNormalizedTrustedHeaders,
+  type CollaborationProductionReadiness,
+  type CollaborationProductionReadinessCheck,
+  type CollaborationProductionSecurityPolicy,
+  type CollaborationReplayPolicyResult,
+} from "./productionSecurity";
+
+export {
+  COLLABORATION_ROLLOUT_STAGES,
+  advanceCollaborationRolloutStage,
+  createCollaborationRolloutPlan,
+  decideCollaborationRollback,
+  evaluateCollaborationRolloutStageGates,
+  projectCollaborationRolloutStatus,
+  requiredCollaborationRolloutGates,
+  type CollaborationRollbackDecision,
+  type CollaborationRolloutGateId,
+  type CollaborationRolloutGateResult,
+  type CollaborationRolloutStage,
+  type CollaborationRolloutStatus,
+} from "./rollout";
+
+export {
   OIDC_AUTHENTICATION_ERROR_CODES,
   createOidcCollaborationAuthenticationProvider,
   createSessionTicketCollaborationAuthenticationProvider,
