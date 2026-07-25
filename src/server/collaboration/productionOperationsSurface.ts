@@ -15,6 +15,7 @@ import type {
   CollaborationOperationalEvent,
 } from "./observability";
 import { boundCollaborationOperationalEvents } from "./observability";
+import { projectRehearsalOperationsCounters } from "./rehearsal/observability";
 
 export const DEFAULT_COLLABORATION_OPERATIONS_SURFACE_MAX_EVENTS = 100 as const;
 
@@ -68,6 +69,7 @@ export type CollaborationProductionOperationsSurface = Readonly<{
   latestCheckpointAgeMs: number | null;
   rejectionCounts: CollaborationProductionRejectionCounts;
   fanoutGapCount: number;
+  rehearsalCounters?: ReturnType<typeof projectRehearsalOperationsCounters>;
   drainStatus: CollaborationHealthState;
   schemaCompatibility: CollaborationProductionSchemaCompatibility;
   recentEvents: readonly CollaborationOperationalEvent[];
@@ -78,6 +80,7 @@ export type CollaborationProductionOperationsRuntimeStats = Readonly<{
   replayLagMs?: number;
   latestCheckpointCommittedAtUnixMs?: number | null;
   fanoutGapCount?: number;
+  rehearsalCounters?: ReturnType<typeof projectRehearsalOperationsCounters>;
 }>;
 
 export function projectCollaborationRejectionCounts(
@@ -152,6 +155,9 @@ export function projectCollaborationProductionOperationsSurface(input: {
     latestCheckpointAgeMs,
     rejectionCounts: projectCollaborationRejectionCounts(input.observability),
     fanoutGapCount,
+    ...(runtime.rehearsalCounters
+      ? { rehearsalCounters: runtime.rehearsalCounters }
+      : {}),
     drainStatus: input.health.state,
     schemaCompatibility: projectCollaborationSchemaCompatibility({
       expectedVersion: input.expectedSchemaVersion,

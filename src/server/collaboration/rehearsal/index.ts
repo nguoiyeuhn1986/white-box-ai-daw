@@ -63,3 +63,41 @@ export {
   type RehearsalGatewayExtension,
   type RehearsalGatewayReceiveResult,
 } from "./gatewayExtension";
+
+export {
+  DEFAULT_REHEARSAL_SECURITY_POLICY,
+  createRehearsalSecurityCoordinator,
+  redactRehearsalSessionPayloadForLogs,
+  rehearsalSecurityDiagnosticIsContentFree,
+  type RehearsalFrameSecurityCategory,
+  type RehearsalSecurityCoordinator,
+  type RehearsalSecurityDecision,
+  type RehearsalSecurityDiagnostic,
+  type RehearsalSecurityDiagnosticCode,
+  type RehearsalSecurityPolicy,
+} from "./security";
+
+export {
+  cleanupExpiredRehearsalSessions,
+  createInMemoryRehearsalEphemeralStore,
+  evaluateRehearsalSynchronizationReadiness,
+  persistRehearsalEpochSnapshot,
+  planRehearsalGatewayReconnect,
+  recoverRehearsalSessionEpoch,
+  type RehearsalEphemeralEpochRecord,
+  type RehearsalEphemeralStore,
+  type RehearsalGatewayConnectionResumeState,
+  type RehearsalGatewayReconnectPlan,
+  type RehearsalRecoveryPlan,
+  type RehearsalSynchronizationReadiness,
+} from "./recovery";
+
+export {
+  createRehearsalObservability,
+  projectRehearsalOperationsCounters,
+  rehearsalObservabilitySnapshotIsContentFree,
+  type RehearsalMetricBucket,
+  type RehearsalMetricName,
+  type RehearsalObservability,
+  type RehearsalObservabilitySnapshot,
+} from "./observability";

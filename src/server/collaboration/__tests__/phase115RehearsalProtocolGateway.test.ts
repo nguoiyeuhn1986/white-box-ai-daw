@@ -44,6 +44,7 @@ import {
   createInMemoryCollaborationDurableRepository,
   createInMemoryCollaborationFanoutRegistry,
   createInMemoryRehearsalConductorLeaseStore,
+  createInMemoryRehearsalEphemeralStore,
   createInMemoryRehearsalSessionStore,
   createRehearsalGatewayExtension,
   createRehearsalSessionService,
@@ -188,12 +189,14 @@ async function gatewayFixture(input?: { withRehearsal?: boolean }) {
   const fanoutRegistry = createInMemoryCollaborationFanoutRegistry();
   const fanout = fanoutRegistry.createBus("phase115-node");
   const monotonic = createFakeCollaborationMonotonicClock(1_000);
+  const ephemeralStore = createInMemoryRehearsalEphemeralStore();
   const rehearsalExtension =
     input?.withRehearsal === false
       ? undefined
       : createRehearsalGatewayExtension({
           sessionService,
           monotonicClock: monotonic,
+          ephemeralStore,
         });
   const gateway = createCollaborationRealtimeGateway({
     authentication,

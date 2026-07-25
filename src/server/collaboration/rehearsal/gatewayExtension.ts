@@ -32,14 +32,23 @@ import type {
   CollaborationAuditEventId,
   CollaborationServerResult,
 } from "../types";
+import {
+  evaluateRehearsalSynchronizationReadiness,
+  planRehearsalGatewayReconnect,
+  type RehearsalEphemeralStore,
+  type RehearsalGatewayConnectionResumeState,
+} from "./recovery";
+import type { RehearsalSecurityCoordinator } from "./security";
+import type { RehearsalObservability } from "./observability";
 
-export type RehearsalGatewayConnectionState = Readonly<{
-  rehearsalEnabled: boolean;
-  rehearsalProtocolVersion?: typeof REHEARSAL_PROTOCOL_VERSION;
-  rehearsalSessionId?: string;
-  joined: boolean;
-  nextServerSequence: number;
-}>;
+export type RehearsalGatewayConnectionState = Readonly<
+  RehearsalGatewayConnectionResumeState & {
+    rehearsalEnabled: boolean;
+    rehearsalProtocolVersion?: typeof REHEARSAL_PROTOCOL_VERSION;
+    joined: boolean;
+    nextServerSequence: number;
+  }
+>;
 
 export type RehearsalGatewayReceiveResult = Readonly<{
   directReplies: readonly CollaborationRehearsalWrapperFrame[];
@@ -145,7 +154,12 @@ function buildControlCommand(
 export function createRehearsalGatewayExtension(input: {
   sessionService: RehearsalSessionService;
   monotonicClock: CollaborationMonotonicClock;
+  security?: RehearsalSecurityCoordinator;
+  observability?: RehearsalObservability;
+  ephemeralStore?: RehearsalEphemeralStore;
 }): RehearsalGatewayExtension {
+  const security = input.security;
+  const observability = input.observability;
   const extension: RehearsalGatewayExtension = {
     negotiateHello(hello) {
       const negotiated = negotiateRehearsalProtocolExtension(hello.extensions);
@@ -222,11 +236,70 @@ export function createRehearsalGatewayExtension(input: {
         projectId: request.projectId,
         sessionId: request.sessionId,
       };
+      const participantKey = String(request.principal.actorId);
+      const sessionKey = String(inner.rehearsalSessionId);
+
+      const enforceRateLimit = (
+        category: "clockPing" | "join" | "readiness" | "control"
+      ): CollaborationServerResult<RehearsalGatewayReceiveResult> | null => {
+        if (!security) return null;
+        const decision = security.evaluateRateLimit({
+          category,
+          key: `${sessionKey}:${participantKey}`,
+          nowUnixMs: request.nowUnixMs,
+        });
+        if (!decision.allowed) {
+          observability?.increment("rehearsal.controls.rejected");
+          const { state: nextState } = nextSequence(state);
+          return {
+            ok: true,
+            value: {
+              directReplies: [
+                wrapFrame(scope, {
+                  ...syncError(
+                    sessionKey,
+                    decision.code,
+                    decision.message,
+                    decision.retryable
+                  ),
+                }),
+              ],
+              confirmedBroadcasts: [],
+              connectionState: nextState,
+            },
+          };
+        }
+        return null;
+      };
 
       if (inner.type === "clockPing") {
+        const syncReady = evaluateRehearsalSynchronizationReadiness({
+          fanoutAvailable: true,
+          redisAvailable: input.ephemeralStore !== undefined,
+        });
+        if (!syncReady.synchronizedReady && syncReady.degradeToPause) {
+          observability?.increment("rehearsal.staleSource.pauses");
+        }
+        const limited = enforceRateLimit("clockPing");
+        if (limited) return limited;
+        security?.rememberClockPing({
+          sessionId: sessionKey,
+          participantKey,
+          nowUnixMs: request.nowUnixMs,
+        });
         const receivedAt = input.monotonicClock.nowMs();
         const repliedAt = receivedAt + 1;
         const { sequence, state: nextState } = nextSequence(state);
+        const rttMs = Math.max(0, repliedAt - inner.clientOriginatedAtMs);
+        if (rttMs <= 50) observability?.recordClockRttBucket("good");
+        else if (rttMs <= 150) observability?.recordClockRttBucket("fair");
+        else if (rttMs <= 500) observability?.recordClockRttBucket("poor");
+        else observability?.recordClockRttBucket("critical");
+        const jitterMs = Math.abs(repliedAt - receivedAt);
+        if (jitterMs <= 5) observability?.recordClockJitterBucket("good");
+        else if (jitterMs <= 20) observability?.recordClockJitterBucket("fair");
+        else if (jitterMs <= 50) observability?.recordClockJitterBucket("poor");
+        else observability?.recordClockJitterBucket("critical");
         return {
           ok: true,
           value: {
@@ -251,10 +324,22 @@ export function createRehearsalGatewayExtension(input: {
       }
 
       if (inner.type === "join") {
+        const limited = enforceRateLimit("join");
+        if (limited) return limited;
+        const reconnect = planRehearsalGatewayReconnect({
+          resumeState: state,
+          sessionId: sessionKey,
+          transportGeneration: state.transportGeneration ?? 0,
+          schedulingGeneration: state.schedulingGeneration ?? 0,
+        });
+        observability?.increment("rehearsal.participants.joined");
         state = Object.freeze({
           ...state,
           joined: true,
-          rehearsalSessionId: String(inner.rehearsalSessionId),
+          rehearsalSessionId: sessionKey,
+          suppressStartReplay: reconnect.suppressStartReplay,
+          transportGeneration: reconnect.transportGeneration,
+          schedulingGeneration: reconnect.schedulingGeneration,
         });
         return {
           ok: true,
@@ -281,6 +366,32 @@ export function createRehearsalGatewayExtension(input: {
       }
 
       if (inner.type === "readiness") {
+        const limited = enforceRateLimit("readiness");
+        if (limited) return limited;
+        const syncReady = evaluateRehearsalSynchronizationReadiness({
+          fanoutAvailable: true,
+          redisAvailable: input.ephemeralStore !== undefined,
+        });
+        if (!syncReady.synchronizedReady) {
+          const { state: nextState } = nextSequence(state);
+          return {
+            ok: true,
+            value: {
+              directReplies: [
+                wrapFrame(scope, {
+                  ...syncError(
+                    sessionKey,
+                    "SYNC_NOT_READY",
+                    syncReady.reason,
+                    true
+                  ),
+                }),
+              ],
+              confirmedBroadcasts: [],
+              connectionState: nextState,
+            },
+          };
+        }
         const readiness = await input.sessionService.reportReadiness({
           principal: request.principal,
           projectId: request.projectId,
@@ -323,6 +434,8 @@ export function createRehearsalGatewayExtension(input: {
       }
 
       if (inner.type === "controlRequest") {
+        const limited = enforceRateLimit("control");
+        if (limited) return limited;
         const applied = await input.sessionService.applyControlCommand({
           principal: request.principal,
           projectId: request.projectId,
@@ -331,6 +444,7 @@ export function createRehearsalGatewayExtension(input: {
           nowUnixMs: request.nowUnixMs,
         });
         if (!applied.ok) {
+          observability?.increment("rehearsal.controls.rejected");
           const { state: nextState } = nextSequence(state);
           return {
             ok: true,
@@ -382,7 +496,12 @@ export function createRehearsalGatewayExtension(input: {
           schedulingGeneration: applied.value.session.transportGeneration,
           serverSequence: epochSequence,
         });
-        const confirmedBroadcasts = [confirmedFrame, transportFrame, epochFrame];
+        const confirmedBroadcasts =
+          applied.value.duplicate &&
+          state.suppressStartReplay &&
+          inner.kind === "start"
+            ? []
+            : [confirmedFrame, transportFrame, epochFrame];
         for (const frame of confirmedBroadcasts) {
           if (!rehearsalProtocolFrameIsConfirmedBroadcast(frame.frame)) {
             return {
@@ -402,7 +521,11 @@ export function createRehearsalGatewayExtension(input: {
             confirmedBroadcasts,
             connectionState: Object.freeze({
               ...finalState,
-              rehearsalSessionId: String(inner.rehearsalSessionId),
+              rehearsalSessionId: sessionKey,
+              transportGeneration: applied.value.session.transportGeneration,
+              schedulingGeneration: applied.value.session.transportGeneration,
+              lastConfirmedControlSequence: inner.controlSequence,
+              suppressStartReplay: false,
             }),
           },
         };
