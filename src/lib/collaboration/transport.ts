@@ -22,6 +22,7 @@ export type CollaborationTransportConnectRequest = Readonly<{
   sessionId: CollaborationSessionId;
   lastServerSequence: number;
   authContext?: unknown;
+  extensions?: readonly import("./rehearsal/protocol").CollaborationProtocolExtension[];
 }>;
 
 export type CollaborationTransportEvent =

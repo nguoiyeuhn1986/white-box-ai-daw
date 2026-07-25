@@ -55,3 +55,11 @@ export {
   type RehearsalTransportControlKind,
   type RehearsalTransportControlResult,
 } from "./sessionService";
+
+export {
+  createRehearsalGatewayExtension,
+  rehearsalGatewayFrameIsFanoutEligible,
+  type RehearsalGatewayConnectionState,
+  type RehearsalGatewayExtension,
+  type RehearsalGatewayReceiveResult,
+} from "./gatewayExtension";

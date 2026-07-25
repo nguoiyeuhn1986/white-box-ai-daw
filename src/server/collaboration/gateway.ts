@@ -39,14 +39,17 @@ import {
   type CollaborationRateLimiter,
 } from "./security";
 import type { AuthoritativeCollaborationSequencer } from "./sequencer";
-import type {
-  CollaborationAuditEventId,
+import type { CollaborationAuditEventId,
   CollaborationServerConnection,
   CollaborationServerPolicy,
   CollaborationServerResult,
   DurableCollaborationAuditEvent,
 } from "./types";
 import { DEFAULT_COLLABORATION_SERVER_POLICY } from "./types";
+import type {
+  RehearsalGatewayConnectionState,
+  RehearsalGatewayExtension,
+} from "./rehearsal/gatewayExtension";
 
 export interface CollaborationGatewayPeer {
   readonly id: string;
@@ -63,6 +66,7 @@ export type OpenCollaborationGatewayConnectionResult = Readonly<{
 type RuntimeConnection = {
   connection: CollaborationServerConnection;
   peer: CollaborationGatewayPeer;
+  rehearsal: RehearsalGatewayConnectionState;
 };
 
 const SERVER_CLOSE_POLICY = 4003;
@@ -128,6 +132,7 @@ export function createCollaborationRealtimeGateway(input: {
   rateLimiter?: CollaborationRateLimiter;
   fanout?: CollaborationFanoutBus;
   healthController?: CollaborationHealthController;
+  rehearsalExtension?: RehearsalGatewayExtension;
 }) {
   const policy = input.policy ?? DEFAULT_COLLABORATION_SERVER_POLICY;
   const limiter =
@@ -146,6 +151,15 @@ export function createCollaborationRealtimeGateway(input: {
         runtime.connection.projectId === projectId &&
         runtime.peer.id !== exceptPeerId
       ) {
+        if (
+          frame.type === "rehearsal" &&
+          input.rehearsalExtension &&
+          !input.rehearsalExtension.shouldReceiveRehearsalFrames(
+            runtime.rehearsal
+          )
+        ) {
+          continue;
+        }
         if (await safeSend(runtime, frame)) {
           sent += 1;
         } else {
@@ -353,8 +367,39 @@ export function createCollaborationRealtimeGateway(input: {
           lastAcknowledgedServerSequence:
             request.hello.lastServerSequence,
         });
-      const runtime = { connection, peer: request.peer };
+      const rehearsalState =
+        input.rehearsalExtension?.negotiateHello(request.hello) ?? {
+          rehearsalEnabled: false,
+          joined: false,
+          nextServerSequence: 1,
+        };
+      const runtime = { connection, peer: request.peer, rehearsal: rehearsalState };
       connections.set(key, runtime);
+      let replayedFrames = 0;
+
+      if (input.rehearsalExtension) {
+        const acceptedExtensions =
+          input.rehearsalExtension.buildWelcomeExtensions(rehearsalState);
+        if (acceptedExtensions) {
+          const delivered = await safeSend(runtime, {
+            type: "welcome",
+            protocolVersion: COLLABORATION_PROTOCOL_VERSION,
+            acceptedExtensions,
+          });
+          if (!delivered) {
+            connections.delete(key);
+            return {
+              ok: false,
+              error: {
+                code: "INTERNAL_ERROR",
+                retryable: true,
+                message: "Welcome frame delivery failed",
+              },
+            };
+          }
+          replayedFrames += 1;
+        }
+      }
 
       const recovery = await buildCollaborationRecoveryPlan({
         repository: input.repository,
@@ -372,7 +417,6 @@ export function createCollaborationRealtimeGateway(input: {
         );
         return recovery;
       }
-      let replayedFrames = 0;
       if (recovery.value.checkpoint) {
         const delivered = await safeSend(runtime, {
           type: "snapshot",
@@ -505,6 +549,57 @@ export function createCollaborationRealtimeGateway(input: {
             message: "Collaboration frame project scope mismatch",
           },
         };
+      }
+
+      if (frame.type === "rehearsal") {
+        if (!input.rehearsalExtension) {
+          return {
+            ok: false,
+            error: {
+              code: "OPERATION_INVALID",
+              retryable: false,
+              message: "Rehearsal extension is not enabled on this gateway",
+            },
+          };
+        }
+        if (
+          frame.projectId !== request.projectId ||
+          frame.sessionId !== request.sessionId
+        ) {
+          await runtime.peer.close(
+            SERVER_CLOSE_PROTOCOL,
+            "Rehearsal wrapper scope mismatch"
+          );
+          connections.delete(key);
+          return {
+            ok: false,
+            error: {
+              code: "PERMISSION_DENIED",
+              retryable: false,
+              message: "Rehearsal wrapper scope mismatch",
+            },
+          };
+        }
+        const handled = await input.rehearsalExtension.handleReceive({
+          wrapper: frame,
+          projectId: request.projectId,
+          sessionId: request.sessionId,
+          principal: runtime.connection.principal,
+          connectionState: runtime.rehearsal,
+          nowUnixMs: request.nowUnixMs,
+          auditEventId: request.auditEventId,
+        });
+        if (!handled.ok) {
+          return handled;
+        }
+        runtime.rehearsal = handled.value.connectionState;
+        for (const reply of handled.value.directReplies) {
+          await safeSend(runtime, reply);
+        }
+        for (const confirmed of handled.value.confirmedBroadcasts) {
+          await broadcastLocal(request.projectId, confirmed, runtime.peer.id);
+        }
+        return { ok: true, value: frame };
       }
 
       if (frame.type === "operation") {
@@ -649,6 +744,16 @@ export function createCollaborationRealtimeGateway(input: {
             code: "OPERATION_INVALID",
             retryable: false,
             message: "Hello frames are accepted only during connection open",
+          },
+        };
+      }
+      if (frame.type === "welcome") {
+        return {
+          ok: false,
+          error: {
+            code: "OPERATION_INVALID",
+            retryable: false,
+            message: "Welcome frames are server-originated only",
           },
         };
       }

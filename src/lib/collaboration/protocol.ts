@@ -23,6 +23,14 @@ import type {
 } from "./types";
 import { COLLABORATION_PROTOCOL_VERSION } from "./types";
 import { validateCollaborationOperation } from "./operation";
+import {
+  parseRehearsalProtocolInnerFrame,
+  REHEARSAL_PROTOCOL_VERSION,
+  type CollaborationProtocolExtension,
+  type CollaborationRehearsalWrapperFrame,
+} from "./rehearsal/protocol";
+
+export type { CollaborationProtocolExtension } from "./rehearsal/protocol";
 
 export type CollaborationHelloFrame = Readonly<{
   type: "hello";
@@ -30,6 +38,13 @@ export type CollaborationHelloFrame = Readonly<{
   projectId: CollaborationProjectId;
   sessionId: CollaborationSessionId;
   lastServerSequence: number;
+  extensions?: readonly CollaborationProtocolExtension[];
+}>;
+
+export type CollaborationWelcomeFrame = Readonly<{
+  type: "welcome";
+  protocolVersion: typeof COLLABORATION_PROTOCOL_VERSION;
+  acceptedExtensions?: readonly CollaborationProtocolExtension[];
 }>;
 
 export type CollaborationOperationFrame = Readonly<{
@@ -71,11 +86,13 @@ export type CollaborationErrorFrame = Readonly<{
 
 export type CollaborationFrame =
   | CollaborationHelloFrame
+  | CollaborationWelcomeFrame
   | CollaborationOperationFrame
   | CollaborationAckFrame
   | CollaborationPresenceFrame
   | CollaborationSnapshotFrame
-  | CollaborationErrorFrame;
+  | CollaborationErrorFrame
+  | CollaborationRehearsalWrapperFrame;
 
 export type ParseCollaborationFrameResult =
   | Readonly<{
@@ -104,6 +121,43 @@ function invalidFrame(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function validateHelloExtensions(
+  extensions: unknown
+): ParseCollaborationFrameResult | null {
+  if (extensions === undefined) return null;
+  if (!Array.isArray(extensions)) {
+    return invalidFrame(
+      "COLLAB_HELLO_EXTENSIONS_INVALID",
+      "Hello extensions must be an array"
+    );
+  }
+  for (const item of extensions) {
+    if (!isRecord(item)) {
+      return invalidFrame(
+        "COLLAB_HELLO_EXTENSIONS_INVALID",
+        "Hello extension entries must be objects"
+      );
+    }
+    if (typeof item.name !== "string" || !item.name) {
+      return invalidFrame(
+        "COLLAB_HELLO_EXTENSIONS_INVALID",
+        "Hello extension name is required"
+      );
+    }
+    if (
+      typeof item.version !== "number" ||
+      !Number.isSafeInteger(item.version) ||
+      item.version < 1
+    ) {
+      return invalidFrame(
+        "COLLAB_HELLO_EXTENSIONS_INVALID",
+        "Hello extension version must be a positive safe integer"
+      );
+    }
+  }
+  return null;
 }
 
 export function parseCollaborationFrame(
@@ -135,14 +189,53 @@ export function parseCollaborationFrame(
     return invalidFrame("COLLAB_FRAME_TYPE_MISSING", "Frame type is required");
   }
   if (
-    !["hello", "operation", "ack", "presence", "snapshot", "error"].includes(
-      parsed.type
-    )
+    ![
+      "hello",
+      "welcome",
+      "operation",
+      "ack",
+      "presence",
+      "snapshot",
+      "error",
+      "rehearsal",
+    ].includes(parsed.type)
   ) {
     return invalidFrame("COLLAB_FRAME_TYPE_UNKNOWN", "Unknown frame type");
   }
 
   const frame = cloneCanonicalJson(parsed) as CollaborationFrame;
+  if (frame.type === "hello") {
+    const extensionIssue = validateHelloExtensions(
+      (parsed as Record<string, unknown>).extensions
+    );
+    if (extensionIssue) return extensionIssue;
+  }
+  if (frame.type === "welcome") {
+    const extensionIssue = validateHelloExtensions(
+      (parsed as Record<string, unknown>).acceptedExtensions
+    );
+    if (extensionIssue) return extensionIssue;
+  }
+  if (frame.type === "rehearsal") {
+    if (frame.rehearsalProtocolVersion !== REHEARSAL_PROTOCOL_VERSION) {
+      return invalidFrame(
+        "REHEARSAL_PROTOCOL_VERSION_UNSUPPORTED",
+        "Unsupported rehearsal protocol version"
+      );
+    }
+    const inner = parseRehearsalProtocolInnerFrame(frame.frame);
+    if (!inner.ok) {
+      return { ok: false, diagnostics: inner.diagnostics };
+    }
+    return deepFreezeCanonical({
+      ok: true,
+      frame: {
+        ...frame,
+        frame: inner.frame,
+      },
+      diagnostics: [],
+    });
+  }
   if (frame.type === "operation") {
     const diagnostics = validateCollaborationOperation(frame.operation);
     if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) {

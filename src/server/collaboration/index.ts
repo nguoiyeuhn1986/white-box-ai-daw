@@ -440,4 +440,9 @@ export {
   type RehearsalTransportControlCommand,
   type RehearsalTransportControlKind,
   type RehearsalTransportControlResult,
+  createRehearsalGatewayExtension,
+  rehearsalGatewayFrameIsFanoutEligible,
+  type RehearsalGatewayConnectionState,
+  type RehearsalGatewayExtension,
+  type RehearsalGatewayReceiveResult,
 } from "./rehearsal";
