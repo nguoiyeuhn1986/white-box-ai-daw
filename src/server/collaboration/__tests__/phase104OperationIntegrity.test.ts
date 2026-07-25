@@ -237,9 +237,11 @@ describe("Phase 10.4 operation integrity receipts", () => {
       operation: durableOperation(1),
       previousReceiptDigest: OPERATION_INTEGRITY_GENESIS_DIGEST,
     });
+    const tamperedBytes = Buffer.from(receipt.signature, "base64url");
+    tamperedBytes[0] ^= 0x01;
     const tampered: DurableOperationIntegrityReceipt = {
       ...receipt,
-      signature: `${receipt.signature.slice(0, -1)}A`,
+      signature: tamperedBytes.toString("base64url"),
     };
     const verified = await integrity.verifyReceipt(tampered);
     expect(verified.ok).toBe(false);
