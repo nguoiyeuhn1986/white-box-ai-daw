@@ -30,7 +30,6 @@ import {
   type CollaborationRehearsalWrapperFrame,
 } from "./rehearsal/protocol";
 import {
-  SEMANTIC_MERGE_PROTOCOL_VERSION,
   validateSemanticMergeProtocolInnerFrame,
   type CollaborationSemanticMergeWrapperFrame,
 } from "./semanticMerge/protocol";

@@ -10,11 +10,8 @@ import {
 } from "@/lib/collaboration";
 import type {
   CollaborationMergeSessionId,
-  CommitDurableMergeTransactionInput,
-  CommitDurableMergeTransactionResult,
   DurableCollaborationMergeConflict,
   DurableCollaborationMergeSession,
-  OpenDurableMergeSessionInput,
 } from "../semanticMerge/repository";
 import { deepFreezeCanonical } from "@/lib/collaboration";
 import type {
@@ -24,9 +21,6 @@ import type {
   CollaborationServerResult,
   CommitDurableOperationResult,
   DurableCollaborationAuditEvent,
-  DurableCollaborationCheckpoint,
-  DurableCollaborationInvite,
-  DurableCollaborationMember,
   DurableCollaborationOperation,
   DurableCollaborationProject,
   DurableOperationIntegrityReceipt,
