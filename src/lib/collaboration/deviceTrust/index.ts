@@ -43,3 +43,35 @@ export {
 } from './keyRotation';
 
 export type { KeyRotationState, RotationResult } from './keyRotation';
+
+export {
+  createInMemoryDeviceKeyHandleStore,
+  validateDeviceKeyHandles,
+  IndexedDbDeviceKeyHandleStore,
+} from "./deviceKeyHandleStore";
+
+export type {
+  DeviceKeyHandles,
+  DeviceKeyHandleStore,
+  IndexedDbDeviceKeyHandleStoreOptions,
+} from "./deviceKeyHandleStore";
+
+export {
+  WebCryptoSigner,
+  assertEnvelopeMatchesOperation,
+} from "./webCryptoSigner";
+
+export type {
+  SignedClientOperation,
+  SignClientOperationInput,
+  VerifyClientOperationInput,
+} from "./webCryptoSigner";
+
+export { SignedOutbox } from "./signedOutbox";
+
+export type {
+  SignedOutboxEntry,
+  SignedOutboxSnapshot,
+  EnqueueSignedOperationResult,
+  EnqueueSignedOperationInput,
+} from "./signedOutbox";
