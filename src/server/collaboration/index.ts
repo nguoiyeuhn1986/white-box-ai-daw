@@ -45,6 +45,8 @@ export {
   type InMemoryAuthenticationRecord,
 } from "./auth";
 
+export * from "./deviceTrust";
+
 export {
   authorizeCollaborationProjectAccess,
   authorizeProjectOwner,
