@@ -1,8 +1,11 @@
 export {
   MLS_CIPHER_SUITE_ID,
   MLS_PROTOCOL_VERSION,
+  asMlsCredentialFingerprint,
+  asMlsDeviceCredentialHandle,
   asMlsEpoch,
   asMlsGroupId,
+  asMlsKeyPackageFingerprint,
   asMlsKeyPackageRef,
   asMlsMessageRef,
   createEncryptedCollaborationEnvelope,
@@ -19,9 +22,13 @@ export type {
   EncryptedCollaborationEnvelope,
   EncryptedCollaborationRoutingHeader,
   MlsEpoch,
+  MlsCredentialFingerprint,
+  MlsDeviceCredentialHandle,
   MlsGroupId,
+  MlsKeyPackageFingerprint,
   MlsKeyPackageRef,
   MlsMessageRef,
+  MlsPersistenceCapability,
   OpaqueMlsEncodedMessage,
 } from "./types";
 
@@ -43,6 +50,8 @@ export type {
 
 export type {
   MlsCommitResult,
+  MlsDeviceCredentialMaterial,
+  MlsDeviceCredentialProvider,
   MlsEncryptionProvider,
   MlsGroupState,
   MlsGroupStateHandle,
@@ -51,3 +60,29 @@ export type {
   MlsProposalKind,
   MlsProtectedApplicationMessage,
 } from "./provider";
+
+export {
+  OpenMlsDeviceCredentialProvider,
+  computeMlsCredentialFingerprint,
+  computeMlsKeyPackageFingerprint,
+  createMlsCredentialIdentity,
+} from "./deviceCredential";
+
+export type {
+  IssuedMlsDeviceCredential,
+  MlsCredentialIdentityInput,
+} from "./deviceCredential";
+
+export {
+  DEVICE_KEY_PACKAGE_ATTESTATION_VERSION,
+  createCanonicalDeviceKeyPackageAttestationPayload,
+  createDeviceKeyPackageAttestation,
+  validateDeviceKeyPackageAttestation,
+} from "./keyPackageAttestation";
+
+export type {
+  DeviceKeyPackageAttestation,
+  DeviceKeyPackageAttestationPayload,
+  DeviceKeyPackageAttestationValidation,
+  DeviceKeyPackageAttestationValidationCode,
+} from "./keyPackageAttestation";

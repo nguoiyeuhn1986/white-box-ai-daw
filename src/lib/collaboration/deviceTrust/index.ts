@@ -62,8 +62,10 @@ export {
 } from "./webCryptoSigner";
 
 export type {
+  SignCanonicalPayloadInput,
   SignedClientOperation,
   SignClientOperationInput,
+  VerifyCanonicalPayloadInput,
   VerifyClientOperationInput,
 } from "./webCryptoSigner";
 

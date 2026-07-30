@@ -32,6 +32,17 @@ export type VerifyClientOperationInput = Readonly<{
   publicKeyJwk?: Readonly<JsonWebKey>;
 }>;
 
+export type SignCanonicalPayloadInput = Readonly<{
+  payload: Uint8Array;
+  keyState?: DeviceKeyState;
+}>;
+
+export type VerifyCanonicalPayloadInput = Readonly<{
+  payload: Uint8Array;
+  signature: string;
+  publicKeyJwk?: Readonly<JsonWebKey>;
+}>;
+
 function copyPublicKeyJwk(jwk: Readonly<JsonWebKey>): Readonly<JsonWebKey> {
   const copy = JSON.parse(JSON.stringify(jwk)) as JsonWebKey;
   if (copy.key_ops) {
@@ -226,6 +237,52 @@ export class WebCryptoSigner {
       input.envelope,
       bytesToBase64Url(new Uint8Array(signature))
     );
+  }
+
+  async signCanonicalPayload(
+    input: SignCanonicalPayloadInput
+  ): Promise<string> {
+    assertCanSign(input.keyState ?? DeviceKeyState.ACTIVE);
+    if (!(input.payload instanceof Uint8Array) || input.payload.byteLength === 0) {
+      throw new TypeError("canonical payload must contain bytes");
+    }
+    const signature = await this.#subtle.sign(
+      { name: "Ed25519" },
+      this.#handles.privateKey,
+      toArrayBuffer(input.payload)
+    );
+    return bytesToBase64Url(new Uint8Array(signature));
+  }
+
+  async verifyCanonicalPayload(
+    input: VerifyCanonicalPayloadInput
+  ): Promise<boolean> {
+    try {
+      if (
+        !(input.payload instanceof Uint8Array) ||
+        input.payload.byteLength === 0
+      ) {
+        return false;
+      }
+      const publicKey =
+        input.publicKeyJwk === undefined
+          ? this.#handles.publicKey
+          : await this.#subtle.importKey(
+              "jwk",
+              { ...input.publicKeyJwk },
+              { name: "Ed25519" },
+              true,
+              ["verify"]
+            );
+      return await this.#subtle.verify(
+        { name: "Ed25519" },
+        publicKey,
+        toArrayBuffer(base64UrlToBytes(input.signature)),
+        toArrayBuffer(input.payload)
+      );
+    } catch {
+      return false;
+    }
   }
 
   async verifyOperation(input: VerifyClientOperationInput): Promise<boolean> {

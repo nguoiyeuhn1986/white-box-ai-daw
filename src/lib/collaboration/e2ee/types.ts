@@ -14,6 +14,16 @@ export type MlsKeyPackageRef = string & {
   readonly __brand: "MlsKeyPackageRef";
 };
 export type MlsMessageRef = string & { readonly __brand: "MlsMessageRef" };
+export type MlsDeviceCredentialHandle = string & {
+  readonly __brand: "MlsDeviceCredentialHandle";
+};
+export type MlsCredentialFingerprint = string & {
+  readonly __brand: "MlsCredentialFingerprint";
+};
+export type MlsKeyPackageFingerprint = string & {
+  readonly __brand: "MlsKeyPackageFingerprint";
+};
+export type MlsPersistenceCapability = "ephemeral";
 
 const SAFE_REFERENCE = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$/u;
 const opaqueMessages = new WeakSet<object>();
@@ -42,6 +52,33 @@ export function asMlsKeyPackageRef(value: string): MlsKeyPackageRef {
 
 export function asMlsMessageRef(value: string): MlsMessageRef {
   return asSafeReference<MlsMessageRef>(value, "MLS message reference");
+}
+
+export function asMlsDeviceCredentialHandle(
+  value: string
+): MlsDeviceCredentialHandle {
+  if (!/^mlscred_[a-f0-9]{32}$/u.test(value)) {
+    throw new TypeError("MLS device credential handle is invalid");
+  }
+  return value as MlsDeviceCredentialHandle;
+}
+
+export function asMlsCredentialFingerprint(
+  value: string
+): MlsCredentialFingerprint {
+  if (!/^sha256-[a-f0-9]{64}$/u.test(value)) {
+    throw new TypeError("MLS credential fingerprint is invalid");
+  }
+  return value as MlsCredentialFingerprint;
+}
+
+export function asMlsKeyPackageFingerprint(
+  value: string
+): MlsKeyPackageFingerprint {
+  if (!/^sha256-[a-f0-9]{64}$/u.test(value)) {
+    throw new TypeError("MLS KeyPackage fingerprint is invalid");
+  }
+  return value as MlsKeyPackageFingerprint;
 }
 
 export type OpaqueMlsEncodedMessage = Readonly<{

@@ -1,0 +1,25 @@
+[package]
+name = "white-box-openmls-device-credentials"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+getrandom_old = { package = "getrandom", version = "=0.2.17", features = ["js"] }
+openmls = { version = "=0.8.1", features = ["js"] }
+openmls_basic_credential = "=0.5.0"
+openmls_memory_storage = "=0.5.0"
+openmls_rust_crypto = "=0.5.1"
+openmls_traits = "=0.5.0"
+tls_codec = { version = "=0.4.2", features = ["derive", "mls", "serde"] }
+wasm-bindgen = "=0.2.126"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

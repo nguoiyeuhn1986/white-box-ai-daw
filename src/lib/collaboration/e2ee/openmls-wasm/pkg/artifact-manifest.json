@@ -1,0 +1,17 @@
+{
+  "artifact": "white_box_openmls_device_credentials_bg.wasm",
+  "bytes": 347806,
+  "sha256": "f607f86a1dfeaa45917f0d21bc934ac4c71962215a6ea5b98d0c0d58eef69f5e",
+  "rust": "1.97.1",
+  "wasmPack": "0.15.0",
+  "openmls": {
+    "openmls": "0.8.1",
+    "openmls_basic_credential": "0.5.0",
+    "openmls_memory_storage": "0.5.0",
+    "openmls_rust_crypto": "0.5.1",
+    "openmls_traits": "0.5.0"
+  },
+  "protocolVersion": 1,
+  "cipherSuiteId": 1,
+  "persistenceCapability": "ephemeral"
+}

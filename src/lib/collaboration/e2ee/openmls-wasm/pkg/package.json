@@ -1,0 +1,16 @@
+{
+  "name": "@white-box/openmls-device-credentials-wasm",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "module": "white_box_openmls_device_credentials.js",
+  "types": "white_box_openmls_device_credentials.d.ts",
+  "files": [
+    "white_box_openmls_device_credentials.js",
+    "white_box_openmls_device_credentials.d.ts",
+    "white_box_openmls_device_credentials_bg.wasm",
+    "white_box_openmls_device_credentials_bg.wasm.d.ts",
+    "artifact-manifest.json"
+  ],
+  "sideEffects": false
+}

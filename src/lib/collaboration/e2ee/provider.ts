@@ -1,10 +1,30 @@
 import type {
+  MlsDeviceCredentialHandle,
   MlsEpoch,
   MlsGroupId,
   MlsKeyPackageRef,
   MlsMessageRef,
   OpaqueMlsEncodedMessage,
 } from "./types";
+
+export type MlsDeviceCredentialMaterial = Readonly<{
+  handle: MlsDeviceCredentialHandle;
+  protocolVersion: 1;
+  cipherSuiteId: 0x0001;
+  persistenceCapability: "ephemeral";
+  publicCredential: OpaqueMlsEncodedMessage;
+  signaturePublicKey: OpaqueMlsEncodedMessage;
+  keyPackage: MlsKeyPackage;
+}>;
+
+export interface MlsDeviceCredentialProvider {
+  initialize(): Promise<void>;
+  createDeviceCredential(input: {
+    identity: string;
+    persistence?: "ephemeral" | "durable";
+  }): Promise<MlsDeviceCredentialMaterial>;
+  dispose(handle: MlsDeviceCredentialHandle): Promise<boolean>;
+}
 
 export type MlsGroupStateHandle = string & {
   readonly __brand: "MlsGroupStateHandle";
