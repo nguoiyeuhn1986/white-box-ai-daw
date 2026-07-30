@@ -42,7 +42,7 @@ function createInMemoryStore(): DeviceKeyStore {
   return {
     async enrollKey(record) {
       const keyId = record.deviceKeyId;
-      const enrollmentId = asDeviceEnrollmentId(`enr_${keyId}_${Date.now()}`);
+      const enrollmentId = asDeviceEnrollmentId(`enr_${keyId}_${record.enrolledAt}`);
 
       if (keys.has(keyId)) {
         throw new Error(`DeviceKeyId already exists: ${keyId}`);
@@ -56,7 +56,11 @@ function createInMemoryStore(): DeviceKeyStore {
           // Auto-retire existing active key
           const existingRecord = keys.get(existing);
           if (existingRecord && existingRecord.state === DeviceKeyState.ACTIVE) {
-            keys.set(existing, { ...existingRecord, state: DeviceKeyState.RETIRING, retiredAt: Date.now() });
+            keys.set(existing, {
+              ...existingRecord,
+              state: DeviceKeyState.RETIRING,
+              retiredAt: record.enrolledAt,
+            });
           }
         }
         accountActorIndex.set(indexKey, keyId);
@@ -89,7 +93,11 @@ function createInMemoryStore(): DeviceKeyStore {
         throw new Error(`Invalid state transition: ${record.state} -> ${newState}`);
       }
 
-      const transitionedAt = Date.now();
+      const transitionedAt = Math.max(
+        record.enrolledAt,
+        record.retiredAt ?? 0,
+        record.revokedAt ?? 0
+      ) + 1;
       const updated: DeviceKeyRecord = {
         ...record,
         state: newState,

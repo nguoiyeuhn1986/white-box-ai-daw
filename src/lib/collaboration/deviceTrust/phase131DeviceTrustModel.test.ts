@@ -156,13 +156,17 @@ describe('Phase 13.1 Device Trust Model', () => {
   // Test 19-24: DeviceKeyStore
   // ============================================================
 
-  const makeRecord = (overrides: Partial<DeviceKeyRecord> = {}): DeviceKeyRecord => ({
-    deviceKeyId: asDeviceKeyId(`devkey_${Date.now()}_${Math.random().toString(36).slice(2)}`),
-    publicKeyJwk: { kty: 'OKP', crv: 'Ed25519', x: 'test', alg: 'EdDSA' },
-    state: DeviceKeyState.ACTIVE,
-    enrolledAt: Date.now(),
-    ...overrides,
-  });
+  let generatedKeySequence = 0;
+  const makeRecord = (overrides: Partial<DeviceKeyRecord> = {}): DeviceKeyRecord => {
+    generatedKeySequence += 1;
+    return {
+      deviceKeyId: asDeviceKeyId(`devkey_generated_${generatedKeySequence}`),
+      publicKeyJwk: { kty: 'OKP', crv: 'Ed25519', x: 'test', alg: 'EdDSA' },
+      state: DeviceKeyState.ACTIVE,
+      enrolledAt: 1_000 + generatedKeySequence,
+      ...overrides,
+    };
+  };
 
   it('19. enrollKey adds and returns enrollment ID', async () => {
     const record = makeRecord();

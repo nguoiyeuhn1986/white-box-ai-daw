@@ -60,6 +60,7 @@ import {
   createDeviceTrustRejectionAudit,
   verifyDeviceTrustedOperation,
   type DeviceTrustRegistryService,
+  type VerifiedDeviceOperation,
 } from "./deviceTrust";
 
 export interface CollaborationGatewayPeer {
@@ -739,43 +740,54 @@ export function createCollaborationRealtimeGateway(input: {
             },
           };
         }
-        const trusted = await verifyDeviceTrustedOperation({
-          registry: input.deviceTrustRegistry,
-          principal: runtime.connection.principal,
-          projectId: request.projectId,
-          sessionId: request.sessionId,
-          operation: frame.operation,
-          signedOperation: request.signedOperation,
-        });
-        if (!trusted.ok) {
-          await input.repository.appendAuditEvent(
-            createDeviceTrustRejectionAudit({
-              id: request.auditEventId,
-              principal: runtime.connection.principal,
-              projectId: request.projectId,
-              operation: frame.operation,
-              code: trusted.error.code,
-              nowUnixMs: request.nowUnixMs,
-            })
-          );
-          await safeSend(
-            runtime,
-            serverErrorFrame(
-              trusted.error.code,
-              trusted.error.message,
-              trusted.error.retryable,
-              trusted.error.operationId
-            )
-          );
-          return trusted;
+        let verifiedOperation: VerifiedDeviceOperation | undefined;
+        if (input.deviceTrustRegistry) {
+          const trusted = await verifyDeviceTrustedOperation({
+            registry: input.deviceTrustRegistry,
+            principal: runtime.connection.principal,
+            projectId: request.projectId,
+            sessionId: request.sessionId,
+            operation: frame.operation,
+            signedOperation: request.signedOperation,
+          });
+          if (!trusted.ok) {
+            await input.repository.appendAuditEvent(
+              createDeviceTrustRejectionAudit({
+                id: request.auditEventId,
+                principal: runtime.connection.principal,
+                projectId: request.projectId,
+                operation: frame.operation,
+                code: trusted.error.code,
+                nowUnixMs: request.nowUnixMs,
+              })
+            );
+            await safeSend(
+              runtime,
+              serverErrorFrame(
+                trusted.error.code,
+                trusted.error.message,
+                trusted.error.retryable,
+                trusted.error.operationId
+              )
+            );
+            return trusted;
+          }
+          verifiedOperation = trusted.value;
         }
-        const sequenced = await input.sequencer.sequenceVerified({
-          principal: runtime.connection.principal,
-          operation: frame.operation,
-          verifiedOperation: trusted.value,
-          nowUnixMs: request.nowUnixMs,
-          auditEventId: request.auditEventId,
-        });
+        const sequenced = verifiedOperation
+          ? await input.sequencer.sequenceVerified({
+              principal: runtime.connection.principal,
+              operation: frame.operation,
+              verifiedOperation,
+              nowUnixMs: request.nowUnixMs,
+              auditEventId: request.auditEventId,
+            })
+          : await input.sequencer.sequence({
+              principal: runtime.connection.principal,
+              operation: frame.operation,
+              nowUnixMs: request.nowUnixMs,
+              auditEventId: request.auditEventId,
+            });
         if (!sequenced.ok) {
           if (
             sequenced.error.code === "MERGE_REVIEW_REQUIRED" &&

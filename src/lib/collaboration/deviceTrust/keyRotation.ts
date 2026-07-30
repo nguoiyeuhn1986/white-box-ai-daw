@@ -52,7 +52,7 @@ export function rotateKey(
   const retiredKey: DeviceKeyRecord = {
     ...state.activeKey,
     state: DeviceKeyState.RETIRING,
-    retiredAt: Date.now(),
+    retiredAt: newKey.enrolledAt,
   };
 
   const newState: KeyRotationState = {
@@ -78,7 +78,14 @@ export function revokeKey(
     throw new Error(`Key not found in rotation state: ${keyId}`);
   }
 
-  const revokedAt = Date.now();
+  const revokedAt =
+    Math.max(
+      state.activeKey.enrolledAt,
+      state.activeKey.retiredAt ?? 0,
+      ...state.retiredKeys.map((key) =>
+        Math.max(key.enrolledAt, key.retiredAt ?? 0, key.revokedAt ?? 0)
+      )
+    ) + 1;
   const newRetiredKeys = isActive
     ? state.retiredKeys
     : state.retiredKeys.filter((_, i) => i !== retiredIndex);
