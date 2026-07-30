@@ -49,3 +49,13 @@ export {
   type UpdateDeviceKeyOutcome,
   type VerifyRegisteredDeviceOperationInput,
 } from "./types";
+
+export {
+  createDeviceTrustRejectionAudit,
+  isVerifiedDeviceOperationFor,
+  verifyDeviceTrustedOperation,
+  type DeviceTrustEnforcementErrorCode,
+  type DeviceTrustEnforcementResult,
+  type VerifiedDeviceOperation,
+  type VerifyDeviceTrustedOperationInput,
+} from "./enforcement";

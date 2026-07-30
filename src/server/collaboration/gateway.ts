@@ -19,6 +19,7 @@ import {
   type CollaborationProjectId,
   type CollaborationSessionId,
 } from "@/lib/collaboration";
+import type { SignedClientOperation } from "@/lib/collaboration/deviceTrust";
 import { authorizeCollaborationProjectAccess } from "./access";
 import type {
   CollaborationAuthenticationProvider,
@@ -55,6 +56,11 @@ import type {
   SemanticMergeGatewayExtension,
 } from "./semanticMerge/gatewayExtension";
 import { createCollaborationSemanticMergeWrapperFrame } from "@/lib/collaboration/semanticMerge/protocol";
+import {
+  createDeviceTrustRejectionAudit,
+  verifyDeviceTrustedOperation,
+  type DeviceTrustRegistryService,
+} from "./deviceTrust";
 
 export interface CollaborationGatewayPeer {
   readonly id: string;
@@ -134,6 +140,7 @@ export function createCollaborationRealtimeGateway(input: {
   authentication: CollaborationAuthenticationProvider;
   repository: CollaborationDurableRepository;
   sequencer: AuthoritativeCollaborationSequencer;
+  deviceTrustRegistry?: DeviceTrustRegistryService;
   policy?: CollaborationServerPolicy;
   rateLimiter?: CollaborationRateLimiter;
   fanout?: CollaborationFanoutBus;
@@ -510,6 +517,7 @@ export function createCollaborationRealtimeGateway(input: {
       projectId: CollaborationProjectId;
       sessionId: CollaborationSessionId;
       serializedFrame: string;
+      signedOperation?: SignedClientOperation;
       nowUnixMs: number;
       auditEventId: CollaborationAuditEventId;
     }): Promise<CollaborationServerResult<CollaborationFrame | undefined>> {
@@ -731,9 +739,40 @@ export function createCollaborationRealtimeGateway(input: {
             },
           };
         }
-        const sequenced = await input.sequencer.sequence({
+        const trusted = await verifyDeviceTrustedOperation({
+          registry: input.deviceTrustRegistry,
+          principal: runtime.connection.principal,
+          projectId: request.projectId,
+          sessionId: request.sessionId,
+          operation: frame.operation,
+          signedOperation: request.signedOperation,
+        });
+        if (!trusted.ok) {
+          await input.repository.appendAuditEvent(
+            createDeviceTrustRejectionAudit({
+              id: request.auditEventId,
+              principal: runtime.connection.principal,
+              projectId: request.projectId,
+              operation: frame.operation,
+              code: trusted.error.code,
+              nowUnixMs: request.nowUnixMs,
+            })
+          );
+          await safeSend(
+            runtime,
+            serverErrorFrame(
+              trusted.error.code,
+              trusted.error.message,
+              trusted.error.retryable,
+              trusted.error.operationId
+            )
+          );
+          return trusted;
+        }
+        const sequenced = await input.sequencer.sequenceVerified({
           principal: runtime.connection.principal,
           operation: frame.operation,
+          verifiedOperation: trusted.value,
           nowUnixMs: request.nowUnixMs,
           auditEventId: request.auditEventId,
         });

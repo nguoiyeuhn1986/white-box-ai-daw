@@ -34,6 +34,10 @@ import {
 } from "./semanticMerge/sequencerIntegration";
 import type { ServerSemanticMergeService } from "./semanticMerge/service";
 import type { SemanticMergeBranchSnapshot } from "@/lib/collaboration";
+import {
+  isVerifiedDeviceOperationFor,
+  type VerifiedDeviceOperation,
+} from "./deviceTrust/enforcement";
 
 export type SequenceCollaborationOperationResult = Readonly<{
   record: DurableCollaborationOperation;
@@ -133,7 +137,7 @@ export function createAuthoritativeCollaborationSequencer(input: {
   const policy = input.policy ?? DEFAULT_COLLABORATION_SERVER_POLICY;
   const serialize = createProjectSerialExecutor();
 
-  return {
+  const service = {
     sequence(request: {
       principal: AuthenticatedCollaborationPrincipal;
       operation: CollaborationOperation;
@@ -518,6 +522,37 @@ export function createAuthoritativeCollaborationSequencer(input: {
       };
     },
   };
+  return Object.freeze({
+    ...service,
+    sequenceVerified(request: {
+      principal: AuthenticatedCollaborationPrincipal;
+      operation: CollaborationOperation;
+      verifiedOperation: VerifiedDeviceOperation;
+      nowUnixMs: number;
+      auditEventId: CollaborationAuditEventId;
+    }): Promise<CollaborationServerResult<SequenceCollaborationOperationResult>> {
+      if (
+        !isVerifiedDeviceOperationFor(
+          request.verifiedOperation,
+          request.principal,
+          request.operation
+        )
+      ) {
+        return Promise.resolve({
+          ok: false,
+          error: {
+            code: request.verifiedOperation
+              ? "DEVICE_SIGNATURE_INVALID"
+              : "DEVICE_SIGNATURE_REQUIRED",
+            retryable: false,
+            operationId: String(request.operation.id),
+            message: "A valid verified-operation capability is required",
+          },
+        });
+      }
+      return service.sequence(request);
+    },
+  });
 }
 
 export type AuthoritativeCollaborationSequencer = ReturnType<
