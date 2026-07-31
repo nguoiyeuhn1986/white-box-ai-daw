@@ -7,7 +7,8 @@ import {
 export const DEFAULT_ENCRYPTED_ASSET_CHUNK_SIZE = 1024 * 1024;
 export const MIN_ENCRYPTED_ASSET_CHUNK_SIZE = 64 * 1024;
 export const MAX_ENCRYPTED_ASSET_CHUNK_SIZE = 8 * 1024 * 1024;
-export const MAX_ENCRYPTED_ASSET_CHUNK_COUNT = 0x1_0000_0000;
+// 0xffffffff is reserved for private-manifest encryption.
+export const MAX_ENCRYPTED_ASSET_CHUNK_COUNT = 0xffff_ffff;
 
 export type EncryptedAssetChunkPlanEntry = Readonly<{
   chunkIndex: AssetChunkIndex;

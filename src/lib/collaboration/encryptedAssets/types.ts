@@ -105,7 +105,7 @@ export type LocalPlaintextAssetMetadata = Readonly<{
   sampleRateHz: number;
   channelCount: number;
   plaintextByteLength: number;
-  localPlaintextSha256: string;
+  localPlaintextSha256?: string;
 }>;
 
 export type EncryptedAssetPrivateChunk = Readonly<{

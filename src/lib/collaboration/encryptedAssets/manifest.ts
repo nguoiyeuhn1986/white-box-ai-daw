@@ -32,7 +32,8 @@ function freezeLocalMetadata(
     metadata.channelCount < 1 ||
     !Number.isSafeInteger(metadata.plaintextByteLength) ||
     metadata.plaintextByteLength < 1 ||
-    !/^sha256-[0-9a-f]{64}$/u.test(metadata.localPlaintextSha256)
+    (metadata.localPlaintextSha256 !== undefined &&
+      !/^sha256-[0-9a-f]{64}$/u.test(metadata.localPlaintextSha256))
   ) {
     throw new EncryptedAssetModelError("ASSET_MANIFEST_INVALID");
   }

@@ -67,7 +67,7 @@ export function assertEncryptedAssetModelPolicy(input: {
   if (
     !Number.isSafeInteger(input.totalChunkCount) ||
     input.totalChunkCount < 1 ||
-    input.totalChunkCount > 0x1_0000_0000
+    input.totalChunkCount > 0xffff_ffff
   ) {
     throw new EncryptedAssetModelError("ASSET_CHUNK_COUNT_OVERFLOW");
   }

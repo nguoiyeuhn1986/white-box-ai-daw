@@ -55,7 +55,7 @@ export function canonicalEncryptedAssetChunkAad(
     input.protocolVersion !== ENCRYPTED_ASSET_PROTOCOL_VERSION ||
     !Number.isSafeInteger(input.totalChunkCount) ||
     input.totalChunkCount < 1 ||
-    input.totalChunkCount > 0x1_0000_0000 ||
+    input.totalChunkCount > 0xffff_ffff ||
     !Number.isSafeInteger(input.plaintextChunkLength) ||
     input.plaintextChunkLength < 1
   ) {

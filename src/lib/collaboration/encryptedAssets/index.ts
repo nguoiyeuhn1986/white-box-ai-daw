@@ -62,3 +62,50 @@ export {
   canReceiveAssetKeyForNewRevision,
   validateBlindAssetPublicationPrivacy,
 } from "./policy";
+export { zeroize } from "./assetCryptoProvider";
+export type { AssetCryptoProvider } from "./assetCryptoProvider";
+export { WebCryptoAssetCipher } from "./webCryptoAssetCipher";
+export {
+  InMemoryAssetKeyStore,
+  IndexedDbAssetKeyStore,
+} from "./assetKeyStore";
+export type {
+  AssetKeyBinding,
+  AssetKeyStore,
+  StoredAssetKey,
+} from "./assetKeyStore";
+export {
+  ASSET_KEY_ESCROW_AAD_DOMAIN,
+  AssetKeyEscrow,
+} from "./assetKeyEscrow";
+export type { SealedAssetKeyEscrow } from "./assetKeyEscrow";
+export {
+  assetKeyAnnouncementOperationId,
+  protectAssetKeyAnnouncement,
+  receiveAssetKeyAnnouncement,
+} from "./assetKeyAnnouncement";
+export type {
+  AssetKeyAnnouncementBinding,
+  ProtectedAssetKeyAnnouncement,
+} from "./assetKeyAnnouncement";
+export {
+  EncryptedAssetOutbox,
+} from "./encryptedAssetOutbox";
+export type {
+  EncryptedAssetOutboxEntry,
+  EncryptedAssetOutboxKind,
+} from "./encryptedAssetOutbox";
+export {
+  encryptAssetChunks,
+} from "./streamingChunkEncryptor";
+export type {
+  AssetByteStream,
+  EncryptedStreamingChunk,
+  StreamingChunkObserver,
+} from "./streamingChunkEncryptor";
+export {
+  AssetEncryptionSession,
+  ENCRYPTED_ASSET_MANIFEST_AAD_DOMAIN,
+  ENCRYPTED_ASSET_MANIFEST_NONCE_INDEX,
+} from "./assetEncryptionSession";
+export type { AssetEncryptionResult } from "./assetEncryptionSession";
