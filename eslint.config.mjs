@@ -13,6 +13,7 @@ const eslintConfig = defineConfig([
     "build/**",
     "coverage/**",
     "next-env.d.ts",
+    "src/lib/collaboration/e2ee/openmls-wasm/pkg/**",
   ]),
 ]);
 
