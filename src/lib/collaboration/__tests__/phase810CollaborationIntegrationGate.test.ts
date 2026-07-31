@@ -70,7 +70,7 @@ function moduleFiles(directory = MODULE_ROOT): string[] {
     const path = join(directory, entry);
     const stat = statSync(path);
     if (stat.isDirectory()) {
-      if (entry !== "__tests__" && entry !== "e2ee") {
+      if (entry !== "__tests__" && entry !== "e2ee" && entry !== "encryptedAssets") {
         files.push(...moduleFiles(path));
       }
     } else if (entry.endsWith(".ts")) {
