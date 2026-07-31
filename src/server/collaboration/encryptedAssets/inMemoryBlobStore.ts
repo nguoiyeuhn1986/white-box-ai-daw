@@ -16,14 +16,17 @@ function concatenate(parts: readonly Uint8Array[]): Uint8Array {
 }
 
 export class InMemoryEncryptedChunkBlobStore implements EncryptedChunkBlobStore {
-  readonly #temporary = new Map<TemporaryEncryptedBlobHandle, Uint8Array[]>();
+  readonly #temporary = new Map<TemporaryEncryptedBlobHandle, Readonly<{
+    createdAtUnixMs: number;
+    parts: Uint8Array[];
+  }>>();
   readonly #durable = new Map<string, Uint8Array>();
   #nextHandle = 1;
   #aborted = 0;
 
-  async beginTemporaryWrite(): Promise<TemporaryEncryptedBlobHandle> {
+  async beginTemporaryWrite(createdAtUnixMs = 0): Promise<TemporaryEncryptedBlobHandle> {
     const handle = `temporary-encrypted-asset-${String(this.#nextHandle++)}` as TemporaryEncryptedBlobHandle;
-    this.#temporary.set(handle, []);
+    this.#temporary.set(handle, { createdAtUnixMs, parts: [] });
     return handle;
   }
 
@@ -31,18 +34,18 @@ export class InMemoryEncryptedChunkBlobStore implements EncryptedChunkBlobStore 
     handle: TemporaryEncryptedBlobHandle,
     bytes: Uint8Array
   ): Promise<void> {
-    const parts = this.#temporary.get(handle);
-    if (!parts) throw new Error("ASSET_TEMPORARY_BLOB_NOT_FOUND");
-    parts.push(Uint8Array.from(bytes));
+    const temporary = this.#temporary.get(handle);
+    if (!temporary) throw new Error("ASSET_TEMPORARY_BLOB_NOT_FOUND");
+    temporary.parts.push(Uint8Array.from(bytes));
   }
 
   async commitTemporaryAsContentAddress(
     handle: TemporaryEncryptedBlobHandle,
     contentKey: string
   ): Promise<Readonly<{ created: boolean }>> {
-    const parts = this.#temporary.get(handle);
-    if (!parts) throw new Error("ASSET_TEMPORARY_BLOB_NOT_FOUND");
-    const bytes = concatenate(parts);
+    const temporary = this.#temporary.get(handle);
+    if (!temporary) throw new Error("ASSET_TEMPORARY_BLOB_NOT_FOUND");
+    const bytes = concatenate(temporary.parts);
     this.#temporary.delete(handle);
     if (this.#durable.has(contentKey)) return Object.freeze({ created: false });
     this.#durable.set(contentKey, bytes);
@@ -50,9 +53,9 @@ export class InMemoryEncryptedChunkBlobStore implements EncryptedChunkBlobStore 
   }
 
   async abortTemporaryWrite(handle: TemporaryEncryptedBlobHandle): Promise<void> {
-    const parts = this.#temporary.get(handle);
-    if (parts) {
-      for (const part of parts) part.fill(0);
+    const temporary = this.#temporary.get(handle);
+    if (temporary) {
+      for (const part of temporary.parts) part.fill(0);
       this.#temporary.delete(handle);
       this.#aborted += 1;
     }
@@ -78,6 +81,18 @@ export class InMemoryEncryptedChunkBlobStore implements EncryptedChunkBlobStore 
     const bytes = this.#durable.get(contentKey);
     if (bytes) bytes.fill(0);
     return this.#durable.delete(contentKey);
+  }
+
+  async abortExpiredTemporaryWrites(beforeUnixMs: number, limit: number): Promise<number> {
+    let aborted = 0;
+    for (const [handle, temporary] of this.#temporary) {
+      if (aborted >= limit) break;
+      if (temporary.createdAtUnixMs <= beforeUnixMs) {
+        await this.abortTemporaryWrite(handle);
+        aborted += 1;
+      }
+    }
+    return aborted;
   }
 
   inspectForTests(): Readonly<{ temporary: number; durable: number; aborted: number }> {

@@ -360,6 +360,7 @@ describe("Phase 15.3 blind encrypted asset storage", () => {
     const failing: EncryptedAssetRepository = {
       transaction: (operation) => base.transaction((transaction) => operation({ ...transaction, saveSession: (value) => { if (value.state === "completed") throw new Error("TEST_FINALIZE_FAILURE"); transaction.saveSession(value); } })),
       getSession: (id) => base.getSession(id), getPublication: (id) => base.getPublication(id), countOpenSessionsForDevice: (id, now) => base.countOpenSessionsForDevice(id, now), contentReferenceCount: (key) => base.contentReferenceCount(key), contentLeaseCount: (key) => base.contentLeaseCount(key),
+      listExpiredOpenSessions: (now, limit) => base.listExpiredOpenSessions(now, limit), expireOpenSession: (id, now) => base.expireOpenSession(id, now), listGarbageCandidates: (before, limit) => base.listGarbageCandidates(before, limit), acquireGarbageLease: (candidate, expires) => base.acquireGarbageLease(candidate, expires), garbageLeaseStillDeletable: (lease) => base.garbageLeaseStillDeletable(lease), markGarbageCollected: (lease, collected) => base.markGarbageCollected(lease, collected), releaseGarbageLease: (lease) => base.releaseGarbageLease(lease),
     };
     const failingService = new EncryptedAssetUploadService({ repository: failing, blobStore: blobs, now: () => nowUnixMs, createSessionId: () => "unused" });
     await expect(failingService.finalize({ sessionId: session.sessionId, authorization: authorization() })).rejects.toThrow("TEST_FINALIZE_FAILURE");
@@ -401,7 +402,7 @@ describe("Phase 15.3 blind encrypted asset storage", () => {
 
   it("39. provides deterministic idempotent PostgreSQL migration SQL", () => {
     expect(validateEncryptedAssetPostgresMigration()).toEqual([]);
-    expect(ENCRYPTED_ASSET_POSTGRES_UP_MIGRATION.match(/CREATE TABLE IF NOT EXISTS/gu)).toHaveLength(4);
+    expect(ENCRYPTED_ASSET_POSTGRES_UP_MIGRATION.match(/CREATE TABLE IF NOT EXISTS/gu)).toHaveLength(5);
     expect(ENCRYPTED_ASSET_POSTGRES_UP_MIGRATION).toBe(ENCRYPTED_ASSET_POSTGRES_UP_MIGRATION);
   });
 

@@ -45,7 +45,7 @@ function hex(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function manifestAad(input: {
+export function canonicalEncryptedAssetManifestAad(input: {
   binding: AssetKeyBinding;
   manifestId: EncryptedAssetManifestId;
 }): Uint8Array {
@@ -121,7 +121,7 @@ export class AssetEncryptionSession {
     let handle: AssetKeyHandle | undefined;
     try {
       const key = await input.provider.importAesGcmKey(rawKey, ["encrypt", "decrypt"]);
-      handle = asAssetKeyHandle(`assetkeyhandle:${hex(input.provider.randomBytes(16))}`);
+      handle = asAssetKeyHandle(`assetkeyhandle:${input.binding.keyId}`);
       const sealedEscrow = await input.escrow.seal(rawKey, input.binding);
       const announcement = await protectAssetKeyAnnouncement({
         rawKey,
@@ -205,7 +205,7 @@ export class AssetEncryptionSession {
       const serialized = new TextEncoder().encode(JSON.stringify(privateManifest));
       let encryptedManifestCiphertext: Uint8Array;
       try {
-        encryptedManifestCiphertext = await this.#provider.encryptAesGcm({
+        const ciphertext = await this.#provider.encryptAesGcm({
           key: this.#key,
           iv: Uint8Array.from(
             deriveAssetChunkNonce(
@@ -213,9 +213,14 @@ export class AssetEncryptionSession {
               asAssetChunkIndex(ENCRYPTED_ASSET_MANIFEST_NONCE_INDEX)
             )
           ),
-          additionalData: manifestAad({ binding: this.#binding, manifestId: input.manifestId }),
+          additionalData: canonicalEncryptedAssetManifestAad({ binding: this.#binding, manifestId: input.manifestId }),
           plaintext: serialized,
         });
+        encryptedManifestCiphertext = new Uint8Array(
+          this.#noncePrefix.byteLength + ciphertext.byteLength
+        );
+        encryptedManifestCiphertext.set(this.#noncePrefix, 0);
+        encryptedManifestCiphertext.set(ciphertext, this.#noncePrefix.byteLength);
       } finally {
         zeroize(serialized);
       }

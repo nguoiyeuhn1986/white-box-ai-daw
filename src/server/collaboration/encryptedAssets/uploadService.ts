@@ -256,7 +256,7 @@ export class EncryptedAssetUploadService {
       return existing;
     }
 
-    const temporary = await this.#blobStore.beginTemporaryWrite();
+    const temporary = await this.#blobStore.beginTemporaryWrite(nowUnixMs);
     const hash = createHash("sha256");
     let byteLength = 0;
     let promoted: Readonly<{ created: boolean }> | undefined;
@@ -305,6 +305,7 @@ export class EncryptedAssetUploadService {
           contentKey,
           receivedAtUnixMs: this.#now(),
         }) as EncryptedAssetReceipt;
+        transaction.registerContent(contentKey, this.#now());
         transaction.saveSession(Object.freeze({
           ...current,
           receipts: Object.freeze([...current.receipts, receipt]),

@@ -8,7 +8,7 @@ export type EncryptedBlobHead = Readonly<{
 }>;
 
 export interface EncryptedChunkBlobStore {
-  beginTemporaryWrite(): Promise<TemporaryEncryptedBlobHandle>;
+  beginTemporaryWrite(createdAtUnixMs?: number): Promise<TemporaryEncryptedBlobHandle>;
   appendTemporary(handle: TemporaryEncryptedBlobHandle, bytes: Uint8Array): Promise<void>;
   commitTemporaryAsContentAddress(
     handle: TemporaryEncryptedBlobHandle,
@@ -18,6 +18,7 @@ export interface EncryptedChunkBlobStore {
   head(contentKey: string): Promise<EncryptedBlobHead | undefined>;
   openRead(contentKey: string, signal?: AbortSignal): AsyncIterable<Uint8Array>;
   deleteUnreferenced(contentKey: string): Promise<boolean>;
+  abortExpiredTemporaryWrites(beforeUnixMs: number, limit: number): Promise<number>;
 }
 
 export function ciphertextContentKey(ciphertextSha256: string): string {

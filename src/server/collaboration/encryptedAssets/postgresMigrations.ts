@@ -54,6 +54,17 @@ CREATE TABLE IF NOT EXISTS collaboration_encrypted_asset_content_references (
   PRIMARY KEY (publication_id, content_kind, content_index)
 );
 
+CREATE TABLE IF NOT EXISTS collaboration_encrypted_asset_content_objects (
+  content_key TEXT PRIMARY KEY,
+  ciphertext_sha256 TEXT NOT NULL UNIQUE,
+  ciphertext_bytes BIGINT NOT NULL,
+  reference_count BIGINT NOT NULL DEFAULT 0,
+  gc_version BIGINT NOT NULL DEFAULT 1,
+  unreferenced_at_unix_ms BIGINT,
+  gc_lease_expires_at_unix_ms BIGINT,
+  collected_at_unix_ms BIGINT
+);
+
 CREATE INDEX IF NOT EXISTS collaboration_encrypted_asset_sessions_device_state_idx
   ON collaboration_encrypted_asset_upload_sessions (device_key_id, state, lease_expires_at_unix_ms);
 
@@ -68,6 +79,7 @@ export function validateEncryptedAssetPostgresMigration(): readonly string[] {
     "collaboration_encrypted_asset_expected_content",
     "collaboration_encrypted_asset_publications",
     "collaboration_encrypted_asset_content_references",
+    "collaboration_encrypted_asset_content_objects",
     "CREATE TABLE IF NOT EXISTS",
   ];
   for (const value of required) {

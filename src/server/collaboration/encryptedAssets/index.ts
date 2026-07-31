@@ -12,9 +12,19 @@ export {
 } from "./policy";
 export type { EncryptedAssetStoragePolicy } from "./policy";
 export type {
+  EncryptedAssetGarbageCandidate,
+  EncryptedAssetGarbageLease,
   EncryptedAssetRepository,
   EncryptedAssetRepositoryTransaction,
 } from "./repository";
+export {
+  DEFAULT_ENCRYPTED_ASSET_GC_POLICY,
+  EncryptedAssetGarbageCollectionCoordinator,
+} from "./gcCoordinator";
+export type {
+  EncryptedAssetGarbageCollectionPolicy,
+  EncryptedAssetGarbageCollectionResult,
+} from "./gcCoordinator";
 export { InMemoryEncryptedAssetRepository } from "./inMemoryRepository";
 export { InMemoryEncryptedChunkBlobStore } from "./inMemoryBlobStore";
 export { EncryptedAssetUploadService } from "./uploadService";

@@ -107,5 +107,51 @@ export {
   AssetEncryptionSession,
   ENCRYPTED_ASSET_MANIFEST_AAD_DOMAIN,
   ENCRYPTED_ASSET_MANIFEST_NONCE_INDEX,
+  canonicalEncryptedAssetManifestAad,
 } from "./assetEncryptionSession";
 export type { AssetEncryptionResult } from "./assetEncryptionSession";
+export {
+  asOpaqueEncryptedAssetPublicationId,
+  createEncryptedAssetReference,
+  rotateEncryptedAssetReference,
+} from "./encryptedAssetReference";
+export type {
+  EncryptedAssetReference,
+  OpaqueEncryptedAssetPublicationId,
+} from "./encryptedAssetReference";
+export {
+  InMemoryCiphertextChunkCache,
+  IndexedDbCiphertextChunkCache,
+  encryptedAssetCiphertextCacheKey,
+} from "./ciphertextChunkCache";
+export type {
+  CiphertextCacheEntry,
+  CiphertextCacheScope,
+  CiphertextChunkCache,
+} from "./ciphertextChunkCache";
+export {
+  EncryptedAssetRecoverableError,
+  requestEncryptedAssetKeyRecovery,
+} from "./encryptedAssetRecovery";
+export type {
+  AssetKeyReannouncementRequester,
+  EncryptedAssetRecoveryCode,
+} from "./encryptedAssetRecovery";
+export { EncryptedAssetResolver } from "./encryptedAssetResolver";
+export type {
+  AuthorizedEncryptedAssetDownloader,
+  EncryptedAssetResolutionContext,
+  ResolvedEncryptedAsset,
+} from "./encryptedAssetResolver";
+export {
+  DEFAULT_MEDIA_DECODE_SAFETY_POLICY,
+  sanitizeEncryptedAssetFilename,
+  validateDecodedEncryptedAsset,
+  validateEncryptedAssetMediaMetadata,
+} from "./mediaDecodeSafetyPolicy";
+export type { MediaDecodeSafetyPolicy } from "./mediaDecodeSafetyPolicy";
+export { EncryptedAssetPlaybackBridge } from "./encryptedAssetPlaybackBridge";
+export type {
+  EncryptedAssetMediaDecoder,
+  EncryptedAssetPlaybackTarget,
+} from "./encryptedAssetPlaybackBridge";

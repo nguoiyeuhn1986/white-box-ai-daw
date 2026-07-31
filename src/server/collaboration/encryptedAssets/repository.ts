@@ -13,7 +13,19 @@ export interface EncryptedAssetRepositoryTransaction {
   getPublication(publicationId: EncryptedAssetPublicationId): DurableEncryptedAssetPublication | undefined;
   savePublication(publication: DurableEncryptedAssetPublication): void;
   incrementContentReference(contentKey: string): void;
+  decrementContentReference(contentKey: string, nowUnixMs: number): void;
+  registerContent(contentKey: string, nowUnixMs: number): void;
 }
+
+export type EncryptedAssetGarbageCandidate = Readonly<{
+  contentKey: string;
+  version: number;
+  unreferencedAtUnixMs: number;
+}>;
+
+export type EncryptedAssetGarbageLease = EncryptedAssetGarbageCandidate & Readonly<{
+  leaseExpiresAtUnixMs: number;
+}>;
 
 export interface EncryptedAssetRepository {
   transaction<T>(
@@ -24,4 +36,11 @@ export interface EncryptedAssetRepository {
   countOpenSessionsForDevice(deviceKeyId: string, nowUnixMs: number): Promise<number>;
   contentReferenceCount(contentKey: string): Promise<number>;
   contentLeaseCount(contentKey: string): Promise<number>;
+  listExpiredOpenSessions(nowUnixMs: number, limit: number): Promise<readonly EncryptedAssetUploadSession[]>;
+  expireOpenSession(sessionId: EncryptedAssetUploadSessionId, nowUnixMs: number): Promise<boolean>;
+  listGarbageCandidates(beforeUnixMs: number, limit: number): Promise<readonly EncryptedAssetGarbageCandidate[]>;
+  acquireGarbageLease(candidate: EncryptedAssetGarbageCandidate, leaseExpiresAtUnixMs: number): Promise<EncryptedAssetGarbageLease | undefined>;
+  garbageLeaseStillDeletable(lease: EncryptedAssetGarbageLease): Promise<boolean>;
+  markGarbageCollected(lease: EncryptedAssetGarbageLease, collectedAtUnixMs: number): Promise<boolean>;
+  releaseGarbageLease(lease: EncryptedAssetGarbageLease): Promise<void>;
 }
