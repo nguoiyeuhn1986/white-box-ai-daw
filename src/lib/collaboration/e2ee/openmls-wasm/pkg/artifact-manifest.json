@@ -1,7 +1,7 @@
 {
   "artifact": "white_box_openmls_device_credentials_bg.wasm",
-  "bytes": 1236527,
-  "sha256": "27633274270a65cffd4b21d6a24258783d7a0b6825f666b72161708d133a4010",
+  "bytes": 1280602,
+  "sha256": "54fe374c089eec804719119cf77c8a7c6a8fa33d2fc738780230ee234a73290b",
   "rust": "1.97.1",
   "wasmPack": "0.15.0",
   "wasmBindgen": "0.2.126",
@@ -14,5 +14,7 @@
   },
   "protocolVersion": 1,
   "cipherSuiteId": 1,
-  "persistenceCapability": "ephemeral"
+  "persistenceCapability": "ephemeral",
+  "providerStorage": "sealed-wasm-current-v1",
+  "sealedVault": "AES-256-GCM"
 }

@@ -25,10 +25,30 @@ export type OpenMlsWasmAddMemberOutput = Readonly<{
   free(): void;
 }>;
 
+export type OpenMlsWasmProposalOutput = Readonly<{
+  readonly proposal: Uint8Array;
+  readonly proposalReference: string;
+  free(): void;
+}>;
+
 export type OpenMlsWasmUnprotectedMessageOutput = Readonly<{
   readonly plaintext: Uint8Array;
   readonly authenticatedData: Uint8Array;
   readonly epoch: bigint;
+  free(): void;
+}>;
+
+export type OpenMlsWasmSealedProviderEnvelope = Readonly<{
+  readonly magic: string;
+  readonly schemaVersion: number;
+  readonly storageVersion: number;
+  readonly accountId: string;
+  readonly deviceKeyId: string;
+  readonly projectId: string;
+  readonly groupId: string;
+  readonly epoch: bigint;
+  readonly iv: Uint8Array;
+  readonly ciphertext: Uint8Array;
   free(): void;
 }>;
 
@@ -45,12 +65,34 @@ export type OpenMlsWasmModule = Readonly<{
     groupHandle: string,
     keyPackage: Uint8Array
   ): OpenMlsWasmAddMemberOutput;
+  propose_add_member?(
+    groupHandle: string,
+    keyPackage: Uint8Array
+  ): OpenMlsWasmProposalOutput;
+  propose_update?(groupHandle: string): OpenMlsWasmProposalOutput;
+  propose_remove_member?(
+    groupHandle: string,
+    leafIndex: number
+  ): OpenMlsWasmProposalOutput;
+  process_proposal?(
+    groupHandle: string,
+    proposal: Uint8Array
+  ): string;
+  commit_pending_proposals?(
+    groupHandle: string
+  ): OpenMlsWasmAddMemberOutput;
+  merge_pending_commit?(groupHandle: string): bigint;
+  remove_member?(
+    groupHandle: string,
+    leafIndex: number
+  ): OpenMlsWasmAddMemberOutput;
   process_commit?(groupHandle: string, commit: Uint8Array): bigint;
   join_group?(
     identityHandle: string,
     welcome: Uint8Array
   ): OpenMlsWasmGroupOutput;
   current_epoch?(groupHandle: string): bigint;
+  current_members?(groupHandle: string): Uint32Array;
   protect_application_message?(
     groupHandle: string,
     plaintext: Uint8Array,
@@ -60,6 +102,33 @@ export type OpenMlsWasmModule = Readonly<{
     groupHandle: string,
     privateMessage: Uint8Array
   ): OpenMlsWasmUnprotectedMessageOutput;
+  SealedProviderEnvelope?: new (
+    magic: string,
+    schemaVersion: number,
+    storageVersion: number,
+    accountId: string,
+    deviceKeyId: string,
+    projectId: string,
+    groupId: string,
+    epoch: bigint,
+    iv: Uint8Array,
+    ciphertext: Uint8Array
+  ) => OpenMlsWasmSealedProviderEnvelope;
+  seal_provider_state?(
+    cryptoKey: CryptoKey,
+    accountId: string,
+    deviceKeyId: string,
+    projectId: string,
+    groupId: string
+  ): Promise<OpenMlsWasmSealedProviderEnvelope>;
+  restore_provider_state?(
+    cryptoKey: CryptoKey,
+    envelope: OpenMlsWasmSealedProviderEnvelope,
+    expectedAccountId: string,
+    expectedDeviceKeyId: string,
+    expectedProjectId: string,
+    expectedGroupId: string
+  ): Promise<OpenMlsWasmGroupOutput>;
   dispose_group?(groupHandle: string): boolean;
   dispose(handle: string): boolean;
 }>;

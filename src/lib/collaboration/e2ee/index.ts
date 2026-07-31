@@ -112,6 +112,34 @@ export type {
   DeterministicClientProjection,
 } from "./clientProjectionBridge";
 export { OpenMlsGroupClient } from "./openMlsGroupClient";
+export type { SealedMlsProviderEnvelope } from "./openMlsGroupClient";
+export {
+  MlsStateVault,
+  createInMemoryMlsVaultKeyStore,
+  createInMemoryMlsVaultSnapshotStore,
+} from "./mlsStateVault";
+export type {
+  MlsVaultBinding,
+  MlsVaultKeyStore,
+  MlsVaultSnapshotStore,
+  StoredMlsVaultSnapshot,
+} from "./mlsStateVault";
+export { IndexedDbMlsStateStore } from "./indexedDbMlsStateStore";
+export { EpochRecoveryQueue } from "./epochRecovery";
+export type {
+  EpochQuarantineResult,
+  QuarantinedEpochMessage,
+} from "./epochRecovery";
+export { GroupMembershipController } from "./groupMembershipController";
+export type {
+  MembershipProposal,
+  MlsMemberBinding,
+} from "./groupMembershipController";
+export { GroupRejoinCoordinator } from "./groupRejoin";
+export type {
+  GroupRejoinRequest,
+  GroupRejoinState,
+} from "./groupRejoin";
 
 export type {
   DeviceKeyPackageAttestation,
