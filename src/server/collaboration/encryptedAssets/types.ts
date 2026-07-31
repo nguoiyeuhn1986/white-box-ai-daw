@@ -72,6 +72,7 @@ export type DurableEncryptedAssetPublication = Readonly<{
   descriptor: BlindEncryptedAssetPublication;
   receipts: readonly EncryptedAssetReceipt[];
   finalizedAtUnixMs: number;
+  tombstonedAtUnixMs?: number;
 }>;
 
 export type EncryptedAssetUploadStatus = Readonly<{

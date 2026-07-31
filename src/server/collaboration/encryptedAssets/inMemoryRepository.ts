@@ -64,6 +64,14 @@ export class InMemoryEncryptedAssetRepository implements EncryptedAssetRepositor
         if (existing && existing !== publication) throw new Error("ASSET_PUBLICATION_IMMUTABLE");
         this.#publications.set(publication.publicationId, publication);
       },
+      tombstonePublication: (publicationId, nowUnixMs) => {
+        const existing = this.#publications.get(publicationId);
+        if (!existing || existing.tombstonedAtUnixMs !== undefined) return existing;
+        const tombstoned = Object.freeze({ ...existing, tombstonedAtUnixMs: nowUnixMs });
+        this.#publications.set(publicationId, tombstoned);
+        for (const receipt of existing.receipts) transaction.decrementContentReference(receipt.contentKey, nowUnixMs);
+        return tombstoned;
+      },
       incrementContentReference: (contentKey) => {
         this.#references.set(contentKey, (this.#references.get(contentKey) ?? 0) + 1);
         const record = this.#content.get(contentKey) ?? { version: 0, unreferencedAtUnixMs: 0 };

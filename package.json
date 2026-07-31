@@ -19,6 +19,7 @@
     "test:collaboration-merge-stress": "vitest run src/server/collaboration/__tests__/phase125SemanticMergeStressGate.test.ts",
     "test:collaboration-device-trust-stress": "vitest run src/server/collaboration/__tests__/phase135DeviceTrustStressGate.test.ts",
     "test:collaboration-e2ee-stress": "vitest run src/server/collaboration/__tests__/phase145MlsE2eeStressGate.test.ts",
+    "test:collaboration-encrypted-assets-stress": "vitest run src/server/collaboration/encryptedAssets/__tests__/phase155EncryptedAssetStressGate.test.ts",
     "test:coverage": "vitest run --coverage src/harmony/__tests__/transposition.test.ts"
   },
   "dependencies": {

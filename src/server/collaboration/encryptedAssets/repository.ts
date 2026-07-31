@@ -12,6 +12,7 @@ export interface EncryptedAssetRepositoryTransaction {
   saveSession(session: EncryptedAssetUploadSession): void;
   getPublication(publicationId: EncryptedAssetPublicationId): DurableEncryptedAssetPublication | undefined;
   savePublication(publication: DurableEncryptedAssetPublication): void;
+  tombstonePublication(publicationId: EncryptedAssetPublicationId, nowUnixMs: number): DurableEncryptedAssetPublication | undefined;
   incrementContentReference(contentKey: string): void;
   decrementContentReference(contentKey: string, nowUnixMs: number): void;
   registerContent(contentKey: string, nowUnixMs: number): void;

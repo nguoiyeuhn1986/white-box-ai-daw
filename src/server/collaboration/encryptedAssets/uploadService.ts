@@ -404,6 +404,23 @@ export class EncryptedAssetUploadService {
     });
   }
 
+  async tombstonePublication(input: {
+    publicationId: import("./types").EncryptedAssetPublicationId;
+    authorization: EncryptedAssetAuthorization;
+  }): Promise<DurableEncryptedAssetPublication | undefined> {
+    assertCanResumeEncryptedAssetUpload(
+      input.authorization.deviceKeyState,
+      input.authorization.projectAuthorized
+    );
+    return this.#repository.transaction((transaction) => {
+      const publication = transaction.getPublication(input.publicationId);
+      if (!publication || publication.projectId !== input.authorization.projectId) {
+        throw new EncryptedAssetServiceError("ASSET_DOWNLOAD_NOT_FOUND");
+      }
+      return transaction.tombstonePublication(input.publicationId, this.#now());
+    });
+  }
+
   async #deleteReleasedBlobs(sessionId: EncryptedAssetUploadSessionId): Promise<void> {
     const session = await this.#repository.getSession(sessionId);
     if (!session || session.state === "open") return;

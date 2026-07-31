@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS collaboration_encrypted_asset_publications (
   asset_id TEXT NOT NULL,
   asset_revision BIGINT NOT NULL,
   finalized_at_unix_ms BIGINT NOT NULL,
+  tombstoned_at_unix_ms BIGINT,
   UNIQUE (project_id, asset_id, asset_revision)
 );
 

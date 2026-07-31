@@ -33,7 +33,11 @@ export class EncryptedAssetDownloadService {
       input.authorization.projectAuthorized
     );
     const publication = await this.#repository.getPublication(input.publicationId);
-    if (!publication || publication.projectId !== input.authorization.projectId) {
+    if (
+      !publication ||
+      publication.tombstonedAtUnixMs !== undefined ||
+      publication.projectId !== input.authorization.projectId
+    ) {
       throw new EncryptedAssetServiceError("ASSET_DOWNLOAD_NOT_FOUND");
     }
     const receipt = publication.receipts.find((candidate) => candidate.opaqueId === input.opaqueId);
