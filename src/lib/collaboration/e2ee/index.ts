@@ -80,6 +80,39 @@ export {
   validateDeviceKeyPackageAttestation,
 } from "./keyPackageAttestation";
 
+export {
+  canonicalEncryptedEnvelopeSignaturePayload,
+  canonicalRoutingBytes,
+  ciphertextFromBase64Url,
+  ciphertextToBase64Url,
+  computeCiphertextFingerprint,
+  encryptOperationForSend,
+  receiveEncryptedOperation,
+  serializeEncryptedApplicationOperation,
+} from "./encryptedOperationPipeline";
+
+export type {
+  CanonicalPayloadSigner,
+  CiphertextFingerprint,
+  EncryptedOperationEnvelope,
+  EncryptedOperationRouting,
+  MlsApplicationCipher,
+} from "./encryptedOperationPipeline";
+
+export { EncryptedOutbox } from "./encryptedOutbox";
+export type { EncryptedOutboxEntry } from "./encryptedOutbox";
+export {
+  createEncryptedCheckpoint,
+  restoreEncryptedCheckpoint,
+} from "./encryptedCheckpoint";
+export {
+  createClientProjectionBridge,
+} from "./clientProjectionBridge";
+export type {
+  DeterministicClientProjection,
+} from "./clientProjectionBridge";
+export { OpenMlsGroupClient } from "./openMlsGroupClient";
+
 export type {
   DeviceKeyPackageAttestation,
   DeviceKeyPackageAttestationPayload,

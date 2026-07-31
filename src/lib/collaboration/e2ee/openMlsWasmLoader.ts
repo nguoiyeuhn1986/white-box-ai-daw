@@ -10,6 +10,28 @@ export type OpenMlsWasmCredentialOutput = Readonly<{
   free(): void;
 }>;
 
+export type OpenMlsWasmGroupOutput = Readonly<{
+  readonly handle: string;
+  readonly groupId: string;
+  readonly epoch: bigint;
+  readonly cipherSuiteId: number;
+  free(): void;
+}>;
+
+export type OpenMlsWasmAddMemberOutput = Readonly<{
+  readonly commit: Uint8Array;
+  readonly welcome: Uint8Array;
+  readonly epoch: bigint;
+  free(): void;
+}>;
+
+export type OpenMlsWasmUnprotectedMessageOutput = Readonly<{
+  readonly plaintext: Uint8Array;
+  readonly authenticatedData: Uint8Array;
+  readonly epoch: bigint;
+  free(): void;
+}>;
+
 export type OpenMlsWasmModule = Readonly<{
   initialize_openmls(): void;
   persistence_capability(): string;
@@ -18,6 +40,27 @@ export type OpenMlsWasmModule = Readonly<{
     identity: string,
     persistence: string
   ): OpenMlsWasmCredentialOutput;
+  create_group?(identityHandle: string): OpenMlsWasmGroupOutput;
+  add_member?(
+    groupHandle: string,
+    keyPackage: Uint8Array
+  ): OpenMlsWasmAddMemberOutput;
+  process_commit?(groupHandle: string, commit: Uint8Array): bigint;
+  join_group?(
+    identityHandle: string,
+    welcome: Uint8Array
+  ): OpenMlsWasmGroupOutput;
+  current_epoch?(groupHandle: string): bigint;
+  protect_application_message?(
+    groupHandle: string,
+    plaintext: Uint8Array,
+    authenticatedData: Uint8Array
+  ): Uint8Array;
+  unprotect_application_message?(
+    groupHandle: string,
+    privateMessage: Uint8Array
+  ): OpenMlsWasmUnprotectedMessageOutput;
+  dispose_group?(groupHandle: string): boolean;
   dispose(handle: string): boolean;
 }>;
 

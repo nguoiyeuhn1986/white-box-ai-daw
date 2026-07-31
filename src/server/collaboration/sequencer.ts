@@ -26,6 +26,8 @@ import type {
   DurableCollaborationAuditEvent,
   DurableCollaborationOperation,
   DurableCollaborationProject,
+  DurableEncryptedCollaborationOperation,
+  DurableEncryptedCollaborationCheckpoint,
 } from "./types";
 import { DEFAULT_COLLABORATION_SERVER_POLICY } from "./types";
 import {
@@ -38,6 +40,7 @@ import {
   isVerifiedDeviceOperationFor,
   type VerifiedDeviceOperation,
 } from "./deviceTrust/enforcement";
+import type { EncryptedOperationEnvelope } from "@/lib/collaboration/e2ee/encryptedOperationPipeline";
 
 export type SequenceCollaborationOperationResult = Readonly<{
   record: DurableCollaborationOperation;
@@ -558,3 +561,165 @@ export function createAuthoritativeCollaborationSequencer(input: {
 export type AuthoritativeCollaborationSequencer = ReturnType<
   typeof createAuthoritativeCollaborationSequencer
 >;
+
+export type SequenceEncryptedOperationResult = Readonly<{
+  record: DurableEncryptedCollaborationOperation;
+  duplicate: boolean;
+}>;
+
+function sameEncryptedEnvelope(
+  left: EncryptedOperationEnvelope,
+  right: EncryptedOperationEnvelope
+): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+/**
+ * E2EE sequencing deliberately has no projection or semantic-merge dependency.
+ * Authorization and cryptographic envelope validation happen in the gateway.
+ */
+export function createBlindEncryptedCollaborationSequencer(input?: {
+  commit?(
+    record: DurableEncryptedCollaborationOperation
+  ): Promise<void> | void;
+}) {
+  const byProject = new Map<
+    string,
+    {
+      nextServerSequence: number;
+      byOperationId: Map<string, DurableEncryptedCollaborationOperation>;
+      byActorSequence: Map<string, DurableEncryptedCollaborationOperation>;
+    }
+  >();
+  const serialize = createProjectSerialExecutor();
+
+  return Object.freeze({
+    sequence(request: {
+      envelope: EncryptedOperationEnvelope;
+      nowUnixMs: number;
+    }): Promise<
+      CollaborationServerResult<SequenceEncryptedOperationResult>
+    > {
+      const { routing } = request.envelope;
+      return serialize(routing.projectId, async () => {
+        const projectKey = String(routing.projectId);
+        const state = byProject.get(projectKey) ?? {
+          nextServerSequence: 1,
+          byOperationId: new Map(),
+          byActorSequence: new Map(),
+        };
+        byProject.set(projectKey, state);
+        const existing = state.byOperationId.get(routing.operationId);
+        if (existing) {
+          if (!sameEncryptedEnvelope(existing.envelope, request.envelope)) {
+            return {
+              ok: false,
+              error: {
+                code: "OPERATION_FORK",
+                retryable: false,
+                operationId: routing.operationId,
+                message: "Encrypted operation id has conflicting ciphertext",
+              },
+            };
+          }
+          return {
+            ok: true,
+            value: { record: existing, duplicate: true },
+          };
+        }
+        const actorSequenceKey = `${routing.actorId}:${String(
+          routing.clientSequence
+        )}`;
+        if (state.byActorSequence.has(actorSequenceKey)) {
+          return {
+            ok: false,
+            error: {
+              code: "OPERATION_FORK",
+              retryable: false,
+              operationId: routing.operationId,
+              message: "Encrypted actor sequence was already committed",
+            },
+          };
+        }
+        for (const record of state.byActorSequence.values()) {
+          if (
+            record.envelope.routing.actorId === routing.actorId &&
+            record.envelope.routing.clientSequence > routing.clientSequence
+          ) {
+            return {
+              ok: false,
+              error: {
+                code: "OPERATION_FORK",
+                retryable: false,
+                operationId: routing.operationId,
+                message: "Encrypted operation replay is out of order",
+              },
+            };
+          }
+        }
+        const record = Object.freeze({
+          projectId: routing.projectId,
+          serverSequence: state.nextServerSequence,
+          envelope: request.envelope,
+          committedAtUnixMs: request.nowUnixMs,
+        });
+        await input?.commit?.(record);
+        state.nextServerSequence += 1;
+        state.byOperationId.set(routing.operationId, record);
+        state.byActorSequence.set(actorSequenceKey, record);
+        return {
+          ok: true,
+          value: { record, duplicate: false },
+        };
+      });
+    },
+
+    records(projectId: CollaborationProjectId) {
+      const state = byProject.get(String(projectId));
+      return Object.freeze(
+        [...(state?.byOperationId.values() ?? [])].sort(
+          (left, right) => left.serverSequence - right.serverSequence
+        )
+      );
+    },
+  });
+}
+
+export type BlindEncryptedCollaborationSequencer = ReturnType<
+  typeof createBlindEncryptedCollaborationSequencer
+>;
+
+export function createBlindEncryptedCheckpointStore() {
+  const checkpoints = new Map<
+    string,
+    DurableEncryptedCollaborationCheckpoint
+  >();
+  return Object.freeze({
+    store(request: {
+      envelope: EncryptedOperationEnvelope;
+      serverSequence: number;
+      nowUnixMs: number;
+    }): DurableEncryptedCollaborationCheckpoint {
+      if (
+        request.envelope.routing.contentType !== "checkpoint" ||
+        !Number.isSafeInteger(request.serverSequence) ||
+        request.serverSequence < 0
+      ) {
+        throw new Error("ENCRYPTED_CHECKPOINT_INVALID");
+      }
+      const record = Object.freeze({
+        projectId: request.envelope.routing.projectId,
+        serverSequence: request.serverSequence,
+        envelope: request.envelope,
+        committedAtUnixMs: request.nowUnixMs,
+      });
+      checkpoints.set(String(record.projectId), record);
+      return record;
+    },
+    load(
+      projectId: CollaborationProjectId
+    ): DurableEncryptedCollaborationCheckpoint | undefined {
+      return checkpoints.get(String(projectId));
+    },
+  });
+}

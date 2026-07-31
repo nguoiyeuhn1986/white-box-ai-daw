@@ -20,6 +20,12 @@ import {
   type CollaborationSessionId,
 } from "@/lib/collaboration";
 import type { SignedClientOperation } from "@/lib/collaboration/deviceTrust";
+import {
+  canonicalEncryptedEnvelopeSignaturePayload,
+  ciphertextFromBase64Url,
+  computeCiphertextFingerprint,
+  type EncryptedOperationEnvelope,
+} from "@/lib/collaboration/e2ee/encryptedOperationPipeline";
 import { authorizeCollaborationProjectAccess } from "./access";
 import type {
   CollaborationAuthenticationProvider,
@@ -39,8 +45,13 @@ import {
   sanitizeCollaborationCloseReason,
   type CollaborationRateLimiter,
 } from "./security";
-import type { AuthoritativeCollaborationSequencer } from "./sequencer";
-import type { CollaborationAuditEventId,
+import type {
+  AuthoritativeCollaborationSequencer,
+  BlindEncryptedCollaborationSequencer,
+} from "./sequencer";
+import type {
+  AuthenticatedCollaborationPrincipal,
+  CollaborationAuditEventId,
   CollaborationServerConnection,
   CollaborationServerPolicy,
   CollaborationServerResult,
@@ -62,6 +73,120 @@ import {
   type DeviceTrustRegistryService,
   type VerifiedDeviceOperation,
 } from "./deviceTrust";
+
+export async function validateBlindEncryptedEnvelope(input: {
+  envelope: EncryptedOperationEnvelope;
+  principal: AuthenticatedCollaborationPrincipal;
+  projectId: CollaborationProjectId;
+  sessionId: CollaborationSessionId;
+  maxCiphertextBytes: number;
+  verifyDeviceSignature(input: {
+    envelope: EncryptedOperationEnvelope;
+    canonicalPayload: Uint8Array;
+    principal: AuthenticatedCollaborationPrincipal;
+  }): Promise<boolean>;
+}): Promise<CollaborationServerResult<EncryptedOperationEnvelope>> {
+  const { envelope, principal } = input;
+  const routing = envelope?.routing;
+  if (
+    !routing ||
+    routing.encryptionMode !== "mls-e2ee" ||
+    routing.protocolVersion !== 1 ||
+    routing.cipherSuiteId !== 0x0001 ||
+    routing.contentType !== "operation" ||
+    String(routing.projectId) !== String(input.projectId) ||
+    String(routing.sessionId) !== String(input.sessionId) ||
+    routing.actorId !== String(principal.actorId) ||
+    routing.accountId !== String(principal.accountId) ||
+    !routing.groupId ||
+    !routing.operationId ||
+    !routing.deviceKeyId ||
+    !Number.isSafeInteger(routing.clientSequence) ||
+    routing.clientSequence < 1 ||
+    !Number.isSafeInteger(routing.epoch) ||
+    routing.epoch < 0 ||
+    envelope.signatureVersion !== 1
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: "OPERATION_INVALID",
+        retryable: false,
+        operationId: routing?.operationId,
+        message: "Encrypted envelope routing is invalid",
+      },
+    };
+  }
+  let ciphertext: Uint8Array;
+  try {
+    ciphertext = ciphertextFromBase64Url(envelope.ciphertext);
+  } catch {
+    return {
+      ok: false,
+      error: {
+        code: "OPERATION_INVALID",
+        retryable: false,
+        operationId: routing.operationId,
+        message: "Encrypted envelope ciphertext encoding is invalid",
+      },
+    };
+  }
+  if (
+    ciphertext.byteLength === 0 ||
+    ciphertext.byteLength !== envelope.ciphertextByteLength ||
+    ciphertext.byteLength > input.maxCiphertextBytes
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: "OPERATION_INVALID",
+        retryable: false,
+        operationId: routing.operationId,
+        message: "Encrypted envelope ciphertext size is invalid",
+      },
+    };
+  }
+  if (
+    (await computeCiphertextFingerprint(ciphertext)) !==
+    envelope.ciphertextFingerprint
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: "OPERATION_INVALID",
+        retryable: false,
+        operationId: routing.operationId,
+        message: "Encrypted envelope fingerprint is invalid",
+      },
+    };
+  }
+  const unsigned = {
+    routing: envelope.routing,
+    ciphertext: envelope.ciphertext,
+    ciphertextByteLength: envelope.ciphertextByteLength,
+    ciphertextFingerprint: envelope.ciphertextFingerprint,
+    signatureVersion: envelope.signatureVersion,
+  };
+  if (
+    !(await input.verifyDeviceSignature({
+      envelope,
+      canonicalPayload:
+        canonicalEncryptedEnvelopeSignaturePayload(unsigned),
+      principal,
+    }))
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: "DEVICE_SIGNATURE_INVALID",
+        retryable: false,
+        operationId: routing.operationId,
+        message: "Encrypted envelope device signature is invalid",
+      },
+    };
+  }
+  return { ok: true, value: envelope };
+}
 
 export interface CollaborationGatewayPeer {
   readonly id: string;
@@ -148,6 +273,12 @@ export function createCollaborationRealtimeGateway(input: {
   healthController?: CollaborationHealthController;
   rehearsalExtension?: RehearsalGatewayExtension;
   semanticMergeExtension?: SemanticMergeGatewayExtension;
+  encryptedSequencer?: BlindEncryptedCollaborationSequencer;
+  verifyEncryptedDeviceSignature?(input: {
+    envelope: EncryptedOperationEnvelope;
+    canonicalPayload: Uint8Array;
+    principal: AuthenticatedCollaborationPrincipal;
+  }): Promise<boolean>;
 }) {
   const policy = input.policy ?? DEFAULT_COLLABORATION_SERVER_POLICY;
   const limiter =
@@ -916,6 +1047,92 @@ export function createCollaborationRealtimeGateway(input: {
           code: "OPERATION_INVALID",
           retryable: false,
           message: "Client is not allowed to send this frame type",
+        },
+      };
+    },
+
+    async receiveEncrypted(request: {
+      projectId: CollaborationProjectId;
+      sessionId: CollaborationSessionId;
+      envelope: EncryptedOperationEnvelope;
+      nowUnixMs: number;
+    }): Promise<
+      CollaborationServerResult<{
+        envelope: EncryptedOperationEnvelope;
+        serverSequence: number;
+        duplicate: boolean;
+      }>
+    > {
+      const runtime = connections.get(
+        connectionKey(request.projectId, request.sessionId)
+      );
+      if (!runtime) {
+        return {
+          ok: false,
+          error: {
+            code: "AUTH_REQUIRED",
+            retryable: false,
+            message: "Realtime collaboration session is not connected",
+          },
+        };
+      }
+      if (
+        runtime.connection.principal.expiresAtUnixMs <= request.nowUnixMs
+      ) {
+        return {
+          ok: false,
+          error: {
+            code: "AUTH_EXPIRED",
+            retryable: false,
+            message: "Authentication session expired",
+          },
+        };
+      }
+      if (!input.encryptedSequencer || !input.verifyEncryptedDeviceSignature) {
+        return {
+          ok: false,
+          error: {
+            code: "OPERATION_INVALID",
+            retryable: false,
+            operationId: request.envelope.routing.operationId,
+            message: "Encrypted collaboration mode is not enabled",
+          },
+        };
+      }
+      const validated = await validateBlindEncryptedEnvelope({
+        envelope: request.envelope,
+        principal: runtime.connection.principal,
+        projectId: request.projectId,
+        sessionId: request.sessionId,
+        maxCiphertextBytes: policy.maxFrameBytes,
+        verifyDeviceSignature: input.verifyEncryptedDeviceSignature,
+      });
+      if (!validated.ok) return validated;
+      const sequenced = await input.encryptedSequencer.sequence({
+        envelope: validated.value,
+        nowUnixMs: request.nowUnixMs,
+      });
+      if (!sequenced.ok) return sequenced;
+      const serialized = JSON.stringify({
+        type: "encryptedOperation",
+        serverSequence: sequenced.value.record.serverSequence,
+        envelope: sequenced.value.record.envelope,
+      });
+      for (const target of connections.values()) {
+        if (
+          target.connection.projectId === request.projectId &&
+          (sequenced.value.duplicate ||
+            target.peer.id !== runtime.peer.id)
+        ) {
+          await target.peer.send(serialized);
+        }
+      }
+      return {
+        ok: true,
+        value: {
+          envelope: sequenced.value.record.envelope,
+          serverSequence: sequenced.value.record.serverSequence,
+          duplicate: sequenced.value.duplicate,
         },
       };
     },

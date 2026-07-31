@@ -14,6 +14,7 @@ import type {
   CollaborationRole,
   CollaborationSessionId,
 } from "@/lib/collaboration";
+import type { EncryptedOperationEnvelope } from "@/lib/collaboration/e2ee/encryptedOperationPipeline";
 
 export type CollaborationAccountId = string & {
   readonly __brand: "CollaborationAccountId";
@@ -100,6 +101,22 @@ export type DurableCollaborationOperation = Readonly<{
   disposition: DurableOperationDisposition;
   resultingRevision: number;
   resultingFingerprint: string;
+  committedAtUnixMs: number;
+}>;
+
+/** Opaque E2EE record. The server has no application operation field. */
+export type DurableEncryptedCollaborationOperation = Readonly<{
+  projectId: CollaborationProjectId;
+  serverSequence: number;
+  envelope: EncryptedOperationEnvelope;
+  committedAtUnixMs: number;
+}>;
+
+/** Opaque checkpoint storage is distinct from MLS group-state persistence. */
+export type DurableEncryptedCollaborationCheckpoint = Readonly<{
+  projectId: CollaborationProjectId;
+  serverSequence: number;
+  envelope: EncryptedOperationEnvelope;
   committedAtUnixMs: number;
 }>;
 

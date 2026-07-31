@@ -1,9 +1,15 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const __wbg_addmemberoutput_free: (a: number, b: number) => void;
 export const __wbg_devicecredentialoutput_free: (a: number, b: number) => void;
+export const add_member: (a: number, b: number, c: number, d: number, e: number) => void;
+export const addmemberoutput_commit: (a: number, b: number) => void;
+export const addmemberoutput_welcome: (a: number, b: number) => void;
 export const assert_persistence_mode: (a: number, b: number, c: number) => void;
 export const create_device_credential: (a: number, b: number, c: number, d: number, e: number) => void;
+export const create_group: (a: number, b: number, c: number) => void;
+export const current_epoch: (a: number, b: number, c: number) => void;
 export const devicecredentialoutput_cipherSuiteId: (a: number) => number;
 export const devicecredentialoutput_credentialBytes: (a: number, b: number) => void;
 export const devicecredentialoutput_handle: (a: number, b: number) => void;
@@ -12,10 +18,25 @@ export const devicecredentialoutput_keyPackageReference: (a: number, b: number) 
 export const devicecredentialoutput_persistenceCapability: (a: number, b: number) => void;
 export const devicecredentialoutput_signaturePublicKey: (a: number, b: number) => void;
 export const dispose: (a: number, b: number) => number;
+export const dispose_group: (a: number, b: number) => number;
+export const groupoutput_cipherSuiteId: (a: number) => number;
+export const groupoutput_groupId: (a: number, b: number) => void;
+export const groupoutput_handle: (a: number, b: number) => void;
 export const has_handle: (a: number, b: number) => number;
 export const initialize_openmls: (a: number) => void;
+export const join_group: (a: number, b: number, c: number, d: number, e: number) => void;
 export const persistence_capability: (a: number) => void;
+export const process_commit: (a: number, b: number, c: number, d: number, e: number) => void;
+export const protect_application_message: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
+export const unprotect_application_message: (a: number, b: number, c: number, d: number, e: number) => void;
+export const addmemberoutput_epoch: (a: number) => bigint;
+export const groupoutput_epoch: (a: number) => bigint;
+export const unprotectedmessageoutput_epoch: (a: number) => bigint;
 export const devicecredentialoutput_protocolVersion: (a: number) => number;
+export const __wbg_groupoutput_free: (a: number, b: number) => void;
+export const __wbg_unprotectedmessageoutput_free: (a: number, b: number) => void;
+export const unprotectedmessageoutput_plaintext: (a: number, b: number) => void;
+export const unprotectedmessageoutput_authenticatedData: (a: number, b: number) => void;
 export const __wbindgen_export: (a: number) => void;
 export const __wbindgen_add_to_stack_pointer: (a: number) => number;
 export const __wbindgen_export2: (a: number, b: number) => number;
