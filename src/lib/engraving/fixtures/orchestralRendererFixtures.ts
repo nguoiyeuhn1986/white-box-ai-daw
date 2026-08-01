@@ -1,6 +1,11 @@
 import { createNote, emptyTracks, type Note, type Tracks } from "@/types/music";
 import type { ScoreEventsState } from "@/types/scoreEvents";
-import { asProjectId, type OrchestralScoreDocument } from "@/types/orchestralScore";
+import {
+  asInstrumentId,
+  asProjectId,
+  asStaffId,
+  type OrchestralScoreDocument,
+} from "@/types/orchestralScore";
 import { emptyIntegrityFlags, type IntegrityFlags } from "@/types/legacyTimelineMigration";
 import { migrateLegacyToPersistedProject } from "@/lib/orchestralScore/migration/migrateLegacyToDocument";
 import {
@@ -510,6 +515,41 @@ export function buildLargeOrchestraFixture(): OrchestralFixtureProject {
 
   fixture.orchestralDocument.layoutSettings.useOrchestralScoreRenderer = true;
   fixture.orchestralDocument.composer = "Phase 2Z.1B Browser QA";
+  const seedInstrument = fixture.orchestralDocument.instruments.find(
+    (instrument) => instrument.templateKey === "violin1"
+  );
+  if (seedInstrument) {
+    const seedStaff = fixture.orchestralDocument.staves.find(
+      (staff) => staff.instrumentId === seedInstrument.id
+    );
+    const scoreOrderBase = Math.max(
+      ...fixture.orchestralDocument.instruments.map((instrument) => instrument.scoreOrder)
+    ) + 1;
+    for (let index = 0; index < 20 && seedStaff; index += 1) {
+      const instrumentId = asInstrumentId(`fixture-extra-${index}`);
+      const staffId = asStaffId(`fixture-extra-${index}-staff`);
+      fixture.orchestralDocument.instruments.push({
+        ...seedInstrument,
+        id: instrumentId,
+        displayName: `Fixture Extra ${index + 1}`,
+        shortName: `Fx. ${index + 1}`,
+        scoreOrder: scoreOrderBase + index,
+        legacyTrackId: undefined,
+      });
+      fixture.orchestralDocument.staves.push({
+        ...seedStaff,
+        id: staffId,
+        instrumentId,
+        visible: true,
+        showEmptyStaff: true,
+      });
+      fixture.orchestralDocument.staffTrackMappings.push({
+        staffId,
+        instrumentId,
+        legacyInstrumentId: `fixture-extra-${index}`,
+      });
+    }
+  }
   return fixture;
 }
 

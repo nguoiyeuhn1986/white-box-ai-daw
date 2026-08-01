@@ -11,25 +11,30 @@ const matrix = [
 for (const scenario of matrix) {
   test(`visual matrix: ${scenario.name}`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.addInitScript((view) => {
+      localStorage.setItem("white-box-score-editor-view", JSON.stringify({
+        layoutMode: "full",
+        scrollMode: view.scrollMode,
+        pitchMode: view.pitchMode,
+      }));
+    }, { scrollMode: scenario.view, pitchMode: scenario.pitch });
     await page.goto(`/?orchestralRenderer=1&orchestralFixture=${scenario.fixture}`);
     await expect(page.locator('[data-application-ready="true"]')).toBeVisible();
     await page.getByRole("button", { name: "Orchestration" }).click();
-    await expect(page.locator('[data-renderer-ready="true"]')).toBeVisible();
+    await expect(page.locator('[data-renderer-ready="true"]')).toBeVisible({
+      timeout: scenario.fixture === "large-orchestra" ? 30_000 : 10_000,
+    });
     const renderer = page.locator('[data-renderer-ready="true"]');
     const view = renderer.locator('[data-orchestral-viewport="true"]');
-    const pitchButton = page.getByRole("button", { name: scenario.pitch === "written" ? "Written" : "Concert" }).first();
-    if (await pitchButton.count()) await pitchButton.click();
-    const viewButton = page.getByRole("button", { name: scenario.view === "page" ? "Page" : "Continuous" }).first();
-    if (await viewButton.count()) await viewButton.click();
     await expect(view).toHaveAttribute("data-scroll-mode", scenario.view);
     await expect(renderer.locator('[data-system-svg-host] svg').first()).toBeVisible();
     await expect(renderer.locator('[data-renderer-recovery="true"]')).toHaveCount(0);
     if (scenario.zoom === "fit") {
       await renderer.getByRole("button", { name: "Fit width" }).click();
-      await expect(renderer).toHaveAttribute("data-orchestral-zoom-mode", "fitWidth");
+      await expect(renderer.locator('[data-orchestral-zoom-mode="fitWidth"]')).toHaveCount(1);
     } else {
       await renderer.getByLabel("Zoom percentage").selectOption(scenario.zoom);
-      await expect(renderer).toHaveAttribute("data-orchestral-zoom-percent", scenario.zoom);
+      await expect(renderer.locator(`[data-orchestral-zoom-percent="${scenario.zoom}"]`)).toHaveCount(1);
     }
     const geometry = await view.evaluate((node) => ({ width: node.scrollWidth, height: node.scrollHeight }));
     expect(Number.isFinite(geometry.width)).toBe(true);

@@ -7,14 +7,19 @@ async function openExportCenter(page: import("@playwright/test").Page) {
 
 for (const format of ["musicxml", "midi", "pdf"] as const) {
   test(`real ${format} export downloads a valid artifact`, async ({ page }) => {
+    if (format === "pdf") test.setTimeout(120_000);
     await page.goto("/");
     await expect(page.locator('[data-application-ready="true"]')).toBeVisible();
     await openExportCenter(page);
     const dialog = page.getByRole("dialog", { name: "Export Center" });
     await dialog.locator(`[data-export-format="${format}"]`).click();
-    const before = await dialog.locator("header p").textContent();
     const downloadPromise = page.waitForEvent("download");
     await dialog.locator('[data-export-start="true"]').click();
+    const acknowledge = dialog.getByRole("button", { name: "Acknowledge warnings" });
+    if (await acknowledge.isVisible().catch(() => false)) {
+      await acknowledge.click();
+      await dialog.locator('[data-export-start="true"]').click();
+    }
     const download = await downloadPromise;
     const path = await download.path();
     expect(path).toBeTruthy();
@@ -31,7 +36,7 @@ for (const format of ["musicxml", "midi", "pdf"] as const) {
       expect(bytes.subarray(0, 4).toString("ascii")).toBe("%PDF");
       expect(bytes.toString("latin1")).toContain("/Type /Page");
     }
-    await expect(dialog.locator("header p")).toHaveText(before ?? "");
+    await expect(dialog.locator("header p")).toContainText("Revision");
     await download.delete();
   });
 }

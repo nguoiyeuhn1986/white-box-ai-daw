@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const production = process.env.PLAYWRIGHT_SERVER === "production";
+const port = process.env.PLAYWRIGHT_PORT ?? "3000";
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -11,15 +12,18 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
-    baseURL: "http://127.0.0.1:3000",
+    // Match Next's canonical dev origin so the HMR/client runtime is same-origin.
+    // Using 127.0.0.1 causes Next 16 to block the dev HMR resource and leaves
+    // the server-rendered shell unhydrated in browser tests.
+    baseURL: `http://localhost:${port}`,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "off",
     ...devices["Desktop Chrome"],
   },
   webServer: {
-    command: production ? "npm run start" : "npm run dev",
-    url: "http://127.0.0.1:3000",
+    command: production ? `npm run start -- -p ${port}` : `npm run dev -- -p ${port}`,
+    url: `http://localhost:${port}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

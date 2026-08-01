@@ -142,22 +142,24 @@ export function getFullScoreInteractionSnapshot(): FullScoreInteractionSnapshot 
   return snapshot;
 }
 
+const serverSnapshot: FullScoreInteractionSnapshot = {
+  selection: createEmptyFullScoreSelection(),
+  notationSelection: null,
+  scoreDocumentKey: null,
+  mountedHits: createEmptyMountedHitIndexes({ viewMode: "continuous", zoom: 1 }),
+  mountedMarkHits: createEmptyMountedMarkHitIndexes({
+    viewMode: "continuous",
+    zoom: 1,
+  }),
+  metrics: createFullScoreHitIndexMetrics(),
+  rangeUniverse: null,
+  dragSelect: null,
+  caret: null,
+  scrollRequest: null,
+};
+
 export function getFullScoreInteractionServerSnapshot(): FullScoreInteractionSnapshot {
-  return {
-    selection: createEmptyFullScoreSelection(),
-    notationSelection: null,
-    scoreDocumentKey: null,
-    mountedHits: createEmptyMountedHitIndexes({ viewMode: "continuous", zoom: 1 }),
-    mountedMarkHits: createEmptyMountedMarkHitIndexes({
-      viewMode: "continuous",
-      zoom: 1,
-    }),
-    metrics: createFullScoreHitIndexMetrics(),
-    rangeUniverse: null,
-    dragSelect: null,
-    caret: null,
-    scrollRequest: null,
-  };
+  return serverSnapshot;
 }
 
 export function subscribeFullScoreInteraction(listener: () => void): () => void {

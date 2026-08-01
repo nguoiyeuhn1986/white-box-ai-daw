@@ -217,15 +217,24 @@ export function OrchestralScoreRenderer({
   );
 
   const systemPlans = useMemo(
-    () =>
-      buildEngravedSystemPlans({
+    () => {
+      const visibleStaffIds = new Set(model.staves.map((staff) => staff.staffId));
+      const visibleGroups = document.groups
+        .map((group) => ({
+          ...group,
+          staffIds: group.staffIds.filter((staffId) => visibleStaffIds.has(staffId)),
+        }))
+        .filter((group) => group.staffIds.length >= 2);
+
+      return buildEngravedSystemPlans({
         measureCount,
         measures: document.timeline.measures,
         allNotes,
         measureBeats,
         renderStaves: model.staves,
-        groups: document.groups,
-      }),
+        groups: visibleGroups,
+      });
+    },
     [allNotes, document.groups, document.timeline.measures, measureBeats, measureCount, model.staves]
   );
 

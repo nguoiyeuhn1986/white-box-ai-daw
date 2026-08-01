@@ -250,6 +250,53 @@ describe("visible staff resolution", () => {
     const pianoStaves = staves.filter((s) => s.instrumentId === piano.id);
     expect(pianoStaves).toHaveLength(2);
   });
+
+  it("keeps an all-empty orchestral score renderable when hiding empty staves", () => {
+    const project = buildProject(emptyTracks(), { hideEmptyStaves: true });
+    const document = project.orchestralDocument!;
+    const before = JSON.stringify(document);
+    const visible = resolveVisibleStaves(document, project.tracks);
+
+    expect(visible.length).toBeGreaterThan(0);
+    expect(visible.length).toBe(document.staves.length);
+    expect(JSON.stringify(document)).toBe(before);
+  });
+
+  it("keeps empty piano grand-staff pairs together", () => {
+    const project = buildProject(emptyTracks(), { hideEmptyStaves: true });
+    const document = project.orchestralDocument!;
+    const piano = document.instruments.find((instrument) => instrument.templateKey === "piano")!;
+    const visible = resolveVisibleStaves(document, project.tracks);
+
+    expect(visible.filter((staff) => staff.instrumentId === piano.id)).toHaveLength(2);
+  });
+
+  it("hides empty staves once another staff contains musical content", () => {
+    const tracks = emptyTracks();
+    tracks.strings.push(createNote({
+      pitch: "C4",
+      duration: 1,
+      velocity: 80,
+      time: 0,
+      instrument: "violin1",
+    }));
+    const project = buildProject(tracks, { hideEmptyStaves: true });
+    const document = project.orchestralDocument!;
+    const visible = resolveVisibleStaves(document, project.tracks);
+
+    expect(visible.length).toBeGreaterThan(0);
+    expect(visible.length).toBeLessThan(document.staves.length);
+  });
+
+  it("is deterministic for a large all-empty orchestral score", () => {
+    const project = buildProject(emptyTracks(), { hideEmptyStaves: true });
+    const document = project.orchestralDocument!;
+    const first = resolveVisibleStaves(document, project.tracks).map((staff) => staff.staffId);
+    const second = resolveVisibleStaves(document, project.tracks).map((staff) => staff.staffId);
+
+    expect(first.length).toBeGreaterThan(50);
+    expect(second).toEqual(first);
+  });
 });
 
 describe("group resolution", () => {

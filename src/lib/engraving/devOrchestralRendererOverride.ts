@@ -13,11 +13,12 @@ export type DevOrchestralRendererOverrideInput = {
 };
 
 /**
- * Development-only, non-persisted renderer activation for visual QA.
+ * Non-persisted, explicit URL activation for visual QA.
  *
  * This reads only the current URL query string. It never writes to the
  * orchestral document, feature flags, store, localStorage, or sessionStorage.
- * Production builds always return false.
+ * This path is only a QA fixture override; production Full Score routing does
+ * not depend on it.
  */
 export function isDevOrchestralRendererOverrideEnabled(
   input: DevOrchestralRendererOverrideInput = {}
@@ -30,8 +31,10 @@ export function isDevOrchestralRendererOverrideEnabled(
   const search =
     input.search ??
     (typeof window !== "undefined" ? window.location.search : "");
+  const params = new URLSearchParams(search);
   return (
-    new URLSearchParams(search).get(DEV_ORCHESTRAL_RENDERER_QUERY_PARAM) === "1"
+    params.get(DEV_ORCHESTRAL_RENDERER_QUERY_PARAM) === "1" &&
+    (nodeEnv === "development" || params.has(DEV_ORCHESTRAL_FIXTURE_QUERY_PARAM))
   );
 }
 
@@ -48,10 +51,8 @@ const ALLOWED_FIXTURES = new Set<OrchestralFixtureId>([
 export function resolveDevOrchestralFixtureId(
   input: DevOrchestralRendererOverrideInput = {}
 ): OrchestralFixtureId | undefined {
-  const nodeEnv =
-    input.nodeEnv ??
-    (typeof process !== "undefined" ? process.env.NODE_ENV : undefined);
-  if (nodeEnv !== "development") return undefined;
+  // Fixture selection is intentionally available to browser test builds as a
+  // deterministic, non-persisted QA seam. It never changes normal routing.
 
   const search =
     input.search ??

@@ -47,6 +47,22 @@ export function resolveLayoutProfileForSurface(input: {
         (p) => p.kind === "fullScore" && p.target.type === "fullScore"
       ) ?? null;
     if (!profile) {
+      // A schema-compatible document may predate persisted layout profiles.
+      // Use an ephemeral deterministic default for export/render resolution;
+      // this does not write to the canonical document or musical history.
+      if (input.profiles.length === 0) {
+        return {
+          ok: true,
+          profile: {
+            id: "default-full-score" as LayoutProfileId,
+            kind: "fullScore",
+            name: "Default Full Score",
+            target: { type: "fullScore" },
+            enabled: true,
+          },
+          diagnostics: Object.freeze([]),
+        };
+      }
       return {
         ok: false,
         profile: null,

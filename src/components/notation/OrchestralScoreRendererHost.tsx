@@ -23,6 +23,12 @@ import {
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { normalizePitchMode } from "@/lib/orchestralScore/transposition/pitchMode";
 import { resolveOrchestralEditingCapability } from "@/lib/engraving/orchestralEditingCapability";
+import { useSearchParams } from "next/navigation";
+import {
+  isDevOrchestralRendererOverrideEnabled,
+  projectForDevOrchestralRendererOverride,
+  resolveDevOrchestralFixtureId,
+} from "@/lib/engraving/devOrchestralRendererOverride";
 
 type OrchestralScoreRendererHostProps = {
   legacyFallback: ReactNode;
@@ -103,6 +109,11 @@ export function OrchestralScoreRendererHost({
   onSwitchToCurrentPart,
 }: OrchestralScoreRendererHostProps) {
   void legacyFallback;
+  const searchParams = useSearchParams();
+  const search = `?${searchParams.toString()}`;
+  const queryOverride = isDevOrchestralRendererOverrideEnabled({ search });
+  const effectiveOverride = runtimeOverrideEnabled || queryOverride;
+  const effectiveFixtureId = fixtureId ?? resolveDevOrchestralFixtureId({ search });
   const tracks = useMusicStore((state) => state.tracks);
   const orchestralDocument = useMusicStore((state) => state.orchestralDocument);
   const integrityFlags = useMusicStore((state) => state.integrityFlags);
@@ -117,7 +128,7 @@ export function OrchestralScoreRendererHost({
     editEnabled: true,
   });
   const scoreEventsRevision = orchestralDocument?.scoreEventsRevision ?? null;
-  const legacyResetKey = `${scoreEventsRevision ?? ""}|${String(runtimeProjectOverride)}|${runtimeOverrideEnabled}`;
+  const legacyResetKey = `${scoreEventsRevision ?? ""}|${String(runtimeProjectOverride)}|${effectiveOverride}|${effectiveFixtureId ?? ""}`;
   const [legacyRuntimeFallback, setLegacyRuntimeFallback] = useState({
     key: legacyResetKey,
     force: false,
@@ -145,8 +156,8 @@ export function OrchestralScoreRendererHost({
     useState<OrchestralRenderPerformanceMetrics | null>(null);
 
   const performanceScenario: OrchestralPerfScenarioId =
-    fixtureId === "performance-long" || fixtureId === "performance-dense"
-      ? fixtureId
+    effectiveFixtureId === "performance-long" || effectiveFixtureId === "performance-dense"
+      ? (effectiveFixtureId as OrchestralPerfScenarioId)
       : "unspecified";
 
   const hostState = useMemo<OrchestralRendererHostState>(() => {
@@ -175,16 +186,22 @@ export function OrchestralScoreRendererHost({
         ),
       };
     }
-    const project =
-      runtimeProjectOverride ?? {
+    const baseProject = runtimeProjectOverride ?? {
         orchestralDocument,
         tracks,
         integrityFlags: integrityFlags ?? emptyIntegrityFlags(),
       };
+    const project = runtimeProjectOverride
+      ? runtimeProjectOverride
+      : projectForDevOrchestralRendererOverride(
+          baseProject,
+          queryOverride,
+          effectiveFixtureId as Parameters<typeof projectForDevOrchestralRendererOverride>[2]
+        );
     return resolveOrchestralRendererHostState(
       project,
       { mode: "fullScore", pitchDisplay },
-      runtimeOverrideEnabled,
+      effectiveOverride,
       rendererContext
     );
   }, [
@@ -193,6 +210,9 @@ export function OrchestralScoreRendererHost({
     orchestralDocument,
     pitchDisplay,
     runtimeOverrideEnabled,
+    effectiveOverride,
+    effectiveFixtureId,
+    queryOverride,
     runtimeProjectOverride,
     rendererContext,
     decisionMetadata,
@@ -210,7 +230,7 @@ export function OrchestralScoreRendererHost({
         hostState.mode === "orchestral" ? "active" : "fallback"
       }
       data-render-source={
-        fixtureOverrideActive ? "fixture-override" : "live-score"
+        fixtureOverrideActive || effectiveFixtureId ? "fixture-override" : "live-score"
       }
     >
       <div className="font-bold">
@@ -221,7 +241,7 @@ export function OrchestralScoreRendererHost({
       {hostState.mode === "orchestral" ? (
         <div data-renderer-capability-label="Select">Capability: Select</div>
       ) : null}
-      {fixtureOverrideActive ? (
+      {fixtureOverrideActive || effectiveFixtureId ? (
         <div className="font-bold text-amber-200" data-fixture-override-badge="true">
           Fixture Override Active
         </div>

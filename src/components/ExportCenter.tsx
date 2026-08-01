@@ -2,7 +2,6 @@
 
 import { openExportCenter } from "@/lib/exportCenter";
 import { ACCENT, ACCENT_MUTED } from "@/lib/designTokens";
-import { ExportCenterPanel } from "@/components/ExportCenterPanel";
 
 export function ExportCenter() {
   return (
@@ -23,7 +22,6 @@ export function ExportCenter() {
         </span>
         <span className="hidden sm:inline">Export</span>
       </button>
-      <ExportCenterPanel />
     </>
   );
 }
