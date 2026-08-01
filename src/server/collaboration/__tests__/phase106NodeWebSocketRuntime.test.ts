@@ -310,12 +310,16 @@ describe("Phase 10.6 node websocket runtime", () => {
     socket.emitMessage({ data: helloFrame(), isBinary: false });
     await drainRuntime();
     const order: number[] = [];
+    let resolveSecondReceive!: () => void;
+    const secondReceiveStarted = new Promise<void>((resolve) => {
+      resolveSecondReceive = resolve;
+    });
     const originalReceive = gateway.receive.bind(gateway);
     let receiveCount = 0;
     gateway.receive = async (request) => {
       const current = ++receiveCount;
       order.push(current);
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      if (current === 2) resolveSecondReceive();
       return originalReceive(request);
     };
     socket.emitMessage({
@@ -334,7 +338,7 @@ describe("Phase 10.6 node websocket runtime", () => {
       }),
       isBinary: false,
     });
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await secondReceiveStarted;
     expect(order).toEqual([1, 2]);
   });
 

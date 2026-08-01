@@ -7,6 +7,7 @@ const matrix = [
   { name: "classical-200", fixture: "classical-orchestra", view: "continuous", pitch: "concert", zoom: "200" },
   { name: "large-fit-width", fixture: "large-orchestra", view: "continuous", pitch: "written", zoom: "fit" },
 ] as const;
+const snapshotSuffix = process.env.PLAYWRIGHT_SERVER === "production" ? "-production" : "-development";
 
 for (const scenario of matrix) {
   test(`visual matrix: ${scenario.name}`, async ({ page }) => {
@@ -49,7 +50,7 @@ for (const scenario of matrix) {
       expect(staffCount).toBeLessThanOrEqual(100);
       await expect(view).toHaveAttribute("data-can-scroll-y", "true");
     }
-    await expect(renderer).toHaveScreenshot(`${scenario.name}.png`, {
+    await expect(renderer).toHaveScreenshot(`${scenario.name}${snapshotSuffix}.png`, {
       animations: "disabled",
       caret: "hide",
       scale: "css",
