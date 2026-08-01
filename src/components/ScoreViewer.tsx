@@ -31,6 +31,7 @@ import { useMusicStore } from "@/store/useMusicStore";
 import type { Note } from "@/types/music";
 import { ScoreViewFilter } from "./ScoreViewFilter";
 import { OrchestralScoreRendererHost } from "@/components/notation/OrchestralScoreRendererHost";
+import { resolveFallbackGeometry } from "@/lib/engraving/fallbackGeometry";
 
 const BARS_PER_PAGE = 4;
 const STAVE_SPACING = 120;
@@ -199,11 +200,14 @@ function LegacyScoreViewer({ onClose }: ScoreViewerProps) {
   const measureCount = instrumentScores[0]?.score.measures.length ?? 1;
   const pageCount = totalScorePages(measureCount, BARS_PER_PAGE);
 
-  const pageHeight =
-    visibleInstruments.length * HEIGHT_PER_INSTRUMENT + HEIGHT_PADDING;
-
-  const totalWidth =
-    SCORE_PADDING_LEFT + BARS_PER_PAGE * STAVE_WIDTH + 24;
+  const { width: totalWidth, height: pageHeight } = resolveFallbackGeometry({
+    visibleInstrumentCount: visibleInstruments.length,
+    barsPerPage: BARS_PER_PAGE,
+    staveWidth: STAVE_WIDTH,
+    paddingLeft: SCORE_PADDING_LEFT,
+    heightPerInstrument: HEIGHT_PER_INSTRUMENT,
+    heightPadding: HEIGHT_PADDING,
+  });
 
   const renderScore = useCallback(() => {
     if (!containerRef.current) return;
@@ -218,10 +222,10 @@ function LegacyScoreViewer({ onClose }: ScoreViewerProps) {
 
     const skipped: string[] = [];
     const pageStart = page * BARS_PER_PAGE;
-    const barsOnPage = Math.min(BARS_PER_PAGE, measureCount - pageStart);
+    const barsOnPage = Math.max(0, Math.min(BARS_PER_PAGE, measureCount - pageStart));
 
     const renderer = new Renderer(containerRef.current, Renderer.Backends.SVG);
-    renderer.resize(Math.max(totalWidth, 360), pageHeight);
+    renderer.resize(totalWidth, pageHeight);
     const ctx = renderer.getContext();
     ctx.setFillStyle("#1a1a1a");
     ctx.setStrokeStyle("#1a1a1a");

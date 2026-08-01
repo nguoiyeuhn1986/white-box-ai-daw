@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect, useCallback, type ReactNode } from "react";
+import { useMemo, useState, useCallback, type ReactNode } from "react";
 import { useMusicStore } from "@/store/useMusicStore";
 import { emptyIntegrityFlags } from "@/types/legacyTimelineMigration";
 import {
@@ -38,7 +38,56 @@ type OrchestralScoreRendererHostProps = {
   /** Active fixture id when fixture override is on (for perf scenario). */
   fixtureId?: string;
   decisionMetadata?: ScoreEditorRendererDecisionMetadata;
+  onSwitchToCurrentPart?: () => void;
 };
+
+function RendererRecoverySurface({
+  hostState,
+  pitchDisplay,
+  onSwitchToCurrentPart,
+  scoreIdentity,
+}: {
+  hostState: Extract<OrchestralRendererHostState, { mode: "legacy" }>;
+  pitchDisplay: "concert" | "written";
+  onSwitchToCurrentPart?: () => void;
+  scoreIdentity?: string;
+}) {
+  const diagnostic = hostState.diagnostic;
+  const reason = hostState.fallbackReason ?? diagnostic?.fallbackReason ?? "UNKNOWN";
+  const details = diagnostic?.details ?? (hostState.eligibility.eligible ? [] : hostState.eligibility.details);
+  return (
+    <section
+      className="m-4 rounded border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
+      role="alert"
+      data-renderer-recovery="true"
+      data-renderer-recovery-reason={reason}
+    >
+      <h2 className="font-semibold">Full Score is unavailable</h2>
+      <p className="mt-1">The orchestral renderer could not use this score ({reason}).</p>
+      {details.length > 0 ? (
+        <ul className="mt-2 list-disc pl-5" data-renderer-recovery-details="true">
+          {details.map((detail) => <li key={detail}>{detail}</li>)}
+        </ul>
+      ) : null}
+      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-2 text-xs">
+        <dt>Requested surface</dt><dd>Full Score</dd>
+        <dt>Pitch display</dt><dd>{pitchDisplay}</dd>
+        <dt>Diagnostic source</dt><dd>{diagnostic?.decisionSource ?? "globalCapability"}</dd>
+        {scoreIdentity ? <><dt>Score identity</dt><dd>{scoreIdentity}</dd></> : null}
+      </dl>
+      {onSwitchToCurrentPart ? (
+        <button
+          type="button"
+          className="mt-3 rounded border border-amber-700 bg-white px-3 py-1 text-xs font-medium hover:bg-amber-100"
+          onClick={onSwitchToCurrentPart}
+          data-renderer-recovery-action="current-part"
+        >
+          Switch to Current Part
+        </button>
+      ) : null}
+    </section>
+  );
+}
 
 export function OrchestralScoreRendererHost({
   legacyFallback,
@@ -50,6 +99,7 @@ export function OrchestralScoreRendererHost({
   fixtureOverrideActive = false,
   fixtureId,
   decisionMetadata,
+  onSwitchToCurrentPart,
 }: OrchestralScoreRendererHostProps) {
   const tracks = useMusicStore((state) => state.tracks);
   const orchestralDocument = useMusicStore((state) => state.orchestralDocument);
@@ -270,7 +320,12 @@ export function OrchestralScoreRendererHost({
       }
     >
       {qaBadge}
-      {legacyFallback}
+      <RendererRecoverySurface
+        hostState={hostState}
+        pitchDisplay={pitchDisplay}
+        onSwitchToCurrentPart={onSwitchToCurrentPart}
+        scoreIdentity={decisionMetadata?.scoreIdentity}
+      />
     </div>
   );
 }

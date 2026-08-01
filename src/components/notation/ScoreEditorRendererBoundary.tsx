@@ -69,7 +69,7 @@ export function ScoreEditorRendererBoundary({
   const orchestralDocument = useMusicStore((s) => s.orchestralDocument);
   const integrityFlags = useMusicStore((s) => s.integrityFlags);
   const scoreEvents = useMusicStore((s) => s.scoreEvents);
-  const { layoutMode, pitchMode } = useScoreEditorView();
+  const { layoutMode, pitchMode, setLayoutMode } = useScoreEditorView();
   const searchParams = useSearchParams();
   const search = `?${searchParams.toString()}`;
   const devOverrideRequested =
@@ -146,6 +146,7 @@ export function ScoreEditorRendererBoundary({
           fixtureOverrideActive={Boolean(fixtureId)}
           fixtureId={fixtureId}
           decisionMetadata={decision.metadata}
+          onSwitchToCurrentPart={() => setLayoutMode("part")}
         />
       </div>
     );
