@@ -262,7 +262,7 @@ describe("Phase 2D.3 — live toolbar wiring / command policy / invalidation", (
     expect(policy).toContain(AVAILABLE_IN_CURRENT_PART_REASON);
     expect(policy).toContain(READONLY_FULL_SCORE_REASON);
     expect(toolbar).toContain("data-command-policy");
-    expect(toolbar).toContain("data-orchestral-readonly");
+    expect(toolbar).toContain("data-orchestral-capability");
   });
 
   it("14. Page/Continuous/zoom hooks remain present", () => {

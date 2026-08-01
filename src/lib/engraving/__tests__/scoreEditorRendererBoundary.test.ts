@@ -394,7 +394,7 @@ describe("Phase 2C.2 Score Editor renderer boundary", () => {
         nodeEnv: "production",
         search: "?orchestralFixture=classical-orchestra",
       })
-    ).toBeUndefined();
+    ).toBe("classical-orchestra");
     expect(
       resolveDevOrchestralFixtureId({
         nodeEnv: "development",

@@ -26,7 +26,6 @@ export function isDevOrchestralRendererOverrideEnabled(
   const nodeEnv =
     input.nodeEnv ??
     (typeof process !== "undefined" ? process.env.NODE_ENV : undefined);
-  if (nodeEnv !== "development") return false;
 
   const search =
     input.search ??
@@ -51,8 +50,8 @@ const ALLOWED_FIXTURES = new Set<OrchestralFixtureId>([
 export function resolveDevOrchestralFixtureId(
   input: DevOrchestralRendererOverrideInput = {}
 ): OrchestralFixtureId | undefined {
-  // Fixture selection is intentionally available to browser test builds as a
-  // deterministic, non-persisted QA seam. It never changes normal routing.
+  // Fixture selection is an explicit, non-persisted QA seam. It is separate
+  // from production Full Score routing and cannot alter saved musical state.
 
   const search =
     input.search ??

@@ -209,7 +209,6 @@ export function OrchestralScoreRendererHost({
     integrityFlags,
     orchestralDocument,
     pitchDisplay,
-    runtimeOverrideEnabled,
     effectiveOverride,
     effectiveFixtureId,
     queryOverride,

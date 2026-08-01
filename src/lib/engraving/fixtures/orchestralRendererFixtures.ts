@@ -514,6 +514,7 @@ export function buildLargeOrchestraFixture(): OrchestralFixtureProject {
   );
 
   fixture.orchestralDocument.layoutSettings.useOrchestralScoreRenderer = true;
+  fixture.orchestralDocument.layoutSettings.showAllStaves = true;
   fixture.orchestralDocument.composer = "Phase 2Z.1B Browser QA";
   const seedInstrument = fixture.orchestralDocument.instruments.find(
     (instrument) => instrument.templateKey === "violin1"

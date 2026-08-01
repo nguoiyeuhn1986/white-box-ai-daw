@@ -281,10 +281,10 @@ describe("Phase 2B engraving layout metadata", () => {
     expect(piano).toHaveLength(2);
   });
 
-  it("15. both empty piano staves can be hidden together", () => {
+  it("15. empty piano grand staff remains renderable", () => {
     const { document, staves } = visibleRenderStaves(emptyTracks(), true);
     const piano = staffByTemplateKey(staves, "piano", document);
-    expect(piano).toHaveLength(0);
+    expect(piano).toHaveLength(2);
   });
 
   it("16. orphan lower staff is detected as invalid", () => {

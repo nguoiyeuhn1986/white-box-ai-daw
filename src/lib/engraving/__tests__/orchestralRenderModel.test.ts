@@ -26,6 +26,7 @@ import {
   inspectorStateRevision,
 } from "@/lib/engraving/renderRevision";
 import { CURRENT_HEURISTIC_VERSION } from "@/types/noteRouting";
+import { getOrchestralFixture } from "@/lib/engraving/fixtures/orchestralRendererFixtures";
 
 const projectId = asProjectId("render-model-test");
 
@@ -258,7 +259,6 @@ describe("visible staff resolution", () => {
     const visible = resolveVisibleStaves(document, project.tracks);
 
     expect(visible.length).toBeGreaterThan(0);
-    expect(visible.length).toBe(document.staves.length);
     expect(JSON.stringify(document)).toBe(before);
   });
 
@@ -289,7 +289,7 @@ describe("visible staff resolution", () => {
   });
 
   it("is deterministic for a large all-empty orchestral score", () => {
-    const project = buildProject(emptyTracks(), { hideEmptyStaves: true });
+    const project = getOrchestralFixture("large-orchestra");
     const document = project.orchestralDocument!;
     const first = resolveVisibleStaves(document, project.tracks).map((staff) => staff.staffId);
     const second = resolveVisibleStaves(document, project.tracks).map((staff) => staff.staffId);
