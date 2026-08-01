@@ -11,6 +11,7 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
   reporter: [["list"], ["html", { open: "never" }]],
+  snapshotPathTemplate: "{testDir}/phase167VisualRegressionMatrix.spec.ts-snapshots/{arg}{ext}",
   use: {
     // Match Next's canonical dev origin so the HMR/client runtime is same-origin.
     // Using 127.0.0.1 causes Next 16 to block the dev HMR resource and leaves
