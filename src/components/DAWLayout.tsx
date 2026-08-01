@@ -12,5 +12,9 @@ export function DAWLayout() {
     hydrateThemeLibrary();
   }, [hydrateThemeLibrary]);
 
-  return <CompositionWorkstationShell />;
+  return (
+    <div data-application-ready="true">
+      <CompositionWorkstationShell />
+    </div>
+  );
 }

@@ -1,0 +1,9 @@
+# Browser E2E foundation
+
+Phase 16.6 uses Playwright with the repository's npm lockfile. Install the
+browser once with `npx playwright install chromium`, then run `npm run test:e2e`
+against the development server. Build first and run `npm run test:e2e:prod` to
+verify the production `next start` server. Tests wait for
+`data-application-ready`, `data-renderer-ready`, and
+`[data-system-svg-host] svg`; traces and screenshots are retained only when a
+test fails.

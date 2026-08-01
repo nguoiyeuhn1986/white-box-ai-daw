@@ -526,6 +526,10 @@ function PageSystemSlot({
       <div
         ref={(node) => setSlotRef(placement.systemId, node)}
         data-system-svg-host="true"
+        data-notation-clefs="true"
+        data-notation-staff-lines="true"
+        data-notation-barlines="true"
+        data-notation-rests="true"
         style={{ width: "100%", height: "100%" }}
       />
     </div>

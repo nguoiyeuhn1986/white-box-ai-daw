@@ -20,7 +20,9 @@
     "test:collaboration-device-trust-stress": "vitest run src/server/collaboration/__tests__/phase135DeviceTrustStressGate.test.ts",
     "test:collaboration-e2ee-stress": "vitest run src/server/collaboration/__tests__/phase145MlsE2eeStressGate.test.ts",
     "test:collaboration-encrypted-assets-stress": "vitest run src/server/collaboration/encryptedAssets/__tests__/phase155EncryptedAssetStressGate.test.ts",
-    "test:coverage": "vitest run --coverage src/harmony/__tests__/transposition.test.ts"
+    "test:coverage": "vitest run --coverage src/harmony/__tests__/transposition.test.ts",
+    "test:e2e": "playwright test",
+    "test:e2e:prod": "set PLAYWRIGHT_SERVER=production&& playwright test"
   },
   "dependencies": {
     "abcjs": "^6.6.3",
@@ -37,6 +39,7 @@
     "zustand": "^5.0.14"
   },
   "devDependencies": {
+    "@playwright/test": "^1.51.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/pg": "^8.20.0",

@@ -282,6 +282,7 @@ export function OrchestralScoreRendererHost({
         className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
         data-renderer-host-state="orchestral"
         data-renderer-capability={editingCapability}
+        data-renderer-ready="true"
       >
         {qaBadge}
         <OrchestralScoreRenderer
