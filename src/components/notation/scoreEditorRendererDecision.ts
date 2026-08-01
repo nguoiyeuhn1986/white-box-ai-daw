@@ -28,6 +28,8 @@ export type ScoreEditorRendererDecisionMetadata = {
   fallbackReason?: string;
   failedGate?: OrchestralRendererFailedGate;
   rendererContext: "scoreEditor";
+  requestedSurface: ScoreEditorScope;
+  scoreIdentity?: string;
 };
 
 export type ScoreEditorRendererDecision =
@@ -59,6 +61,8 @@ function diagnosticForDecision(
     finalRenderer: metadata.finalRenderer,
     fallbackReason: metadata.fallbackReason,
     rendererContext: metadata.rendererContext,
+    requestedSurface: metadata.requestedSurface,
+    scoreIdentity: metadata.scoreIdentity,
     failedGate: metadata.failedGate,
   });
   logOrchestralDiagnostic(diagnostic);
@@ -83,14 +87,9 @@ export function resolveScoreEditorRendererDecision(input: {
 }): ScoreEditorRendererDecision {
   const scope = scoreScopeFromLayoutMode(input.layoutMode);
   const devOverride = input.devOrchestralRendererOverride ?? false;
-  const documentFlag =
-    input.project.orchestralDocument?.layoutSettings
-      .useOrchestralScoreRenderer ?? false;
   const decisionSource: OrchestralRendererDecisionSource = devOverride
     ? "devOverride"
-    : documentFlag
-      ? "documentFlag"
-      : "disabled";
+    : "globalCapability";
 
   // Current Part always keeps the legacy NotationScore/editor — expected, not a bug.
   if (scope !== "fullScore") {
@@ -104,6 +103,8 @@ export function resolveScoreEditorRendererDecision(input: {
       fallbackReason: "NOT_FULL_SCORE",
       failedGate: "NOT_FULL_SCORE",
       rendererContext: "scoreEditor",
+      requestedSurface: scope,
+      scoreIdentity: input.project.orchestralDocument?.id,
     };
     return {
       useOrchestral: false,
@@ -141,6 +142,8 @@ export function resolveScoreEditorRendererDecision(input: {
         eligibilityResult: "eligible",
         finalRenderer: "orchestral",
         rendererContext: "scoreEditor",
+        requestedSurface: scope,
+        scoreIdentity: input.project.orchestralDocument?.id,
       },
     };
   }
@@ -171,6 +174,8 @@ export function resolveScoreEditorRendererDecision(input: {
     fallbackReason: reason,
     failedGate,
     rendererContext: "scoreEditor",
+    requestedSurface: scope,
+    scoreIdentity: input.project.orchestralDocument?.id,
   };
   return {
     useOrchestral: false,

@@ -36,6 +36,7 @@ export type OrchestralFallbackCategory = "data" | "layout" | "vexflow" | "featur
 export type OrchestralRendererDecisionSource =
   | "documentFlag"
   | "devOverride"
+  | "globalCapability"
   | "disabled";
 export type OrchestralRendererFailedGate =
   | "FLAG_DISABLED"
@@ -65,6 +66,8 @@ export type OrchestralRenderDiagnostic = {
   finalRenderer?: "orchestral" | "legacy";
   fallbackReason?: string;
   rendererContext?: OrchestralRendererContext;
+  requestedSurface?: "fullScore" | "currentPart";
+  scoreIdentity?: string;
   failedGate?: OrchestralRendererFailedGate;
   requestedViewMode?: "page" | "continuous";
   resolvedViewMode?: "page" | "continuous";
@@ -165,6 +168,8 @@ export function createOrchestralDiagnostic(
       | "finalRenderer"
       | "fallbackReason"
       | "rendererContext"
+      | "requestedSurface"
+      | "scoreIdentity"
       | "failedGate"
       | "requestedViewMode"
       | "resolvedViewMode"

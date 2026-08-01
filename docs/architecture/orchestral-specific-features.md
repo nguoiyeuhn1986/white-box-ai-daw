@@ -112,15 +112,17 @@ Section-playing modes (`divisi`, `unison`, `solo`, `tutti`, `a2`, …) are expli
 - Full Score routes through the canonical `OrchestralScoreRenderer` projection
   when the document is eligible; Current Part continues to use the legacy
   editing surface until its projection is explicitly activated.
-- A persisted `layoutSettings.useOrchestralScoreRenderer: false` remains a
-  compatibility-safe project opt-out. Changing this view policy never edits
+- A persisted `layoutSettings.useOrchestralScoreRenderer` value is retained for
+  schema compatibility but is not a production activation gate. Renderer
+  capability is global and runtime-only; changing the view policy never edits
   notes, creates musical history, changes `EditRevision`, or changes undo/redo.
 - Renderer diagnostics, viewport mode, zoom, and recovery state are runtime
   state only. They are not serialized into the canonical score.
 - Playback and export continue to consume canonical tracks/document events;
   renderer selection does not become a playback dependency.
-- Existing schema-1 projects remain valid whether their persisted renderer
-  setting is `false` (legacy opt-out) or `true` (production surface).
+- Existing schema-1 projects remain valid regardless of their persisted
+  renderer setting; reload routes eligible Full Score documents through the
+  global production capability.
 
 ---
 

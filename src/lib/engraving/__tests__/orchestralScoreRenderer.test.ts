@@ -63,14 +63,14 @@ function deepFreeze<T>(value: T): T {
 }
 
 describe("Phase 2C orchestral score renderer", () => {
-  it("1. flag false keeps legacy renderer path", () => {
+  it("1. persisted flag false does not disable production renderer path", () => {
     const project = buildProject();
     project.orchestralDocument!.layoutSettings.useOrchestralScoreRenderer = false;
     const resolution = resolveScoreRendererMode(project, {
       useOrchestralScoreRenderer: false,
     });
     expect(resolution.mode).toBe("legacy");
-    expect(resolveOrchestralRendererHostState(project).mode).toBe("legacy");
+    expect(resolveOrchestralRendererHostState(project).mode).toBe("orchestral");
   });
 
   it("2. flag true and eligible project uses orchestral renderer host state", () => {

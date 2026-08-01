@@ -74,7 +74,7 @@ describe("Phase 2C.2 Score Editor renderer boundary", () => {
     expect(decisionConcert.metadata.finalRenderer).toBe("legacy");
   });
 
-  it("4. Flag false keeps legacy behavior", () => {
+  it("4. persisted flag false still uses global production capability", () => {
     const project = buildStringOrchestraFixture();
     project.orchestralDocument.layoutSettings.useOrchestralScoreRenderer = false;
     expect(ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer).toBe(true);
@@ -83,9 +83,7 @@ describe("Phase 2C.2 Score Editor renderer boundary", () => {
       pitchMode: "concert",
       project,
     });
-    expect(decision.useOrchestral).toBe(false);
-    if (decision.useOrchestral) return;
-    expect(decision.diagnostic?.code).toBe("FALLBACK_TO_LEGACY");
+    expect(decision.useOrchestral).toBe(true);
   });
 
   it("5. Full Score + Concert + flag true but ineligible document emits the not-active diagnostic", () => {
@@ -269,7 +267,7 @@ describe("Phase 2C.2 Score Editor renderer boundary", () => {
     expect(decision.metadata.pitchMode).toBe("written");
   });
 
-  it("15. default flag false still preserves legacy behavior without override", () => {
+  it("15. global capability does not require a persisted flag", () => {
     const project = buildStringOrchestraFixture();
     project.orchestralDocument.layoutSettings.useOrchestralScoreRenderer = false;
     const decision = resolveScoreEditorRendererDecision({
@@ -280,7 +278,7 @@ describe("Phase 2C.2 Score Editor renderer boundary", () => {
     });
 
     expect(ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer).toBe(true);
-    expect(decision.useOrchestral).toBe(false);
+    expect(decision.useOrchestral).toBe(true);
   });
 
   it("16. renderer host honors runtime override without persisting it", () => {
@@ -318,10 +316,12 @@ describe("Phase 2C.2 Score Editor renderer boundary", () => {
       eligibilityResult: "eligible",
       finalRenderer: "orchestral",
       rendererContext: "scoreEditor",
+      requestedSurface: "fullScore",
+      scoreIdentity: "fixture-string-orchestra",
     });
   });
 
-  it("18. legacy fallback includes the exact failed gate and reason", () => {
+  it("18. global capability is explicit in the production decision", () => {
     const project = buildStringOrchestraFixture();
     project.orchestralDocument.layoutSettings.useOrchestralScoreRenderer = false;
     const decision = resolveScoreEditorRendererDecision({
@@ -330,12 +330,8 @@ describe("Phase 2C.2 Score Editor renderer boundary", () => {
       project,
     });
 
-    expect(decision.useOrchestral).toBe(false);
-    if (decision.useOrchestral) return;
-    expect(decision.metadata.failedGate).toBe("FLAG_DISABLED");
-    expect(decision.metadata.fallbackReason).toBe("FEATURE_FLAG_DISABLED");
-    expect(decision.diagnostic.finalRenderer).toBe("legacy");
-    expect(decision.diagnostic.rendererContext).toBe("scoreEditor");
+    expect(decision.useOrchestral).toBe(true);
+    expect(decision.metadata.decisionSource).toBe("globalCapability");
   });
 
   it("19. renderer roots and boundary expose stable identity markers", () => {

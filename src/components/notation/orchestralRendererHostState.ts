@@ -35,14 +35,14 @@ export type OrchestralRendererHostState =
     };
 
 export function resolveOrchestralFeatureFlags(
-  document?: OrchestralScoreDocument | null,
+  _document?: OrchestralScoreDocument | null,
   runtimeOverrideEnabled = false
 ): { useOrchestralScoreRenderer: boolean } {
   return {
+    // Phase 16.1: production capability is runtime-global. Persisted layout
+    // flags remain data for compatibility, never a renderer activation gate.
     useOrchestralScoreRenderer:
-      runtimeOverrideEnabled ||
-      (document?.layoutSettings.useOrchestralScoreRenderer ??
-        ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer),
+      runtimeOverrideEnabled || ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer,
   };
 }
 
@@ -61,6 +61,8 @@ function logFallback(
       | "FLAG_DISABLED"
       | "INELIGIBLE_RENDER_MODEL"
       | "ORCHESTRAL_RENDERER_NOT_ACTIVE_IN_SCORE_EDITOR";
+    requestedSurface: "fullScore" | "currentPart";
+    scoreIdentity?: string;
   }
 ): OrchestralRenderDiagnostic {
   const diagnostic = createOrchestralDiagnostic(
@@ -92,10 +94,7 @@ export function resolveOrchestralRendererHostState(
   const decisionSource: OrchestralRendererDecisionSource =
     runtimeOverrideEnabled
       ? "devOverride"
-      : project.orchestralDocument?.layoutSettings
-            .useOrchestralScoreRenderer
-        ? "documentFlag"
-        : "disabled";
+      : "globalCapability";
   const layoutMode =
     options.mode === "currentPart" ? "currentPart" : "fullScore";
   const pitchMode = options.pitchDisplay ?? "concert";
@@ -120,6 +119,8 @@ export function resolveOrchestralRendererHostState(
           ? "eligible"
           : resolution.eligibility.reason,
         rendererContext,
+        requestedSurface: layoutMode,
+        scoreIdentity: project.orchestralDocument?.id,
         failedGate:
           reason === "FEATURE_FLAG_DISABLED"
             ? "FLAG_DISABLED"
@@ -151,6 +152,8 @@ export function resolveOrchestralRendererHostState(
         rendererMode: "legacy",
         eligibilityResult: reason,
         rendererContext,
+        requestedSurface: layoutMode,
+        scoreIdentity: project.orchestralDocument?.id,
         failedGate: "INELIGIBLE_RENDER_MODEL",
       }
     );
@@ -195,6 +198,8 @@ export function resolveOrchestralRendererHostState(
           fallbackReason:
             "ORCHESTRAL_FULL_SCORE_MODEL_COLLAPSED_TO_ACTIVE_PART",
           rendererContext,
+          requestedSurface: "fullScore",
+          scoreIdentity: document.id,
           failedGate: "ORCHESTRAL_RENDERER_NOT_ACTIVE_IN_SCORE_EDITOR",
         }
       );

@@ -13,19 +13,16 @@ describe("Phase 16 — production score surface activation", () => {
     expect(ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer).toBe(true);
   });
 
-  it("uses the persisted project setting as a compatibility-safe override", () => {
+  it("ignores persisted renderer flags for production routing", () => {
     const project = buildStringOrchestraFixture();
 
     project.orchestralDocument.layoutSettings.useOrchestralScoreRenderer = false;
     expect(resolveOrchestralFeatureFlags(project.orchestralDocument)).toEqual({
-      useOrchestralScoreRenderer: false,
-    });
-    expect(resolveOrchestralRendererHostState(project).mode).toBe("legacy");
-
-    project.orchestralDocument.layoutSettings.useOrchestralScoreRenderer = true;
-    expect(resolveOrchestralFeatureFlags(project.orchestralDocument)).toEqual({
       useOrchestralScoreRenderer: true,
     });
+    expect(resolveOrchestralRendererHostState(project).mode).toBe("orchestral");
+
+    project.orchestralDocument.layoutSettings.useOrchestralScoreRenderer = true;
     expect(resolveOrchestralRendererHostState(project).mode).toBe("orchestral");
   });
 
@@ -69,5 +66,57 @@ describe("Phase 16 — production score surface activation", () => {
     });
 
     expect(JSON.stringify(project)).toBe(before);
+  });
+
+  it("routes empty Full Score without activeInstrument or query state", () => {
+    const project = buildStringOrchestraFixture();
+    project.tracks = {
+      strings: [],
+      woodwinds: [],
+      brass: [],
+      percussion: [],
+    };
+    const decision = resolveScoreEditorRendererDecision({
+      layoutMode: "full",
+      pitchMode: "concert",
+      project,
+    });
+
+    expect(decision.useOrchestral).toBe(true);
+    expect(decision.metadata.decisionSource).toBe("globalCapability");
+    expect(decision.metadata.requestedSurface).toBe("fullScore");
+    expect(decision.metadata.scoreIdentity).toBe(project.orchestralDocument.id);
+  });
+
+  it("does not inherit a previously active part into Full Score routing", () => {
+    const project = buildStringOrchestraFixture();
+    const previousPartDecision = resolveScoreEditorRendererDecision({
+      layoutMode: "part",
+      pitchMode: "written",
+      project,
+    });
+    const fullScoreDecision = resolveScoreEditorRendererDecision({
+      layoutMode: "full",
+      pitchMode: "written",
+      project,
+    });
+
+    expect(previousPartDecision.useOrchestral).toBe(false);
+    expect(fullScoreDecision.useOrchestral).toBe(true);
+    expect(fullScoreDecision.metadata.pitchMode).toBe("written");
+  });
+
+  it("survives persisted project reload without renderer state serialization", () => {
+    const project = buildStringOrchestraFixture();
+    const reloaded = JSON.parse(JSON.stringify(project));
+    const decision = resolveScoreEditorRendererDecision({
+      layoutMode: "full",
+      pitchMode: "concert",
+      project: reloaded,
+    });
+
+    expect(decision.useOrchestral).toBe(true);
+    expect(reloaded.orchestralDocument).not.toHaveProperty("rendererState");
+    expect(reloaded.orchestralDocument).not.toHaveProperty("diagnostics");
   });
 });
