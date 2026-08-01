@@ -13,6 +13,7 @@ for (const scenario of matrix) {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(`/?orchestralRenderer=1&orchestralFixture=${scenario.fixture}`);
     await expect(page.locator('[data-application-ready="true"]')).toBeVisible();
+    await page.getByRole("button", { name: "Orchestration" }).click();
     await expect(page.locator('[data-renderer-ready="true"]')).toBeVisible();
     const renderer = page.locator('[data-renderer-ready="true"]');
     const view = renderer.locator('[data-orchestral-viewport="true"]');

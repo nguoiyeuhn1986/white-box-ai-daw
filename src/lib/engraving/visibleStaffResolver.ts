@@ -118,6 +118,12 @@ function applyHideEmptyStaves(
     return candidates;
   }
 
+  // An empty but valid score still needs a real notation surface. Hiding
+  // every empty staff would incorrectly turn it into a renderer fallback.
+  if (notesForStaff.size === 0 || [...notesForStaff.values()].every((ids) => ids.length === 0)) {
+    return candidates;
+  }
+
   const candidateIds = new Set(candidates.map((c) => c.staff.id));
   const keep = new Set<StaffId>();
 

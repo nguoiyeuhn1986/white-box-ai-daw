@@ -4,6 +4,7 @@ test.describe("Phase 16.6 browser foundation", () => {
   test("renders a production Full Score with stable notation markers", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator('[data-application-ready="true"]')).toBeVisible();
+    await page.getByRole("button", { name: "Orchestration" }).click();
 
     const fullScore = page.getByRole("button", { name: "Full Score" }).first();
     if (await fullScore.count()) await fullScore.click();

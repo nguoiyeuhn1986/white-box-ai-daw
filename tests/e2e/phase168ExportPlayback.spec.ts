@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 async function openExportCenter(page: import("@playwright/test").Page) {
-  await page.keyboard.press("Control+Shift+E");
+  await page.getByRole("button", { name: "Export" }).click();
   await expect(page.getByRole("dialog", { name: "Export Center" })).toBeVisible();
 }
 
