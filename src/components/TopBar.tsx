@@ -149,6 +149,7 @@ export function TopBar() {
         <div className="flex items-center gap-0.5">
           <button
             type="button"
+            data-playback-action={isPlaying ? "pause" : "play"}
             onClick={handlePlay}
             disabled={noteCount === 0 || samplesLoading}
             className="flex h-7 w-7 items-center justify-center rounded text-[#ccc] hover:bg-[#1f1f1f] disabled:opacity-40"
@@ -158,6 +159,7 @@ export function TopBar() {
           </button>
           <button
             type="button"
+            data-playback-action="stop"
             onClick={handleStop}
             className="flex h-7 w-7 items-center justify-center rounded hover:bg-[#1f1f1f]"
             style={{ color: ACCENT.error }}

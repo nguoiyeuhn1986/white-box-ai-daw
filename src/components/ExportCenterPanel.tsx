@@ -124,6 +124,7 @@ export function ExportCenterPanel() {
                 <button
                   key={format}
                   type="button"
+                  data-export-format={format}
                   onClick={() => setExportFormat(format)}
                   className={`rounded border px-2 py-1 ${
                     center.format === format
@@ -213,6 +214,7 @@ export function ExportCenterPanel() {
           </button>
             <button
               type="button"
+              data-export-start="true"
               disabled={!view.canStart}
               onClick={async () => {
                 syncContext();

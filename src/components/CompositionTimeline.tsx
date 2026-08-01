@@ -356,6 +356,7 @@ export function CompositionTimeline({ embedded = false }: { embedded?: boolean }
         </span>
         <button
           type="button"
+          data-playback-loop="true"
           onClick={zoomTimelineOut}
           className="rounded border border-[#333] px-1.5 text-[10px] text-[#888]"
           title="Zoom out"

@@ -10,3 +10,5 @@ test fails.
 Visual regression baselines live beside the matrix spec under
 `tests/e2e/phase167VisualRegressionMatrix.spec.ts-snapshots/`; update them
 intentionally with `npx playwright test tests/e2e/phase167VisualRegressionMatrix.spec.ts --update-snapshots`.
+Export/playback E2E uses real browser downloads and transport controls; run it
+with `npx playwright test tests/e2e/phase168ExportPlayback.spec.ts`.

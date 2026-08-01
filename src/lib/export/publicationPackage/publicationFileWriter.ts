@@ -108,6 +108,27 @@ export function createPublicationFileWriter(input?: {
           return { ok: true, destination, diagnostics };
         }
         if (destination.kind === "browserDownload") {
+          if (typeof document === "undefined" || typeof URL === "undefined") {
+            diagnostics.push(
+              exportDiagnostic(
+                EXPORT_DIAGNOSTIC_CODES.EXPORT_DESTINATION_INVALID,
+                "error",
+                "Browser download destination requires a browser document",
+                [artifact.filenameHint]
+              )
+            );
+            return { ok: false, destination, diagnostics };
+          }
+          const blob = new Blob([
+            artifact.bytes.buffer as ArrayBuffer,
+          ], { type: artifact.mimeType });
+          const url = URL.createObjectURL(blob);
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = artifact.filenameHint;
+          anchor.rel = "noopener";
+          anchor.click();
+          queueMicrotask(() => URL.revokeObjectURL(url));
           return {
             ok: true,
             destination,
