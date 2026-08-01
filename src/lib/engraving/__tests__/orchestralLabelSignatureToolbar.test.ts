@@ -306,7 +306,7 @@ describe("Phase 2D.2 label alignment, system-start signatures, toolbar", () => {
   });
 
   it("11. renderer remains read-only; flag default false", () => {
-    expect(ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer).toBe(false);
+    expect(ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer).toBe(true);
     const source = readFileSync(
       join(process.cwd(), "src/components/notation/OrchestralScoreRenderer.tsx"),
       "utf8"

@@ -1,6 +1,6 @@
 # Orchestral-Specific Features
 
-**Status:** Phase 4 complete (4.1–4.11)
+**Status:** Phase 16 production score surface activation complete (building on Phase 4)
 **Gate:** `src/lib/instrumentTopology/__tests__/phase410OrchestralSpecificFeaturesIntegrationGate.test.ts`
 **Lint baseline:** Phase 4.11 restored project ESLint to **≤104 warnings** (0 errors) by removing unused imports introduced in 4.2 (`0a40bb9`) and 4.9 (`f9f2319`).
 
@@ -105,6 +105,22 @@ Section-playing modes (`divisi`, `unison`, `solo`, `tutti`, `a2`, …) are expli
 - Current Part may edit canonical notes and display derived semantics; it must not mutate global part catalog or condensing groups by default.
 - UI path: command construction → surface policy → transaction → history → ChangeSet → invalidation. No direct store mutation.
 - Input-focus shortcut guards remain in force.
+
+## Phase 16 production score surface
+
+- The orchestral renderer is enabled by the production feature default.
+- Full Score routes through the canonical `OrchestralScoreRenderer` projection
+  when the document is eligible; Current Part continues to use the legacy
+  editing surface until its projection is explicitly activated.
+- A persisted `layoutSettings.useOrchestralScoreRenderer: false` remains a
+  compatibility-safe project opt-out. Changing this view policy never edits
+  notes, creates musical history, changes `EditRevision`, or changes undo/redo.
+- Renderer diagnostics, viewport mode, zoom, and recovery state are runtime
+  state only. They are not serialized into the canonical score.
+- Playback and export continue to consume canonical tracks/document events;
+  renderer selection does not become a playback dependency.
+- Existing schema-1 projects remain valid whether their persisted renderer
+  setting is `false` (legacy opt-out) or `true` (production surface).
 
 ---
 

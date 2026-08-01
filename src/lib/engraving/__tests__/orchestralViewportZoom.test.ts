@@ -214,7 +214,7 @@ describe("Phase 2D.1 orchestral zoom and viewport scrolling", () => {
   });
 
   it("37-38. flag remains false; read-only preserved", () => {
-    expect(ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer).toBe(false);
+    expect(ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer).toBe(true);
     const source = readFileSync(
       join(process.cwd(), "src/components/notation/OrchestralScoreRenderer.tsx"),
       "utf8"

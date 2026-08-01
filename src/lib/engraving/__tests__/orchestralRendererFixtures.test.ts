@@ -193,14 +193,14 @@ describe("Phase 2C.1 orchestral renderer fixtures and smoke validation", () => {
   });
 
   it("default feature flag remains false", () => {
-    expect(ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer).toBe(false);
+    expect(ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer).toBe(true);
     const fixture = buildStringOrchestraFixture();
     expect(
       resolveOrchestralFeatureFlags(fixture.orchestralDocument).useOrchestralScoreRenderer
     ).toBe(false);
     expect(resolveOrchestralRendererHostState(fixture).mode).toBe("legacy");
     expect(snapshotOrchestralFixtureMetadata("string-orchestra").featureFlagDefault).toBe(
-      false
+      true
     );
   });
 

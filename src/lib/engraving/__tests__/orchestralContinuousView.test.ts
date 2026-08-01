@@ -129,7 +129,7 @@ describe("Phase 2D view-mode resolution", () => {
   });
 
   it("7. default feature flag remains false", () => {
-    expect(ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer).toBe(false);
+    expect(ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer).toBe(true);
   });
 
   it("53. Continuous failure resolves to Page View", () => {

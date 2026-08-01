@@ -65,6 +65,7 @@ function deepFreeze<T>(value: T): T {
 describe("Phase 2C orchestral score renderer", () => {
   it("1. flag false keeps legacy renderer path", () => {
     const project = buildProject();
+    project.orchestralDocument!.layoutSettings.useOrchestralScoreRenderer = false;
     const resolution = resolveScoreRendererMode(project, {
       useOrchestralScoreRenderer: false,
     });
@@ -280,10 +281,10 @@ describe("Phase 2C orchestral score renderer", () => {
     expect(built.model.pitchDisplay).toBe("written");
   });
 
-  it("15. default feature flags keep orchestral renderer disabled", () => {
+  it("15. production feature flags enable the orchestral renderer by default", () => {
     const project = buildProject();
     expect(resolveOrchestralFeatureFlags(project.orchestralDocument).useOrchestralScoreRenderer).toBe(
-      false
+      true
     );
   });
 });

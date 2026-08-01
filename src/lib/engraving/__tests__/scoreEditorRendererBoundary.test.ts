@@ -77,7 +77,7 @@ describe("Phase 2C.2 Score Editor renderer boundary", () => {
   it("4. Flag false keeps legacy behavior", () => {
     const project = buildStringOrchestraFixture();
     project.orchestralDocument.layoutSettings.useOrchestralScoreRenderer = false;
-    expect(ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer).toBe(false);
+    expect(ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer).toBe(true);
     const decision = resolveScoreEditorRendererDecision({
       layoutMode: "full",
       pitchMode: "concert",
@@ -279,7 +279,7 @@ describe("Phase 2C.2 Score Editor renderer boundary", () => {
       devOrchestralRendererOverride: false,
     });
 
-    expect(ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer).toBe(false);
+    expect(ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer).toBe(true);
     expect(decision.useOrchestral).toBe(false);
   });
 
