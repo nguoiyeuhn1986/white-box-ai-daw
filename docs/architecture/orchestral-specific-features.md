@@ -116,6 +116,9 @@ Section-playing modes (`divisi`, `unison`, `solo`, `tutti`, `a2`, …) are expli
   schema compatibility but is not a production activation gate. Renderer
   capability is global and runtime-only; changing the view policy never edits
   notes, creates musical history, changes `EditRevision`, or changes undo/redo.
+- Schema-1 loaders accept `true`, `false`, absent, and malformed legacy values.
+  New project saves omit the deprecated field through a narrow compatibility
+  adapter; no other score-document field is rewritten by that omission.
 - Renderer diagnostics, viewport mode, zoom, and recovery state are runtime
   state only. They are not serialized into the canonical score.
 - Playback and export continue to consume canonical tracks/document events;

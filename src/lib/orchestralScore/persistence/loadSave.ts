@@ -82,6 +82,22 @@ function syncLoadedOrchestralDocument(
   );
 }
 
+/**
+ * Phase 16.2 compatibility adapter. The schema-1 field is accepted on load,
+ * but new saves omit it because renderer capability is runtime/UI policy, not
+ * musical data. All other document fields are preserved byte-for-byte by this
+ * shallow projection (nested canonical values are not rewritten).
+ */
+function stripDeprecatedRendererCapability(
+  document: OrchestralScoreDocument
+): OrchestralScoreDocument {
+  const {
+    useOrchestralScoreRenderer: _deprecated,
+    ...persistedLayoutSettings
+  } = document.layoutSettings;
+  return { ...document, layoutSettings: persistedLayoutSettings };
+}
+
 function recoveryReason(error: unknown): string {
   if (error instanceof MigrationValidationError) {
     return error.errors.join("; ");
@@ -282,8 +298,12 @@ export function serializePersistedProject(input: {
   );
 
   const document = input.orchestralDocument
-    ? syncLoadedOrchestralDocument(input.orchestralDocument, input.scoreEvents)
-    : migrated.project.orchestralDocument ?? null;
+    ? stripDeprecatedRendererCapability(
+        syncLoadedOrchestralDocument(input.orchestralDocument, input.scoreEvents)!
+      )
+    : migrated.project.orchestralDocument
+      ? stripDeprecatedRendererCapability(migrated.project.orchestralDocument)
+      : null;
 
   const project: PersistedScoreProject = {
     schemaVersion: 1,

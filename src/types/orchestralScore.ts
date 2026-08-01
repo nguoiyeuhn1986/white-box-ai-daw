@@ -133,7 +133,8 @@ export type ScoreLayoutSettings = {
   /** Concert = sounding; written = instrument transposition display (legacy alias: transposed). */
   pitchDisplay: "concert" | "written";
   activeTemplateId: "symphonyStandard" | "cinematicExpanded";
-  useOrchestralScoreRenderer: boolean;
+  /** @deprecated Phase 16.2 compatibility field; production routing ignores it. */
+  useOrchestralScoreRenderer?: boolean;
 };
 
 export type OrchestralScoreDocument = {
