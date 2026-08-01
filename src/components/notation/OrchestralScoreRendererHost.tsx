@@ -102,6 +102,7 @@ export function OrchestralScoreRendererHost({
   decisionMetadata,
   onSwitchToCurrentPart,
 }: OrchestralScoreRendererHostProps) {
+  void legacyFallback;
   const tracks = useMusicStore((state) => state.tracks);
   const orchestralDocument = useMusicStore((state) => state.orchestralDocument);
   const integrityFlags = useMusicStore((state) => state.integrityFlags);
