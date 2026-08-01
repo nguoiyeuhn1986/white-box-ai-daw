@@ -283,6 +283,7 @@ export function OrchestralScoreRendererHost({
         data-renderer-host-state="orchestral"
         data-renderer-capability={editingCapability}
         data-renderer-ready="true"
+        data-staff-count={String(hostState.model.staves.length)}
       >
         {qaBadge}
         <OrchestralScoreRenderer

@@ -7,3 +7,6 @@ verify the production `next start` server. Tests wait for
 `data-application-ready`, `data-renderer-ready`, and
 `[data-system-svg-host] svg`; traces and screenshots are retained only when a
 test fails.
+Visual regression baselines live beside the matrix spec under
+`tests/e2e/phase167VisualRegressionMatrix.spec.ts-snapshots/`; update them
+intentionally with `npx playwright test tests/e2e/phase167VisualRegressionMatrix.spec.ts --update-snapshots`.
