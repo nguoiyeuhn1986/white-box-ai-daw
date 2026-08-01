@@ -41,8 +41,8 @@ export function resolveOrchestralFeatureFlags(
   return {
     useOrchestralScoreRenderer:
       runtimeOverrideEnabled ||
-      ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer ||
-      (document?.layoutSettings.useOrchestralScoreRenderer ?? false),
+      (document?.layoutSettings.useOrchestralScoreRenderer ??
+        ORCHESTRAL_SCORE_FEATURE_FLAGS.useOrchestralScoreRenderer),
   };
 }
 

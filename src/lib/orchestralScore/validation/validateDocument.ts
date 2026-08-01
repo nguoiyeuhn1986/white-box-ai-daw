@@ -35,17 +35,7 @@ export function validateOrchestralDocumentStructure(
 export function validateOrchestralDocument(
   document: OrchestralScoreDocument
 ): DocumentValidationResult {
-  const structural = validateOrchestralDocumentStructure(document);
-  if (!structural.valid) {
-    return structural;
-  }
-
-  if (document.layoutSettings.useOrchestralScoreRenderer !== false) {
-    return {
-      valid: false,
-      errors: ["Phase 1 persistence requires useOrchestralScoreRenderer=false"],
-    };
-  }
-
-  return { valid: true };
+  // Renderer activation is runtime/view policy, not document validity. Both
+  // legacy false and Phase 16 true values are valid persisted settings.
+  return validateOrchestralDocumentStructure(document);
 }
