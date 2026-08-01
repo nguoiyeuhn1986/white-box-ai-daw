@@ -22,7 +22,7 @@
     "test:collaboration-encrypted-assets-stress": "vitest run src/server/collaboration/encryptedAssets/__tests__/phase155EncryptedAssetStressGate.test.ts",
     "test:coverage": "vitest run --coverage src/harmony/__tests__/transposition.test.ts",
     "test:e2e": "playwright test",
-    "test:e2e:prod": "set PLAYWRIGHT_SERVER=production&& playwright test"
+    "test:e2e:prod": "node scripts/run-playwright-production.mjs"
   },
   "dependencies": {
     "abcjs": "^6.6.3",
