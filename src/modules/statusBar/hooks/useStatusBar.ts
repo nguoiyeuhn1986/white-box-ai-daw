@@ -1,8 +1,14 @@
 "use client";
 
-import { useMemo } from "react";
-import { buildStatusBarSnapshot } from "@/lib/statusBar";
+import { useMemo, useSyncExternalStore } from "react";
+import { buildStatusBarSnapshot, resolveStatusIdentity } from "@/lib/statusBar";
 import { useMusicStore } from "@/store/useMusicStore";
+import { useScoreEditorView } from "@/hooks/useScoreEditorView";
+import {
+  getFullScoreInteractionServerSnapshot,
+  getFullScoreInteractionSnapshot,
+  subscribeFullScoreInteraction,
+} from "@/lib/fullScoreInteraction";
 import type { StatusBarSnapshot } from "../types";
 import { useStatusBarMemory } from "./useStatusBarMemory";
 
@@ -21,8 +27,24 @@ export function useStatusBar(): StatusBarSnapshot {
   const scoreEditMode = useMusicStore((s) => s.scoreEditMode);
   const isGenerating = useMusicStore((s) => s.isGenerating);
   const aiPipelineRunningStage = useMusicStore((s) => s.aiPipelineRunningStage);
+  const inputCaret = useMusicStore((s) => s.inputCaret);
+  const { layoutMode } = useScoreEditorView();
+  const fullScore = useSyncExternalStore(
+    subscribeFullScoreInteraction,
+    getFullScoreInteractionSnapshot,
+    getFullScoreInteractionServerSnapshot
+  );
 
   return useMemo(() => {
+    const identity = resolveStatusIdentity({
+      layoutMode,
+      fullScore,
+      activeInstrument,
+      activeTrack,
+      selectedNoteIds,
+      tracks,
+      inputCaret,
+    });
     const snapshot = buildStatusBarSnapshot({
       activeMeasure,
       playbackPosition,
@@ -37,6 +59,7 @@ export function useStatusBar(): StatusBarSnapshot {
       scoreEditMode,
       isGenerating,
       aiPipelineRunningStage,
+      identity,
     });
     return {
       ...snapshot,
@@ -57,6 +80,9 @@ export function useStatusBar(): StatusBarSnapshot {
     scoreEditMode,
     isGenerating,
     aiPipelineRunningStage,
+    inputCaret,
+    layoutMode,
+    fullScore,
     memory.value,
     memory.available,
   ]);
