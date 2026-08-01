@@ -22,6 +22,7 @@ import {
 } from "@/lib/engraving/orchestralRenderPerformance";
 import { useScoreEditorView } from "@/hooks/useScoreEditorView";
 import { normalizePitchMode } from "@/lib/orchestralScore/transposition/pitchMode";
+import { resolveOrchestralEditingCapability } from "@/lib/engraving/orchestralEditingCapability";
 
 type OrchestralScoreRendererHostProps = {
   legacyFallback: ReactNode;
@@ -108,6 +109,12 @@ export function OrchestralScoreRendererHost({
   const pitchDisplay = normalizePitchMode(
     decisionMetadata?.pitchMode ?? pitchMode
   );
+  const editingCapability = resolveOrchestralEditingCapability({
+    rendererActive: true,
+    scoreEditMode: "select",
+    noteInputEnabled: false,
+    editEnabled: true,
+  });
   const scoreEventsRevision = orchestralDocument?.scoreEventsRevision ?? null;
   const legacyResetKey = `${scoreEventsRevision ?? ""}|${String(runtimeProjectOverride)}|${runtimeOverrideEnabled}`;
   const [legacyRuntimeFallback, setLegacyRuntimeFallback] = useState({
@@ -210,6 +217,9 @@ export function OrchestralScoreRendererHost({
           ? "ORCHESTRAL RENDERER ACTIVE"
           : "LEGACY FALLBACK"}
       </div>
+      {hostState.mode === "orchestral" ? (
+        <div data-renderer-capability-label="Select">Capability: Select</div>
+      ) : null}
       {fixtureOverrideActive ? (
         <div className="font-bold text-amber-200" data-fixture-override-badge="true">
           Fixture Override Active
@@ -271,6 +281,7 @@ export function OrchestralScoreRendererHost({
       <div
         className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
         data-renderer-host-state="orchestral"
+        data-renderer-capability={editingCapability}
       >
         {qaBadge}
         <OrchestralScoreRenderer

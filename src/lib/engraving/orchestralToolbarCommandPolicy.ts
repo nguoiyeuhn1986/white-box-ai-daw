@@ -1,6 +1,6 @@
 /**
  * Explicit enable/disable policy for Score Editor toolbars when the
- * orchestral Full Score renderer is active (read-only surface).
+ * orchestral Full Score renderer is active. Capabilities are command-specific.
  *
  * Every control must be either fully wired or clearly disabled — never
  * silently inert while looking interactive.
@@ -81,8 +81,8 @@ const ALL_ENABLED: OrchestralToolbarCommandPolicy = {
  * Resolves which toolbar commands may mutate / act in the current surface.
  *
  * - Legacy / Current Part: everything enabled (existing editor behavior).
- * - Live orchestral Full Score: score-level key/tempo/meter wired to canonical
- *   score events + render invalidation; note/edit palettes disabled.
+ * - Live orchestral Full Score: score-level key/tempo/meter are wired to
+ *   canonical score events; unsupported commands remain explicitly disabled.
  * - Fixture override: score-level controls disabled so UI cannot diverge from
  *   the fixed fixture snapshot; edit palettes also disabled.
  */
@@ -127,7 +127,7 @@ export function resolveOrchestralToolbarCommandPolicy(
     policy.meter = "enabled";
   }
 
-  // Mid-score clef/rehearsal entry is not a supported Full Score read-only workflow.
+  // Mid-score clef/rehearsal entry is not currently supported on Full Score.
   policy.clef = "disabled";
   policy.rehearsal = "disabled";
   reasons.clef = fixture ? FIXTURE_OVERRIDE_DISABLED_REASON : READONLY_FULL_SCORE_REASON;

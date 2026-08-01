@@ -7,6 +7,7 @@ import { ScoreEventActions } from "./ScoreEventActions";
 import { useOrchestralToolbarSurface } from "@/hooks/useOrchestralToolbarSurface";
 import { logToolbarStateDiagnostic } from "@/lib/engraving/toolbarStateDiagnostics";
 import type { OrchestralToolbarCommandName } from "@/lib/engraving/orchestralToolbarCommandPolicy";
+import { resolveOrchestralEditingCapability } from "@/lib/engraving/orchestralEditingCapability";
 
 const DURATIONS: { id: NotationDuration; label: string; icon: string }[] = [
   { id: "w", label: "Whole", icon: "𝅝" },
@@ -165,6 +166,12 @@ export function NotationToolbar() {
   const durationDisabled = policy.durationPalette === "disabled";
   const articDisabled = policy.articulations === "disabled";
   const dynDisabled = policy.dynamics === "disabled";
+  const capability = resolveOrchestralEditingCapability({
+    rendererActive: surface.orchestralFullScoreActive,
+    scoreEditMode: s.scoreEditMode,
+    noteInputEnabled: !noteDisabled,
+    editEnabled: policy.editCommands === "enabled",
+  });
 
   const blockOrRun = (
     command: OrchestralToolbarCommandName,
@@ -198,8 +205,8 @@ export function NotationToolbar() {
       role="toolbar"
       aria-label="Notation tools"
       data-render-source={renderSource}
-      data-orchestral-readonly={
-        surface.orchestralFullScoreActive ? "true" : "false"
+      data-orchestral-capability={
+        capability
       }
     >
       <div className="flex h-10 min-h-[40px] items-center overflow-x-auto px-2.5">

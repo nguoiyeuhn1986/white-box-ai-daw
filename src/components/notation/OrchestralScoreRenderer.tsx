@@ -714,6 +714,7 @@ export function OrchestralScoreRenderer({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (isInteractiveTarget(event.target)) return;
     if (isFullScoreClearSelectionKey(event)) {
       applyFullScoreEscapeAction();
       event.preventDefault();
@@ -1007,6 +1008,9 @@ export function OrchestralScoreRenderer({
             {resolvedMode === "page" ? "Page View" : "Continuous View"} • read-only
             <span className="ml-2 text-[#999]">Hold Space + drag to pan</span>
           </p>
+          <span className="text-[10px] text-[#777]" data-renderer-capability-label="Select">
+            Capability: Select
+          </span>
           <FullScoreSelectionStatus />
         </div>
 
