@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "fs";
 import { join } from "path";
-import { buildStringOrchestraFixture } from "@/lib/engraving/fixtures/orchestralRendererFixtures";
+import {
+  buildLargeOrchestraFixture,
+  buildStringOrchestraFixture,
+} from "@/lib/engraving/fixtures/orchestralRendererFixtures";
 import { resolveScoreEditorRendererDecision } from "@/components/notation/scoreEditorRendererDecision";
 import { resolveVisibleStaves } from "@/lib/engraving/visibleStaffResolver";
 import { resolveEditScope } from "@/lib/workstation/editScope";
@@ -403,7 +406,7 @@ describe("Phase 2C.2 Score Editor renderer boundary", () => {
     ).toBeUndefined();
   });
 
-  it("22. collapsed Full Score models fail hard with a dedicated diagnostic", () => {
+  it("22. Full Score remains orchestral when visibility leaves one populated instrument", () => {
     const project = eligibleProject();
     project.orchestralDocument.layoutSettings.hideEmptyStaves = true;
     project.tracks.strings = project.tracks.strings.filter(
@@ -417,13 +420,28 @@ describe("Phase 2C.2 Score Editor renderer boundary", () => {
       "scoreEditor"
     );
 
-    expect(host.mode).toBe("legacy");
-    if (host.mode !== "legacy") return;
-    expect(host.diagnostic?.code).toBe(
-      "ORCHESTRAL_FULL_SCORE_MODEL_COLLAPSED_TO_ACTIVE_PART"
+    expect(host.mode).toBe("orchestral");
+    if (host.mode !== "orchestral") return;
+    expect(host.model.staves.length).toBeGreaterThan(0);
+  });
+
+  it("23. Full Score preserves a large topology across a narrow structural range", () => {
+    const project = buildLargeOrchestraFixture();
+    project.orchestralDocument.layoutSettings.hideEmptyStaves = true;
+    project.tracks.woodwinds = [];
+    project.tracks.brass = [];
+    project.tracks.percussion = [];
+    const host = resolveOrchestralRendererHostState(
+      project,
+      { mode: "fullScore", pitchDisplay: "concert" },
+      true,
+      "scoreEditor"
     );
-    expect(host.fallbackReason).toBe(
-      "ORCHESTRAL_FULL_SCORE_MODEL_COLLAPSED_TO_ACTIVE_PART"
+    expect(host.mode).toBe("orchestral");
+    if (host.mode !== "orchestral") return;
+    expect(host.model.staves.length).toBeGreaterThan(1);
+    expect(host.model.staves.map((staff) => staff.instrumentId).length).toBe(
+      host.model.staves.length
     );
   });
 });

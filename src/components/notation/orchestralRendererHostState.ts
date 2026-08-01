@@ -166,53 +166,6 @@ export function resolveOrchestralRendererHostState(
   }
 
   const document = project.orchestralDocument!;
-  if (built.model.mode === "fullScore") {
-    const renderedInstrumentIds = new Set(
-      built.model.staves.map((staff) => staff.instrumentId)
-    );
-    const availableInstrumentIds = new Set(
-      document.instruments
-        .filter((instrument) => instrument.visible)
-        .map((instrument) => instrument.id)
-    );
-    if (
-      availableInstrumentIds.size > 1 &&
-      renderedInstrumentIds.size <= 1
-    ) {
-      const diagnostic = createOrchestralDiagnostic(
-        "ORCHESTRAL_FULL_SCORE_MODEL_COLLAPSED_TO_ACTIVE_PART",
-        "Full Score render model collapsed to one active instrument",
-        [
-          `availableInstrumentCount=${availableInstrumentIds.size}`,
-          `renderedInstrumentCount=${renderedInstrumentIds.size}`,
-        ],
-        {
-          eligibilityReason:
-            "ORCHESTRAL_FULL_SCORE_MODEL_COLLAPSED_TO_ACTIVE_PART",
-          decisionSource,
-          layoutMode: "fullScore",
-          pitchMode,
-          rendererMode: "orchestral",
-          eligibilityResult: "eligible-but-collapsed",
-          finalRenderer: "legacy",
-          fallbackReason:
-            "ORCHESTRAL_FULL_SCORE_MODEL_COLLAPSED_TO_ACTIVE_PART",
-          rendererContext,
-          requestedSurface: "fullScore",
-          scoreIdentity: document.id,
-          failedGate: "ORCHESTRAL_RENDERER_NOT_ACTIVE_IN_SCORE_EDITOR",
-        }
-      );
-      logOrchestralDiagnostic(diagnostic);
-      return {
-        mode: "legacy",
-        eligibility: built.eligibility,
-        fallbackReason:
-          "ORCHESTRAL_FULL_SCORE_MODEL_COLLAPSED_TO_ACTIVE_PART",
-        diagnostic,
-      };
-    }
-  }
   const notesByStaff = resolveNotesForRender(
     { orchestralDocument: document, tracks: project.tracks },
     built.model.staves
