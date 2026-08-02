@@ -20,6 +20,7 @@ import {
 import { symphonyStandardSeeds } from "@/lib/orchestralScore/templates/symphonyStandard";
 
 export type OrchestralFixtureId =
+  | "empty-grand-staff"
   | "string-orchestra"
   | "classical-orchestra"
   | "grand-staff"
@@ -244,6 +245,25 @@ export function buildClassicalOrchestraFixture(): OrchestralFixtureProject {
 }
 
 /** C. Grand Staff — Piano + Harp braces with strings. */
+export function buildEmptyGrandStaffFixture(): OrchestralFixtureProject {
+  // Materialize the known nine-staff grand-staff topology before clearing the
+  // canonical tracks. Migrating directly from empty legacy tracks selects the
+  // default 35-staff template instead of the fixture's Piano/Harp topology.
+  const grandStaff = buildGrandStaffFixture();
+  return {
+    ...grandStaff,
+    fixtureId: "empty-grand-staff",
+    title: "Empty Grand Staff Fixture",
+    description: "Empty Piano and Harp grand staves with strings; notation must engrave rests only",
+    tracks: emptyTracks(),
+    orchestralDocument: {
+      ...grandStaff.orchestralDocument,
+      id: asProjectId("fixture-empty-grand-staff"),
+      title: "Empty Grand Staff Fixture",
+    },
+  };
+}
+
 export function buildGrandStaffFixture(): OrchestralFixtureProject {
   const measureCount = 8;
   const tracks = emptyTracks();
@@ -556,6 +576,7 @@ export function buildLargeOrchestraFixture(): OrchestralFixtureProject {
 
 export function buildAllOrchestralFixtures(): OrchestralFixtureProject[] {
   return [
+    buildEmptyGrandStaffFixture(),
     buildStringOrchestraFixture(),
     buildClassicalOrchestraFixture(),
     buildGrandStaffFixture(),
@@ -568,6 +589,8 @@ export function buildAllOrchestralFixtures(): OrchestralFixtureProject[] {
 
 export function getOrchestralFixture(id: OrchestralFixtureId): OrchestralFixtureProject {
   switch (id) {
+    case "empty-grand-staff":
+      return buildEmptyGrandStaffFixture();
     case "string-orchestra":
       return buildStringOrchestraFixture();
     case "classical-orchestra":

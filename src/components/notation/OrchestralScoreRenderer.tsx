@@ -90,6 +90,7 @@ import {
   updateFullScoreDragSelectAction,
 } from "@/lib/fullScoreInteraction";
 import { asNoteId } from "@/types/orchestralScore";
+import { resolveOrchestralRendererCapability } from "@/lib/engraving/orchestralRendererCapability";
 
 type OrchestralScoreRendererProps = {
   hostState: Extract<OrchestralRendererHostState, { mode: "orchestral" }>;
@@ -160,7 +161,21 @@ export function OrchestralScoreRenderer({
   const { scrollMode, pitchMode } = useScoreEditorView();
   const notationZoom = useMusicStore((s) => s.notationZoom);
   const setNotationZoom = useMusicStore((s) => s.setNotationZoom);
-  const { model, document, notesByStaff } = hostState;
+  const { model, document, notesByStaff, canonicalNoteCount } = hostState;
+  const renderedNoteCount = useMemo(
+    () => collectAllRenderNotes(notesByStaff).length,
+    [notesByStaff]
+  );
+  const renderedRestStaffCount = useMemo(
+    () => model.staves.filter((staff) => (notesByStaff.get(staff.staffId)?.length ?? 0) === 0).length,
+    [model.staves, notesByStaff]
+  );
+  const rendererCapability = resolveOrchestralRendererCapability({
+    canNavigate: true,
+    canSelect: true,
+    canInputNotes: false,
+    canEdit: false,
+  });
 
   const scoreDocumentKey = `${document.title ?? ""}|${model.revision}|${document.scoreEventsRevision ?? ""}`;
 
@@ -1003,6 +1018,9 @@ export function OrchestralScoreRenderer({
       data-navigation-mode={resolvedMode === "page" ? "page" : "system"}
       data-orchestral-zoom-percent={String(zoomPercent)}
       data-orchestral-zoom-mode={zoomModeKind}
+      data-canonical-note-count={String(canonicalNoteCount)}
+      data-rendered-note-count={String(renderedNoteCount)}
+      data-rendered-rest-staff-count={String(renderedRestStaffCount)}
       tabIndex={0}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
@@ -1014,11 +1032,11 @@ export function OrchestralScoreRenderer({
           </h2>
           <p className="truncate text-[10px] text-[#777]">
             {model.staves.length} staves •{" "}
-            {resolvedMode === "page" ? "Page View" : "Continuous View"} • read-only
+            {resolvedMode === "page" ? "Page View" : "Continuous View"} • {rendererCapability}
             <span className="ml-2 text-[#999]">Hold Space + drag to pan</span>
           </p>
-          <span className="text-[10px] text-[#777]" data-renderer-capability-label="Select">
-            Capability: Select
+          <span className="text-[10px] text-[#777]" data-renderer-capability-label={rendererCapability}>
+            Capability: {rendererCapability}
           </span>
           <FullScoreSelectionStatus />
         </div>

@@ -25,6 +25,7 @@ export type OrchestralRendererHostState =
       model: OrchestralRenderModel;
       document: OrchestralScoreDocument;
       notesByStaff: ReturnType<typeof resolveNotesForRender>;
+      canonicalNoteCount: number;
       eligibility: Extract<RenderEligibility, { eligible: true }>;
     }
   | {
@@ -170,12 +171,18 @@ export function resolveOrchestralRendererHostState(
     { orchestralDocument: document, tracks: project.tracks },
     built.model.staves
   );
+  const canonicalNoteCount =
+    project.tracks.strings.length +
+    project.tracks.woodwinds.length +
+    project.tracks.brass.length +
+    project.tracks.percussion.length;
 
   return {
     mode: "orchestral",
     model: built.model,
     document,
     notesByStaff,
+    canonicalNoteCount,
     eligibility: built.eligibility,
   };
 }

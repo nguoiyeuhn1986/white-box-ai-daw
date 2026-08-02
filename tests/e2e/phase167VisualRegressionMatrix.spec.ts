@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 const matrix = [
-  { name: "empty", fixture: "grand-staff", view: "continuous", pitch: "concert", zoom: "100" },
+  { name: "empty", fixture: "empty-grand-staff", staffCount: 9, view: "continuous", pitch: "concert", zoom: "100" },
   { name: "notes", fixture: "string-orchestra", view: "continuous", pitch: "concert", zoom: "100" },
   { name: "piano-page-written-50", fixture: "grand-staff", view: "page", pitch: "written", zoom: "50" },
   { name: "classical-200", fixture: "classical-orchestra", view: "continuous", pitch: "concert", zoom: "200" },
@@ -26,10 +26,20 @@ for (const scenario of matrix) {
       timeout: scenario.fixture === "large-orchestra" ? 30_000 : 10_000,
     });
     const renderer = page.locator('[data-renderer-ready="true"]');
+    const scoreSurface = renderer.locator('[data-renderer="orchestral-score-renderer"]');
     const view = renderer.locator('[data-orchestral-viewport="true"]');
     await expect(view).toHaveAttribute("data-scroll-mode", scenario.view);
     await expect(renderer.locator('[data-system-svg-host] svg').first()).toBeVisible();
     await expect(renderer.locator('[data-renderer-recovery="true"]')).toHaveCount(0);
+    await expect(renderer.locator('[data-notation-rests="true"]')).not.toHaveCount(0);
+    await expect(renderer.locator('[data-renderer-capability-label="Select"]')).toHaveText("Capability: Select");
+    await expect(renderer.getByText(/read-only/i)).toHaveCount(0);
+    if (scenario.name === "empty") {
+      await expect(renderer).toHaveAttribute("data-staff-count", String(scenario.staffCount));
+      await expect(scoreSurface).toHaveAttribute("data-canonical-note-count", "0");
+      await expect(scoreSurface).toHaveAttribute("data-rendered-note-count", "0");
+      await expect(scoreSurface).toHaveAttribute("data-rendered-rest-staff-count", String(scenario.staffCount));
+    }
     if (scenario.zoom === "fit") {
       await renderer.getByRole("button", { name: "Fit width" }).click();
       await expect(renderer.locator('[data-orchestral-zoom-mode="fitWidth"]')).toHaveCount(1);

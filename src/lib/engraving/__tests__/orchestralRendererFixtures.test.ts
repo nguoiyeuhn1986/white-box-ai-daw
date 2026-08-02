@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   buildClassicalOrchestraFixture,
+  buildEmptyGrandStaffFixture,
   buildGrandStaffFixture,
   buildGroupTopologyFixture,
   buildStringOrchestraFixture,
@@ -85,6 +86,30 @@ describe("Phase 2C.1 orchestral renderer fixtures and smoke validation", () => {
     }
     expect(fixture.expected.templateKeys).toContain("piano");
     expect(fixture.expected.templateKeys).toContain("harp");
+  });
+
+  it("empty grand staff fixture contains no canonical or rendered notes and retains rests", () => {
+    const fixture = buildEmptyGrandStaffFixture();
+    const built = buildOrchestralRenderModel(fixture, ENABLED, {
+      mode: "fullScore",
+      pitchDisplay: "concert",
+    });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const notesByStaff = resolveNotesForRender(
+      { orchestralDocument: fixture.orchestralDocument, tracks: fixture.tracks },
+      built.model.staves
+    );
+    expect(Object.values(fixture.tracks).flat()).toHaveLength(0);
+    expect([...notesByStaff.values()].flat()).toHaveLength(0);
+    const pageModel = buildRenderedOrchestralPageModel({
+      model: built.model,
+      document: fixture.orchestralDocument,
+      notesByStaff,
+    });
+    expect(pageModel.totalSourceNotes).toBe(0);
+    expect(pageModel.totalRenderedNotes).toBe(0);
+    expect(pageModel.visibleStaves).toHaveLength(9);
   });
 
   it("group topology fixture has correct brackets and barlines", () => {

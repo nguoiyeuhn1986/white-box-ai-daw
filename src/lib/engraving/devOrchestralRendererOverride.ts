@@ -38,6 +38,7 @@ export function isDevOrchestralRendererOverrideEnabled(
 }
 
 const ALLOWED_FIXTURES = new Set<OrchestralFixtureId>([
+  "empty-grand-staff",
   "string-orchestra",
   "classical-orchestra",
   "grand-staff",
