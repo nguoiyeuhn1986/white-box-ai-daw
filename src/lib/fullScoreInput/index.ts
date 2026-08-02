@@ -153,6 +153,7 @@ export {
   resetFullScoreInputUiForTests,
   syncFullScoreInputSessionFromCaret,
   enterFullScoreInputMode,
+  enterFullScoreInputModeFromAuthority,
   exitFullScoreInputMode,
   setFullScoreInputEntryMode,
   setFullScoreInputDuration,
@@ -167,9 +168,15 @@ export {
 
 export {
   insertFullScoreNoteViaStore,
+  insertFullScoreRestViaStore,
   commitFullScoreChordViaStore,
   type FullScoreInputStoreHooks,
 } from "./applyFullScoreInputToStore";
+
+export {
+  resolveFullScoreInputAuthorityTarget,
+  type FullScoreInputAuthorityTarget,
+} from "./selectionAuthorityTarget";
 
 export {
   FULL_SCORE_INPUT_HISTORY_DIAGNOSTIC_CODES,

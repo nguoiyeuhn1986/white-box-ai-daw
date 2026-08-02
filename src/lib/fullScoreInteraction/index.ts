@@ -27,6 +27,7 @@ export {
 
 export {
   resolveFullScoreSelectionAuthority,
+  resolveFullScoreInputSelectionAuthority,
   assertFullScoreSelectionAuthority,
   assertFullScoreVisibleIdentity,
   type FullScoreSelectionAuthority,

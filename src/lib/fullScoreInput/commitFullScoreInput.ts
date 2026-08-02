@@ -56,6 +56,7 @@ export type CommitFullScoreNoteInputInput = {
   captureBeforeMutation?: () => void;
   sideEffects?: import("@/lib/editing/commandBus/sideEffects").EditSideEffectAdapter;
   systemMapping?: import("@/lib/editing/commandBus/invalidationPlan").EditSystemMapping;
+  eventKind?: "note" | "rest";
 };
 
 export type CommitFullScoreInputResult = {
@@ -89,6 +90,7 @@ export function commitFullScoreNoteInput(
     voiceDefinitions: input.voiceDefinitions,
     timeline: input.timeline,
     meterMap: input.meterMap,
+    eventKind: input.eventKind,
   });
 
   const rejectedPost = () =>
@@ -99,6 +101,7 @@ export function commitFullScoreNoteInput(
       session: input.session,
       insertedNoteId: input.noteId,
       duration: input.session.duration,
+      insertedKind: input.eventKind,
       timeline: input.timeline,
       meterMap: input.meterMap,
       measures: input.measureCatalog,
@@ -142,6 +145,7 @@ export function commitFullScoreNoteInput(
       session: input.session,
       insertedNoteId: plan.payload.noteId,
       duration: input.session.duration,
+      insertedKind: input.eventKind,
       timeline: input.timeline,
       meterMap: input.meterMap,
       measures: input.measureCatalog,

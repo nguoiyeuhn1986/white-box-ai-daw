@@ -105,6 +105,35 @@ export function resolveFullScoreSelectionAuthority(
   });
 }
 
+/**
+ * Input authority follows the semantic caret after a commit while borrowing a
+ * voice only from a selection on the same instrument/staff. It never consults
+ * activeInstrument, geometry, DOM order, or renderer objects.
+ */
+export function resolveFullScoreInputSelectionAuthority(
+  fullScore: Pick<FullScoreInteractionSnapshot, "selection" | "caret">
+): FullScoreSelectionAuthority {
+  const caret = fullScore.caret;
+  if (!caret?.visible) return resolveFullScoreSelectionAuthority(fullScore);
+  const selected = resolveFullScoreSelectionAuthority(fullScore);
+  const voiceId =
+    selected.instrumentId === String(caret.instrumentId) &&
+    selected.staffId === String(caret.staffId)
+      ? selected.voiceId
+      : null;
+  return Object.freeze({
+    kind: "caret",
+    eventId: null,
+    noteId: null,
+    staffId: String(caret.staffId),
+    instrumentId: String(caret.instrumentId),
+    voiceId,
+    measureId: String(caret.measureId),
+    position: caret.position,
+    selectionCount: fullScore.selection.selectedEntities.length,
+  });
+}
+
 export function assertFullScoreSelectionAuthority(
   identity: FullScoreSelectionAuthority
 ): void {

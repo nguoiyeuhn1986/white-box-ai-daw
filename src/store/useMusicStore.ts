@@ -52,6 +52,7 @@ import { asEditCommandId, asEditTransactionId } from "@/lib/editing/commandBus/i
 import {
   commitFullScoreChordViaStore,
   insertFullScoreNoteViaStore,
+  insertFullScoreRestViaStore,
   type FullScorePitchInput,
 } from "@/lib/fullScoreInput";
 import {
@@ -929,6 +930,8 @@ export interface MusicStore {
   assignSelectedNotesToVoice: (ordinal: VoiceOrdinal) => void;
   /** Phase 3C.6 — Full Score allowlisted note insert via command bus. */
   insertFullScoreNoteFromInput: (pitch: FullScorePitchInput) => void;
+  /** Phase 17.2A — Full Score rest insert through the same transaction boundary. */
+  insertFullScoreRestFromInput: () => void;
   /** Phase 3C.6 — Full Score allowlisted chord commit via command bus. */
   commitFullScoreChordFromInput: () => void;
   /** Phase 3D.7 — Full Score note edit via command bus. */
@@ -3250,6 +3253,17 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
       },
       pitch
     );
+  },
+
+  insertFullScoreRestFromInput: () => {
+    insertFullScoreRestViaStore({
+      getTracks: () => get().tracks,
+      getScoreEvents: () => get().scoreEvents,
+      getDocument: () => get().orchestralDocument,
+      pushHistory: () => get().pushHistory(),
+      setScoreState: (patch) => set(patch),
+      runValidation: () => get().runValidation(),
+    });
   },
 
   commitFullScoreChordFromInput: () => {

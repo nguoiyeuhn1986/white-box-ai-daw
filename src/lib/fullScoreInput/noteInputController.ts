@@ -48,6 +48,7 @@ export type BuildFullScoreNoteInputPlanInput = {
   timeline: ScoreTimeline;
   meterMap: EffectiveMeterMap;
   sticky?: FullScoreInputStickyContext;
+  eventKind?: "note" | "rest";
 };
 
 export type FullScoreNoteInputPlan =
@@ -116,6 +117,7 @@ export function buildFullScoreNoteInputPlan(
     pitch: input.pitch,
     duration: input.session.duration,
     noteId: input.noteId,
+    eventKind: input.eventKind,
   });
   if (!built.ok) {
     return { ok: false, diagnostics: built.diagnostics };
@@ -237,6 +239,7 @@ export type ApplyFullScorePostInputUiInput = {
   session: FullScoreEditSession;
   insertedNoteId?: NoteId | string;
   insertedNoteIds?: readonly (NoteId | string)[];
+  insertedKind?: "note" | "rest";
   duration: FullScoreInputDuration;
   timeline: ScoreTimeline;
   meterMap: EffectiveMeterMap;
@@ -256,14 +259,29 @@ export function applyFullScorePostInputUi(
           measureId: input.caret.measureId,
           systemId: input.caret.systemId,
         }
-      : {
-          type: "note" as const,
-          noteId: String(input.insertedNoteId ?? "") as never,
-          instrumentId: input.caret.instrumentId,
-          staffId: input.caret.staffId,
-          measureId: input.caret.measureId,
-          systemId: input.caret.systemId,
-        };
+      : input.insertedKind === "rest"
+        ? {
+            type: "rest" as const,
+            eventId: `rest:${String(input.insertedNoteId ?? "")}`,
+            noteId: String(input.insertedNoteId ?? "") as never,
+            instrumentId: input.caret.instrumentId,
+            staffId: input.caret.staffId,
+            voiceId: input.session.voiceId,
+            measureId: input.caret.measureId,
+            systemId: input.caret.systemId,
+            position: input.caret.position,
+          }
+        : {
+            type: "note" as const,
+            eventId: `note:${String(input.insertedNoteId ?? "")}`,
+            noteId: String(input.insertedNoteId ?? "") as never,
+            instrumentId: input.caret.instrumentId,
+            staffId: input.caret.staffId,
+            voiceId: input.session.voiceId,
+            measureId: input.caret.measureId,
+            systemId: input.caret.systemId,
+            position: input.caret.position,
+          };
 
   return coordinateFullScorePostInput({
     insertApplied: input.insertApplied,

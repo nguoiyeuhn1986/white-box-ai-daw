@@ -89,9 +89,16 @@ import {
   signalFullScoreReadOnlyMutation,
   subscribeFullScoreInteraction,
   updateFullScoreDragSelectAction,
+  resolveFullScoreInputSelectionAuthority,
 } from "@/lib/fullScoreInteraction";
 import { asNoteId } from "@/types/orchestralScore";
 import { resolveOrchestralRendererCapability } from "@/lib/engraving/orchestralRendererCapability";
+import { getCurrentPartPilotEditRevision } from "@/lib/editing/commandBus/currentPartPilotDiagnostics";
+import {
+  enterFullScoreInputModeFromAuthority,
+  getFullScoreInputUiSnapshot,
+  parseFullScorePitchEntryKey,
+} from "@/lib/fullScoreInput";
 
 type OrchestralScoreRendererProps = {
   hostState: Extract<OrchestralRendererHostState, { mode: "orchestral" }>;
@@ -161,6 +168,7 @@ export function OrchestralScoreRenderer({
 
   const { scrollMode, pitchMode } = useScoreEditorView();
   const notationZoom = useMusicStore((s) => s.notationZoom);
+  const musicalHistoryLength = useMusicStore((s) => s.historyPast.length);
   const setNotationZoom = useMusicStore((s) => s.setNotationZoom);
   const { model, document, notesByStaff, canonicalNoteCount } = hostState;
   const renderedNoteCount = useMemo(
@@ -174,11 +182,13 @@ export function OrchestralScoreRenderer({
   const rendererCapability = resolveOrchestralRendererCapability({
     canNavigate: true,
     canSelect: true,
-    canInputNotes: false,
+    canInputNotes: true,
     canEdit: false,
   });
 
-  const scoreDocumentKey = `${document.title ?? ""}|${model.revision}|${document.scoreEventsRevision ?? ""}`;
+  // Musical edits change render revisions, not score identity. Selection/caret
+  // reconciliation handles changed entities without treating each edit as a new document.
+  const scoreDocumentKey = String(document.id);
 
   useEffect(() => {
     setFullScoreScoreDocumentKey(scoreDocumentKey);
@@ -740,6 +750,34 @@ export function OrchestralScoreRenderer({
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (isInteractiveTarget(event.target)) return;
+    const plainKey = !event.ctrlKey && !event.metaKey && !event.altKey;
+    if (plainKey && event.key.toLowerCase() === "n") {
+      const interaction = getFullScoreInteractionSnapshot();
+      enterFullScoreInputModeFromAuthority({
+        authority: resolveFullScoreInputSelectionAuthority(interaction),
+        caret: interaction.caret,
+        document,
+      });
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    const inputUi = getFullScoreInputUiSnapshot();
+    if (plainKey && inputUi.interactionMode === "input") {
+      if (event.key.toLowerCase() === "r") {
+        useMusicStore.getState().insertFullScoreRestFromInput();
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      const pitch = parseFullScorePitchEntryKey(event.key, inputUi.pitchOctave);
+      if (pitch && inputUi.session.mode === "note") {
+        useMusicStore.getState().insertFullScoreNoteFromInput(pitch);
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+    }
     if (isFullScoreClearSelectionKey(event)) {
       applyFullScoreEscapeAction();
       event.preventDefault();
@@ -1025,6 +1063,8 @@ export function OrchestralScoreRenderer({
       data-orchestral-zoom-percent={String(zoomPercent)}
       data-orchestral-zoom-mode={zoomModeKind}
       data-canonical-note-count={String(canonicalNoteCount)}
+      data-edit-revision={String(getCurrentPartPilotEditRevision())}
+      data-musical-history-length={String(musicalHistoryLength)}
       data-rendered-note-count={String(renderedNoteCount)}
       data-rendered-rest-staff-count={String(renderedRestStaffCount)}
       tabIndex={0}

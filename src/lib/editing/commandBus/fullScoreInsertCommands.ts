@@ -102,6 +102,8 @@ export type InsertFullScoreNotePayloadV1 = {
   pitch: FullScorePitchInput;
   duration: FullScoreInputDuration;
   noteId: NoteId;
+  /** Absent remains a note for V1 replay compatibility. */
+  eventKind?: "note" | "rest";
 };
 
 export type InsertFullScoreNoteCommandV1 = EditCommandEnvelope<
@@ -541,6 +543,7 @@ export const insertFullScoreNoteV1Handler: EditCommandHandler<
       "treble";
 
     const voiceRouting = state.voiceRouting ?? emptyVoiceRoutingState();
+    const isRest = payload.eventKind === "rest";
 
     const collisionPool = notesCollidingInActiveVoice({
       notes: state.tracks[track],
@@ -577,6 +580,7 @@ export const insertFullScoreNoteV1Handler: EditCommandHandler<
       instrumentId: legacyKey,
       track,
       velocity: 80,
+      isRest,
       writtenDuration: placement.writtenDuration,
       dotted: placement.dotted,
       noteId: String(noteId),
@@ -604,8 +608,9 @@ export const insertFullScoreNoteV1Handler: EditCommandHandler<
     // Guard: explicit staff must win — reject if helper fell through to pitch-split.
     const assignedStaff = created.noteRouting.assignments[created.note.id]?.staffId;
     if (
-      !assignedStaff ||
-      String(assignedStaff) !== String(staffId) ||
+      (!isRest && !assignedStaff) ||
+      (!isRest && String(assignedStaff) !== String(staffId)) ||
+      (isRest && String(created.resolvedStaff.staffId) !== String(staffId)) ||
       created.resolvedStaff.source === "pitchSplit"
     ) {
       return rejectedEditResult(state, [
@@ -619,7 +624,7 @@ export const insertFullScoreNoteV1Handler: EditCommandHandler<
     }
 
     const assignedVoice = created.voiceRouting.assignments[created.note.id]?.voiceId;
-    if (!assignedVoice || String(assignedVoice) !== String(voiceId)) {
+    if (!isRest && (!assignedVoice || String(assignedVoice) !== String(voiceId))) {
       return rejectedEditResult(state, [
         diag(
           command.id,

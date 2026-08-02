@@ -7,6 +7,8 @@
 import type { FullScoreCaretState } from "@/lib/fullScoreInteraction/types";
 import type { NotationDuration } from "@/types/music";
 import type { VoiceId } from "@/types/orchestralScore";
+import type { OrchestralScoreDocument } from "@/types/orchestralScore";
+import type { FullScoreSelectionAuthority } from "@/lib/fullScoreInteraction/selectionAuthority";
 import {
   cancelFullScoreChordPreview,
   createEmptyFullScoreChordPreview,
@@ -32,6 +34,7 @@ import type {
   FullScoreInputMode,
   FullScorePitchInput,
 } from "./types";
+import { resolveFullScoreInputAuthorityTarget } from "./selectionAuthorityTarget";
 
 export type FullScoreInputUiSnapshot = {
   interactionMode: FullScoreUiInteractionMode;
@@ -159,6 +162,24 @@ export function enterFullScoreInputMode(input: {
     revision: snapshot.revision + 1,
   });
   return true;
+}
+
+/** Activate input only from the current ID-based Full Score authority. */
+export function enterFullScoreInputModeFromAuthority(input: {
+  authority: FullScoreSelectionAuthority;
+  caret: FullScoreCaretState | null;
+  document: OrchestralScoreDocument | null;
+}): boolean {
+  const target = resolveFullScoreInputAuthorityTarget(input);
+  if (!target) {
+    setFullScoreInputDiagnostic("Full Score input target identity is unavailable");
+    return false;
+  }
+  return enterFullScoreInputMode({
+    caret: target.caret,
+    voiceId: target.voiceId,
+    mode: "note",
+  });
 }
 
 /**

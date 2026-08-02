@@ -15,6 +15,7 @@ const ALLOWED_INPUT_SHORTCUTS = new Set<ScoreShortcutAction>([
   "duration",
   "selectMode",
   "insertAtCaret",
+  "rest",
   "dot",
 ]);
 

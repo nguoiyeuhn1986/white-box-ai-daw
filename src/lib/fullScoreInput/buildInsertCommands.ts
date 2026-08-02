@@ -39,6 +39,7 @@ export type BuildInsertFullScoreNotePayloadInput = {
   pitch: FullScorePitchInput;
   duration: FullScoreInputDuration;
   noteId: NoteId | string;
+  eventKind?: "note" | "rest";
 };
 
 export type BuildInsertFullScoreNotePayloadResult =
@@ -83,6 +84,7 @@ export function buildInsertFullScoreNotePayload(
     pitch: { ...input.pitch },
     duration: { base: input.duration.base, dots: input.duration.dots },
     noteId: asNoteId(String(input.noteId)),
+    ...(input.eventKind ? { eventKind: input.eventKind } : {}),
   };
 
   return {

@@ -25,10 +25,11 @@ import {
   signalFullScoreReadOnlyMutation,
   getFullScoreInteractionSnapshot,
   deriveFullScoreCommandTarget,
+  resolveFullScoreInputSelectionAuthority,
 } from "@/lib/fullScoreInteraction";
 import {
   accumulateFullScoreChordPitch,
-  enterFullScoreInputMode,
+  enterFullScoreInputModeFromAuthority,
   exitFullScoreInputMode,
   getFullScoreInputUiSnapshot,
   isFullScoreInputAllowedShortcut,
@@ -65,7 +66,6 @@ import {
   resolveFullScoreTupletCommands,
   shouldRouteFullScoreTupletBeamShortcut,
 } from "@/lib/fullScoreTupletBeam";
-import { asVoiceId } from "@/types/orchestralScore";
 import { getScoreEditorViewSnapshot } from "@/lib/scoreEditorViewStore";
 import { useMusicStore } from "@/store/useMusicStore";
 
@@ -453,8 +453,10 @@ function executeScoreShortcut(
     }
 
     if (
-      inputUi.interactionMode === "input" &&
-      isFullScoreInputAllowedShortcut(action.action)
+      action.action === "noteInputMode" ||
+      action.action === "selectMode" ||
+      (inputUi.interactionMode === "input" &&
+        isFullScoreInputAllowedShortcut(action.action))
     ) {
       // Handled below — do not fall through to Part store.
     } else if (isFullScoreBlockedScoreShortcutAction(action.action)) {
@@ -492,11 +494,12 @@ function executeScoreShortcut(
         exitFullScoreInputMode();
         return true;
       }
-      const caret = getFullScoreInteractionSnapshot().caret;
-      const voiceId = inputUi.session.active
-        ? inputUi.session.voiceId
-        : asVoiceId("voice-1");
-      enterFullScoreInputMode({ caret, voiceId, mode: "note" });
+      const interaction = getFullScoreInteractionSnapshot();
+      enterFullScoreInputModeFromAuthority({
+        authority: resolveFullScoreInputSelectionAuthority(interaction),
+        caret: interaction.caret,
+        document: useMusicStore.getState().orchestralDocument,
+      });
       return true;
     }
     if (action.action === "chordInputMode") {
@@ -513,6 +516,10 @@ function executeScoreShortcut(
         base: inputUi.session.duration.base,
         dots: dots as 0 | 1 | 2,
       });
+      return true;
+    }
+    if (action.action === "rest") {
+      useMusicStore.getState().insertFullScoreRestFromInput();
       return true;
     }
     if (action.action === "insertAtCaret") {

@@ -8,13 +8,14 @@ import {
 } from "@/lib/fullScoreInteraction";
 import { FULL_SCORE_LIMITED_INPUT_STATUS } from "@/lib/fullScoreInput/inputMode";
 import {
-  enterFullScoreInputMode,
+  enterFullScoreInputModeFromAuthority,
   exitFullScoreInputMode,
   getFullScoreInputUiServerSnapshot,
   getFullScoreInputUiSnapshot,
   subscribeFullScoreInputUi,
 } from "@/lib/fullScoreInput/inputSessionStore";
-import { asVoiceId } from "@/types/orchestralScore";
+import { resolveFullScoreInputSelectionAuthority } from "@/lib/fullScoreInteraction";
+import { useMusicStore } from "@/store/useMusicStore";
 
 /**
  * Restrained Full Score input-mode control.
@@ -31,12 +32,10 @@ export function FullScoreInputModeControl() {
     getFullScoreInputUiSnapshot,
     getFullScoreInputUiServerSnapshot
   );
+  const document = useMusicStore((state) => state.orchestralDocument);
 
   const caret = interaction.caret;
-  const voiceId =
-    inputUi.session.active && inputUi.session.voiceId
-      ? inputUi.session.voiceId
-      : asVoiceId("voice-1");
+  const authority = resolveFullScoreInputSelectionAuthority(interaction);
 
   const active = inputUi.interactionMode === "input";
   const canActivate = Boolean(caret?.visible) || active;
@@ -60,7 +59,7 @@ export function FullScoreInputModeControl() {
           exitFullScoreInputMode();
           return;
         }
-        enterFullScoreInputMode({ caret, voiceId, mode: "note" });
+        enterFullScoreInputModeFromAuthority({ authority, caret, document });
       }}
     >
       {active ? "FS Input" : "Note Input"}

@@ -18,6 +18,7 @@ import {
   getFullScoreInputUiSnapshot,
   subscribeFullScoreInputUi,
 } from "@/lib/fullScoreInput/inputSessionStore";
+import { useMusicStore } from "@/store/useMusicStore";
 
 /**
  * Accessible Full Score selection / caret / limited-input status.
@@ -39,8 +40,17 @@ export function FullScoreSelectionStatus() {
     getFullScoreInputUiSnapshot,
     getFullScoreInputUiServerSnapshot
   );
+  const tracks = useMusicStore((state) => state.tracks);
   const selectionStatus = formatFullScoreSelectionStatus(snapshot.selection);
   const authority = resolveFullScoreSelectionAuthority(snapshot);
+  const canonicalEvent = authority.noteId
+    ? [
+        ...tracks.strings,
+        ...tracks.woodwinds,
+        ...tracks.brass,
+        ...tracks.percussion,
+      ].find((note) => note.id === authority.noteId)
+    : undefined;
   const caretStatus = formatFullScoreCaretStatus(
     snapshot.caret,
     snapshot.rangeUniverse
@@ -69,6 +79,8 @@ export function FullScoreSelectionStatus() {
       data-voice-id={authority.voiceId ?? undefined}
       data-measure-id={authority.measureId ?? undefined}
       data-position={authority.position ? `${authority.position.numerator}/${authority.position.denominator}` : undefined}
+      data-canonical-event-kind={canonicalEvent ? (canonicalEvent.velocity <= 0 ? "rest" : "note") : undefined}
+      data-canonical-pitch={canonicalEvent?.pitch}
       role="status"
       aria-live="polite"
     >

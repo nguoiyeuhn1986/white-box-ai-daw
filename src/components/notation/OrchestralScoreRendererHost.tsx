@@ -124,7 +124,7 @@ export function OrchestralScoreRendererHost({
   const editingCapability = resolveOrchestralEditingCapability({
     rendererActive: true,
     scoreEditMode: "select",
-    noteInputEnabled: false,
+    noteInputEnabled: true,
     editEnabled: true,
   });
   const scoreEventsRevision = orchestralDocument?.scoreEventsRevision ?? null;

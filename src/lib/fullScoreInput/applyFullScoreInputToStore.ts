@@ -8,6 +8,7 @@ import {
   applyFullScoreInputPostResultAction,
   getFullScoreInteractionSnapshot,
 } from "@/lib/fullScoreInteraction/fullScoreInteractionStore";
+import { resolveFullScoreInputSelectionAuthority } from "@/lib/fullScoreInteraction/selectionAuthority";
 import { resolvePartVoiceCatalog } from "@/lib/notation/voices";
 import type { EffectiveMeterMap } from "@/lib/orchestralScore/position/measureDuration";
 import { getSharedOrchestralSystemRenderCache } from "@/lib/engraving/sharedSystemRenderCache";
@@ -43,6 +44,8 @@ import { resolveInstrumentTransposition } from "@/lib/orchestralScore/transposit
 import { concertPitchInputFromDisplayInput } from "@/lib/orchestralScore/transposition/editPitchAdapter";
 import { CONCERT_TRANSPOSITION } from "@/lib/orchestralScore/transposition/presets";
 import type { InstrumentDefinition } from "@/types/orchestralScore";
+import { createFullScoreEditSession } from "./session";
+import { resolveFullScoreInputAuthorityTarget } from "./selectionAuthorityTarget";
 
 function resolveSessionInstrument(
   document: OrchestralScoreDocument,
@@ -151,9 +154,10 @@ function recordAppliedBridge(result: CommitFullScoreInputResult): void {
   });
 }
 
-export function insertFullScoreNoteViaStore(
+function insertFullScoreEventViaStore(
   hooks: FullScoreInputStoreHooks,
-  pitch: FullScorePitchInput
+  pitch: FullScorePitchInput,
+  eventKind: "note" | "rest"
 ): CommitFullScoreInputResult | null {
   const document = hooks.getDocument();
   const interaction = getFullScoreInteractionSnapshot();
@@ -167,8 +171,25 @@ export function insertFullScoreNoteViaStore(
     return null;
   }
 
+  const target = resolveFullScoreInputAuthorityTarget({
+    authority: resolveFullScoreInputSelectionAuthority(interaction),
+    caret: interaction.caret,
+    document,
+  });
+  if (!target) {
+    setFullScoreInputDiagnostic("Full Score input target identity is unavailable");
+    return null;
+  }
+  const session = createFullScoreEditSession({
+    caret: target.caret,
+    voiceId: target.voiceId,
+    mode: eventKind,
+    duration: inputUi.session.duration,
+    grid: inputUi.session.grid,
+  });
+
   const catalog = resolvePartVoiceCatalog({
-    instrumentId: String(inputUi.session.instrumentId),
+    instrumentId: String(target.instrumentId),
     orchestralDocument: document,
   });
   if (!catalog) {
@@ -177,7 +198,7 @@ export function insertFullScoreNoteViaStore(
   }
 
   const noteId = mintFullScoreInputNoteId(
-    "fs-in",
+    eventKind === "rest" ? "fs-rest" : "fs-in",
     `${Date.now()}-${inputUi.revision}`
   );
   const timeline = document.timeline;
@@ -188,20 +209,19 @@ export function insertFullScoreNoteViaStore(
   const systemMapping = buildFullScoreInputSystemMapping({
     measureCatalog,
     noteMeasurePairs: [
-      { noteId, measureId: inputUi.session.measureId },
+      { noteId, measureId: session.measureId },
     ],
-    staffIds: [inputUi.session.staffId],
-    instrumentIds: [inputUi.session.instrumentId],
+    staffIds: [session.staffId],
+    instrumentIds: [session.instrumentId],
   });
   const sideEffects = createSystemCacheEditSideEffectAdapter(
     getSharedOrchestralSystemRenderCache()
   );
 
-  const concertPitch = concertPitchForActiveMode(
-    document,
-    String(inputUi.session.instrumentId),
-    pitch
-  );
+  const concertPitch =
+    eventKind === "rest"
+      ? pitch
+      : concertPitchForActiveMode(document, String(session.instrumentId), pitch);
   if (!concertPitch) {
     setFullScoreInputDiagnostic("Unsupported written pitch spelling for this instrument");
     return null;
@@ -216,15 +236,16 @@ export function insertFullScoreNoteViaStore(
     measureBeats: 4,
     timeline,
     meterMap: meterMapFromDocument(document),
-    session: inputUi.session,
-    caret: interaction.caret,
+    session,
+    caret: target.caret,
     selection: interaction.selection,
     pitch: concertPitch,
     noteId,
-    activeInstrumentId: asInstrumentId(String(inputUi.session.instrumentId)),
+    activeInstrumentId: asInstrumentId(String(session.instrumentId)),
     captureBeforeMutation: () => hooks.pushHistory(),
     sideEffects,
     systemMapping,
+    eventKind,
   });
 
   if (result.status !== "applied" || !result.execution) {
@@ -252,6 +273,23 @@ export function insertFullScoreNoteViaStore(
   setFullScoreInputDiagnostic(null);
   hooks.runValidation();
   return result;
+}
+
+export function insertFullScoreNoteViaStore(
+  hooks: FullScoreInputStoreHooks,
+  pitch: FullScorePitchInput
+): CommitFullScoreInputResult | null {
+  return insertFullScoreEventViaStore(hooks, pitch, "note");
+}
+
+export function insertFullScoreRestViaStore(
+  hooks: FullScoreInputStoreHooks
+): CommitFullScoreInputResult | null {
+  return insertFullScoreEventViaStore(
+    hooks,
+    { step: "B", octave: 4 },
+    "rest"
+  );
 }
 
 export function commitFullScoreChordViaStore(
