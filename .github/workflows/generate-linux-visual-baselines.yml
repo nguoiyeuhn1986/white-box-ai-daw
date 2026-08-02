@@ -1,0 +1,42 @@
+name: Generate Linux visual baselines
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or commit to build
+        required: true
+        default: phase-16
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  generate-linux-baselines:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e:prod -- tests/e2e/phase167VisualRegressionMatrix.spec.ts --workers=1 --update-snapshots
+      - name: Upload generated Linux baselines
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-visual-baselines
+          path: tests/e2e/phase167VisualRegressionMatrix.spec.ts-snapshots/*-linux.png
+          if-no-files-found: error
+      - name: Upload Playwright artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-visual-baseline-artifacts
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore

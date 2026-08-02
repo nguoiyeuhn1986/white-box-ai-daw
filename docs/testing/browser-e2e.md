@@ -10,5 +10,8 @@ test fails.
 Visual regression baselines live beside the matrix spec under
 `tests/e2e/phase167VisualRegressionMatrix.spec.ts-snapshots/`; update them
 intentionally with `npx playwright test tests/e2e/phase167VisualRegressionMatrix.spec.ts --update-snapshots`.
+Playwright keeps exact `-win32` and `-linux` baselines via its central
+`{platform}` snapshot token. Generate Linux baselines only with the manual
+`generate-linux-visual-baselines` workflow; normal E2E runs only compare them.
 Export/playback E2E uses real browser downloads and transport controls; run it
 with `npx playwright test tests/e2e/phase168ExportPlayback.spec.ts`.
