@@ -40,6 +40,9 @@ export type FullScoreStaffTopologyEntry = {
 
 export type FullScoreRangeNote = {
   noteId: NoteId;
+  eventId?: string;
+  eventType?: "note" | "rest";
+  voiceId?: import("@/types/orchestralScore").VoiceId;
   instrumentId: InstrumentId;
   staffId: StaffId;
   measureId: MeasureId;
@@ -311,13 +314,26 @@ function notesToEntities(
 ): readonly FullScoreEntityRef[] {
   return Object.freeze(
     notes.map((note) =>
-      normalizeFullScoreEntityRef({
-        type: "note",
+      normalizeFullScoreEntityRef(note.eventType === "rest" ? {
+        type: "rest",
+        eventId: note.eventId ?? `rest:${String(note.noteId)}`,
         noteId: note.noteId,
         instrumentId: note.instrumentId,
         staffId: note.staffId,
         measureId: note.measureId,
         systemId: note.systemId,
+        position: note.position,
+        ...(note.voiceId !== undefined ? { voiceId: note.voiceId } : {}),
+      } : {
+        type: "note",
+        eventId: note.eventId ?? `note:${String(note.noteId)}`,
+        noteId: note.noteId,
+        instrumentId: note.instrumentId,
+        staffId: note.staffId,
+        measureId: note.measureId,
+        systemId: note.systemId,
+        position: note.position,
+        ...(note.voiceId !== undefined ? { voiceId: note.voiceId } : {}),
       })
     )
   );
@@ -390,7 +406,12 @@ function entityOrPositionToMusical(
       staffId: value.staffId,
       measureId: value.measureId,
       systemId: value.systemId,
-      position: ZERO,
+      position:
+        value.type === "rest"
+          ? value.position
+          : value.type === "note"
+            ? value.position ?? ZERO
+            : ZERO,
     };
   }
   return {

@@ -21,6 +21,9 @@ function entityKey(ref: FullScoreEntityRef): string {
   if (ref.type === "note") {
     return `note:${ref.noteId}`;
   }
+  if (ref.type === "rest") {
+    return `rest:${ref.eventId}`;
+  }
   return `chord:${ref.noteIds.join(",")}|${ref.staffId}|${ref.measureId}|${ref.systemId}`;
 }
 
@@ -79,7 +82,9 @@ export function toggleFullScoreEntity(
       ? "none"
       : nextEntities.every((entry) => entry.type === "chord")
         ? "chord"
-        : "note";
+        : nextEntities.every((entry) => entry.type === "rest")
+          ? "rest"
+          : "note";
 
   return withEntities(state, nextEntities, mode);
 }
@@ -154,7 +159,7 @@ export function countSelectedFullScoreNotes(
   let count = 0;
   for (const entity of state.selectedEntities) {
     if (entity.type === "note") count += 1;
-    else count += entity.noteIds.length;
+    else if (entity.type === "chord") count += entity.noteIds.length;
   }
   return count;
 }

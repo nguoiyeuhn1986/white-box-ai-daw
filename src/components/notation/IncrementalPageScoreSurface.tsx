@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -202,6 +203,7 @@ export function IncrementalPageScoreSurface({
 
   // Mount + paint current page only.
   useLayoutEffect(() => {
+    setFullScoreHitViewContext({ viewMode: "page", zoom });
     if (!mountedPage) return;
 
     const clock = paintClock;
@@ -276,6 +278,8 @@ export function IncrementalPageScoreSurface({
         offsetY: placement.y,
         contentHash: fingerprint.contentHash,
         layoutHash: fingerprint.layoutHash,
+        voiceIdByNoteId: model.systemEngravingMeta.voiceIdByNoteId,
+        eventGeometry: applyCommit.value.eventGeometry,
       });
       maxHeight = Math.max(
         maxHeight,
@@ -426,17 +430,13 @@ export function IncrementalPageScoreSurface({
     title,
   ]);
 
-  useEffect(() => {
-    setFullScoreHitViewContext({ viewMode: "page", zoom });
-  }, [zoom]);
-
-  const setSlotRef = (systemId: string, node: HTMLDivElement | null) => {
+  const setSlotRef = useCallback((systemId: string, node: HTMLDivElement | null) => {
     if (node) slotRefs.current.set(systemId, node);
     else {
       slotRefs.current.delete(systemId);
       unpublishFullScoreSystemHitIndex(systemId);
     }
-  };
+  }, []);
 
   const includeTitle =
     Boolean(title || composer) && pageLayout.pageIndex === 0;
@@ -508,6 +508,10 @@ function PageSystemSlot({
   width: number;
   setSlotRef: (systemId: string, node: HTMLDivElement | null) => void;
 }) {
+  const hostRef = useCallback(
+    (node: HTMLDivElement | null) => setSlotRef(placement.systemId, node),
+    [placement.systemId, setSlotRef]
+  );
   return (
     <div
       data-system-id={placement.systemId}
@@ -524,7 +528,7 @@ function PageSystemSlot({
       }}
     >
       <div
-        ref={(node) => setSlotRef(placement.systemId, node)}
+        ref={hostRef}
         data-system-svg-host="true"
         data-notation-clefs="true"
         data-notation-staff-lines="true"

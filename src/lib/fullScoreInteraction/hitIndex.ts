@@ -24,6 +24,7 @@ import type {
 
 export const FULL_SCORE_HIT_PRIORITY = {
   note: 100,
+  rest: 100,
   chord: 90,
   staff: 50,
   measure: 20,
@@ -118,6 +119,7 @@ export function paintGeometryToHitBox(
   return Object.freeze({
     entityType: record.entityType,
     entityId: record.entityId,
+    ...(record.eventId !== undefined ? { eventId: record.eventId } : {}),
     ...(record.noteIds
       ? { noteIds: normalizeNoteIds(record.noteIds) }
       : {}),
@@ -127,6 +129,9 @@ export function paintGeometryToHitBox(
     ...(record.staffId !== undefined ? { staffId: record.staffId } : {}),
     ...(record.voiceId !== undefined ? { voiceId: record.voiceId } : {}),
     ...(record.measureId !== undefined ? { measureId: record.measureId } : {}),
+    ...(record.position !== undefined
+      ? { position: Object.freeze({ ...record.position }) }
+      : {}),
     systemId: record.systemId,
     bounds: Object.freeze({ ...record.bounds }),
     priority: priority ?? defaultPriority(record.entityType),
@@ -145,6 +150,9 @@ export function fullScoreHitDataAttributes(
     "data-entity-type": box.entityType,
     "data-entity-id": box.entityId,
   };
+  if (box.eventId !== undefined) {
+    attrs["data-event-id"] = box.eventId;
+  }
   if (box.instrumentId !== undefined) {
     attrs["data-instrument-id"] = String(box.instrumentId);
   }
@@ -156,6 +164,9 @@ export function fullScoreHitDataAttributes(
   }
   if (box.voiceId !== undefined) {
     attrs["data-voice-id"] = String(box.voiceId);
+  }
+  if (box.position !== undefined) {
+    attrs["data-position"] = `${box.position.numerator}/${box.position.denominator}`;
   }
   if (box.noteIds && box.noteIds.length === 1) {
     attrs["data-note-id"] = String(box.noteIds[0]);

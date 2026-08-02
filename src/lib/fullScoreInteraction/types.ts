@@ -18,6 +18,7 @@ import type { Rational } from "@/types/scorePosition";
 export type FullScoreSelectionMode =
   | "none"
   | "note"
+  | "rest"
   | "chord"
   | "range"
   | "staff"
@@ -34,12 +35,27 @@ export type FullScoreMusicalPosition = {
 export type FullScoreEntityRef =
   | {
       type: "note";
+      /** Stable semantic event identity; populated by the production hit path. */
+      eventId?: string;
       noteId: NoteId;
       instrumentId: InstrumentId;
       staffId: StaffId;
       voiceId?: VoiceId;
       measureId: MeasureId;
       systemId: SystemId;
+      position?: Rational;
+    }
+  | {
+      type: "rest";
+      /** Source-rest or deterministic rendered-rest identity, never a DOM/index ID. */
+      eventId: string;
+      noteId?: NoteId;
+      instrumentId: InstrumentId;
+      staffId: StaffId;
+      voiceId?: VoiceId;
+      measureId: MeasureId;
+      systemId: SystemId;
+      position: Rational;
     }
   | {
       type: "chord";

@@ -6,6 +6,16 @@ export type OrchestralSystemArtifact = {
   height: number;
   svgMarkup: string;
   noteCount: number;
+  /** Plain semantic event geometry captured during paint; no DOM/VexFlow objects. */
+  eventGeometry?: readonly {
+    kind: "note" | "rest";
+    noteIds: readonly string[];
+    instrumentId: string;
+    staffId: string;
+    measureId: string;
+    position: { numerator: number; denominator: number };
+    bounds: { x: number; y: number; width: number; height: number };
+  }[];
   diagnostics: OrchestralRenderDiagnostic | null;
 };
 
@@ -17,6 +27,7 @@ const ARTIFACT_KEYS = [
   "noteCount",
   "diagnostics",
 ] as const;
+const OPTIONAL_ARTIFACT_KEYS = ["eventGeometry"] as const;
 
 function isPlainSerializableData(value: unknown): boolean {
   if (value === null || value === undefined) return true;
@@ -47,7 +58,13 @@ export function isSafeOrchestralSystemArtifact(
   if (!isPlainSerializableData(value)) return false;
   const artifact = value as Partial<OrchestralSystemArtifact>;
   return (
-    Object.keys(artifact).length === ARTIFACT_KEYS.length &&
+    Object.keys(artifact).every((key) =>
+      [...ARTIFACT_KEYS, ...OPTIONAL_ARTIFACT_KEYS].includes(
+        key as
+          | (typeof ARTIFACT_KEYS)[number]
+          | (typeof OPTIONAL_ARTIFACT_KEYS)[number]
+      )
+    ) &&
     ARTIFACT_KEYS.every((key) => key in artifact) &&
     typeof artifact.systemId === "string" &&
     typeof artifact.width === "number" &&
@@ -57,6 +74,8 @@ export function isSafeOrchestralSystemArtifact(
     typeof artifact.svgMarkup === "string" &&
     typeof artifact.noteCount === "number" &&
     Number.isFinite(artifact.noteCount) &&
+    (artifact.eventGeometry === undefined ||
+      isPlainSerializableData(artifact.eventGeometry)) &&
     (artifact.diagnostics === null || isPlainSerializableData(artifact.diagnostics))
   );
 }

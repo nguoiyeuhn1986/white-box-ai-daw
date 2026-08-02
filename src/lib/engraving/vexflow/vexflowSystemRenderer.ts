@@ -133,6 +133,9 @@ export function renderOrchestralSystem(input: {
 }): {
   height: number;
   staffYs: number[];
+  eventGeometry: NonNullable<
+    import("@/lib/engraving/vexflow/orchestralSystemArtifact").OrchestralSystemArtifact["eventGeometry"]
+  >;
   diagnostic: OrchestralRenderDiagnostic | null;
 } {
   const connectorError = validateSystemConnectors(input.systemLayout);
@@ -140,11 +143,17 @@ export function renderOrchestralSystem(input: {
     return {
       height: 0,
       staffYs: [],
+      eventGeometry: [],
       diagnostic: createOrchestralDiagnostic("INVALID_GROUP_CONNECTOR", connectorError),
     };
   }
 
   const vertical = computeSystemVerticalLayout(input.systemLayout.staves, input.yStart);
+  const eventGeometry: Array<
+    NonNullable<
+      import("@/lib/engraving/vexflow/orchestralSystemArtifact").OrchestralSystemArtifact["eventGeometry"]
+    >[number]
+  > = [];
   let labelAnchors = computeStaffLabelAnchors(input.systemLayout.staves, vertical.staffYs);
 
   const prepared: PreparedStaffStaves[] = [];
@@ -378,11 +387,28 @@ export function renderOrchestralSystem(input: {
         measureOrderById: input.measureOrderById,
         pitchDisplayMode: input.pitchDisplayMode ?? "concert",
         transposition: entry.staffLayout.transposition,
+        onEventGeometry: (records) => {
+          const measureId =
+            input.documentMeasures.find(
+              (measure) => measure.order === measureIndex
+            )?.id ??
+            `m${measureIndex}`;
+          for (const record of records) {
+            eventGeometry.push({
+              ...record,
+              noteIds: [...record.noteIds],
+              instrumentId: String(entry.staffLayout.instrumentId),
+              staffId: String(entry.staffLayout.staffId),
+              measureId: String(measureId),
+            });
+          }
+        },
       });
       if (diagnostic) {
         return {
           height: vertical.systemHeight,
           staffYs: vertical.staffYs,
+          eventGeometry,
           diagnostic,
         };
       }
@@ -392,6 +418,7 @@ export function renderOrchestralSystem(input: {
   return {
     height: vertical.systemHeight,
     staffYs: vertical.staffYs,
+    eventGeometry,
     diagnostic: null,
   };
 }

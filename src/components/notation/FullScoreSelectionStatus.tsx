@@ -12,6 +12,7 @@ import {
   subscribeFullScoreReadOnlyFeedback,
 } from "@/lib/fullScoreInteraction";
 import { formatFullScoreLimitedInputStatus } from "@/lib/fullScoreInput/inputMode";
+import { resolveFullScoreSelectionAuthority } from "@/lib/fullScoreInteraction/selectionAuthority";
 import {
   getFullScoreInputUiServerSnapshot,
   getFullScoreInputUiSnapshot,
@@ -39,6 +40,7 @@ export function FullScoreSelectionStatus() {
     getFullScoreInputUiServerSnapshot
   );
   const selectionStatus = formatFullScoreSelectionStatus(snapshot.selection);
+  const authority = resolveFullScoreSelectionAuthority(snapshot);
   const caretStatus = formatFullScoreCaretStatus(
     snapshot.caret,
     snapshot.rangeUniverse
@@ -59,6 +61,14 @@ export function FullScoreSelectionStatus() {
       data-full-score-caret-status={caretStatus ? "true" : undefined}
       data-full-score-readonly-feedback={feedback.message ? "true" : undefined}
       data-full-score-input-status={inputStatus ? "true" : undefined}
+      data-selection-kind={authority.kind}
+      data-event-id={authority.eventId ?? undefined}
+      data-note-id={authority.noteId ?? undefined}
+      data-staff-id={authority.staffId ?? undefined}
+      data-instrument-id={authority.instrumentId ?? undefined}
+      data-voice-id={authority.voiceId ?? undefined}
+      data-measure-id={authority.measureId ?? undefined}
+      data-position={authority.position ? `${authority.position.numerator}/${authority.position.denominator}` : undefined}
       role="status"
       aria-live="polite"
     >

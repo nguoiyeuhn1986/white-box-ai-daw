@@ -19,12 +19,15 @@ import {
   asNoteId,
   asSystemId,
   type StaffId,
+  type VoiceId,
 } from "@/types/orchestralScore";
 import { groupNotesIntoFullScoreChords } from "./chordIdentity";
 import type { FullScorePaintGeometryRecord, Rect } from "./hitTestTypes";
 
 const NOTE_HIT_W = 18;
 const NOTE_HIT_H = 14;
+const REST_HIT_W = 20;
+const REST_HIT_H = 18;
 
 function pitchToOffset(pitch: string): number {
   const match = /^([A-G])([#b]?)(-?\d+)$/.exec(pitch);
@@ -47,6 +50,7 @@ export function estimateFullScorePaintGeometry(input: {
   /** Content-space origin (system slot top-left). */
   offsetX?: number;
   offsetY?: number;
+  voiceIdByNoteId?: Readonly<Record<string, string>>;
 }): FullScorePaintGeometryRecord[] {
   const offsetX = input.offsetX ?? 0;
   const offsetY = input.offsetY ?? 0;
@@ -123,11 +127,12 @@ export function estimateFullScorePaintGeometry(input: {
     const staffIndex = staff.systemStaffIndex;
     const staffY = vertical.staffYs[staffIndex] ?? 0;
     const notes = input.notesByStaff.get(staff.staffId) ?? [];
+    const occupiedMeasures = new Set<number>();
     for (const note of notes) {
-      if (note.velocity <= 0) continue;
       const measureIndex = Math.floor(note.time / input.measureBeats);
       const col = input.engraved.measureIndices.indexOf(measureIndex);
       if (col < 0) continue;
+      occupiedMeasures.add(measureIndex);
       const measureId =
         input.engraved.measureIds[col] ?? asMeasureId(`m${measureIndex}`);
       const onset = note.time - measureIndex * input.measureBeats;
@@ -145,28 +150,68 @@ export function estimateFullScorePaintGeometry(input: {
         pitchToOffset(note.pitch) -
         NOTE_HIT_H / 2;
       const noteId = asNoteId(note.id);
+      const position = {
+        numerator: Math.round(onset * 1000),
+        denominator: Math.max(1, Math.round(input.measureBeats * 1000)),
+      };
+      const voiceId = input.voiceIdByNoteId?.[note.id] as VoiceId | undefined;
+      const isRest = note.velocity <= 0;
       records.push({
-        entityType: "note",
+        entityType: isRest ? "rest" : "note",
         entityId: String(noteId),
+        eventId: `${isRest ? "rest" : "note"}:${String(noteId)}`,
         noteIds: [noteId],
         instrumentId: staff.instrumentId,
         staffId: staff.staffId,
         measureId,
         systemId,
+        position,
+        ...(voiceId !== undefined ? { voiceId } : {}),
         bounds: {
           x,
-          y,
-          width: NOTE_HIT_W,
-          height: NOTE_HIT_H,
+          y: isRest
+            ? offsetY + staffY + ORCHESTRAL_SINGLE_STAFF_HEIGHT / 2 - REST_HIT_H / 2
+            : y,
+          width: isRest ? REST_HIT_W : NOTE_HIT_W,
+          height: isRest ? REST_HIT_H : NOTE_HIT_H,
         },
       });
-      chordNotes.push({
+      if (!isRest) chordNotes.push({
         noteId,
         instrumentId: staff.instrumentId,
         staffId: staff.staffId,
         measureId,
         systemId,
         onset,
+      });
+    }
+
+    for (let col = 0; col < input.engraved.measureIndices.length; col++) {
+      const measureIndex = input.engraved.measureIndices[col]!;
+      if (occupiedMeasures.has(measureIndex)) continue;
+      const measureId =
+        input.engraved.measureIds[col] ?? asMeasureId(`m${measureIndex}`);
+      const position = { numerator: 0, denominator: 1 } as const;
+      const eventId = `rest:${String(staff.staffId)}:${String(measureId)}:0/1`;
+      records.push({
+        entityType: "rest",
+        entityId: eventId,
+        eventId,
+        instrumentId: staff.instrumentId,
+        staffId: staff.staffId,
+        measureId,
+        systemId,
+        position,
+        bounds: {
+          x:
+            offsetX + geometry.staffStartX + col * geometry.measureWidth +
+            geometry.measureWidth / 2 - REST_HIT_W / 2,
+          y:
+            offsetY + staffY + ORCHESTRAL_SINGLE_STAFF_HEIGHT / 2 -
+            REST_HIT_H / 2,
+          width: REST_HIT_W,
+          height: REST_HIT_H,
+        },
       });
     }
   }

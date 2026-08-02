@@ -485,7 +485,11 @@ export function applyFullScorePointerSelect(input: {
 
   let caret = snapshot.caret;
   if (entityHit) {
-    if (entityHit.box.entityType === "note" || entityHit.box.entityType === "chord") {
+    if (
+      entityHit.box.entityType === "note" ||
+      entityHit.box.entityType === "rest" ||
+      entityHit.box.entityType === "chord"
+    ) {
       const entity =
         merged.entitySelection.selectedEntities[0] ??
         (entityHit.box.entityType === "note" &&
@@ -672,6 +676,42 @@ export function navigateFullScoreCaretAction(
     selection,
     scrollRequest: nav.scrollRequest,
   });
+}
+
+/** Select the semantic note/rest at the caret, or the first mounted event. */
+export function selectFullScoreEventAtCaretAction(): boolean {
+  const boxes = Object.values(snapshot.mountedHits.bySystemId)
+    .flatMap((index) => index.boxes)
+    .filter((box) => box.entityType === "note" || box.entityType === "rest")
+    .filter(
+      (box) =>
+        !snapshot.caret ||
+        (String(box.staffId) === String(snapshot.caret.staffId) &&
+          String(box.measureId) === String(snapshot.caret.measureId))
+    )
+    .sort((a, b) => {
+      const positionA = a.position ?? { numerator: 0, denominator: 1 };
+      const positionB = b.position ?? { numerator: 0, denominator: 1 };
+      const valueA = positionA.numerator / Math.max(1, positionA.denominator);
+      const valueB = positionB.numerator / Math.max(1, positionB.denominator);
+      return valueA - valueB || a.entityId.localeCompare(b.entityId);
+    });
+  const box =
+    boxes.find((candidate) => {
+      if (!snapshot.caret || !candidate.position) return false;
+      return (
+        candidate.position.numerator * snapshot.caret.position.denominator ===
+        snapshot.caret.position.numerator * candidate.position.denominator
+      );
+    }) ?? boxes[0];
+  if (!box) return false;
+  applyFullScorePointerSelect({
+    x: box.bounds.x + box.bounds.width / 2,
+    y: box.bounds.y + box.bounds.height / 2,
+    detail: 1,
+    additive: false,
+  });
+  return true;
 }
 
 export function applyFullScoreEscapeAction(): void {

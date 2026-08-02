@@ -48,6 +48,7 @@ function emptyArtifact(
     height: Math.max(1, Math.ceil(input.placement.height)),
     svgMarkup: "",
     noteCount: 0,
+    eventGeometry: [],
     diagnostics,
   };
 }
@@ -147,6 +148,7 @@ export function renderOrchestralSystemArtifact(
       height: renderedHeight,
       svgMarkup,
       noteCount: countSystemNotes(input),
+      eventGeometry: result.eventGeometry,
       diagnostics: result.diagnostic,
     };
   } catch (error) {

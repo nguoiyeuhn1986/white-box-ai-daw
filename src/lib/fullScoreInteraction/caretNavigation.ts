@@ -189,7 +189,9 @@ export function caretFromFullScoreEntity(
   universe?: FullScoreRangeUniverse | null
 ): FullScoreCaretState {
   let position: Rational = ZERO;
-  if (universe && entity.type === "note") {
+  if (entity.type === "rest") {
+    position = entity.position;
+  } else if (universe && entity.type === "note") {
     const note = universe.notes.find(
       (n) => String(n.noteId) === String(entity.noteId)
     );

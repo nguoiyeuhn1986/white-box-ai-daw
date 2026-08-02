@@ -340,6 +340,8 @@ export function deriveFullScoreMutationTarget(
       continue;
     }
 
+    if (ref.noteId === undefined) continue;
+
     const voiceId =
       ref.voiceId ??
       lookupId(options.voiceByNoteId, String(ref.noteId));

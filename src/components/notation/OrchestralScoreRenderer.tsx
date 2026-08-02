@@ -81,6 +81,7 @@ import {
   isFullScoreClearSelectionKey,
   matchFullScoreCaretNavKey,
   navigateFullScoreCaretAction,
+  selectFullScoreEventAtCaretAction,
   reconcileFullScoreSelectionAction,
   setFullScoreRangeUniverse,
   setFullScoreScoreDocumentKey,
@@ -773,6 +774,11 @@ export function OrchestralScoreRenderer({
     if (meta && event.key === "0") {
       event.preventDefault();
       applyZoomValue(resetZoom());
+      return;
+    }
+
+    if (event.key === "Enter" && selectFullScoreEventAtCaretAction()) {
+      event.preventDefault();
       return;
     }
 

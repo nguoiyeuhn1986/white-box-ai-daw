@@ -25,6 +25,13 @@ export {
   bumpFullScoreSelectionRevision,
 } from "./selection";
 
+export {
+  resolveFullScoreSelectionAuthority,
+  assertFullScoreSelectionAuthority,
+  assertFullScoreVisibleIdentity,
+  type FullScoreSelectionAuthority,
+} from "./selectionAuthority";
+
 export type {
   Rect,
   FullScoreHitEntityType,
@@ -186,6 +193,7 @@ export {
   commitFullScoreDragSelectAction,
   cancelFullScoreDragSelectAction,
   navigateFullScoreCaretAction,
+  selectFullScoreEventAtCaretAction,
   applyFullScoreEscapeAction,
   setFullScoreCaretAction,
   applyFullScoreInputPostResultAction,

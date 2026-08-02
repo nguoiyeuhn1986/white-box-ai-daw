@@ -58,11 +58,38 @@ function hitBoxToNoteEntity(
   if (!noteId) return null;
   return {
     type: "note",
+    ...(box.eventId !== undefined ? { eventId: box.eventId } : {}),
     noteId,
     instrumentId: box.instrumentId,
     staffId: box.staffId,
     measureId: box.measureId,
     systemId: box.systemId,
+    ...(box.position !== undefined ? { position: box.position } : {}),
+    ...(box.voiceId !== undefined ? { voiceId: box.voiceId } : {}),
+  };
+}
+
+function hitBoxToRestEntity(
+  box: FullScoreHitBox
+): Extract<FullScoreEntityRef, { type: "rest" }> | null {
+  if (
+    box.entityType !== "rest" ||
+    box.instrumentId === undefined ||
+    box.staffId === undefined ||
+    box.measureId === undefined ||
+    box.position === undefined
+  ) {
+    return null;
+  }
+  return {
+    type: "rest",
+    eventId: box.eventId ?? box.entityId,
+    ...(box.noteIds?.[0] !== undefined ? { noteId: box.noteIds[0] } : {}),
+    instrumentId: box.instrumentId,
+    staffId: box.staffId,
+    measureId: box.measureId,
+    systemId: box.systemId,
+    position: box.position,
     ...(box.voiceId !== undefined ? { voiceId: box.voiceId } : {}),
   };
 }
@@ -133,7 +160,7 @@ function hitToMusicalPosition(
       staffId: note.staffId,
       measureId: note.measureId,
       systemId: note.systemId,
-      position: { numerator: 0, denominator: 1 },
+      position: note.position ?? { numerator: 0, denominator: 1 },
     };
   }
   const box = hit.box;
@@ -147,7 +174,7 @@ function hitToMusicalPosition(
       staffId: box.staffId,
       measureId: box.measureId,
       systemId: box.systemId,
-      position: { numerator: 0, denominator: 1 },
+      position: box.position ?? { numerator: 0, denominator: 1 },
     };
   }
   for (const candidate of hit.candidates) {
@@ -161,7 +188,7 @@ function hitToMusicalPosition(
         staffId: candidate.staffId,
         measureId: candidate.measureId,
         systemId: candidate.systemId,
-        position: { numerator: 0, denominator: 1 },
+        position: candidate.position ?? { numerator: 0, denominator: 1 },
       };
     }
   }
@@ -212,6 +239,15 @@ export function applyFullScorePointerHit(
       return modifiers.additive
         ? toggleFullScoreEntity(state, chord)
         : selectFullScoreChord(state, chord);
+    }
+  }
+
+  if (hit.box.entityType === "rest") {
+    const rest = hitBoxToRestEntity(hit.box);
+    if (rest) {
+      return modifiers.additive
+        ? toggleFullScoreEntity(state, rest)
+        : selectFullScoreEntity(state, rest);
     }
   }
 

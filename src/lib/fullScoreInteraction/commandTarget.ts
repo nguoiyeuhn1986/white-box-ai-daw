@@ -59,6 +59,8 @@ function collectFromEntity(
   buckets.measures.push(entity.measureId);
   if (entity.type === "note") {
     buckets.notes.push(entity.noteId);
+  } else if (entity.type === "rest") {
+    if (entity.noteId !== undefined) buckets.notes.push(entity.noteId);
   } else {
     for (const id of entity.noteIds) buckets.notes.push(id);
   }

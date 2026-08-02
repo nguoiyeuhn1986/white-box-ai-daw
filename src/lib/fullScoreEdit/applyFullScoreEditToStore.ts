@@ -324,7 +324,8 @@ function buildEntityPatchesForReassign(input: {
 }): FullScorePostEditEntityPatch[] {
   const patches: FullScorePostEditEntityPatch[] = [];
   for (const entity of input.selectionEntities) {
-    if (entity.type === "note") {
+    if (entity.type === "note" || entity.type === "rest") {
+      if (entity.noteId === undefined) continue;
       const instrumentKey = String(entity.instrumentId);
       if (input.operationType === "reassignStaff") {
         const staffId = input.targetStaffByInstrumentId?.[instrumentKey];

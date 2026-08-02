@@ -59,7 +59,6 @@ export function buildFullScoreRangeUniverse(input: {
     if (staff.visible === false) continue;
     const staffNotes = input.notesByStaff.get(staff.staffId) ?? [];
     for (const note of staffNotes) {
-      if (note.velocity <= 0) continue;
       const measureIndex = Math.floor(note.time / input.measureBeats);
       const plan = systemByMeasureIndex.get(measureIndex);
       if (!plan) continue;
@@ -70,6 +69,11 @@ export function buildFullScoreRangeUniverse(input: {
       const numerator = Math.round(onset * 1000);
       notes.push({
         noteId: asNoteId(note.id),
+        eventId: `${note.velocity <= 0 ? "rest" : "note"}:${note.id}`,
+        eventType: note.velocity <= 0 ? "rest" : "note",
+        ...(input.model.systemEngravingMeta.voiceIdByNoteId[note.id]
+          ? { voiceId: input.model.systemEngravingMeta.voiceIdByNoteId[note.id] as import("@/types/orchestralScore").VoiceId }
+          : {}),
         instrumentId: staff.instrumentId,
         staffId: staff.staffId,
         measureId,

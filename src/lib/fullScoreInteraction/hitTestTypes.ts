@@ -12,6 +12,7 @@ import type {
   SystemId,
   VoiceId,
 } from "@/types/orchestralScore";
+import type { Rational } from "@/types/scorePosition";
 
 /** Axis-aligned bounds in system-local layout coordinates (pre-CSS-zoom). */
 export type Rect = {
@@ -23,6 +24,7 @@ export type Rect = {
 
 export type FullScoreHitEntityType =
   | "note"
+  | "rest"
   | "chord"
   | "staff"
   | "measure"
@@ -31,12 +33,14 @@ export type FullScoreHitEntityType =
 export type FullScoreHitBox = {
   entityType: FullScoreHitEntityType;
   entityId: string;
+  eventId?: string;
   noteIds?: readonly NoteId[];
   instrumentId?: InstrumentId;
   staffId?: StaffId;
   voiceId?: VoiceId;
   measureId?: MeasureId;
   systemId: SystemId;
+  position?: Rational;
   bounds: Rect;
   /** Higher wins. note/chord > staff > measure > system. */
   priority: number;
@@ -67,12 +71,14 @@ export type FullScoreLayoutRevisionInput = {
 export type FullScorePaintGeometryRecord = {
   entityType: FullScoreHitEntityType;
   entityId: string;
+  eventId?: string;
   noteIds?: readonly NoteId[];
   instrumentId?: InstrumentId;
   staffId?: StaffId;
   voiceId?: VoiceId;
   measureId?: MeasureId;
   systemId: SystemId;
+  position?: Rational;
   bounds: Rect;
 };
 

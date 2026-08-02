@@ -114,11 +114,29 @@ export function normalizeFullScoreEntityRef(
   if (ref.type === "note") {
     return Object.freeze({
       type: "note" as const,
+      ...(ref.eventId !== undefined ? { eventId: ref.eventId } : {}),
       noteId: ref.noteId,
       instrumentId: ref.instrumentId,
       staffId: ref.staffId,
       measureId: ref.measureId,
       systemId: ref.systemId,
+      ...(ref.voiceId !== undefined ? { voiceId: ref.voiceId } : {}),
+      ...(ref.position !== undefined
+        ? { position: normalizeRational(ref.position) }
+        : {}),
+    });
+  }
+
+  if (ref.type === "rest") {
+    return Object.freeze({
+      type: "rest" as const,
+      eventId: ref.eventId,
+      ...(ref.noteId !== undefined ? { noteId: ref.noteId } : {}),
+      instrumentId: ref.instrumentId,
+      staffId: ref.staffId,
+      measureId: ref.measureId,
+      systemId: ref.systemId,
+      position: normalizeRational(ref.position),
       ...(ref.voiceId !== undefined ? { voiceId: ref.voiceId } : {}),
     });
   }
@@ -221,7 +239,10 @@ function entityStillValid(
     return null;
   }
 
-  if (normalized.type === "note") {
+  if (normalized.type === "note" || normalized.type === "rest") {
+    if (normalized.type === "rest" && normalized.noteId === undefined) {
+      return normalized;
+    }
     if (universe.notes && !universe.notes.has(String(normalized.noteId))) {
       return null;
     }
@@ -346,7 +367,9 @@ export function pruneMissingFullScoreSelection(
       : state.mode === "none" && selectedEntities.length > 0
         ? selectedEntities[0]?.type === "chord"
           ? "chord"
-          : "note"
+          : selectedEntities[0]?.type === "rest"
+            ? "rest"
+            : "note"
         : state.mode === "none" && range
           ? "range"
           : selectedEntities.length === 0 &&

@@ -57,7 +57,8 @@ function patchNoteEntity(
   entity: FullScoreEntityRef,
   patchByNoteId: ReadonlyMap<string, FullScorePostEditEntityPatch>
 ): FullScoreEntityRef {
-  if (entity.type === "note") {
+  if (entity.type === "note" || entity.type === "rest") {
+    if (entity.noteId === undefined) return entity;
     const patch = patchByNoteId.get(String(entity.noteId));
     if (!patch) return entity;
     return Object.freeze({

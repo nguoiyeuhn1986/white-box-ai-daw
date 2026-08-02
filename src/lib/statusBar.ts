@@ -3,6 +3,10 @@ import { parseTimeSignature } from "@/lib/notationUtils";
 import { SCORE_EDIT_MODE_LABELS, type ScoreEditMode } from "@/types/scoreEditMode";
 import type { TrackFamily, Tracks } from "@/types/music";
 import type { FullScoreInteractionSnapshot } from "@/lib/fullScoreInteraction/fullScoreInteractionStore";
+import {
+  assertFullScoreSelectionAuthority,
+  resolveFullScoreSelectionAuthority,
+} from "@/lib/fullScoreInteraction/selectionAuthority";
 
 export interface StatusBarSnapshot {
   cursor: string;
@@ -28,6 +32,8 @@ export type StatusIdentity = {
   voice: string;
   measureId: string | null;
   position: string | null;
+  eventId: string | null;
+  noteId: string | null;
   selection: string;
 };
 
@@ -42,21 +48,20 @@ export function resolveStatusIdentity(input: {
   inputCaret?: { staffId?: string; measure?: number; beatInMeasure?: number; voice?: number };
 }): StatusIdentity {
   if (input.layoutMode === "full") {
-    const entities = input.fullScore.selection.selectedEntities;
-    const entity = entities.length === 1 ? entities[0] : undefined;
-    const anchor = input.fullScore.selection.anchor;
-    const point = entity ?? (anchor && "staffId" in anchor ? anchor : undefined);
-    const caret = input.fullScore.caret;
-    const source = entity ?? (point && "instrumentId" in point ? point : caret);
-    const voice = entity?.type === "note" && entity.voiceId ? String(entity.voiceId) : "—";
+    const authority = resolveFullScoreSelectionAuthority(input.fullScore);
+    if (process.env.NODE_ENV !== "production") {
+      assertFullScoreSelectionAuthority(authority);
+    }
     return {
       surface: "fullScore",
-      staffId: source?.staffId ? String(source.staffId) : null,
-      instrumentId: source?.instrumentId ? String(source.instrumentId) : null,
-      voice,
-      measureId: source?.measureId ? String(source.measureId) : null,
-      position: source && "position" in source ? `${source.position.numerator}/${source.position.denominator}` : null,
-      selection: entities.length > 1 ? `${entities.length} entities` : entities.length === 1 ? "1 entity" : "Full Score",
+      staffId: authority.staffId,
+      instrumentId: authority.instrumentId,
+      voice: authority.voiceId ?? "—",
+      measureId: authority.measureId,
+      position: authority.position ? `${authority.position.numerator}/${authority.position.denominator}` : null,
+      eventId: authority.eventId,
+      noteId: authority.noteId,
+      selection: authority.selectionCount > 1 ? `${authority.selectionCount} entities` : authority.selectionCount === 1 ? "1 entity" : "Full Score",
     };
   }
   return {
@@ -66,6 +71,8 @@ export function resolveStatusIdentity(input: {
     voice: input.inputCaret?.voice ? `Voice ${input.inputCaret.voice}` : formatVoiceLabel(input.activeInstrument, input.activeTrack),
     measureId: input.inputCaret?.measure != null ? `m${input.inputCaret.measure + 1}` : null,
     position: input.inputCaret?.beatInMeasure != null ? String(input.inputCaret.beatInMeasure) : null,
+    eventId: null,
+    noteId: input.selectedNoteIds.length === 1 ? input.selectedNoteIds[0]! : null,
     selection: formatSelectionLabel(input.activeInstrument, input.activeTrack, input.selectedNoteIds, input.tracks),
   };
 }

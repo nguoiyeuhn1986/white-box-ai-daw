@@ -70,6 +70,13 @@ import {
   drawGlissandoRelations,
 } from "@/lib/notation/performance/glissandoRender";
 
+export type RenderedMeasureEventGeometry = {
+  kind: "note" | "rest";
+  noteIds: readonly string[];
+  position: { numerator: number; denominator: number };
+  bounds: { x: number; y: number; width: number; height: number };
+};
+
 function restKeyForClef(clef: ClefType): string {
   if (clef === "bass") return "d/3";
   if (clef === "alto" || clef === "tenor") return "c/4";
@@ -226,6 +233,7 @@ export function drawMeasureNotesOnStave(input: {
   transpositionForNote?: (
     note: Note
   ) => import("@/types/orchestralScore").Transposition | null | undefined;
+  onEventGeometry?: (records: readonly RenderedMeasureEventGeometry[]) => void;
 }): OrchestralRenderDiagnostic | null {
   const { measureBeats } = parseTimeSignature(input.timeSignature);
   const displayNotes = projectNotesForPitchDisplay(
@@ -275,7 +283,7 @@ export function drawMeasureNotesOnStave(input: {
 
   try {
     const noteIdToStaveNote = new Map<string, StaveNote>();
-    const staveNotes = sanitized.tickables.map((tickable) => {
+    const renderedEvents = sanitized.tickables.map((tickable) => {
       const staveNote = tickableToStaveNote(
         tickable,
         input.clef,
@@ -287,13 +295,45 @@ export function drawMeasureNotesOnStave(input: {
       for (const noteId of tickable.noteIds ?? []) {
         noteIdToStaveNote.set(noteId, staveNote);
       }
-      return staveNote;
+      return { tickable, staveNote };
     });
+    const staveNotes = renderedEvents.map((event) => event.staveNote);
     const voice = new Voice(input.timeSignature);
     voice.setStrict(sanitized.valid);
     voice.addTickables(staveNotes);
     new Formatter().joinVoices([voice]).format([voice], input.formatWidth);
     voice.draw(input.ctx, input.stave);
+    if (input.onEventGeometry) {
+      let cursor = 0;
+      const records: RenderedMeasureEventGeometry[] = [];
+      for (const { tickable, staveNote } of renderedEvents) {
+        const bounding = staveNote.getBoundingBox();
+        if (bounding) {
+          const x = bounding.getX();
+          const y = bounding.getY();
+          const width = bounding.getW();
+          const height = bounding.getH();
+          if ([x, y, width, height].every(Number.isFinite)) {
+            records.push({
+              kind: tickable.kind,
+              noteIds: Object.freeze([...(tickable.noteIds ?? [])]),
+              position: {
+                numerator: Math.round(cursor * 1000),
+                denominator: Math.max(1, Math.round(measureBeats * 1000)),
+              },
+              bounds: {
+                x,
+                y,
+                width: Math.max(1, width),
+                height: Math.max(1, height),
+              },
+            });
+          }
+        }
+        cursor += tickableAbsoluteBeats(tickable, measureBeats);
+      }
+      input.onEventGeometry(Object.freeze(records));
+    }
     const betweenTremolos = tremolos.filter(
       (mark): mark is PreparedTremolo & { mark: "betweenTremolo" } =>
         mark.mark === "betweenTremolo"

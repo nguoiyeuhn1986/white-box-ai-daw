@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -264,18 +265,19 @@ export function VirtualizedContinuousScoreSurface({
   // Engrave mounted slots via artifact cache + generation-stale discard.
   // Zoom is intentionally read via zoomRef: CSS zoom must reuse cached SVG artifacts.
   useLayoutEffect(() => {
+    setFullScoreHitViewContext({ viewMode: "continuous", zoom: zoomRef.current });
     const clock = generationClock;
     const pass = clock.beginPass();
     const paintStarted =
       typeof performance !== "undefined" ? performance.now() : Date.now();
-    const zoom = zoomRef.current;
+    const currentZoom = zoomRef.current;
 
     const plan = planSystemCacheInvalidation(
       epochRef.current,
-      { ...fingerprintsById.epoch, zoom }
+      { ...fingerprintsById.epoch, zoom: currentZoom }
     );
     applySystemCacheInvalidationPlan(cache, plan);
-    epochRef.current = { ...fingerprintsById.epoch, zoom };
+    epochRef.current = { ...fingerprintsById.epoch, zoom: currentZoom };
 
     let failed: OrchestralRenderDiagnostic | null = null;
     let discardedStale = false;
@@ -330,8 +332,10 @@ export function VirtualizedContinuousScoreSurface({
         layoutWidth: layout.width,
         height: applyCommit.value.height,
         measureBeats,
-        zoom,
+        zoom: currentZoom,
         viewMode: "continuous",
+        voiceIdByNoteId: model.systemEngravingMeta.voiceIdByNoteId,
+        eventGeometry: applyCommit.value.eventGeometry,
         pageMargins,
         offsetY: placement.y,
         contentHash: fingerprint.contentHash,
@@ -398,17 +402,13 @@ export function VirtualizedContinuousScoreSurface({
     zoom,
   ]);
 
-  useEffect(() => {
-    setFullScoreHitViewContext({ viewMode: "continuous", zoom });
-  }, [zoom]);
-
-  const setSlotRef = (systemId: string, node: HTMLDivElement | null) => {
+  const setSlotRef = useCallback((systemId: string, node: HTMLDivElement | null) => {
     if (node) slotRefs.current.set(systemId, node);
     else {
       slotRefs.current.delete(systemId);
       unpublishFullScoreSystemHitIndex(systemId);
     }
-  };
+  }, []);
 
   return (
     <div
@@ -465,6 +465,10 @@ function SystemSlot({
   width: number;
   setSlotRef: (systemId: string, node: HTMLDivElement | null) => void;
 }) {
+  const hostRef = useCallback(
+    (node: HTMLDivElement | null) => setSlotRef(placement.systemId, node),
+    [placement.systemId, setSlotRef]
+  );
   return (
     <div
       data-system-id={placement.systemId}
@@ -490,7 +494,7 @@ function SystemSlot({
         />
       ) : null}
       <div
-        ref={(node) => setSlotRef(placement.systemId, node)}
+        ref={hostRef}
         data-system-svg-host="true"
         data-notation-clefs="true"
         data-notation-staff-lines="true"

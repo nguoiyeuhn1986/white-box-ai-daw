@@ -24,6 +24,7 @@ import {
 
 export type FullScoreOverlayKind =
   | "note"
+  | "rest"
   | "chord"
   | "range"
   | "caret"
@@ -75,6 +76,7 @@ function freezeRect(bounds: Rect): Rect {
 
 function entityNoteIds(entity: FullScoreEntityRef): readonly string[] {
   if (entity.type === "note") return [String(entity.noteId)];
+  if (entity.type === "rest") return entity.noteId ? [String(entity.noteId)] : [];
   return entity.noteIds.map(String);
 }
 
@@ -240,6 +242,11 @@ export function resolveFullScoreSelectionOverlay(
 
   const selectedNotes = collectSelectedNoteIdSet(input.selection);
   const selectedChords = collectSelectedChordKeys(input.selection);
+  const selectedRests = new Set(
+    input.selection.selectedEntities
+      .filter((entity) => entity.type === "rest")
+      .map((entity) => entity.eventId)
+  );
   const isRange = input.selection.mode === "range";
   const seen = new Set<string>();
   const items: FullScoreOverlayItem[] = [];
@@ -247,6 +254,22 @@ export function resolveFullScoreSelectionOverlay(
   const flat = flattenMountedBoxes(input.mountedHits);
 
   for (const { box, layoutRevision } of flat) {
+    if (box.entityType === "rest") {
+      const eventId = box.eventId ?? box.entityId;
+      if (!selectedRests.has(eventId)) continue;
+      const key = `rest:${box.systemId}:${eventId}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      items.push(Object.freeze({
+        kind: isRange ? ("range" as const) : ("rest" as const),
+        key,
+        systemId: box.systemId,
+        layoutRevision,
+        bounds: freezeRect(box.bounds),
+        entityId: eventId,
+      }));
+      continue;
+    }
     if (box.entityType === "note") {
       const noteKey = boxNoteKey(box);
       if (!noteKey || !selectedNotes.has(noteKey)) continue;
