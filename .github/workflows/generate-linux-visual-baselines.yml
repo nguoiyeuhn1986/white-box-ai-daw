@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   generate-linux-baselines:
@@ -27,16 +28,72 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e:prod -- tests/e2e/phase167VisualRegressionMatrix.spec.ts --workers=1 --update-snapshots
       - name: Upload generated Linux baselines
-        uses: actions/upload-artifact@v6
+        id: upload_linux_baselines
+        uses: actions/upload-artifact@v7
         with:
           name: linux-visual-baselines
           path: tests/e2e/phase167VisualRegressionMatrix.spec.ts-snapshots/*-linux.png
           if-no-files-found: error
+          retention-days: 7
       - name: Upload Playwright artifacts
-        uses: actions/upload-artifact@v6
+        id: upload_linux_visual_artifacts
+        uses: actions/upload-artifact@v7
         with:
           name: linux-visual-baseline-artifacts
           path: |
             playwright-report/
             test-results/
-          if-no-files-found: ignore
+          if-no-files-found: error
+          retention-days: 7
+      - name: Verify published artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASELINES_ID: ${{ steps.upload_linux_baselines.outputs.artifact-id }}
+          BASELINES_URL: ${{ steps.upload_linux_baselines.outputs.artifact-url }}
+          BASELINES_DIGEST: ${{ steps.upload_linux_baselines.outputs.artifact-digest }}
+          VISUAL_ARTIFACTS_ID: ${{ steps.upload_linux_visual_artifacts.outputs.artifact-id }}
+          VISUAL_ARTIFACTS_URL: ${{ steps.upload_linux_visual_artifacts.outputs.artifact-url }}
+          VISUAL_ARTIFACTS_DIGEST: ${{ steps.upload_linux_visual_artifacts.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          for artifact_id in "$BASELINES_ID" "$VISUAL_ARTIFACTS_ID"; do
+            [[ "$artifact_id" =~ ^[0-9]+$ ]] || { echo "Invalid artifact id: $artifact_id" >&2; exit 1; }
+          done
+          echo "linux-visual-baselines: id=$BASELINES_ID url=$BASELINES_URL digest=$BASELINES_DIGEST"
+          echo "linux-visual-baseline-artifacts: id=$VISUAL_ARTIFACTS_ID url=$VISUAL_ARTIFACTS_URL digest=$VISUAL_ARTIFACTS_DIGEST"
+          api="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts"
+          verify_artifact() {
+            local artifact_id="$1"
+            local artifact_name="$2"
+            local payload=""
+            for attempt in 1 2 3 4 5; do
+              if payload="$(curl --fail-with-body --silent --show-error \
+                -H "Authorization: Bearer $GH_TOKEN" \
+                -H "Accept: application/vnd.github+json" \
+                "$api/$artifact_id")"; then
+                if jq -e --arg name "$artifact_name" '.name == $name and .expired == false and .size_in_bytes > 0' <<<"$payload" >/dev/null; then
+                  printf '%s\n' "$payload"
+                  return 0
+                fi
+              fi
+              sleep "$attempt"
+            done
+            echo "Artifact $artifact_name ($artifact_id) was not published and queryable" >&2
+            exit 1
+          }
+          baselines_json="$(verify_artifact "$BASELINES_ID" "linux-visual-baselines")"
+          visual_artifacts_json="$(verify_artifact "$VISUAL_ARTIFACTS_ID" "linux-visual-baseline-artifacts")"
+          run_json="$(curl --fail-with-body --silent --show-error \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100")"
+          jq -e --arg baselines "linux-visual-baselines" --arg visual "linux-visual-baseline-artifacts" \
+            '[.artifacts[].name] | ([.[] | select(. == $baselines or . == $visual)] | length) == 2' <<<"$run_json" >/dev/null
+          {
+            echo "## Published Linux visual artifacts"
+            echo
+            echo "| Name | ID | Size (bytes) | Digest | URL |"
+            echo "| --- | ---: | ---: | --- | --- |"
+            printf '| linux-visual-baselines | %s | %s | `%s` | %s |\n' "$BASELINES_ID" "$(jq -r '.size_in_bytes' <<<"$baselines_json")" "$BASELINES_DIGEST" "$BASELINES_URL"
+            printf '| linux-visual-baseline-artifacts | %s | %s | `%s` | %s |\n' "$VISUAL_ARTIFACTS_ID" "$(jq -r '.size_in_bytes' <<<"$visual_artifacts_json")" "$VISUAL_ARTIFACTS_DIGEST" "$VISUAL_ARTIFACTS_URL"
+          } >> "$GITHUB_STEP_SUMMARY"

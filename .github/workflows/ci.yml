@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   quality:
@@ -38,7 +39,7 @@ jobs:
       - run: npm run test:e2e:prod -- --workers=1
       - name: Upload Playwright artifacts on failure
         if: failure()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-artifacts
           path: |
