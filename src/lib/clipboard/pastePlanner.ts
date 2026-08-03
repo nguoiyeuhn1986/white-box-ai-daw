@@ -1018,6 +1018,7 @@ export function planClipboardPaste(
       pitch,
       duration,
       noteId: destNoteId,
+      ...(entry.note.velocity <= 0 ? { eventKind: "rest" as const } : {}),
     };
 
     plannedInserts.push({

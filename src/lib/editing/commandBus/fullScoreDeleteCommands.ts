@@ -503,7 +503,13 @@ export const deleteFullScoreNotesV1Handler: EditCommandHandler<
           payload.expectedInstrumentIds.map((id) => String(id))
         );
         const noteInstrument = String(note.instrument ?? "");
-        if (!expected.has(noteInstrument)) {
+        const matchesCanonicalInstrument = context.scoreDocument?.instruments.some(
+          (instrument) =>
+            expected.has(String(instrument.id)) &&
+            (instrument.templateKey === noteInstrument ||
+              instrument.legacyTrackId === noteInstrument)
+        );
+        if (!expected.has(noteInstrument) && !matchesCanonicalInstrument) {
           diagnostics.push(
             diag(
               command.id,

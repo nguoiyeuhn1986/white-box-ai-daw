@@ -4,6 +4,7 @@
  */
 
 import type { ClipboardFragment } from "./types";
+import { normalizeClipboardFragment } from "./fragment";
 
 export type ClipboardFragmentStore = {
   read(): ClipboardFragment | null;
@@ -18,13 +19,15 @@ export type ClipboardFragmentStore = {
 export function createInMemoryClipboardFragmentStore(
   initial: ClipboardFragment | null = null
 ): ClipboardFragmentStore {
-  let current: ClipboardFragment | null = initial;
+  let current: ClipboardFragment | null = initial
+    ? normalizeClipboardFragment(initial)
+    : null;
   return {
     read() {
-      return current;
+      return current ? normalizeClipboardFragment(current) : null;
     },
     write(fragment: ClipboardFragment) {
-      current = fragment;
+      current = normalizeClipboardFragment(fragment);
     },
     clear() {
       current = null;

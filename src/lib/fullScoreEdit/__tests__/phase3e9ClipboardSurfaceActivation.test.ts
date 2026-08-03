@@ -374,7 +374,8 @@ describe("Phase 3E.9 — clipboard surface activation", () => {
       visible: true,
     });
     const before = hooks.getState().tracks.strings.length;
-    expect(pasteFullScoreClipboardViaStore(hooks)?.status).toBe("applied");
+    const paste = pasteFullScoreClipboardViaStore(hooks);
+    expect(paste?.status, JSON.stringify(paste?.diagnostics)).toBe("applied");
     expect(hooks.getState().tracks.strings.length).toBeGreaterThan(before);
   });
 
@@ -404,7 +405,8 @@ describe("Phase 3E.9 — clipboard surface activation", () => {
       affinity: "nearest",
       visible: true,
     });
-    expect(duplicateFullScoreRangeViaStore(dupHooks)?.status).toBe("applied");
+    const duplicate = duplicateFullScoreRangeViaStore(dupHooks);
+    expect(duplicate?.status, JSON.stringify(duplicate?.diagnostics)).toBe("applied");
     expect(dupHooks.getState().tracks.strings.length).toBeGreaterThan(1);
 
     const xpHooks = makeHooks({

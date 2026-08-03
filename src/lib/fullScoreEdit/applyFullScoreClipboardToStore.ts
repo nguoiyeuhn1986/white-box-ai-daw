@@ -15,10 +15,14 @@ import {
 } from "@/lib/fullScoreInteraction/selection";
 import { resolvePartVoiceCatalog } from "@/lib/notation/voices";
 import type { NotationVoiceDefinition } from "@/lib/notation/voices/types";
-import { getCurrentPartPilotEditRevision } from "@/lib/editing/commandBus/currentPartPilotDiagnostics";
+import {
+  getCurrentPartPilotEditRevision,
+  setCurrentPartPilotEditRevision,
+} from "@/lib/editing/commandBus/currentPartPilotDiagnostics";
 import { createStorePushHistoryAdapter } from "@/lib/editing/commandBus/fullScoreEditAdapter";
 import {
   asEditRevision,
+  createEditCommandContext,
   createEmptyCommandBusHistoryState,
   createSequentialEditingIdFactory,
   withCommandBusHistoryFields,
@@ -34,12 +38,13 @@ import {
   runPasteClipboardWithStore,
   type ClipboardPasteContext,
   type ClipboardPasteDestination,
+  type ClipboardPasteOptions,
+  type ClipboardStaffLane,
   type NormalizedMutationSelection,
   type TransposeRangeInterval,
 } from "@/lib/clipboard";
 import { deriveFullScoreMutationTarget } from "@/lib/fullScoreEditing";
 import { zeroOffset } from "@/lib/orchestralScore/position/rational";
-import { findStaffForLegacyInstrument } from "@/lib/orchestralScore/routing/noteStaffRouting";
 import { setFullScoreInputDiagnostic } from "@/lib/fullScoreInput/inputSessionStore";
 import {
   asInstrumentId,
@@ -165,6 +170,7 @@ function applyMutableResult(
   state: CommandBusHistoryState,
   selection?: FullScoreSelectionState | null
 ): void {
+  setCurrentPartPilotEditRevision(Number(state.editRevision));
   hooks.setScoreState({
     tracks: state.tracks,
     orchestralDocument: documentFromState(document, state),
@@ -260,38 +266,143 @@ function pasteDestinationFromCaret(
 
 function pasteContextFor(
   document: OrchestralScoreDocument,
-  instruments: string[]
+  destinationInstrumentId: InstrumentId
 ): ClipboardPasteContext {
   const staffIdsByInstrument: Record<string, StaffId[]> = {};
   const staffOrderByInstrument: Record<string, StaffId[]> = {};
-  const slice = {
-    instruments: document.instruments,
-    staves: document.staves,
-    staffTrackMappings: document.staffTrackMappings,
-  };
-  for (const inst of instruments) {
-    const upper = findStaffForLegacyInstrument(slice, inst, 0);
-    const lower = findStaffForLegacyInstrument(slice, inst, 1);
-    const order = [
-      ...(upper ? [upper] : []),
-      ...(lower ? [lower] : []),
-    ];
+  const instruments = [...document.instruments]
+    .filter((instrument) => instrument.visible !== false)
+    .sort((a, b) => a.scoreOrder - b.scoreOrder);
+  for (const instrument of instruments) {
+    const instrumentId = String(instrument.id);
+    const order = document.staves
+      .filter(
+        (staff) =>
+          String(staff.instrumentId) === instrumentId && staff.visible !== false
+      )
+      .sort((a, b) => a.staffIndex - b.staffIndex)
+      .map((staff) => staff.id);
     if (order.length === 0) continue;
-    staffIdsByInstrument[inst] = order;
-    staffOrderByInstrument[inst] = order;
+    for (const alias of new Set([
+      instrumentId,
+      instrument.templateKey,
+      instrument.legacyTrackId,
+    ])) {
+      if (!alias) continue;
+      staffIdsByInstrument[alias] = order;
+      staffOrderByInstrument[alias] = order;
+    }
   }
-  const primary = instruments[0] ?? "piano";
+  const destinationKey = String(destinationInstrumentId);
+  const usesCanonicalIds = instruments.some(
+    (instrument) => String(instrument.id) === destinationKey
+  );
+  const instrumentIds = usesCanonicalIds
+    ? instruments.map((instrument) => instrument.id)
+    : instruments.map((instrument) =>
+        asInstrumentId(
+          instrument.legacyTrackId || instrument.templateKey || String(instrument.id)
+        )
+      );
+  const editableInstrumentIds = instruments.flatMap((instrument) =>
+    [...new Set([
+      String(instrument.id),
+      instrument.templateKey,
+      instrument.legacyTrackId,
+    ])].filter((id): id is string => Boolean(id))
+  );
   return {
     measures: measuresFromDocument(document),
     measureBeats: 4,
-    editableInstrumentIds: instruments,
-    visibleInstrumentIds: instruments,
+    editableInstrumentIds,
+    visibleInstrumentIds: editableInstrumentIds,
     staffIdsByInstrument,
-    destinationStaffOrder: staffOrderByInstrument[primary] ?? [],
-    destinationInstrumentOrder: instruments.map((i) => asInstrumentId(i)),
+    destinationStaffOrder: staffOrderByInstrument[destinationKey] ?? [],
+    destinationInstrumentOrder: instrumentIds,
     staffOrderByInstrument,
-    voiceDefinitions: collectVoiceDefinitions(document, instruments),
+    voiceDefinitions: collectVoiceDefinitions(document, instrumentIds),
     idFactory: createSequentialEditingIdFactory({ prefix: "fs-clip" }),
+  };
+}
+
+function resolveDocumentInstrument(
+  document: OrchestralScoreDocument,
+  instrumentId: string
+) {
+  return document.instruments.find(
+    (instrument) =>
+      String(instrument.id) === instrumentId ||
+      instrument.templateKey === instrumentId ||
+      instrument.legacyTrackId === instrumentId
+  );
+}
+
+/** Project source lanes onto canonical score topology relative to the target. */
+function topologyPasteOptions(
+  document: OrchestralScoreDocument,
+  destination: ClipboardPasteDestination,
+  lanes: readonly Pick<
+    ClipboardStaffLane,
+    "sourceInstrumentId" | "sourceStaffId"
+  >[]
+): Partial<ClipboardPasteOptions> {
+  const orderedInstruments = [...document.instruments].sort(
+    (a, b) => a.scoreOrder - b.scoreOrder
+  );
+  const sourceInstruments = [...new Set(lanes.map((lane) => String(lane.sourceInstrumentId)))];
+  const sourceAnchor = resolveDocumentInstrument(document, sourceInstruments[0] ?? "");
+  const destinationInstrument = resolveDocumentInstrument(
+    document,
+    String(destination.instrumentId)
+  );
+  const sourceAnchorIndex = sourceAnchor
+    ? orderedInstruments.findIndex((instrument) => instrument.id === sourceAnchor.id)
+    : -1;
+  const destinationIndex = destinationInstrument
+    ? orderedInstruments.findIndex(
+        (instrument) => instrument.id === destinationInstrument.id
+      )
+    : -1;
+  const explicitInstrumentMap: Record<string, InstrumentId> = {};
+  const explicitStaffMap: Record<string, StaffId> = {};
+
+  if (sourceAnchorIndex >= 0 && destinationIndex >= 0) {
+    for (const sourceId of sourceInstruments) {
+      const source = resolveDocumentInstrument(document, sourceId);
+      if (!source) continue;
+      const sourceIndex = orderedInstruments.findIndex(
+        (instrument) => instrument.id === source.id
+      );
+      const target = orderedInstruments[destinationIndex + sourceIndex - sourceAnchorIndex];
+      if (target) explicitInstrumentMap[sourceId] = target.id;
+    }
+  }
+
+  for (const lane of lanes) {
+    const sourceId = String(lane.sourceInstrumentId);
+    const targetInstrumentId = explicitInstrumentMap[sourceId];
+    const sourceStaff = document.staves.find(
+      (staff) => String(staff.id) === String(lane.sourceStaffId)
+    );
+    if (!targetInstrumentId || !sourceStaff) continue;
+    const targetStaff = document.staves.find(
+      (staff) =>
+        staff.instrumentId === targetInstrumentId &&
+        staff.staffIndex === sourceStaff.staffIndex
+    );
+    if (targetStaff) {
+      explicitStaffMap[String(lane.sourceStaffId)] = targetStaff.id;
+    }
+  }
+
+  return {
+    instrumentMapping: "explicit",
+    staffMapping: "explicit",
+    explicitInstrumentMap,
+    explicitStaffMap,
+    voiceMapping: "preserveOrdinal",
+    overflowPolicy: "reject",
+    metadataPolicy: "completeDependencies",
   };
 }
 
@@ -379,6 +490,19 @@ export function cutFullScoreSelectionViaStore(
             : "selectedNotes",
       },
       measures: measuresFromDocument(document),
+      context: createEditCommandContext({
+        surface: "fullScore",
+        currentRevision: state.editRevision,
+        readOnly: false,
+        idFactory: createSequentialEditingIdFactory({ prefix: "fs-cut" }),
+        scoreDocument: {
+          instruments: document.instruments,
+          staves: document.staves,
+          staffTrackMappings: document.staffTrackMappings,
+        },
+        measures: measuresFromDocument(document),
+        measureBeats: 4,
+      }),
       historyAdapter: historyAdapter(hooks),
       currentSelectionRevision: interaction.selection.revision,
     },
@@ -409,7 +533,8 @@ export function pasteFullScoreClipboardViaStore(
     return null;
   }
   const store = getFullScoreClipboardFragmentStore();
-  if (!store.read()) {
+  const fragment = store.read();
+  if (!fragment) {
     setFullScoreInputDiagnostic("Clipboard is empty");
     return { status: "rejected", diagnostics: [] };
   }
@@ -419,12 +544,6 @@ export function pasteFullScoreClipboardViaStore(
     return { status: "rejected", diagnostics: [] };
   }
 
-  const instruments = [
-    ...new Set([
-      String(destination.instrumentId),
-      ...(store.read()?.lanes.map((l) => String(l.sourceInstrumentId)) ?? []),
-    ]),
-  ];
   const state = snapshotState(hooks, document);
   const interaction = getFullScoreInteractionSnapshot();
   const result = runPasteClipboardWithStore({
@@ -433,18 +552,23 @@ export function pasteFullScoreClipboardViaStore(
     payload: {
       destination,
       options: {
-        staffMapping: "relative",
-        instrumentMapping: "relativeOrder",
-        metadataPolicy: "completeDependencies",
+        ...topologyPasteOptions(
+          document,
+          destination,
+          fragment.lanes
+        ),
       },
     },
-    pasteContext: pasteContextFor(document, instruments),
+    pasteContext: pasteContextFor(document, destination.instrumentId),
     scoreDocument: {
       instruments: document.instruments,
       staves: document.staves,
       staffTrackMappings: document.staffTrackMappings,
     },
-    voiceDefinitions: collectVoiceDefinitions(document, instruments),
+    voiceDefinitions: collectVoiceDefinitions(
+      document,
+      document.instruments.map((instrument) => instrument.id)
+    ),
     measures: measuresFromDocument(document),
     historyAdapter: historyAdapter(hooks),
     previousSelection: interaction.selection,
@@ -514,18 +638,33 @@ export function duplicateFullScoreRangeViaStore(
     setFullScoreInputDiagnostic("Select notes and place caret to duplicate");
     return { status: "rejected", diagnostics: [] };
   }
-  const instruments = selection.instrumentIds.map(String);
   const state = snapshotState(hooks, document);
+  const { scope } = selectionScopeFromUi(document);
   const result = executeDuplicateRangeV1({
     state,
-    payload: { selection, destination },
-    pasteContext: pasteContextFor(document, instruments),
+    payload: {
+      selection,
+      destination,
+      options: topologyPasteOptions(
+        document,
+        destination,
+        scope?.entities.map((entity, sourceStaffIndex) => ({
+          sourceInstrumentId: entity.instrumentId,
+          sourceStaffId: entity.staffId,
+          sourceStaffIndex,
+        })) ?? []
+      ),
+    },
+    pasteContext: pasteContextFor(document, destination.instrumentId),
     scoreDocument: {
       instruments: document.instruments,
       staves: document.staves,
       staffTrackMappings: document.staffTrackMappings,
     },
-    voiceDefinitions: collectVoiceDefinitions(document, instruments),
+    voiceDefinitions: collectVoiceDefinitions(
+      document,
+      document.instruments.map((instrument) => instrument.id)
+    ),
     measures: measuresFromDocument(document),
     historyAdapter: historyAdapter(hooks),
   });
