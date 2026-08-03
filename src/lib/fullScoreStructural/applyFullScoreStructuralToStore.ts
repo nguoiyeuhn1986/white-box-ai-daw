@@ -34,6 +34,8 @@ import {
   DELETE_MEASURE_COMMAND_VERSION,
   DELETE_MEASURE_RANGE_V1,
   DELETE_MEASURE_V1,
+  DUPLICATE_MEASURE_COMMAND_VERSION,
+  DUPLICATE_MEASURE_V1,
   INSERT_MEASURE_COMMAND_VERSION,
   INSERT_MEASURE_RANGE_V1,
   INSERT_MEASURE_V1,
@@ -246,7 +248,10 @@ function executeStructural(input: {
     | "insertRange"
     | "deleteRange";
   removedMeasureIds?: readonly string[];
-  preferredCaretMeasureId?: string | null;
+  preferredCaretMeasureId?:
+    | string
+    | null
+    | ((state: CommandBusHistoryState) => string | null);
 }): CommitFullScoreStructuralResult {
   const document = input.hooks.getDocument();
   if (!document) {
@@ -336,7 +341,10 @@ function executeStructural(input: {
     afterState: execution.state,
     kind: input.kind,
     removedMeasureIds: input.removedMeasureIds,
-    preferredCaretMeasureId: input.preferredCaretMeasureId,
+    preferredCaretMeasureId:
+      typeof input.preferredCaretMeasureId === "function"
+        ? input.preferredCaretMeasureId(execution.state)
+        : input.preferredCaretMeasureId,
   });
 
   setFullScoreInputDiagnostic(null);
@@ -427,6 +435,37 @@ export function insertFullScoreMeasureAfterViaStore(
     },
     kind: "insert",
     preferredCaretMeasureId: String(measureId),
+  });
+}
+
+export function duplicateFullScoreMeasureViaStore(
+  hooks: FullScoreEditStoreHooks
+): CommitFullScoreStructuralResult {
+  const document = requireDocument(hooks);
+  if (!document) return rejected("No orchestral document");
+  const interaction = getFullScoreInteractionSnapshot();
+  const measureId = resolveActiveStructuralMeasureId({
+    caret: interaction.caret,
+    selection: interaction.selection,
+    timeline: document.timeline,
+  });
+  if (!measureId) return rejected("No active measure context");
+
+  return executeStructural({
+    hooks,
+    type: DUPLICATE_MEASURE_V1,
+    version: DUPLICATE_MEASURE_COMMAND_VERSION,
+    payload: { measureId },
+    kind: "insert",
+    preferredCaretMeasureId: (state) => {
+      const ordered = [...(state.timeline?.measures ?? [])].sort(
+        (a, b) => a.order - b.order
+      );
+      const sourceIndex = ordered.findIndex(
+        (measure) => String(measure.id) === String(measureId)
+      );
+      return sourceIndex >= 0 ? String(ordered[sourceIndex + 1]?.id ?? measureId) : null;
+    },
   });
 }
 

@@ -6,6 +6,7 @@
 export type StructuralUiActionId =
   | "insertBefore"
   | "insertAfter"
+  | "duplicateMeasure"
   | "deleteMeasure"
   | "splitAtCaret"
   | "joinWithNext"
@@ -37,6 +38,11 @@ export function listFullScoreStructuralCommands(): readonly StructuralUiCommandD
       label: "Delete measure",
       shortcutHint: "Ctrl+Alt+Backspace",
       commandType: "DELETE_MEASURE_V1",
+    },
+    {
+      id: "duplicateMeasure",
+      label: "Duplicate measure",
+      commandType: "DUPLICATE_MEASURE_V1",
     },
     {
       id: "splitAtCaret",

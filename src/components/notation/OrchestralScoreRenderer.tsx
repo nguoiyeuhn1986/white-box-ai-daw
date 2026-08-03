@@ -1165,6 +1165,7 @@ export function OrchestralScoreRenderer({
       data-navigation-mode={resolvedMode === "page" ? "page" : "system"}
       data-orchestral-zoom-percent={String(zoomPercent)}
       data-orchestral-zoom-mode={zoomModeKind}
+      data-canonical-measure-count={String(measureCount)}
       data-canonical-note-count={String(canonicalNoteCount)}
       data-edit-revision={String(getCurrentPartPilotEditRevision())}
       data-musical-history-length={String(musicalHistoryLength)}

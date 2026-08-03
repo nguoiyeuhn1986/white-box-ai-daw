@@ -34,6 +34,9 @@ export function runFullScoreStructuralUiAction(
           : "requireEmpty",
       });
       break;
+    case "duplicateMeasure":
+      store.duplicateFullScoreMeasure();
+      break;
     case "splitAtCaret":
       store.splitFullScoreMeasureAtCaret();
       break;
@@ -85,6 +88,8 @@ export function FullScoreStructuralMenuSection(props: {
             ? availability.insertBefore
             : command.id === "insertAfter"
               ? availability.insertAfter
+              : command.id === "duplicateMeasure"
+                ? availability.insertAfter
               : command.id === "deleteMeasure"
                 ? availability.deleteMeasure
                 : command.id === "splitAtCaret"

@@ -39,6 +39,7 @@ export {
   measureHasCanonicalContent,
   insertFullScoreMeasureBeforeViaStore,
   insertFullScoreMeasureAfterViaStore,
+  duplicateFullScoreMeasureViaStore,
   deleteFullScoreMeasureViaStore,
   splitFullScoreMeasureAtCaretViaStore,
   joinFullScoreMeasureWithNextViaStore,

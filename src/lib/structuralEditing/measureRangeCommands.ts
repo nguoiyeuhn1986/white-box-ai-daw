@@ -36,6 +36,7 @@ import {
 import { registerInsertMeasureHandlers } from "./insertMeasureCommand";
 import { registerDeleteMeasureHandlers } from "./deleteMeasureCommand";
 import { registerSplitJoinHandlers } from "./splitJoinCommands";
+import { registerDuplicateMeasureHandlers } from "./duplicateMeasureCommand";
 
 export const INSERT_MEASURE_RANGE_V1 = "INSERT_MEASURE_RANGE_V1" as const;
 export const DELETE_MEASURE_RANGE_V1 = "DELETE_MEASURE_RANGE_V1" as const;
@@ -283,6 +284,7 @@ export function createStructuralMeasureRegistry(): EditCommandRegistry<CommandBu
   registerInsertMeasureHandlers(registry);
   registerDeleteMeasureHandlers(registry);
   registerSplitJoinHandlers(registry);
+  registerDuplicateMeasureHandlers(registry);
   registerMeasureRangeHandlers(registry);
   return registry;
 }

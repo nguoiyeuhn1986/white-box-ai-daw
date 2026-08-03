@@ -76,6 +76,7 @@ import {
 import {
   deleteFullScoreMeasureRangeViaStore,
   deleteFullScoreMeasureViaStore,
+  duplicateFullScoreMeasureViaStore,
   insertFullScoreMeasureAfterViaStore,
   insertFullScoreMeasureBeforeViaStore,
   insertFullScoreMeasureRangeViaStore,
@@ -962,6 +963,7 @@ export interface MusicStore {
   transposeFullScoreRange: (interval: TransposeRangeInterval) => void;
   /** Phase 3F.9 — Full Score structural measure edits via command bus. */
   insertFullScoreMeasureBefore: () => void;
+  duplicateFullScoreMeasure: () => void;
   insertFullScoreMeasureAfter: () => void;
   deleteFullScoreMeasure: (options?: {
     confirmDestructive?: boolean;
@@ -3346,6 +3348,9 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   insertFullScoreMeasureBefore: () => {
     insertFullScoreMeasureBeforeViaStore(fullScoreEditHooks(get, set));
+  },
+  duplicateFullScoreMeasure: () => {
+    duplicateFullScoreMeasureViaStore(fullScoreEditHooks(get, set));
   },
 
   insertFullScoreMeasureAfter: () => {

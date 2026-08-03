@@ -72,6 +72,7 @@ import {
   DELETE_MEASURE_DIAGNOSTIC_CODES,
   DELETE_MEASURE_RANGE_V1,
   DELETE_MEASURE_V1,
+  DUPLICATE_MEASURE_V1,
   INSERT_MEASURE_COMMAND_VERSION,
   INSERT_MEASURE_RANGE_V1,
   INSERT_MEASURE_V1,
@@ -1625,12 +1626,13 @@ describe("Phase 3F.10 structural editing integration gate", () => {
     expect(FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST).toEqual([
       INSERT_MEASURE_V1,
       DELETE_MEASURE_V1,
+      DUPLICATE_MEASURE_V1,
       SPLIT_MEASURE_V1,
       JOIN_MEASURES_V1,
       INSERT_MEASURE_RANGE_V1,
       DELETE_MEASURE_RANGE_V1,
     ]);
-    expect(FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST).toHaveLength(6);
+    expect(FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST).toHaveLength(7);
     expect(FULL_SCORE_SURFACE_MUTATION_ALLOWLIST.length).toBe(countFullScoreSurfaceAllowlistFromSlices());
     for (const cmd of FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);

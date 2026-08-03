@@ -152,6 +152,16 @@ export {
   type DeleteMeasureCommandV1,
 } from "./deleteMeasureCommand";
 
+export {
+  DUPLICATE_MEASURE_V1,
+  DUPLICATE_MEASURE_COMMAND_VERSION,
+  DUPLICATE_MEASURE_HANDLER_CAPABILITIES,
+  duplicateMeasureV1Handler,
+  registerDuplicateMeasureHandlers,
+  type DuplicateMeasureCommandPayloadV1,
+  type DuplicateMeasureCommandV1,
+} from "./duplicateMeasureCommand";
+
 export type {
   GlobalRationalPosition,
   AbsoluteRational,

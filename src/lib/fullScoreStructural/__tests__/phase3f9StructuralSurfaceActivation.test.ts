@@ -34,6 +34,7 @@ import {
 import {
   DELETE_MEASURE_RANGE_V1,
   DELETE_MEASURE_V1,
+  DUPLICATE_MEASURE_V1,
   INSERT_MEASURE_RANGE_V1,
   INSERT_MEASURE_V1,
   JOIN_MEASURES_V1,
@@ -194,12 +195,13 @@ describe("Phase 3F.9 — structural surface activation", () => {
     expect(FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST).toEqual([
       INSERT_MEASURE_V1,
       DELETE_MEASURE_V1,
+      DUPLICATE_MEASURE_V1,
       SPLIT_MEASURE_V1,
       JOIN_MEASURES_V1,
       INSERT_MEASURE_RANGE_V1,
       DELETE_MEASURE_RANGE_V1,
     ]);
-    expect(FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST).toHaveLength(6);
+    expect(FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST).toHaveLength(7);
     for (const cmd of FULL_SCORE_STRUCTURAL_SURFACE_ALLOWLIST) {
       expect(isFullScoreSurfaceMutationAllowed(cmd)).toBe(true);
     }

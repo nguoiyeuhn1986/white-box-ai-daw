@@ -482,13 +482,15 @@ function ViewOptionsMenu({
             editCommandsDisabled,
             editCommandsDisabled ? editReason : undefined
           )}
-          {item(
-            "Duplicate measure",
-            () => duplicateMeasure(activeMeasure ?? 0),
-            undefined,
-            editCommandsDisabled,
-            editCommandsDisabled ? editReason : undefined
-          )}
+          {layoutMode !== "full"
+            ? item(
+                "Duplicate measure",
+                () => duplicateMeasure(activeMeasure ?? 0),
+                undefined,
+                editCommandsDisabled,
+                editCommandsDisabled ? editReason : undefined
+              )
+            : null}
           {item(
             "Clear track",
             clearActiveTrack,
