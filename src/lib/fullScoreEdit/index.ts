@@ -11,6 +11,7 @@ export type {
 export {
   deleteFullScoreSelectionViaStore,
   repitchFullScoreSelectionViaStore,
+  transposeFullScoreSelectionViaStore,
   setFullScoreSelectionDurationViaStore,
   moveFullScoreSelectionInTimeViaStore,
   reassignFullScoreSelectionStaffViaStore,
@@ -37,7 +38,9 @@ export {
   isFullScoreEditAllowedShortcut,
   shouldHandleFullScoreEditShortcut,
   shouldRouteFullScoreEditShortcut,
+  resolveFullScoreRepitchKeyboardIntent,
   type ShouldHandleFullScoreEditShortcutInput,
+  type FullScoreRepitchKeyboardIntent,
 } from "./editKeyboardPolicy";
 
 export {
@@ -76,3 +79,5 @@ export {
   buildRepitchChangesFromSemitoneDelta,
   buildRepitchChangesFromTransposeInterval,
 } from "./pitchEdit";
+
+export type { FullScoreSelectionTransposeInterval } from "./pitchEdit";

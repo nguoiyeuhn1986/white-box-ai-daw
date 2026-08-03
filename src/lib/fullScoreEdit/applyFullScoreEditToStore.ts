@@ -9,6 +9,7 @@ import {
   applyFullScoreInputPostResultAction,
   getFullScoreInteractionSnapshot,
 } from "@/lib/fullScoreInteraction/fullScoreInteractionStore";
+import { deriveFullScoreCommandTarget } from "@/lib/fullScoreInteraction/commandTarget";
 import { resolvePartVoiceCatalog } from "@/lib/notation/voices";
 import type { NotationVoiceDefinition } from "@/lib/notation/voices/types";
 import { getSharedOrchestralSystemRenderCache } from "@/lib/engraving/sharedSystemRenderCache";
@@ -57,6 +58,7 @@ import type { ScoreEventsState } from "@/types/scoreEvents";
 import type { Rational } from "@/types/scorePosition";
 import {
   asNoteId,
+  asInstrumentId,
   type InstrumentId,
   type MeasureId,
   type NoteId,
@@ -72,6 +74,10 @@ import {
   concertPitchInputFromDisplayInput,
   shouldInverseTransposeForEdit,
 } from "@/lib/orchestralScore/transposition/editPitchAdapter";
+import {
+  buildRepitchChangesFromTransposeInterval,
+  type FullScoreSelectionTransposeInterval,
+} from "./pitchEdit";
 
 function resolveInstrumentIdForNote(
   document: OrchestralScoreDocument,
@@ -129,11 +135,38 @@ function snapshotFrom(
   hooks: FullScoreEditStoreHooks,
   document: OrchestralScoreDocument
 ) {
+  const tracks = hooks.getTracks();
+  const voiceRouting = {
+    assignments: { ...(document.voiceRouting?.assignments ?? {}) },
+  };
+  for (const noteId of collectLiveNoteIds(tracks)) {
+    if (voiceRouting.assignments[noteId]) continue;
+    const staffId = document.noteRouting?.assignments?.[noteId]?.staffId;
+    const staff = staffId
+      ? document.staves.find((candidate) => String(candidate.id) === String(staffId))
+      : undefined;
+    if (!staff) continue;
+    const voiceId = resolvePartVoiceCatalog({
+      instrumentId: String(staff.instrumentId),
+      orchestralDocument: document,
+    })?.voices.find(
+      (voice) =>
+        voice.enabled &&
+        voice.ordinal === 1 &&
+        String(voice.homeStaffId) === String(staff.id)
+    )?.id;
+    if (!voiceId) continue;
+    voiceRouting.assignments[noteId] = {
+      noteId: asNoteId(noteId),
+      voiceId,
+      origin: "migration",
+    };
+  }
   return {
-    tracks: hooks.getTracks(),
+    tracks,
     scoreEvents: hooks.getScoreEvents(),
     noteRouting: document.noteRouting,
-    voiceRouting: document.voiceRouting,
+    voiceRouting,
     crossStaffPlacements: document.crossStaffPlacements,
     crossStaffBeams: document.crossStaffBeams,
     ties: document.ties,
@@ -198,6 +231,18 @@ function collectVoiceDefinitions(
     }
   }
   return voices;
+}
+
+function commandInstrumentId(
+  document: OrchestralScoreDocument,
+  instrumentId: InstrumentId
+): InstrumentId {
+  const instrument = document.instruments.find(
+    (candidate) => String(candidate.id) === String(instrumentId)
+  );
+  return asInstrumentId(
+    instrument?.legacyTrackId ?? instrument?.templateKey ?? String(instrumentId)
+  );
 }
 
 function documentFromExecutionState(
@@ -396,8 +441,18 @@ function applyMultiScopeEditViaStore(
     prefix: "fs-edit-plan",
     start: Number(revision) * 1000 + 1,
   });
+  const commandTarget = {
+    ...mutationPlan.target,
+    entities: mutationPlan.target.entities.map((entity) => ({
+      ...entity,
+      instrumentId: commandInstrumentId(document, entity.instrumentId),
+    })),
+    instrumentIds: mutationPlan.target.instrumentIds.map((instrumentId) =>
+      commandInstrumentId(document, instrumentId)
+    ),
+  };
   const plan = planFullScoreMultiScopeEdit({
-    mutationTarget: mutationPlan.target,
+    mutationTarget: commandTarget,
     operation,
     currentRevision: revision,
     idFactory,
@@ -461,7 +516,8 @@ function applyMultiScopeEditViaStore(
 
   if (execution.status !== "applied") {
     setFullScoreInputDiagnostic(
-      execution.diagnostics[0]?.message ?? "Full Score edit rejected"
+      execution.diagnostics.map((diagnostic) => diagnostic.message).join("; ") ||
+        "Full Score edit rejected"
     );
     return {
       status: "rejected",
@@ -565,6 +621,40 @@ export function repitchFullScoreSelectionViaStore(
     type: "repitch",
     changes: resolvedChanges,
   });
+}
+
+/**
+ * Transpose the semantic Full Score selection in canonical concert pitch.
+ * This deliberately bypasses display-pitch inversion: Concert/Written is a
+ * projection toggle, while the interval is applied to the stored pitches.
+ */
+export function transposeFullScoreSelectionViaStore(
+  hooks: FullScoreEditStoreHooks,
+  interval: FullScoreSelectionTransposeInterval
+): CommitFullScoreEditResult | null {
+  const interaction = getFullScoreInteractionSnapshot();
+  const noteIds = deriveFullScoreCommandTarget(interaction.selection).noteIds.map(String);
+  const pitches = new Map<string, string>();
+  const tracks = hooks.getTracks();
+  for (const family of [
+    tracks.strings,
+    tracks.woodwinds,
+    tracks.brass,
+    tracks.percussion,
+  ] as const) {
+    for (const note of family) pitches.set(note.id, note.pitch);
+  }
+  const changes = buildRepitchChangesFromTransposeInterval({
+    noteIds,
+    pitchesByNoteId: pitches,
+    interval,
+    preserveSpellingPolicy: "bestEffort",
+  });
+  if (!changes || changes.length !== noteIds.length || changes.length === 0) {
+    setFullScoreInputDiagnostic("Full Score transpose requires valid selected notes");
+    return null;
+  }
+  return applyMultiScopeEditViaStore(hooks, { type: "repitch", changes });
 }
 
 export function setFullScoreSelectionDurationViaStore(

@@ -2,7 +2,7 @@
  * Phase 3D.7 — Convert UI pitch intentions into explicit FullScorePitchInput.
  */
 
-import { midiToPitch, parsePitch } from "@/lib/pitchUtils";
+import { midiToPitch } from "@/lib/pitchUtils";
 import type { FullScorePitchInput } from "@/lib/fullScoreInput/types";
 import type { FullScoreRepitchChangeV1 } from "@/lib/editing/commandBus/fullScoreRepitchCommands";
 import type { NoteId } from "@/types/orchestralScore";
@@ -39,9 +39,12 @@ export function transposePitchStringSemitones(
   pitch: string,
   semitones: number
 ): string | null {
-  const midi = parsePitch(pitch);
-  if (!Number.isFinite(midi)) return null;
-  return midiToPitch(midi + semitones);
+  const parsed = parsePitchStringToFullScoreInput(pitch);
+  if (!parsed) return null;
+  const midi = pitchInputToMidi(parsed);
+  const target = midi + semitones;
+  if (!Number.isInteger(target) || target < 0 || target > 127) return null;
+  return midiToPitch(target);
 }
 
 export function transposeFullScorePitchSemitones(
@@ -144,15 +147,18 @@ const FLAT_SPELLINGS = [
   "B",
 ] as const;
 
-function pitchInputToString(pitch: FullScorePitchInput): string {
-  const acc =
-    pitch.accidental === "b" ||
-    pitch.accidental === "bb" ||
-    pitch.accidental === "#" ||
-    pitch.accidental === "##"
-      ? pitch.accidental
-      : "";
-  return `${pitch.step}${acc}${pitch.octave}`;
+const NATURAL_PITCH_CLASSES: Readonly<Record<FullScorePitchInput["step"], number>> = {
+  C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11,
+};
+
+function pitchInputToMidi(pitch: FullScorePitchInput): number {
+  const accidental =
+    pitch.accidental === "bb" ? -2
+      : pitch.accidental === "b" ? -1
+        : pitch.accidental === "#" ? 1
+          : pitch.accidental === "##" ? 2
+            : 0;
+  return (pitch.octave + 1) * 12 + NATURAL_PITCH_CLASSES[pitch.step] + accidental;
 }
 
 function midiToFlatPitch(midi: number): string {
@@ -174,10 +180,18 @@ export function transposePitchWithSpellingPolicy(
   const asInput =
     typeof pitch === "string" ? parsePitchStringToFullScoreInput(pitch) : pitch;
   if (!asInput) return null;
-  const sourceStr = pitchInputToString(asInput);
-  const midi = parsePitch(sourceStr);
-  if (!Number.isFinite(midi)) return null;
+  if (
+    policy === "bestEffort" &&
+    Number.isInteger(semitones) &&
+    semitones !== 0 &&
+    semitones % 12 === 0
+  ) {
+    const octave = asInput.octave + semitones / 12;
+    return octave >= 0 && octave <= 9 ? { ...asInput, octave } : null;
+  }
+  const midi = pitchInputToMidi(asInput);
   const targetMidi = midi + semitones;
+  if (!Number.isInteger(targetMidi) || targetMidi < 0 || targetMidi > 127) return null;
   if (policy === "chromatic") {
     return parsePitchStringToFullScoreInput(midiToPitch(targetMidi));
   }
@@ -217,8 +231,8 @@ export function transposePitchDiatonicSteps(
     accidental: asInput.accidental,
   };
   if (policy === "bestEffort") return next;
-  const midi = parsePitch(pitchInputToString(next));
-  if (!Number.isFinite(midi)) return null;
+  const midi = pitchInputToMidi(next);
+  if (!Number.isInteger(midi) || midi < 0 || midi > 127) return null;
   return parsePitchStringToFullScoreInput(midiToPitch(midi));
 }
 
@@ -260,3 +274,7 @@ export function buildRepitchChangesFromTransposeInterval(input: {
   }
   return changes;
 }
+
+export type FullScoreSelectionTransposeInterval =
+  | { type: "chromatic"; semitones: number }
+  | { type: "diatonic"; steps: number; direction: "up" | "down" };

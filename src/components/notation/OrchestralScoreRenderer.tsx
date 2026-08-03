@@ -104,7 +104,11 @@ import {
   setFullScoreInputEntryMode,
 } from "@/lib/fullScoreInput";
 import { DURATION_KEY_MAP } from "@/lib/scoreEditorShortcuts";
-import { resolveFullScoreVoiceTargetsByOrdinal } from "@/lib/fullScoreEdit";
+import {
+  resolveFullScoreRepitchKeyboardIntent,
+  resolveFullScoreVoiceTargetsByOrdinal,
+  selectionIsNoteOrChordEdit,
+} from "@/lib/fullScoreEdit";
 import type { VoiceOrdinal } from "@/lib/notation/voices";
 
 type OrchestralScoreRendererProps = {
@@ -284,6 +288,7 @@ export function OrchestralScoreRenderer({
     setFullScoreRangeUniverse(
       buildFullScoreRangeUniverse({
         model,
+        document,
         notesByStaff,
         documentMeasures: document.timeline.measures,
         systemPlans,
@@ -292,6 +297,7 @@ export function OrchestralScoreRenderer({
       })
     );
   }, [
+    document,
     document.timeline.measures,
     measureBeats,
     model,
@@ -794,6 +800,32 @@ export function OrchestralScoreRenderer({
       return;
     }
     const inputUi = getFullScoreInputUiSnapshot();
+    const hasEditableNoteSelection = selectionIsNoteOrChordEdit(
+      getFullScoreInteractionSnapshot().selection
+    );
+    if (
+      (event.key === "Delete" || event.key === "Backspace") &&
+      inputUi.interactionMode !== "input" &&
+      hasEditableNoteSelection
+    ) {
+      useMusicStore.getState().deleteFullScoreSelection();
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    const repitchIntent = resolveFullScoreRepitchKeyboardIntent(event);
+    if (
+      repitchIntent &&
+      inputUi.interactionMode !== "input" &&
+      hasEditableNoteSelection
+    ) {
+      useMusicStore
+        .getState()
+        .transposeFullScoreSelection(repitchIntent.interval);
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (plainKey && inputUi.interactionMode === "input") {
       const lower = event.key.toLowerCase();
       if (lower === "c" && event.key.length === 1) {
@@ -1045,6 +1077,11 @@ export function OrchestralScoreRenderer({
       setIsPanning(false);
       return;
     }
+
+    // Shift-click is committed once on pointer-down so its anchor remains the
+    // pre-click semantic selection. Re-applying on pointer-up can collapse a
+    // cross-staff range to the focus staff after the first commit replaces it.
+    if (event.shiftKey) return;
 
     // Commit drag-select or fall back to click selection.
     const content = viewport?.querySelector(

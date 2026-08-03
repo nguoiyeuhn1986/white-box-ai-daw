@@ -17,6 +17,8 @@ import type {
   FullScoreRangeUniverse,
   FullScoreStaffTopologyEntry,
 } from "./rangeSelection";
+import type { OrchestralScoreDocument } from "@/types/orchestralScore";
+import { resolvePartVoiceCatalog } from "@/lib/notation/voices";
 
 export function buildFullScoreRangeUniverse(input: {
   model: OrchestralRenderModel;
@@ -24,6 +26,7 @@ export function buildFullScoreRangeUniverse(input: {
   documentMeasures: MeasureDefinition[];
   systemPlans: EngravedSystemPlan[];
   measureBeats: number;
+  document?: OrchestralScoreDocument;
   /** Optional page packing for page-view caret navigation. */
   pagePlans?: readonly { pageIndex: number; systems: EngravedSystemPlan[] }[];
 }): FullScoreRangeUniverse {
@@ -58,6 +61,17 @@ export function buildFullScoreRangeUniverse(input: {
   for (const staff of input.model.staves) {
     if (staff.visible === false) continue;
     const staffNotes = input.notesByStaff.get(staff.staffId) ?? [];
+    const defaultVoiceId = input.document
+      ? resolvePartVoiceCatalog({
+          instrumentId: String(staff.instrumentId),
+          orchestralDocument: input.document,
+        })?.voices.find(
+          (voice) =>
+            voice.enabled &&
+            voice.ordinal === 1 &&
+            String(voice.homeStaffId) === String(staff.staffId)
+        )?.id
+      : undefined;
     for (const note of staffNotes) {
       const measureIndex = Math.floor(note.time / input.measureBeats);
       const plan = systemByMeasureIndex.get(measureIndex);
@@ -71,8 +85,8 @@ export function buildFullScoreRangeUniverse(input: {
         noteId: asNoteId(note.id),
         eventId: `${note.velocity <= 0 ? "rest" : "note"}:${note.id}`,
         eventType: note.velocity <= 0 ? "rest" : "note",
-        ...(input.model.systemEngravingMeta.voiceIdByNoteId[note.id]
-          ? { voiceId: input.model.systemEngravingMeta.voiceIdByNoteId[note.id] as import("@/types/orchestralScore").VoiceId }
+        ...(input.model.systemEngravingMeta.voiceIdByNoteId[note.id] ?? defaultVoiceId
+          ? { voiceId: (input.model.systemEngravingMeta.voiceIdByNoteId[note.id] ?? defaultVoiceId) as import("@/types/orchestralScore").VoiceId }
           : {}),
         instrumentId: staff.instrumentId,
         staffId: staff.staffId,

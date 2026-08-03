@@ -7,6 +7,34 @@
 
 import type { ScoreShortcutAction } from "@/lib/scoreEditorShortcuts";
 import type { FullScoreUiInteractionMode } from "@/lib/fullScoreInput/inputMode";
+import type { FullScoreSelectionTransposeInterval } from "./pitchEdit";
+
+export type FullScoreRepitchKeyboardIntent = {
+  interval: FullScoreSelectionTransposeInterval;
+  kind: "chromatic" | "diatonic" | "octave";
+};
+
+/** Resolve repitch modifiers before the legacy score shortcut dispatcher. */
+export function resolveFullScoreRepitchKeyboardIntent(input: {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+}): FullScoreRepitchKeyboardIntent | null {
+  if (!(input.ctrlKey || input.metaKey)) return null;
+  if (input.key !== "ArrowUp" && input.key !== "ArrowDown") return null;
+  if (input.altKey && input.shiftKey) return null;
+  const direction = input.key === "ArrowUp" ? "up" : "down";
+  if (input.altKey) {
+    return { kind: "diatonic", interval: { type: "diatonic", steps: 1, direction } };
+  }
+  const magnitude = input.shiftKey ? 12 : 1;
+  return {
+    kind: input.shiftKey ? "octave" : "chromatic",
+    interval: { type: "chromatic", semitones: direction === "up" ? magnitude : -magnitude },
+  };
+}
 
 /** Shortcuts that may mutate selected notes outside limited input mode. */
 const EDIT_ALLOWED_SHORTCUTS = new Set<ScoreShortcutAction>([

@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import {
   formatFullScoreCaretStatus,
   formatFullScoreSelectionStatus,
+  deriveFullScoreCommandTarget,
   getFullScoreInteractionServerSnapshot,
   getFullScoreInteractionSnapshot,
   getFullScoreReadOnlyFeedbackServerSnapshot,
@@ -42,6 +43,7 @@ export function FullScoreSelectionStatus() {
   );
   const tracks = useMusicStore((state) => state.tracks);
   const selectionStatus = formatFullScoreSelectionStatus(snapshot.selection);
+  const commandTarget = deriveFullScoreCommandTarget(snapshot.selection, snapshot.caret);
   const authority = resolveFullScoreSelectionAuthority(snapshot);
   const canonicalEvent = authority.noteId
     ? [
@@ -51,6 +53,14 @@ export function FullScoreSelectionStatus() {
         ...tracks.percussion,
       ].find((note) => note.id === authority.noteId)
     : undefined;
+  const canonicalPitchByNoteId = new Map(
+    [
+      ...tracks.strings,
+      ...tracks.woodwinds,
+      ...tracks.brass,
+      ...tracks.percussion,
+    ].map((note) => [note.id, note.pitch] as const)
+  );
   const caretStatus = formatFullScoreCaretStatus(
     snapshot.caret,
     snapshot.rangeUniverse
@@ -72,6 +82,12 @@ export function FullScoreSelectionStatus() {
       data-full-score-readonly-feedback={feedback.message ? "true" : undefined}
       data-full-score-input-status={inputStatus ? "true" : undefined}
       data-selection-kind={authority.kind}
+      data-selection-mode={snapshot.selection.mode}
+      data-selected-note-ids={commandTarget.noteIds.map(String).join(",")}
+      data-selected-canonical-pitches={commandTarget.noteIds
+        .map((noteId) => `${String(noteId)}:${canonicalPitchByNoteId.get(String(noteId)) ?? "missing"}`)
+        .join(",")}
+      data-selected-staff-ids={commandTarget.staffIds.map(String).join(",")}
       data-event-id={authority.eventId ?? undefined}
       data-note-id={authority.noteId ?? undefined}
       data-staff-id={authority.staffId ?? undefined}

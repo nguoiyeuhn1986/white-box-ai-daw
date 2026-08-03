@@ -66,9 +66,11 @@ import {
   reassignFullScoreSelectionStaffViaStore,
   reassignFullScoreSelectionVoiceViaStore,
   repitchFullScoreSelectionViaStore,
+  transposeFullScoreSelectionViaStore,
   setFullScoreSelectionDurationViaStore,
   transposeFullScoreRangeViaStore,
   type FullScoreEditStoreHooks,
+  type FullScoreSelectionTransposeInterval,
   type MoveFullScoreSelectionInTimeInput,
 } from "@/lib/fullScoreEdit";
 import {
@@ -937,6 +939,9 @@ export interface MusicStore {
   /** Phase 3D.7 — Full Score note edit via command bus. */
   deleteFullScoreSelection: () => void;
   repitchFullScoreSelection: (changes: FullScoreRepitchChangeV1[]) => void;
+  transposeFullScoreSelection: (
+    interval: FullScoreSelectionTransposeInterval
+  ) => void;
   setFullScoreSelectionDuration: (
     duration: FullScoreInputDuration,
     chordPolicy?: "selectedNotes" | "wholeChord"
@@ -3283,6 +3288,10 @@ export const useMusicStore = create<MusicStore>((set, get) => ({
 
   repitchFullScoreSelection: (changes) => {
     repitchFullScoreSelectionViaStore(fullScoreEditHooks(get, set), changes);
+  },
+
+  transposeFullScoreSelection: (interval) => {
+    transposeFullScoreSelectionViaStore(fullScoreEditHooks(get, set), interval);
   },
 
   setFullScoreSelectionDuration: (duration, chordPolicy = "selectedNotes") => {

@@ -42,11 +42,11 @@ import {
 } from "@/lib/fullScoreInput";
 import {
   buildRepitchChangesFromAbsolutePitch,
-  buildRepitchChangesFromSemitoneDelta,
   getFullScoreClipboardFragmentStore,
   resolveFullScoreStaffTargetsByDirection,
   resolveFullScoreVoiceTargetsByOrdinal,
   selectionIsNoteOrChordEdit,
+  resolveFullScoreRepitchKeyboardIntent,
   shouldRouteFullScoreClipboardShortcut,
   shouldRouteFullScoreEditShortcut,
 } from "@/lib/fullScoreEdit";
@@ -842,30 +842,22 @@ export function useScoreEditorKeyboard() {
           }
         }
 
-        // Semitone nudge: Ctrl/Cmd + Up/Down with note selection (not input mode).
+        // Canonical selection transpose: primary modifier plus optional
+        // Alt=diatonic or Shift=octave. Resolve before legacy range shortcuts.
+        const repitchIntent = resolveFullScoreRepitchKeyboardIntent(event);
         if (
           hasNoteSelection &&
           isScoreEditorFocused() &&
           !typing &&
           inputUi.interactionMode !== "input" &&
-          (event.ctrlKey || event.metaKey) &&
-          !event.altKey &&
-          (event.key === "ArrowUp" || event.key === "ArrowDown")
+          repitchIntent
         ) {
-          const noteIds = deriveFullScoreCommandTarget(
-            interaction.selection
-          ).noteIds.map(String);
-          const changes = buildRepitchChangesFromSemitoneDelta({
-            noteIds,
-            pitchesByNoteId: pitchesBySelectedNoteIds(),
-            semitones: event.key === "ArrowUp" ? 1 : -1,
-          });
-          if (changes) {
-            useMusicStore.getState().repitchFullScoreSelection(changes);
-            event.preventDefault();
-            event.stopPropagation();
-            return;
-          }
+          useMusicStore
+            .getState()
+            .transposeFullScoreSelection(repitchIntent.interval);
+          event.preventDefault();
+          event.stopPropagation();
+          return;
         }
 
         // Duration digits with selection outside input mode (select-mode match gap).

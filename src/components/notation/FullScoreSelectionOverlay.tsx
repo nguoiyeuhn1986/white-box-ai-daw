@@ -130,6 +130,9 @@ export function FullScoreSelectionOverlay({
       data-overlay-stale={resolved.discardedStale ? "true" : "false"}
       data-overlay-item-count={String(resolved.items.length)}
       data-semantic-hit-target-count={String(eventTargets.length)}
+      data-range-universe-staff-ids={snapshot.rangeUniverse?.staffTopology
+        .map((staff) => String(staff.staffId))
+        .join(",")}
       className="pointer-events-none absolute left-0 top-0 z-[5]"
       width={Math.max(1, width)}
       height={Math.max(1, height)}
