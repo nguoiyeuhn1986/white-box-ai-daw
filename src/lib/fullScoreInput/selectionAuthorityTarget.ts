@@ -58,20 +58,19 @@ export function resolveFullScoreInputAuthorityTarget(input: {
     instrumentId: authority.instrumentId,
     orchestralDocument: document,
   });
-  const voice =
-    catalog?.voices.find(
-      (candidate) =>
-        candidate.enabled &&
-        authority.voiceId !== null &&
-        String(candidate.id) === authority.voiceId &&
-        String(candidate.homeStaffId) === authority.staffId
-    ) ??
-    catalog?.voices.find(
-      (candidate) =>
-        candidate.enabled &&
-        candidate.ordinal === 1 &&
-        String(candidate.homeStaffId) === authority.staffId
-    );
+  const voice = authority.voiceId
+    ? catalog?.voices.find(
+        (candidate) =>
+          candidate.enabled &&
+          String(candidate.id) === authority.voiceId &&
+          String(candidate.homeStaffId) === authority.staffId
+      )
+    : catalog?.voices.find(
+        (candidate) =>
+          candidate.enabled &&
+          candidate.ordinal === 1 &&
+          String(candidate.homeStaffId) === authority.staffId
+      );
   if (!voice) return null;
 
   return Object.freeze({

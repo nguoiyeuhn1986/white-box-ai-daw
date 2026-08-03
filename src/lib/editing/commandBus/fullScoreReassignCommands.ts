@@ -175,6 +175,7 @@ function findInstrumentDefinition(
   const canonical = resolveCanonicalInstrumentId(instrumentId);
   return document.instruments.find(
     (instrument) =>
+      String(instrument.id) === instrumentId ||
       instrument.legacyTrackId === instrumentId ||
       instrument.templateKey === instrumentId ||
       instrument.legacyTrackId === canonical ||
@@ -207,14 +208,24 @@ function isPairedInstrument(
   );
 }
 
-function noteBelongsToInstrument(note: Note, instrumentId: string): boolean {
+function noteBelongsToInstrument(
+  note: Note,
+  instrumentId: string,
+  document?: EditCommandContext["scoreDocument"]
+): boolean {
   const canonical = resolveCanonicalInstrumentId(instrumentId);
   const noteCanonical = resolveCanonicalInstrumentId(note.instrument);
+  const instrument = document
+    ? findInstrumentDefinition(document, instrumentId)
+    : undefined;
   return (
     note.instrument === instrumentId ||
     note.instrument === canonical ||
     noteCanonical === instrumentId ||
-    noteCanonical === canonical
+    noteCanonical === canonical ||
+    (instrument !== undefined &&
+      (note.instrument === instrument.legacyTrackId ||
+        note.instrument === instrument.templateKey))
   );
 }
 
@@ -655,7 +666,7 @@ function planStaffReassign(
       );
       continue;
     }
-    if (!noteBelongsToInstrument(note, instrumentId)) {
+    if (!noteBelongsToInstrument(note, instrumentId, scoreDocument)) {
       diagnostics.push(
         diag(
           command.id,
@@ -965,7 +976,7 @@ function planVoiceReassign(
       );
       continue;
     }
-    if (!noteBelongsToInstrument(note, instrumentId)) {
+    if (!noteBelongsToInstrument(note, instrumentId, scoreDocument)) {
       diagnostics.push(
         diag(
           command.id,
@@ -987,6 +998,7 @@ function planVoiceReassign(
     noteRouting: state.noteRouting ?? emptyNoteRoutingState(),
     voiceRouting: state.voiceRouting ?? emptyVoiceRoutingState(),
     voiceDefinitions,
+    document: scoreDocument,
   });
 
   const hard = assigned.diagnostics.filter((d) =>

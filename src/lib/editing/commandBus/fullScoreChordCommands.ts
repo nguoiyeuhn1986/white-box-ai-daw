@@ -13,6 +13,7 @@ import {
   fullScorePitchToString,
   fullScorePositionToBeatInMeasure,
 } from "@/lib/fullScoreInput/durationPitch";
+import { fullScoreDurationFitsWithinCapacity } from "@/lib/fullScoreInput/inputGrid";
 import type {
   FullScoreInputDuration,
   FullScorePitchInput,
@@ -367,8 +368,13 @@ function validateChordSharedPlacement(
     };
   }
 
-  const measureEnd = measure.order * measureBeats + measureBeats;
-  if (time + durationBeats > measureEnd + 0.001) {
+  if (
+    !fullScoreDurationFitsWithinCapacity({
+      position: payload.position,
+      duration: payload.duration,
+      capacity: { numerator: measureBeats, denominator: 4 },
+    })
+  ) {
     return {
       ok: false,
       diagnostics: [

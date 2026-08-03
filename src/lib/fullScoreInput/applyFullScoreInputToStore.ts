@@ -302,13 +302,34 @@ export function commitFullScoreChordViaStore(
     setFullScoreInputDiagnostic("Full Score input requires an active caret");
     return null;
   }
+  if (inputUi.interactionMode !== "input" || inputUi.session.mode !== "chord") {
+    setFullScoreInputDiagnostic("Enter Full Score chord input mode first");
+    return null;
+  }
   if (!canCommitFullScoreChordPreview(inputUi.chordPreview)) {
     setFullScoreInputDiagnostic("Chord commit needs at least two pitches");
     return null;
   }
 
+  const target = resolveFullScoreInputAuthorityTarget({
+    authority: resolveFullScoreInputSelectionAuthority(interaction),
+    caret: interaction.caret,
+    document,
+  });
+  if (!target) {
+    setFullScoreInputDiagnostic("Full Score chord target identity is unavailable");
+    return null;
+  }
+  const session = createFullScoreEditSession({
+    caret: target.caret,
+    voiceId: target.voiceId,
+    mode: "chord",
+    duration: inputUi.session.duration,
+    grid: inputUi.session.grid,
+  });
+
   const catalog = resolvePartVoiceCatalog({
-    instrumentId: String(inputUi.session.instrumentId),
+    instrumentId: String(target.instrumentId),
     orchestralDocument: document,
   });
   if (!catalog) {
@@ -328,10 +349,10 @@ export function commitFullScoreChordViaStore(
     measureCatalog,
     noteMeasurePairs: noteIds.map((noteId) => ({
       noteId,
-      measureId: inputUi.session.measureId,
+      measureId: session.measureId,
     })),
-    staffIds: [inputUi.session.staffId],
-    instrumentIds: [inputUi.session.instrumentId],
+    staffIds: [session.staffId],
+    instrumentIds: [session.instrumentId],
   });
   const sideEffects = createSystemCacheEditSideEffectAdapter(
     getSharedOrchestralSystemRenderCache()
@@ -341,7 +362,7 @@ export function commitFullScoreChordViaStore(
   for (const displayed of inputUi.chordPreview.pitches) {
     const concert = concertPitchForActiveMode(
       document,
-      String(inputUi.session.instrumentId),
+      String(session.instrumentId),
       displayed
     );
     if (!concert) {
@@ -362,12 +383,12 @@ export function commitFullScoreChordViaStore(
     measureBeats: 4,
     timeline,
     meterMap: meterMapFromDocument(document),
-    session: inputUi.session,
-    caret: interaction.caret,
+    session,
+    caret: target.caret,
     selection: interaction.selection,
     pitches: concertPitches,
     noteIds,
-    activeInstrumentId: asInstrumentId(String(inputUi.session.instrumentId)),
+    activeInstrumentId: asInstrumentId(String(session.instrumentId)),
     captureBeforeMutation: () => hooks.pushHistory(),
     sideEffects,
     systemMapping,

@@ -62,8 +62,10 @@ export type FullScoreEntityRef =
       noteIds: readonly NoteId[];
       instrumentId: InstrumentId;
       staffId: StaffId;
+      voiceId?: VoiceId;
       measureId: MeasureId;
       systemId: SystemId;
+      position?: Rational;
     };
 
 export type FullScoreSelectionRange = {

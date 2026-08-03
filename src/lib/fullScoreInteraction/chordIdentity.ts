@@ -46,16 +46,20 @@ export function buildFullScoreChordEntity(input: {
   noteIds: readonly NoteId[];
   instrumentId: InstrumentId;
   staffId: StaffId;
+  voiceId?: VoiceId;
   measureId: MeasureId;
   systemId: SystemId;
+  position?: import("@/types/scorePosition").Rational;
 }): Extract<FullScoreEntityRef, { type: "chord" }> | null {
   const chord = normalizeFullScoreEntityRef({
     type: "chord",
     noteIds: input.noteIds,
     instrumentId: input.instrumentId,
     staffId: input.staffId,
+    ...(input.voiceId !== undefined ? { voiceId: input.voiceId } : {}),
     measureId: input.measureId,
     systemId: input.systemId,
+    ...(input.position !== undefined ? { position: input.position } : {}),
   });
   if (chord.type !== "chord" || chord.noteIds.length < 2) return null;
   return chord;
@@ -81,6 +85,7 @@ export function groupNotesIntoFullScoreChords(
     {
       instrumentId: InstrumentId;
       staffId: StaffId;
+      voiceId?: VoiceId;
       measureId: MeasureId;
       systemId: SystemId;
     }
@@ -95,6 +100,7 @@ export function groupNotesIntoFullScoreChords(
       meta.set(key, {
         instrumentId: note.instrumentId,
         staffId: note.staffId,
+        ...(note.voiceId !== undefined ? { voiceId: note.voiceId } : {}),
         measureId: note.measureId,
         systemId: note.systemId,
       });

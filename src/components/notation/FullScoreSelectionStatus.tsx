@@ -81,6 +81,8 @@ export function FullScoreSelectionStatus() {
       data-position={authority.position ? `${authority.position.numerator}/${authority.position.denominator}` : undefined}
       data-canonical-event-kind={canonicalEvent ? (canonicalEvent.velocity <= 0 ? "rest" : "note") : undefined}
       data-canonical-pitch={canonicalEvent?.pitch}
+      data-input-duration={`${inputUi.session.duration.base}:${inputUi.session.duration.dots}`}
+      data-input-session-voice-id={inputUi.session.active ? String(inputUi.session.voiceId) : undefined}
       role="status"
       aria-live="polite"
     >

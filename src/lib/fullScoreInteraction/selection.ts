@@ -146,8 +146,12 @@ export function normalizeFullScoreEntityRef(
     noteIds: dedupeSortIds(ref.noteIds as readonly NoteId[]),
     instrumentId: ref.instrumentId,
     staffId: ref.staffId,
+    ...(ref.voiceId !== undefined ? { voiceId: ref.voiceId } : {}),
     measureId: ref.measureId,
     systemId: ref.systemId,
+    ...(ref.position !== undefined
+      ? { position: normalizeRational(ref.position) }
+      : {}),
   });
 }
 

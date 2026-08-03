@@ -85,6 +85,39 @@ export function fullScoreDurationToWholeNoteOffset(
   return multiplyRational(base, dotMultiplier(normalized.dots));
 }
 
+/** Exact capacity check for note/rest/chord input; never converts to floats. */
+export function fullScoreDurationFitsWithinCapacity(input: {
+  position: Rational;
+  duration: FullScoreInputDuration;
+  capacity: Rational;
+}): boolean {
+  const delta = fullScoreDurationToWholeNoteOffset(input.duration);
+  if (!delta) return false;
+  const position = normalizeRational(input.position);
+  const capacity = normalizeRational(input.capacity);
+  if (isNegativeRational(position) || compareRational(position, capacity) >= 0) {
+    return false;
+  }
+  return compareRational(addRational(position, delta), capacity) <= 0;
+}
+
+/** Exact duration/capacity check against the effective meter map. */
+export function fullScoreDurationFitsWithinMeasure(input: {
+  measureId: MeasureId;
+  position: Rational;
+  duration: FullScoreInputDuration;
+  meterMap: EffectiveMeterMap;
+}): boolean {
+  const capacity = measureDurationRational(input.measureId, input.meterMap);
+  return capacity
+    ? fullScoreDurationFitsWithinCapacity({
+        position: input.position,
+        duration: input.duration,
+        capacity,
+      })
+    : false;
+}
+
 /**
  * Derive an initial input grid from the active written duration (undotted base).
  */

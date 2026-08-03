@@ -17,6 +17,7 @@ import {
   buildInsertFullScoreNotePayload,
 } from "./buildInsertCommands";
 import {
+  fullScoreDurationFitsWithinMeasure,
   snapFullScoreInputPosition,
   type FullScoreMeasureCatalogEntry,
 } from "./inputGrid";
@@ -96,6 +97,27 @@ export function buildFullScoreNoteInputPlan(
         message: d.message,
         entityIds: d.entityId ? [d.entityId] : undefined,
       })),
+    };
+  }
+  if (
+    !fullScoreDurationFitsWithinMeasure({
+      measureId: snapped.measureId,
+      position: snapped.position,
+      duration: input.session.duration,
+      meterMap: input.meterMap,
+    })
+  ) {
+    return {
+      ok: false,
+      diagnostics: [
+        {
+          code: "INSERT_NOTE_MEASURE_OVERFULL",
+          severity: "error",
+          commandId: "fs-input" as never,
+          message: "Note duration extends beyond the measure",
+          entityIds: [String(snapped.measureId)],
+        },
+      ],
     };
   }
 
@@ -201,6 +223,27 @@ export function buildFullScoreChordInputPlan(
       })),
     };
   }
+  if (
+    !fullScoreDurationFitsWithinMeasure({
+      measureId: snapped.measureId,
+      position: snapped.position,
+      duration: input.session.duration,
+      meterMap: input.meterMap,
+    })
+  ) {
+    return {
+      ok: false,
+      diagnostics: [
+        {
+          code: "INSERT_CHORD_MEASURE_OVERFULL",
+          severity: "error",
+          commandId: "fs-input" as never,
+          message: "Chord duration extends beyond the measure",
+          entityIds: [String(snapped.measureId)],
+        },
+      ],
+    };
+  }
 
   const routing = resolveFullScoreInputRouting({
     document: input.document,
@@ -256,8 +299,10 @@ export function applyFullScorePostInputUi(
           noteIds: input.insertedNoteIds.map(String) as never,
           instrumentId: input.caret.instrumentId,
           staffId: input.caret.staffId,
+          voiceId: input.session.voiceId,
           measureId: input.caret.measureId,
           systemId: input.caret.systemId,
+          position: input.caret.position,
         }
       : input.insertedKind === "rest"
         ? {

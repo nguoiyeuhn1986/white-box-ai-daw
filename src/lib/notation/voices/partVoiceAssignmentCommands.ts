@@ -54,6 +54,7 @@ export type AssignNotesToVoiceInput = {
   noteRouting: NoteRoutingState;
   voiceRouting: VoiceRoutingState;
   voiceDefinitions: readonly NotationVoiceDefinition[];
+  document?: Pick<OrchestralScoreDocument, "instruments">;
 };
 
 export type AssignNotesToVoiceOrdinalInput = {
@@ -93,12 +94,28 @@ function findNote(tracks: Tracks, noteId: string): Note | null {
   return null;
 }
 
-function noteBelongsToInstrument(note: Note, instrumentId: string): boolean {
+function noteBelongsToInstrument(
+  note: Note,
+  instrumentId: string,
+  document?: Pick<OrchestralScoreDocument, "instruments">
+): boolean {
   const canonical = resolveCanonicalInstrumentId(instrumentId);
+  const instrument = document?.instruments.find(
+    (candidate) =>
+      String(candidate.id) === instrumentId ||
+      candidate.legacyTrackId === instrumentId ||
+      candidate.templateKey === instrumentId ||
+      candidate.legacyTrackId === canonical ||
+      candidate.templateKey === canonical
+  );
   return (
     note.instrument === instrumentId ||
     note.instrument === canonical ||
-    resolveCanonicalInstrumentId(note.instrument) === canonical
+    resolveCanonicalInstrumentId(note.instrument) === canonical ||
+    (instrument !== undefined &&
+      (note.instrument === String(instrument.id) ||
+        note.instrument === instrument.legacyTrackId ||
+        note.instrument === instrument.templateKey))
   );
 }
 
@@ -211,7 +228,7 @@ export function assignNotesToVoice(
       });
       continue;
     }
-    if (!noteBelongsToInstrument(note, input.instrumentId)) {
+    if (!noteBelongsToInstrument(note, input.instrumentId, input.document)) {
       diagnostics.push({
         code: "VOICE_ASSIGNMENT_WRONG_INSTRUMENT",
         noteId: rawId,
@@ -310,7 +327,7 @@ export function assignNotesToVoiceOrdinal(
       });
       continue;
     }
-    if (!noteBelongsToInstrument(note, input.instrumentId)) {
+    if (!noteBelongsToInstrument(note, input.instrumentId, input.document)) {
       diagnostics.push({
         code: "VOICE_ASSIGNMENT_WRONG_INSTRUMENT",
         noteId: rawId,

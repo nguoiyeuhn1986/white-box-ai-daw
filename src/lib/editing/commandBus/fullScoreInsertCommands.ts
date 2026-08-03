@@ -14,6 +14,7 @@ import {
   fullScorePitchToString,
   fullScorePositionToBeatInMeasure,
 } from "@/lib/fullScoreInput/durationPitch";
+import { fullScoreDurationFitsWithinCapacity } from "@/lib/fullScoreInput/inputGrid";
 import type {
   FullScoreInputDuration,
   FullScorePitchInput,
@@ -22,6 +23,7 @@ import { resolveLegacyPartStaffLayout } from "@/lib/notation/legacyPartStaffLayo
 import {
   createVoiceAwarePartNote,
   notesCollidingInActiveVoice,
+  withInputContextVoiceAssignment,
 } from "@/lib/notation/voices/partVoiceAwareInput";
 import { emptyVoiceRoutingState } from "@/lib/notation/voices/buildDefaultVoices";
 import type { NotationVoiceDefinition } from "@/lib/notation/voices/types";
@@ -318,8 +320,13 @@ function validatePlacement(
     };
   }
 
-  const measureEnd = measure.order * measureBeats + measureBeats;
-  if (time + durationBeats > measureEnd + 0.001) {
+  if (
+    !fullScoreDurationFitsWithinCapacity({
+      position: payload.position,
+      duration: payload.duration,
+      capacity: { numerator: measureBeats, denominator: 4 },
+    })
+  ) {
     return {
       ok: false,
       diagnostics: [
@@ -623,8 +630,15 @@ export const insertFullScoreNoteV1Handler: EditCommandHandler<
       ]);
     }
 
-    const assignedVoice = created.voiceRouting.assignments[created.note.id]?.voiceId;
-    if (!isRest && (!assignedVoice || String(assignedVoice) !== String(voiceId))) {
+    const routedVoice = isRest
+      ? withInputContextVoiceAssignment(
+          created.voiceRouting,
+          created.note.id,
+          voiceId
+        )
+      : created.voiceRouting;
+    const assignedVoice = routedVoice.assignments[created.note.id]?.voiceId;
+    if (!assignedVoice || String(assignedVoice) !== String(voiceId)) {
       return rejectedEditResult(state, [
         diag(
           command.id,
@@ -644,7 +658,7 @@ export const insertFullScoreNoteV1Handler: EditCommandHandler<
       ...state,
       tracks: nextTracks,
       noteRouting: created.noteRouting,
-      voiceRouting: created.voiceRouting,
+      voiceRouting: routedVoice,
     };
     const next = withUpdatedFingerprint(nextBase);
 

@@ -19,7 +19,7 @@ function entityPosition(entity: FullScoreEntityRef): Rational | null {
     ? entity.position
     : entity.type === "note"
       ? entity.position ?? { numerator: 0, denominator: 1 }
-      : { numerator: 0, denominator: 1 };
+      : entity.position ?? { numerator: 0, denominator: 1 };
 }
 
 /** ID-only status authority. It never consumes activeInstrument or geometry. */
@@ -54,7 +54,7 @@ export function resolveFullScoreSelectionAuthority(
       staffId: String(focused.staffId),
       instrumentId: String(focused.instrumentId),
       voiceId:
-        focused.type !== "chord" && focused.voiceId !== undefined
+        "voiceId" in focused && focused.voiceId !== undefined
           ? String(focused.voiceId)
           : null,
       measureId: String(focused.measureId),

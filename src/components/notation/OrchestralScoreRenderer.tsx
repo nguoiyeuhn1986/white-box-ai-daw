@@ -95,10 +95,17 @@ import { asNoteId } from "@/types/orchestralScore";
 import { resolveOrchestralRendererCapability } from "@/lib/engraving/orchestralRendererCapability";
 import { getCurrentPartPilotEditRevision } from "@/lib/editing/commandBus/currentPartPilotDiagnostics";
 import {
+  accumulateFullScoreChordPitch,
   enterFullScoreInputModeFromAuthority,
   getFullScoreInputUiSnapshot,
   parseFullScorePitchEntryKey,
+  setFullScoreInputDuration,
+  setFullScoreInputDurationFromNotation,
+  setFullScoreInputEntryMode,
 } from "@/lib/fullScoreInput";
+import { DURATION_KEY_MAP } from "@/lib/scoreEditorShortcuts";
+import { resolveFullScoreVoiceTargetsByOrdinal } from "@/lib/fullScoreEdit";
+import type { VoiceOrdinal } from "@/lib/notation/voices";
 
 type OrchestralScoreRendererProps = {
   hostState: Extract<OrchestralRendererHostState, { mode: "orchestral" }>;
@@ -750,6 +757,30 @@ export function OrchestralScoreRenderer({
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (isInteractiveTarget(event.target)) return;
+    if (event.defaultPrevented) return;
+    if ((event.ctrlKey || event.metaKey) && event.altKey) {
+      const ordinal = Number(
+        event.code.startsWith("Digit") ? event.code.slice(5) : event.key
+      );
+      if (ordinal >= 1 && ordinal <= 4) {
+        const interaction = getFullScoreInteractionSnapshot();
+        const resolved = resolveFullScoreVoiceTargetsByOrdinal({
+          selection: interaction.selection,
+          document,
+          ordinal: ordinal as VoiceOrdinal,
+        });
+        if (resolved.ok) {
+          useMusicStore
+            .getState()
+            .reassignFullScoreSelectionVoice(
+              resolved.targetVoiceByInstrumentId
+            );
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+    }
     const plainKey = !event.ctrlKey && !event.metaKey && !event.altKey;
     if (plainKey && event.key.toLowerCase() === "n") {
       const interaction = getFullScoreInteractionSnapshot();
@@ -764,6 +795,37 @@ export function OrchestralScoreRenderer({
     }
     const inputUi = getFullScoreInputUiSnapshot();
     if (plainKey && inputUi.interactionMode === "input") {
+      const lower = event.key.toLowerCase();
+      if (lower === "c" && event.key.length === 1) {
+        setFullScoreInputEntryMode(
+          inputUi.session.mode === "chord" ? "note" : "chord"
+        );
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (event.key === ".") {
+        setFullScoreInputDuration({
+          base: inputUi.session.duration.base,
+          dots: inputUi.session.duration.dots === 0 ? 1 : 0,
+        });
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      const notationDuration = DURATION_KEY_MAP[event.key];
+      if (notationDuration) {
+        setFullScoreInputDurationFromNotation(notationDuration);
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (event.key === "Enter" && inputUi.session.mode === "chord") {
+        useMusicStore.getState().commitFullScoreChordFromInput();
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       if (event.key.toLowerCase() === "r") {
         useMusicStore.getState().insertFullScoreRestFromInput();
         event.preventDefault();
@@ -771,8 +833,12 @@ export function OrchestralScoreRenderer({
         return;
       }
       const pitch = parseFullScorePitchEntryKey(event.key, inputUi.pitchOctave);
-      if (pitch && inputUi.session.mode === "note") {
-        useMusicStore.getState().insertFullScoreNoteFromInput(pitch);
+      if (pitch) {
+        if (inputUi.session.mode === "chord") {
+          accumulateFullScoreChordPitch(pitch);
+        } else {
+          useMusicStore.getState().insertFullScoreNoteFromInput(pitch);
+        }
         event.preventDefault();
         event.stopPropagation();
         return;

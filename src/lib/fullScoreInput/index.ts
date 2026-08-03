@@ -77,6 +77,8 @@ export {
 
 export {
   fullScoreDurationToWholeNoteOffset,
+  fullScoreDurationFitsWithinCapacity,
+  fullScoreDurationFitsWithinMeasure,
   deriveFullScoreInputGridFromDuration,
   normalizeFullScoreInputPosition,
   snapFullScoreInputPosition,
